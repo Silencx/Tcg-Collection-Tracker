@@ -42,7 +42,7 @@ import { initHScroll } from './ui/hscroll.js';
 import { renderDashboard } from './ui/dashboard.js';
 import { renderSetMode, changeSet, selectAllSet, resetSet, openSetName } from './ui/setmode.js';
 import { setPrintView, swapPrintView, syncPrintViewUI } from './ui/printview.js';
-import { migrateJpIdsOnBoot } from './ui/jp-migrate.js';
+import { migrateJpIdsOnBoot, refreshJpCacheOnBoot } from './ui/jp-migrate.js';
 import { loadSpecies } from './api/species.js';
 import { mergeNativeNames } from './api/species-model.js';
 
@@ -379,11 +379,13 @@ const speciesReady = loadSpecies().then(sp => {
 // the next render picks up the full ones.
 const SPECIES_WAIT_MS = 1500;
 
-// Japanese ticks move to the stable id format BEFORE the first render reads them. With no
-// old-format id stored this resolves at once, without a request; a failure must never
-// block the app, so boot finishes either way.
+// Japanese ticks move to the stable id format BEFORE the first render reads them, then
+// the cached cards are brought in line with their ids. With no old-format id stored this
+// resolves at once, without a request; a failure must never block the app, so boot
+// finishes either way.
 Promise.all([
-  migrateJpIdsOnBoot().catch(err => console.warn('[boot] JP id migration skipped:', err.message)),
+  migrateJpIdsOnBoot().catch(err => console.warn('[boot] JP id migration skipped:', err.message))
+    .then(refreshJpCacheOnBoot).catch(err => console.warn('[boot] JP card cache repair skipped:', err.message)),
   Promise.race([speciesReady, new Promise(r => setTimeout(r, SPECIES_WAIT_MS))]),
 ]).finally(() => { booted = true; finishBoot(); });
 

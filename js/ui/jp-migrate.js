@@ -15,12 +15,15 @@
 // Ticks saved under a float card number ('JP_intro-pack-squirtle_32.0', jp-model.plainJpId)
 // move to the whole number the same way, and ticks saved under a key with spaces
 // ('…_recommended rules no. 2', jp-model.jpNumKey) to its slug.
+//
+// refreshJpCacheOnBoot then repairs cached cards whose id moved but whose image key and
+// number did not. The popup, printing and the checklist all read that cache.
 // =============================================================================
 
 import { state, saveChk, saveTms, saveTmsCache } from '../state.js';
 import { snapshot } from '../api/providers/snapshot.js';
 import { getJpCards } from '../api/jp-source.js';
-import { isOldJpId, parseOldMasterId, replayOldMasterOrder, migrateJpId } from '../api/jp-model.js';
+import { currentJpCard, isOldJpId, parseOldMasterId, replayOldMasterOrder, migrateJpId } from '../api/jp-model.js';
 
 function oldIds() {
   const out = new Set();
@@ -70,4 +73,23 @@ export async function migrateJpIdsOnBoot() {
   }
   console.info(`[jp-migrate] ${map.size} Japanese id(s) moved to the stable format, ${old.size - map.size} kept as they were.`);
   return { moved: map.size, kept: old.size - map.size };
+}
+
+/**
+ * Repair the cached TMS cards that no longer match their id (jp-model.currentJpCard).
+ * Run after migrateJpIdsOnBoot, and whether or not that moved anything: from #27 until
+ * this, the ids moved without the rest of the card. No request; once repaired it is a
+ * single pass over the cache.
+ * @returns {number} cards repaired
+ */
+export function refreshJpCacheOnBoot() {
+  let fixed = 0;
+  for (const [, cards] of state.tmsPokeCache) {
+    cards.forEach((c, i) => { const now = currentJpCard(c); if (now) { cards[i] = now; fixed++; } });
+  }
+  if (fixed) {
+    saveTmsCache();
+    console.info(`[jp-migrate] ${fixed} cached Japanese card(s) repaired.`);
+  }
+  return fixed;
 }

@@ -6,9 +6,41 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  tcgdexCdnLang, tcgdexCardBase, listedImageBase, isMisfiledCdnUrl,
+  tcgdexCdnLang, tcgdexCardBase, listedImageBase, isMisfiledCdnUrl, savedCardSources,
 } from '../js/api/card-image-model.js';
 import { LANGUAGES } from '../js/config.js';
+import { imgMeta, metaSources } from '../js/api/img-cache.js';
+
+// What print asks for: metaSources' first candidate (ui/print.js cardImageUrl).
+const printed = (card, hosted) => {
+  const { lo, hi } = savedCardSources(card, hosted);
+  return metaSources(imgMeta(lo, hi));
+};
+const hostedScan = (key, size) => `https://site.test/img/${key}-${size}.jpg`;
+
+test('a saved Japanese card with no Limitless scan uses the hosted one, high first', () => {
+  const card = { imgSrc: null, hiSrc: null, imgKey: 'jp/intro-pack-bulbasaur/1' };
+  assert.deepEqual(printed(card, hostedScan), [
+    'https://site.test/img/jp/intro-pack-bulbasaur/1-high.jpg',
+    'https://site.test/img/jp/intro-pack-bulbasaur/1-low.jpg',
+  ]);
+  assert.deepEqual(printed(card, () => null), [], 'no manifest, or no scan: the placeholder');
+});
+
+test('a saved Japanese card keeps its Limitless scan ahead of the hosted one', () => {
+  const limitless = 'https://limitless.test/M5_1.png';
+  const card = { imgSrc: limitless, hiSrc: null, imgKey: 'jp/some-set/1' };
+  const got = printed(card, hostedScan);
+  assert.equal(got[0], limitless);
+  assert.equal(got.length, 3, 'the hosted scans follow it');
+  assert.deepEqual(printed(card, () => null), [limitless]);
+});
+
+test('a saved card in another language never asks for a hosted scan', () => {
+  const card = { imgSrc: 'https://cdn.test/low.webp', hiSrc: 'https://cdn.test/high.webp' };
+  const { lo, hi } = savedCardSources(card, () => assert.fail('asked for a hosted scan'));
+  assert.deepEqual({ lo, hi }, { lo: [card.imgSrc], hi: [card.hiSrc] });
+});
 
 test('Traditional Chinese art is filed under zh-tw, not the app code zh-Hant', () => {
   assert.equal(tcgdexCdnLang('zh-Hant'), 'zh-tw');

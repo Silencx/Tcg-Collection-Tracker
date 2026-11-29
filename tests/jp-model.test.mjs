@@ -8,7 +8,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   jpNumKey, jpCardId, jpImageKeyFor, isStableJpId, assignJpKeys, jpEra,
-  parseOldMasterId, parseOldTmsId, isOldJpId, replayOldMasterOrder, migrateJpId, plainJpId,
+  parseOldMasterId, parseOldTmsId, isOldJpId, replayOldMasterOrder, migrateJpId, plainJpId, currentJpCard,
 } from '../js/api/jp-model.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -172,6 +172,36 @@ test('a number that is not slug-safe is slugged, and its old ticks move', () => 
 
 // Every published id must already be in the stable format: the boot migration treats
 // anything else as an old id, and a card id may never change once published.
+test('a cached card follows its id: image key and number', () => {
+  const card = { id: 'JP_intro-pack-bulbasaur_1', lang: 'JP', setName: 'Intro Pack (Bulbasaur)', localId: '1.0', imgSrc: null, imgKey: 'jp/intro-pack-bulbasaur/1.0' };
+  const now = currentJpCard(card);
+  assert.deepEqual(now, { ...card, localId: '1', imgKey: 'jp/intro-pack-bulbasaur/1' });
+  assert.equal(card.imgKey, 'jp/intro-pack-bulbasaur/1.0', 'the input is left alone');
+  assert.equal(currentJpCard(now), null, 'repaired once');
+  // A rule card's key moved; its number never did.
+  const rule = currentJpCard({ id: 'JP_vending-machine-cards-series-3-green_recommended-rules-no-4', lang: 'JP', localId: 'Recommended Rules No. 4', imgKey: 'jp/vending-machine-cards-series-3-green/recommended rules no. 4' });
+  assert.equal(rule.imgKey, 'jp/vending-machine-cards-series-3-green/recommended-rules-no-4');
+  assert.equal(rule.localId, 'Recommended Rules No. 4');
+  // Not ours to judge: already right, no image key, an id still in an old format, another
+  // language, a malformed entry.
+  assert.equal(currentJpCard({ id: 'JP_intro-pack-base_29', lang: 'JP', localId: '29', imgKey: 'jp/intro-pack-base/29' }), null);
+  assert.equal(currentJpCard({ ...card, imgKey: undefined }), null);
+  assert.equal(currentJpCard({ ...card, id: 'JP_intro-pack-bulbasaur_1.0' }), null);
+  assert.equal(currentJpCard({ ...card, lang: 'EN' }), null);
+  for (const c of [null, undefined, {}]) assert.equal(currentJpCard(c), null);
+});
+
+test('no freshly built card counts as outdated', () => {
+  const dir = resolve(ROOT, 'data/jp-cat');
+  for (const f of readdirSync(dir).filter(f => /^cards-[a-z0]\.json$/.test(f))) {
+    for (const [set, number, , , numKey] of JSON.parse(readFileSync(resolve(dir, f), 'utf8')).rows) {
+      // As ui/tms.js builds it.
+      const built = { id: jpCardId(set, numKey), lang: 'JP', localId: number ? number.split('/')[0] : '—', imgKey: jpImageKeyFor(set, numKey) };
+      assert.equal(currentJpCard(built), null, built.id);
+    }
+  }
+});
+
 test('every card in data/jp-cat has a stable id', () => {
   const dir = resolve(ROOT, 'data/jp-cat');
   const unstable = [];

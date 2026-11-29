@@ -18,7 +18,7 @@
 // TMS used `JP_{code|set}_{number}`, which was stable but disagreed with Master Set.
 // =============================================================================
 
-import { setSlug, cardNumber } from './local-images.js';
+import { setSlug, cardNumber, plainNumber } from './local-images.js';
 import { JP_BULBA_SET_MAP } from './bulba-jp.js';
 
 const blank = n => n == null || String(n).trim() === '' || String(n).trim() === 'null';
@@ -44,6 +44,20 @@ export function jpImageKeyFor(setKey, numKey) { return `jp/${setKey}/${numKey}`;
 
 /** An id already in the new format — lower case, two slug segments. */
 export function isStableJpId(id) { return /^JP_[a-z0-9-]+_[a-z0-9-]+$/.test(String(id)); }
+
+/**
+ * A card saved in the TMS card cache, brought in line with its id; null when it already
+ * is, or when it is not ours to judge (another language, an id still in an old format, or
+ * no `imgKey`: the popup refetches those). The id names the hosted image (jpImageKeyFor),
+ * so a card whose id moved (migrateJpId) but whose `imgKey` did not points at a file that
+ * has since been renamed, and its number may still read "1.0".
+ */
+export function currentJpCard(card) {
+  const m = card?.lang === 'JP' && card.imgKey ? /^JP_([a-z0-9-]+)_([a-z0-9-]+)$/.exec(String(card.id)) : null;
+  if (!m) return null;
+  const imgKey = jpImageKeyFor(m[1], m[2]);
+  return imgKey === card.imgKey ? null : { ...card, imgKey, localId: plainNumber(card.localId) };
+}
 
 /** What identifies a set from one build to the next: its name and code (PokéWallet's own
  *  set id never leaves the build). */
