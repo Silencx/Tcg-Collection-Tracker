@@ -3,12 +3,12 @@
 // build (Master Set's index-based ids and TMS's code-based ids, 2026-10-30).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   jpNumKey, jpCardId, jpImageKeyFor, isStableJpId, assignJpKeys, jpEra,
-  parseOldMasterId, parseOldTmsId, isOldJpId, replayOldMasterOrder, migrateJpId,
+  parseOldMasterId, parseOldTmsId, isOldJpId, replayOldMasterOrder, migrateJpId, plainJpId,
 } from '../js/api/jp-model.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -135,6 +135,53 @@ test('a TMS tick maps through its Limitless code or its set name', () => {
   assert.equal(migrateJpId('JP_M1L_007'), 'JP_mega-brave_7');
   assert.equal(migrateJpId('JP_Miracle of the Desert_001'), 'JP_miracle-of-the-desert_1');
   assert.equal(migrateJpId('JP_SMP_229'), 'JP_sm-p-promotional-cards_229');
+});
+
+// Published 2026-10-30 → 2026-11-29 with PokéWallet's float numbers in the keys.
+test('a tick saved under a float card number moves to the whole number', () => {
+  const moves = {
+    'JP_intro-pack-squirtle_32.0': 'JP_intro-pack-squirtle_32',
+    'JP_darkness-and-to-light_229.0': 'JP_darkness-and-to-light_229',
+    'JP_intro-pack-bulbasaur_11.0-2': 'JP_intro-pack-bulbasaur_11-2',
+    'JP_intro-pack-bulbasaur_11.0--holo': 'JP_intro-pack-bulbasaur_11--holo',
+    'JP_intro-pack-squirtle_32.0#reverse': 'JP_intro-pack-squirtle_32#reverse',
+  };
+  for (const [old, now] of Object.entries(moves)) {
+    assert.equal(isOldJpId(old), true, old);
+    assert.equal(migrateJpId(old), now, old);
+    assert.equal(isOldJpId(now), false, now);
+  }
+  assert.equal(jpCardId('intro-pack-squirtle', jpNumKey('32.0')), 'JP_intro-pack-squirtle_32');
+  for (const id of ['JP_intro-pack-squirtle_32', 'JP_x_1.5', 'JP_x_10#v1.0', 'JP_jp_Seedot_Miracle of the Desert_0']) {
+    assert.equal(plainJpId(id), null, id);
+  }
+});
+
+// Vending Machine Series 3's rule cards are numbered "Recommended Rules No. 2" by
+// PokéWallet and TCGplayer alike; until 2026-11-29 the key kept the spaces and the dot.
+test('a number that is not slug-safe is slugged, and its old ticks move', () => {
+  assert.equal(jpNumKey('Recommended Rules No. 2', '20 Damage from Confusion'), 'recommended-rules-no-2');
+  assert.equal(jpNumKey('Ñ 1/5', 'X'), 'n-1');
+  assert.equal(jpNumKey('★', 'Pikachu'), 'n-pikachu');
+  for (const n of ['001/053', 'TG01/TG30', '32.0', 'SWSH001']) assert.ok(/^[a-z0-9-]+$/.test(jpNumKey(n)), n);
+  const old = 'JP_vending-machine-cards-series-3-green_recommended rules no. 2';
+  assert.equal(isStableJpId(old), false);
+  assert.equal(isOldJpId(old), true);
+  assert.equal(migrateJpId(old), 'JP_vending-machine-cards-series-3-green_recommended-rules-no-2');
+});
+
+// Every published id must already be in the stable format: the boot migration treats
+// anything else as an old id, and a card id may never change once published.
+test('every card in data/jp-cat has a stable id', () => {
+  const dir = resolve(ROOT, 'data/jp-cat');
+  const unstable = [];
+  for (const f of readdirSync(dir).filter(f => f.startsWith('cards-'))) {
+    for (const r of JSON.parse(readFileSync(resolve(dir, f), 'utf8')).rows) {
+      const id = jpCardId(r[0], r[4]);
+      if (!isStableJpId(id)) unstable.push(id);
+    }
+  }
+  assert.deepEqual([...new Set(unstable)], []);
 });
 
 test('Master Set and TMS ticks of the same card land on the same new id', () => {

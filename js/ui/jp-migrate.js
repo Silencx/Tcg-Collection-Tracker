@@ -12,6 +12,9 @@
 // as it is: a tick is never dropped, it just stays unrendered until it can be placed.
 // Not flagged as done-once for that reason: the next boot tries again (e.g. after the
 // catalogue appears), and with nothing old left the check is a single pass over the ids.
+// Ticks saved under a float card number ('JP_intro-pack-squirtle_32.0', jp-model.plainJpId)
+// move to the whole number the same way, and ticks saved under a key with spaces
+// ('…_recommended rules no. 2', jp-model.jpNumKey) to its slug.
 // =============================================================================
 
 import { state, saveChk, saveTms, saveTmsCache } from '../state.js';

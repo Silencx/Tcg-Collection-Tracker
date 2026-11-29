@@ -58,6 +58,15 @@ test('cards are stored as compact tuples', () => {
   assert.deepEqual(cardTuple(0, { id: 'x', card_info: { name: 'DP1 Seedot', card_number: null } }), [0, '', 'DP1 Seedot', null, null, 'x']);
 });
 
+test('a float card number ("32.0", the WotC intro packs) is stored as the whole number', () => {
+  const c = { id: 'pk_2', card_info: { name: 'Arcanine', card_number: '32.0', rarity: null } };
+  assert.deepEqual(cardTuple(3, c), [3, '32', 'Arcanine', null, null, 'pk_2']);
+  assert.deepEqual(cardTuple(3, { ...c, card_info: { ...c.card_info, card_number: 32 } })[1], '32');
+  // …and a tuple an older build stored with it is cleaned the same way.
+  assert.deepEqual(cleanTuple([3, '229.0', 'Dark Houndoom', null, null, 'r']), [3, '229', 'Dark Houndoom', null, null, 'r']);
+  assert.deepEqual(cleanTuple([3, '1.5', 'X', null, null, 'r'])[1], '1.5');
+});
+
 test('Thai and Indonesian promo sets are not Japanese; Chinese/Japanese promos are', () => {
   assert.equal(isJapaneseSet('Scarlet & Violet Thai Promos'), false);
   assert.equal(isJapaneseSet('Scarlet & Violet Indonesian Promos'), false);

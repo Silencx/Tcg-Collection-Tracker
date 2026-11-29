@@ -34,9 +34,19 @@ export function setSlug(name) {
   return s || 'set';
 }
 
-/** "001/053" → "1", "229/SM-P" → "229", "TG01/TG30" → "TG01". */
+/**
+ * A whole number written as a float → the whole number: "1.0" → "1", "229.0" → "229".
+ * PokéWallet lists some sets (the WotC intro packs) that way; TCGplayer, Bulbapedia and
+ * the printed card say "1". Anything else is returned as it was.
+ */
+export function plainNumber(n) {
+  const s = String(n ?? '').trim();
+  return /^\d+\.0+$/.test(s) ? s.replace(/\.0+$/, '') : s;
+}
+
+/** "001/053" → "1", "229/SM-P" → "229", "TG01/TG30" → "TG01", "32.0" → "32". */
 export function cardNumber(jpnum) {
-  const head = String(jpnum || '').split('/')[0].trim();
+  const head = plainNumber(String(jpnum || '').split('/')[0]);
   const n = parseInt(head, 10);
   return /^\d+$/.test(head) && !Number.isNaN(n) ? String(n) : head.toUpperCase();
 }
