@@ -531,7 +531,8 @@ build-side copy (`data/jp-catalog/`). The site footer credits PokéWallet as the
 keep that line for as long as the list is published. Japanese checklist ids are
 `JP_{set}_{number}` (`js/api/jp-model.js`), the same in Master Set and TMS; older ids
 are moved over once at boot (`js/ui/jp-migrate.js`), and an id it cannot place with
-certainty is kept, never dropped.
+certainty is kept, never dropped. Boot also brings cached TMS cards in line with their
+ids (hosted-image key and number), so a renamed image is still found.
 
 Two rules keep those ids stable as PokéWallet's list changes. Each rebuild reads the
 published `data/jp-cat/sets.json` first:
