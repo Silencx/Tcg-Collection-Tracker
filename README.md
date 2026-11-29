@@ -82,7 +82,7 @@ the badges for the full list of prints. Nearly all of it comes from TCGdex. Two
 exceptions. TCGdex has no reverse-holo data for the Black & White, XY and Sun &
 Moon eras, so those RH badges are worked out from rarity and drawn with a
 dashed outline; that rule matched TCGplayer on 99.9% of the era's cards. And 149
-Jumbo prints and 135 stamped prints TCGdex does not list yet come from TCGplayer's
+Jumbo prints and 311 stamped prints TCGdex does not list yet come from TCGplayer's
 catalogue.
 
 ### Tracking individual prints (optional)
@@ -455,10 +455,21 @@ groups: "Arcanine - 12/99 (Prerelease) [Staff]" is a prerelease staff print of N
 Destinies' Arcanine (`bw4-12`). `tools/stamped-prints.mjs` traces each back to its card
 the way a Jumbo card is traced, and turns the product's notes into TCGdex's stamp words
 (`tools/lib/stamped.mjs`): Prerelease, Staff, W Stamped (`wotc`), City, State, Regional
-and National Championships, Toys R Us, and "‹set› Stamped" (`set-logo`). Every note must
-be one of these, so a print is never written with half its stamps: League Cup, Cosmos
-Holo and the like are left out and listed in `tools/stamped-prints-report.md` (local).
-TCGdex already lists many of these prints; a row is written only for the ones it lacks:
+and National Championships, the International Championships, Worlds with its placings
+(`worlds-2017`, `finalist`, `top-sixteen`, …), Toys R Us, and "‹set› Stamped"
+(`set-logo`). Every note must be one of these, so a print is never written with half its
+stamps: League Cup, Cosmos Holo and the like are left out and listed in
+`tools/stamped-prints-report.md` (local), and so is a Staff or a placing with no event.
+
+More are filed under a promo's own number: "Hawlucha - 007 (Prerelease)" is a print of
+SVP 007 (`svp-007`), found by number and name in our promo sets.
+
+TCGdex already lists many of these prints, sometimes in its own words: what TCGplayer
+calls "Prerelease" from Sword & Shield on, TCGdex calls `set-logo`; a prerelease staff
+print may be plain `staff` next to it; the foil (Cosmos) is seldom in TCGplayer's name.
+Those count as the same print. Where TCGdex lists a Worlds card's stamps at all, it is
+left to TCGdex, as the two do not always agree on the year. A row is written only for the
+prints TCGdex lacks:
 
 ```json
 {"lang":"en","card":"bw4-12","type":"normal","stamp":["pre-release","staff"],"source":"https://www.tcgplayer.com/…/black-and-white-promos","issue":24}
@@ -472,8 +483,9 @@ node tools/tcgcsv-probe.mjs              # cache TCGplayer's catalogue (TCGCSV)
 node tools/stamped-prints.mjs --issue 24  # rewrite the stamped rows
 ```
 
-The weekly TCGplayer check skips these products too: they are prints of a card of ours,
-not numbers of the promo set their group matched. Withdrawing works as for the Jumbo
+The weekly TCGplayer check skips the ones under an original number too: they are prints
+of a card of ours, not numbers of the promo set their group matched. The ones under a
+promo's own number it counts as prints of that number. Withdrawing works as for the Jumbo
 prints: the rows live in the same file.
 
 ### Pokémon catalogue

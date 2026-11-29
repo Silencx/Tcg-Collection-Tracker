@@ -3,7 +3,7 @@
 // out of the TCGplayer check's numbers (tools/tcgcsv-probe.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PRICE_GUIDES, priceGuide, noteStamp, stampsOf, stampedPrintOf, stampedPrintRows } from '../tools/lib/stamped.mjs';
+import { PRICE_GUIDES, priceGuide, noteStamp, promoSetsOf, stampsOf, stampedPrintOf, stampedPrintRows } from '../tools/lib/stamped.mjs';
 import { catalogueIndex } from '../tools/lib/jumbo.mjs';
 import { loose } from '../tools/lib/tcgcsv.mjs';
 import { formatPrintOverrides, withImport } from '../tools/lib/print-overrides.mjs';
@@ -44,6 +44,27 @@ test('a note is a TCGdex stamp only when the whole note is one we know', () => {
   for (const n of ['League Cup', 'Cosmos Holo', 'Prerelease Kit Exclusive', 'Delta Species', '']) assert.equal(noteStamp(n, SET_NAMES), null, n);
 });
 
+test('Worlds notes, their placings and the International Championships', () => {
+  assert.equal(noteStamp('World Championships 2025'), 'worlds-2025');
+  assert.equal(noteStamp('2005 World Championships'), 'worlds-2005');
+  assert.equal(noteStamp('Worlds 07'), 'worlds-2007');
+  assert.equal(noteStamp('Semi Finalist'), 'semi-finalist');
+  assert.equal(noteStamp('Quarter-Finalist'), 'quarter-finalist');
+  assert.equal(noteStamp('Top 32'), 'top-thirty-two');
+  assert.equal(noteStamp('Top Sixteen'), 'top-sixteen');
+  assert.equal(noteStamp('North America International Championship'), 'international-championship-north-america');
+  assert.equal(noteStamp('Europe International Championship'), 'international-championship-europe');
+  for (const n of ['North America Championships', '2015', 'Worlds']) assert.equal(noteStamp(n), null, n);
+  assert.deepEqual(stampsOf('Tropical Wind - 026 (2004 World Championships) [Participation]'), { stamps: ['worlds-2004'] }, 'participation is the plain print');
+  assert.deepEqual(stampsOf('Tropical Beach - BW28 (Worlds 11) [Staff]'), { stamps: ['worlds-2011', 'staff'] });
+  assert.deepEqual(stampsOf('Crobat - BW51 (Team Plasma) (Prerelease)'), { stamps: ['pre-release'] }, 'Team Plasma is the name');
+});
+
+test('our promo sets are the ones named Promos', () => {
+  assert.deepEqual([...promoSetsOf({ svp: 'SVP Black Star Promos', sv01: 'Scarlet & Violet', smp: 'SM Black Star Promos', np: 'Nintendo Black Star Promo' })], ['svp', 'smp', 'np']);
+  assert.equal(promoSetsOf().size, 0);
+});
+
 test('a name\'s stamps, staff last; one unknown note spoils them all', () => {
   assert.deepEqual(stampsOf('Arcanine - 12/99 (Prerelease) [Staff]'), { stamps: ['pre-release', 'staff'] });
   assert.deepEqual(stampsOf('Torchic [Staff] (City Championships)'), { stamps: ['city-championships', 'staff'] });
@@ -69,6 +90,21 @@ test('a stamped product filed under an original number traces to one card', () =
   assert.match(of('12/99', 'Arcanine - 12/99 [Staff]').reason, /^staff alone/);
   assert.match(of('12/99', 'Arcanine (Prerelease)', 'Alternate Art Promos').reason, /^alternate art/);
   assert.match(of('12/98', 'Arcanine - 12/98 (Prerelease)').reason, /no card of ours/, 'a set of 98 cards has no Arcanine 12');
+  assert.match(of('12/99', 'Arcanine - 12/99 [Champion]').reason, /^champion alone/);
+  // The number only half given, and whole in the name.
+  assert.deepEqual(of('12', 'Arcanine - 12/99 (Prerelease) [Staff]', 'Miscellaneous Cards & Products'), { card: 'bw4-12', stamp: ['pre-release', 'staff'] });
+});
+
+test('a stamped product under a promo\'s own number is a print of that promo card', () => {
+  const promo = { ...opts, promoSets: new Set(['svp', 'smp']) };
+  const withSm = catalogueIndex([...CATALOGUE, ['smp', 'SM78', 'Champions Festival']]);
+  const of = (n, name, g = 'SV: Scarlet & Violet Promo Cards') => stampedPrintOf(product(n, name), g, withSm, promo);
+  assert.deepEqual(of('005', 'Quaquaval - 005 (Prerelease) [Staff]'), { card: 'svp-005', stamp: ['pre-release', 'staff'], promo: true });
+  assert.deepEqual(of('5', 'Quaquaval - 5 (Prerelease)'), { card: 'svp-005', stamp: ['pre-release'], promo: true }, 'one number however written');
+  assert.deepEqual(of('SM78', 'Champions Festival - SM78 (World Championships 2017) [Top 16]', 'SM Promos'), { card: 'smp-SM78', stamp: ['worlds-2017', 'top-sixteen'], promo: true });
+  assert.match(of('006', 'Quaquaval - 006 (Prerelease)').reason, /no promo card of ours/);
+  assert.match(of('131', 'Dragonite - 131 (Prerelease)').reason, /no promo card of ours/, 'a promo set only, not swsh12');
+  assert.equal(of('005', 'Quaquaval - 005'), null, 'no stamp');
 });
 
 test('rows for the prints TCGdex lacks, typed by TCGplayer\'s printing', () => {
@@ -100,6 +136,28 @@ test('rows for the prints TCGdex lacks, typed by TCGplayer\'s printing', () => {
     ['Black and White Promos', '12/99', '"League Cup" is no TCGdex stamp we know'],
     ['XY Promos', '11/108', 'TCGdex did not answer for xy12-11'],
   ]);
+});
+
+test('TCGdex\'s own spellings of a print count as that print', () => {
+  const promo = { ...opts, promoSets: new Set(['svp', 'smp']) };
+  const groups = [
+    { name: 'SV: Scarlet & Violet Promo Cards', products: [product('005', 'Quaquaval - 005 (Prerelease)'), product('005', 'Quaquaval - 005 (Prerelease) [Staff]')] },
+    { name: 'Black and White Promos', products: [product('12/99', 'Arcanine - 12/99 (Prerelease)'), product('12/99', 'Arcanine - 12/99 (Prerelease) [Staff]')] },
+    { name: 'Miscellaneous Cards & Products', products: [product('131/195', 'Dragonite (Silver Tempest Stamped)'), product('123/149', 'Nest Ball - 123/149 (W Stamped)')] },
+    { name: 'SM Promos', products: [product('SM78', 'Champions Festival - SM78 (World Championships 2017)')] },
+  ];
+  const print = (stamp, foil = null) => ({ type: 'holo', subtype: null, stamp, size: 'standard', foil });
+  const tcgdex = new Map([
+    ['svp-005', { flags: { holo: true }, prints: [print(null), print(['set-logo']), print(['set-logo', 'staff'])] }],
+    ['bw4-12', { flags: { holo: true }, prints: [print(['set-logo']), print(['staff'])] }],
+    ['swsh12-131', { flags: { holo: true }, prints: [print(['set-logo'], 'cosmos')] }],
+    ['sm1-123', { flags: { normal: true }, prints: [print(['w-promo'])] }],
+    ['smp-SM78', { flags: { normal: true }, prints: [print(['worlds-2018'])] }],
+  ]);
+  const { rows, covered, left } = stampedPrintRows(groups, catalogueIndex([...CATALOGUE, ['smp', 'SM78', 'Champions Festival']]), { ...promo, tcgdex, issue: 42 });
+  assert.deepEqual(rows, []);
+  assert.deepEqual(covered, ['bw4-12|pre-release', 'bw4-12|pre-release.staff', 'sm1-123|wotc', 'svp-005|pre-release', 'svp-005|pre-release.staff', 'swsh12-131|set-logo']);
+  assert.deepEqual(left.map(l => l.reason), ['TCGdex lists other stamped prints of smp-SM78'], 'a Worlds year TCGdex spells its own way');
 });
 
 test('a prerelease staff print is not the plain prerelease print, and the app shows the rows', () => {

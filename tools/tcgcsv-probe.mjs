@@ -86,6 +86,8 @@ async function cached(path) {
  * Our side, from the committed files. For English, also `isStampedPrint`: whether a
  * product is a stamped print of a card of ours filed under that card's number
  * (tools/lib/stamped.mjs), which is that card's print, not a number of its group's set.
+ * No promo sets are passed: a stamped print under a promo's own number ("007 (Prerelease)")
+ * is a print of that number, and counts as one.
  */
 function ours(lang) {
   const dir = resolve(DATA, lang === 'ja' ? 'jp-cat' : 'cat/en');
