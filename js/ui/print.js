@@ -28,6 +28,8 @@
 import { state } from '../state.js';
 import { buildPlaceholderHTML } from './masterset.js';
 import { imgMeta, metaSources } from '../api/img-cache.js';
+import { loadImageIndex, localImage } from '../api/local-images.js';
+import { savedCardSources } from '../api/card-image-model.js';
 import { setModeMetas, openSetName } from './setmode.js';
 import { escapeHtml, escapeUrl } from './html.js';
 import { expandMeta, printsOf } from './prints-model.js';
@@ -114,12 +116,19 @@ const PRINT_WHEN_IMAGES_SETTLE =
 
 const PRINT_IMMEDIATELY = '<script>window.print();' + CLOSE_SCRIPT;
 
-/** Open an assembled document in a new tab. */
-function openPrintDoc(html) {
+/** Open a tab. Call it inside the click, before any await, or the browser blocks it. */
+function openTab(url) {
+  const win = window.open(url, '_blank');
+  if (!win) alert('Pop-up blocked — please allow pop-ups.');
+  return win;
+}
+
+/** Show an assembled document in a new tab, or in `tab` when one is already open. */
+function openPrintDoc(html, tab = null) {
   const blob = new Blob([html], { type: 'text/html' });
   const url  = URL.createObjectURL(blob);
-  const win  = window.open(url, '_blank');
-  if (!win) alert('Pop-up blocked — please allow pop-ups.');
+  if (tab) tab.location.replace(url);
+  else openTab(url);
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
@@ -247,7 +256,8 @@ function masterMetas() {
 /**
  * True Master Set: included ids, resolved through the per-Pokémon card cache.
  * Cards whose Pokémon popup has never been opened have no cached data and are
- * skipped — hence the "open each popup first" hint the callers show.
+ * skipped — hence the "open each popup first" hint the callers show. Hosted scans are
+ * looked up here, so they are only found once loadImageIndex() has resolved.
  */
 function tmsMetas() {
   const metas = [];
@@ -255,16 +265,30 @@ function tmsMetas() {
     const poke = state._tmsCardPokemon.get(id); if (!poke) return;
     const pc = state.tmsPokeCache.get(poke);    if (!pc) return;
     const c = pc.find(x => x.id === id);        if (!c) return;
+    const { lo, hi } = savedCardSources(c, localImage);
     const m = {
       name: { en: poke, native: (state.nativeNames[c.lang] || {})[poke] || null },
       setName: c.setName, num: `#${c.localId}`, lang: c.lang, langColor: c.langColor,
-      symSrc: c.symSrc, ...imgMeta([c.imgSrc], [c.hiSrc]),
+      symSrc: c.symSrc, ...imgMeta(lo, hi),
     };
     if (printsOn()) metas.push(...expandMeta(m, id, printsOf(c.variants), state.tmsPrints));
     else metas.push(m);
   });
   return metas;
 }
+
+/** Is a Japanese card included, i.e. one whose scan may be hosted by us? */
+function tmsMayUseHosted() {
+  for (const id of state.tmsIncluded) {
+    const cards = state.tmsPokeCache.get(state._tmsCardPokemon.get(id));
+    if (cards?.some(c => c.id === id && c.imgKey)) return true;
+  }
+  return false;
+}
+
+// Print waits for the hosted-image manifest only so long: past that, a card with only a
+// hosted scan prints its placeholder rather than leaving the new tab blank.
+const MANIFEST_WAIT_MS = 5000;
 
 // ── ENTRY POINTS ──────────────────────────────────────────────────────────────
 
@@ -283,11 +307,18 @@ function printChecklist() {
   openPrintDoc(buildChecklistDoc(metas, heading, 'Card Checklist'));
 }
 
-function printTmsSelected() {
+async function printTmsSelected() {
   if (!state.tmsIncluded.size) { alert('No cards in your True Master Set yet.'); return; }
   const metas = tmsMetas();
   if (!metas.length) { alert('Card data not loaded yet — open each Pokémon\'s popup first.'); return; }
-  openPrintDoc(buildCardSheetDoc(metas));
+  if (!tmsMayUseHosted()) { openPrintDoc(buildCardSheetDoc(metas)); return; }
+
+  // The manifest is not loaded yet when no popup has been opened since the page loaded.
+  // The tab opens first, inside the click, and gets its document afterwards.
+  const tab = openTab('about:blank');
+  if (!tab) return;
+  await Promise.race([loadImageIndex(), new Promise(r => setTimeout(r, MANIFEST_WAIT_MS))]);
+  if (!tab.closed) openPrintDoc(buildCardSheetDoc(tmsMetas()), tab);
 }
 
 function printTmsChecklist() {

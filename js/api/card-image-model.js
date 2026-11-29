@@ -45,6 +45,21 @@ export function tcgdexCardBase(code, series, setId, localId) {
   return folder ? tcgdexAssetBase(folder, series, setId, localId) : null;
 }
 
+/**
+ * Image candidates for a card saved in the TMS cache, best first. A Japanese card
+ * (`imgKey`) falls back to our hosted scan. Its Limitless URL comes first in both lists,
+ * as in the Master Set: Limitless serves one size, and print tries `hi` before `lo`, so
+ * a hosted scan alone in `hi` would replace it.
+ * @param {{imgSrc?:string|null, hiSrc?:string|null, imgKey?:string}} card
+ * @param {(key:string, size:'low'|'high') => string|null} hosted local-images.localImage
+ * @returns {{lo:(string|null)[], hi:(string|null)[]}} for img-cache.imgMeta
+ */
+export function savedCardSources(card, hosted) {
+  const { imgSrc = null, hiSrc = null, imgKey } = card;
+  if (!imgKey) return { lo: [imgSrc], hi: [hiSrc] };
+  return { lo: [imgSrc, hosted(imgKey, 'low')], hi: [hiSrc || imgSrc, hosted(imgKey, 'high')] };
+}
+
 // A quality file on the end of a base ("…/001/low.webp"). TCGdex sends bare bases, but
 // symbols already taught providers/tcgdex.js that some deployments add an extension.
 const QUALITY_FILE_RE = /\/(?:low|high)\.(?:webp|png|jpe?g)$/i;
