@@ -23,9 +23,18 @@ import { JP_BULBA_SET_MAP } from './bulba-jp.js';
 
 const blank = n => n == null || String(n).trim() === '' || String(n).trim() === 'null';
 
-/** Card number → key; numberless cards fall back to their name. */
+/**
+ * Card number → key; numberless cards fall back to their name. A number that is not
+ * slug-safe is slugged, so the id stays isStableJpId: PokéWallet and TCGplayer number
+ * Vending Machine Series 3's rule cards "Recommended Rules No. 2" → "recommended-rules-no-2"
+ * (until 2026-11-29 the key kept the spaces and dot; migrateJpId moves those ticks).
+ */
 export function jpNumKey(number, name) {
-  return blank(number) ? `n-${setSlug(name)}` : cardNumber(number).toLowerCase();
+  if (blank(number)) return `n-${setSlug(name)}`;
+  const k = cardNumber(number).toLowerCase();
+  if (/^[a-z0-9-]+$/.test(k)) return k;
+  const s = k.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return s || `n-${setSlug(name)}`;
 }
 
 export function jpCardId(setKey, numKey) { return `JP_${setKey}_${numKey}`; }
@@ -160,7 +169,19 @@ export function parseOldTmsId(id) {
   return u > 0 ? { setRef: rest.slice(0, u), localId: rest.slice(u + 1) } : null;
 }
 
-export const isOldJpId = id => !!(parseOldMasterId(id) || parseOldTmsId(id));
+/**
+ * 'JP_intro-pack-squirtle_32.0' → 'JP_intro-pack-squirtle_32'; anything else → null.
+ * From 2026-10-30 to 2026-11-29 five sets were published with PokéWallet's float card
+ * numbers ("32.0") in their keys, so ticks were saved under them. The whole number
+ * replaces the float wherever it heads the numKey: before a repeat suffix ("11.0-2"),
+ * a print suffix ("11.0--holo") and a per-print id's '#'.
+ */
+export function plainJpId(id) {
+  const m = /^(JP_[a-z0-9-]+_)(\d+)\.0+(?=$|-|#)(.*)$/s.exec(String(id));
+  return m ? `${m[1]}${m[2]}${m[3]}` : null;
+}
+
+export const isOldJpId = id => !!(parseOldMasterId(id) || plainJpId(id) || parseOldTmsId(id));
 
 /**
  * The rows the old Master Set numbered, in the order it numbered them: Bulbapedia rows
@@ -180,6 +201,8 @@ export function replayOldMasterOrder(rows) {
  *   known for that Pokémon in that set (Bulbapedia snapshot and/or catalogue)
  */
 export function migrateJpId(id, { replay = [], candidates = () => [] } = {}) {
+  const plain = plainJpId(id);
+  if (plain) return plain;
   const m = parseOldMasterId(id);
   if (m) {
     const r = replay[m.index];

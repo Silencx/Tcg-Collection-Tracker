@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  setSlug, cardNumber, imagePath, lookupImage, emptyIndex, serializeIndex, sizesToFetch,
+  setSlug, cardNumber, plainNumber, imagePath, lookupImage, emptyIndex, serializeIndex, sizesToFetch,
 } from '../js/api/local-images.js';
 import { jpImageKeyFor, jpNumKey } from '../js/api/jp-model.js';
 const jpImageKey = (jpset, jpnum) => jpImageKeyFor(setSlug(jpset), jpNumKey(jpnum));
@@ -30,6 +30,19 @@ test('card numbers drop padding and totals, keep non-numeric heads', () => {
   assert.equal(cardNumber('001/053'), '1');
   assert.equal(cardNumber('229/SM-P'), '229');
   assert.equal(cardNumber('tg01/TG30'), 'TG01');
+});
+
+// PokéWallet lists the WotC intro packs with float numbers ("32.0"); TCGplayer and the
+// printed card say "32".
+test('a whole number written as a float is the whole number', () => {
+  assert.equal(plainNumber('1.0'), '1');
+  assert.equal(plainNumber(' 229.00 '), '229');
+  assert.equal(plainNumber(32), '32');
+  for (const n of ['1.5', '10', '001/053', 'TG01', 'Recommended Rules No. 2', '']) assert.equal(plainNumber(n), n);
+  assert.equal(plainNumber(null), '');
+  assert.equal(cardNumber('32.0'), '32');
+  assert.equal(cardNumber('229.0/SM-P'), '229');
+  assert.equal(jpImageKey('Intro Pack (Squirtle)', '32.0'), 'jp/intro-pack-squirtle/32');
 });
 
 test('lookup returns the asked size, falls back to the other, and misses cleanly', () => {

@@ -9,6 +9,7 @@
 
 import { SET_ALIASES, setMatchKey } from './pokewallet.mjs';
 import { jpSetIdentity } from '../../js/api/jp-model.js';
+import { plainNumber } from '../../js/api/local-images.js';
 
 /**
  * PokéWallet set name → the name we show and key checklist ids on.
@@ -72,14 +73,14 @@ export function cardTuple(setIndex, c) {
   const ci = c?.card_info || {};
   const { base, print } = splitPrint(ci.name);
   const { name, number } = splitNumberSuffix(base);
-  const own = ci.card_number == null || String(ci.card_number).trim() === 'null' ? '' : String(ci.card_number).trim();
+  const own = ci.card_number == null || String(ci.card_number).trim() === 'null' ? '' : plainNumber(ci.card_number);
   return [setIndex, own || number || '', name, print, ci.rarity ?? null, String(c?.id ?? '')];
 }
 
-/** The same clean-up for a tuple stored by an older build (names still suffixed). */
+/** The same clean-up for a tuple stored by an older build (names suffixed, "1.0" numbers). */
 export function cleanTuple(t) {
   const { name, number } = splitNumberSuffix(t[2]);
-  return [t[0], t[1] || number || '', name, ...t.slice(3)];
+  return [t[0], (t[1] && plainNumber(t[1])) || number || '', name, ...t.slice(3)];
 }
 
 /**
