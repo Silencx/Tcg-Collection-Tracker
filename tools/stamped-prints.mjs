@@ -3,9 +3,10 @@
 // tools/stamped-prints.mjs — add the stamped prints TCGdex lacks to data/print-overrides.json.
 //
 // TCGplayer files many stamped prints (prerelease, staff, W, event and set-logo stamps)
-// under the original card's number, mostly in its promo groups. Each is traced back to
-// that card and its notes become TCGdex's stamp words (tools/lib/stamped.mjs); a print
-// TCGdex does not list gets a row. All rows belong to one GitHub issue, the import's: a
+// under the original card's number, mostly in its promo groups, and more under a promo's
+// own number ("Hawlucha - 007 (Prerelease)"). Each is traced back to that card and its
+// notes become TCGdex's stamp words (tools/lib/stamped.mjs); a print TCGdex does not
+// list gets a row. All rows belong to one GitHub issue, the import's: a
 // rerun replaces them, so rerunning after TCGdex adds a print drops its row (the app
 // already skips it). The Jumbo rows are tools/jumbo-prints.mjs's, under their own issue.
 //
@@ -24,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { formatPrintOverrides, readPrintOverrides, withImport } from './lib/print-overrides.mjs';
 import { catalogueIndex } from './lib/jumbo.mjs';
 import { loose } from './lib/tcgcsv.mjs';
-import { priceGuide, stampedPrintRows } from './lib/stamped.mjs';
+import { priceGuide, promoSetsOf, stampedPrintRows } from './lib/stamped.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = resolve(ROOT, 'data');
@@ -119,7 +120,7 @@ async function main() {
     catRows.push(...(readJSON(resolve(DATA, 'cat/en', f)).rows || []));
   }
   const index = catalogueIndex(catRows, { setSeries: sets.setSeries || {} });
-  const opts = { counts: sets.counts || {}, setNames: new Set(Object.values(sets.names?.en || {}).map(loose)), issue };
+  const opts = { counts: sets.counts || {}, setNames: new Set(Object.values(sets.names?.en || {}).map(loose)), promoSets: promoSetsOf(sets.names?.en), issue };
 
   const tp = tcgplayer();
   const td = await tcgdexPrints();
@@ -140,7 +141,7 @@ async function main() {
   for (const r of rows) { const k = r.stamp.join('+'); stamps[k] = (stamps[k] || 0) + 1; }
   writeFileSync(REPORT, [
     '# Stamped prints', '',
-    `TCGCSV build ${tp.build}. Stamped prints filed under an original card's number: ${covered.length} TCGdex lists, ${rows.length} it does not (rows for #${issue}: ${Object.entries(stamps).map(([k, v]) => `${k} ${v}`).join(', ')}), ${left.length} left out.`, '',
+    `TCGCSV build ${tp.build}. Stamped prints filed under a card of ours (its original number or a promo's own): ${covered.length} TCGdex lists, ${rows.length} it does not (rows for #${issue}: ${Object.entries(stamps).map(([k, v]) => `${k} ${v}`).join(', ')}), ${left.length} left out.`, '',
     ...Object.entries(reasons).map(([k, v]) => `- ${k}: ${v}`), '',
     '## Rows', '', '| Card | Type | Stamps | Group |', '|---|---|---|---|',
     ...rows.map(r => `| ${r.card} | ${r.type} | ${r.stamp.join(', ')} | ${r.source.slice(r.source.lastIndexOf('/') + 1)} |`), '',

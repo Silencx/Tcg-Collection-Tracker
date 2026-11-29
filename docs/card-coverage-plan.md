@@ -603,12 +603,23 @@ Left open on purpose. Pick them up once Phases 7 and 8 are done, or when one is 
   lacks, 65 left out (49 with a note that is no TCGdex stamp, 14 that do not trace, 1
   staff print with no event, 1 alternate art). The TCGplayer check now skips these
   products, so the baseline went from 366 to 338 numbers only TCGplayer lists.
-- [ ] Phase 6: the 65 stamped prints left out (`tools/stamped-prints-report.md`): League
-  Cup and international championship stamps, Cosmos Holo and magazine notes, which need
-  TCGdex's word for them first.
-- [ ] Phase 6: stamped prints filed under a promo's own number ("005 (Prerelease)"):
+- [ ] Phase 6: the stamped prints left out (`tools/stamped-prints-report.md`; 109 on
+  2026-11-28): League Cup and regional championship series stamps, Cosmos Holo and
+  magazine notes, which need TCGdex's word for them first; and 36 with only Staff or a
+  placing in the name, mostly SV and ME promos, which TCGdex may list as `set-logo` and
+  `staff`.
+- [x] Phase 6: stamped prints filed under a promo's own number ("005 (Prerelease)"):
   about 300 products, mostly in the SM, SV and SWSH promo groups, which the check counts
   as extra prints of that number. Compare them with TCGdex's prints of the promo card.
+  Done 2026-11-28, in the same import (issue #24): traced by number and name within our
+  promo sets. TCGdex lists the SWSH, SV and ME ones as `set-logo` prints, which is what
+  TCGplayer calls "Prerelease" there, and has none for SM, XY and BW. That also showed 13
+  of the first import's rows were TCGdex's `set-logo` and `staff` prints under another
+  word (sv10, hgss4, col1, bw1); they are gone. Worlds notes and their placings, the
+  International Championships and a number given only in the name are now read too.
+  Result: 311 rows (187 in promo sets), 325 prints TCGdex already lists, 109 left out.
+  Worlds cards TCGdex lists its own way (np-36, mep-092) are left to it. The check's
+  baseline is unchanged: these products were already counted as prints of their number.
 - [ ] Phase 6: TCGplayer's Pokémon Japan category against `data/jp-cat/`
   (`node tools/tcgcsv-probe.mjs --jp`, about 330 requests, local).
 - [x] Phase 6: match TCGplayer's trainer kits and McDonald's groups to TCGdex's sets
