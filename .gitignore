@@ -45,6 +45,8 @@ tools/jp-gap-size.json
 
 # Coverage gap table written by tools/build-data.mjs (its summary is in the build log).
 tools/coverage-report.md
+# The ranked gap audit (tools/gap-report.mjs); it names TCGplayer product lines.
+tools/gap-report.md
 
 # Hosted card images (img/ + data/img-index.json, tools/build-images.mjs) ARE committed:
 # GitHub Pages serves them. To withdraw them, see README "Hosted card images".
