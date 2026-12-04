@@ -197,6 +197,7 @@ can't be reassigned across files). The markup uses inline `onclick="fn()"` handl
 | `tools/tcgcsv-probe.mjs` (Mondays, and by hand) | TCGplayer via TCGCSV, `data/cat/en/`, `tools/tcgcsv-baseline.json` | `[coverage]` log lines, report (local); the baseline with `--update-baseline` | none |
 | `tools/jumbo-prints.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/` | `data/print-overrides.json`, report (local) | none |
 | `tools/stamped-prints.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/`, `data/sets.json` | `data/print-overrides.json`, report (local) | none |
+| `tools/gap-report.mjs` (`npm run gap-report`; by hand) | `data/`, TCGdex GraphQL (cached), the TCGCSV and pokemon-tcg-data caches if present | `tools/gap-report.md` (local): every gap in the snapshot, ranked | none |
 | `tools/check.mjs` | `js/`, `tools/` | — | none |
 | `tools/apitcg-probe.mjs`, `tools/pokewallet-probe.mjs`, `tools/tcgdex-catalog-probe.mjs`, `tools/tcgdex-dexid-probe.mjs`, `tools/ptcg-data-probe.mjs`, `tools/cardmarket-probe.mjs`, `tools/pokemonkorea-probe.mjs`, `tools/jp-gap-size.mjs` | research probes; reports stay local | — | their own |
 
@@ -639,6 +640,8 @@ print badges and Bulbapedia Japanese rows.
   compared with DexTCG's, and where the gaps are worth closing.
 - [`docs/card-coverage-plan.md`](docs/card-coverage-plan.md) — the phased plan for
   listing every card that exists; each phase is ticked off in the PR that does it.
+- [`docs/data-source-plan.md`](docs/data-source-plan.md) — what comes after it: the gaps
+  `npm run gap-report` ranks, and which data fills each, in that order.
 
 ---
 
