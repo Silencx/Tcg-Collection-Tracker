@@ -10,12 +10,12 @@ const HOLO = { ...FLAGS, normal: false, holo: true };
 const JUMBO = { type: 'normal', size: 'jumbo' };
 const files = {
   'cat/index.json': { builtAt: 'x', langs: { en: { cards: 3, sets: 1, shards: ['p'] } } },
-  'cat/en/cards-p.json': { builtAt: 'x', rows: [['svp', '001', 'Pikachu', 'P', [25]], ['svp', '027', 'Pikachu', 'P', [25]], ['svp', '050', 'Pikachu', 'P', [25]]] },
+  'cat/en/cards-p.json': { builtAt: 'x', rows: [['svp', '001', 'Pikachu', 'P', [25]], ['svp', '027', 'Pikachu', 'P', [25]], ['svp', '050', 'Pikachu', 'P', [25], 'en']] },
   'index.json': { pokemon: { Pikachu: 'pikachu' } },
   'cards/pikachu.json': { builtAt: 'x', cards: [
     { id: 'svp-001', name: 'Pikachu', species: 'Pikachu', image: 'https://assets.tcgdex.net/en/sv/svp/001', localId: '001', variants: HOLO },
     { id: 'svp-027', name: 'Pikachu', species: 'Pikachu', image: 'https://assets.tcgdex.net/en/sv/svp/027', localId: '027', variants: { ...FLAGS, prints: [{ type: 'normal' }, JUMBO] } },
-    { id: 'svp-050', name: 'Pikachu', species: 'Pikachu', image: 'https://assets.tcgdex.net/en/sv/svp/050', localId: '050', variants: { ...FLAGS } },
+    { id: 'svp-050', name: 'Pikachu', species: 'Pikachu', image: 'https://assets.tcgdex.net/en/sv/svp/050', localId: '050', variants: { ...FLAGS, reverse: true, inferred: ['reverse'] } },
   ] },
   'sets.json': {
     builtAt: 'x', names: { en: { svp: 'SVP Black Star Promos' } }, dates: { svp: '2023-03-31' }, symbols: {}, logos: {},
@@ -25,6 +25,7 @@ const files = {
     { lang: 'en', card: 'svp-001', type: 'holo', size: 'jumbo', source: 'https://t', issue: 9 },
     { lang: 'en', card: 'svp-027', type: 'holo', size: 'jumbo', source: 'https://t', issue: 9 },   // TCGdex has a Jumbo print: its own stays
     { lang: 'de', card: 'svp-050', type: 'holo', size: 'jumbo', source: 'https://t', issue: 9 },   // another language
+    { lang: 'en', card: 'svp-050', type: 'reverse', absent: true, source: 'https://t', issue: 9 }, // an inferred print
   ] },
 };
 
@@ -60,7 +61,7 @@ test('master set: a Jumbo print joins its card; TCGdex\'s own Jumbo print wins',
   const byId = Object.fromEntries(res.cards.map(c => [c.id, c]));
   assert.deepEqual(keys(byId['svp-001']), ['holo', 'holo.jumbo']);
   assert.deepEqual(keys(byId['svp-027']), ['normal', 'normal.jumbo'], 'not a second Jumbo print');
-  assert.deepEqual(keys(byId['svp-050']), ['normal'], 'the German row is not this card\'s language');
+  assert.deepEqual(keys(byId['svp-050']), ['normal'], 'not the German row\'s Jumbo, and the absent reverse is skipped');
 });
 
 test('single set: the set\'s cards get their language\'s Jumbo prints too', async () => {

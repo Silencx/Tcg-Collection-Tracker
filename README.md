@@ -195,8 +195,8 @@ can't be reassigned across files). The markup uses inline `onclick="fn()"` handl
 | `tools/missing-card.mjs` (run by `missing-card.yml`) | an issue body, `data/` | `data/overrides.json` | none |
 | `tools/prune-overrides.mjs` | `data/overrides.json`, `data/cat/`, `data/jp-cat/` | `data/overrides.json` | none |
 | `tools/tcgcsv-probe.mjs` (Mondays, and by hand) | TCGplayer via TCGCSV, `data/cat/en/`, `tools/tcgcsv-baseline.json` | `[coverage]` log lines, report (local); the baseline with `--update-baseline` | none |
-| `tools/jumbo-prints.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/` | `data/print-overrides.json`, report (local) | none |
-| `tools/stamped-prints.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/`, `data/sets.json` | `data/print-overrides.json`, report (local) | none |
+| `tools/jumbo-prints.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/` | `data/print-overrides.json`, report and `tools/conflicts.json` (local) | none |
+| `tools/stamped-prints.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/`, `data/sets.json` | `data/print-overrides.json`, report and `tools/conflicts.json` (local) | none |
 | `tools/gap-report.mjs` (`npm run gap-report`; by hand) | `data/`, TCGdex GraphQL (cached), the TCGCSV and pokemon-tcg-data caches if present | `tools/gap-report.md` (local): every gap in the snapshot, ranked | none |
 | `tools/check.mjs` | `js/`, `tools/` | — | none |
 | `tools/apitcg-probe.mjs`, `tools/pokewallet-probe.mjs`, `tools/tcgdex-catalog-probe.mjs`, `tools/tcgdex-dexid-probe.mjs`, `tools/ptcg-data-probe.mjs`, `tools/cardmarket-probe.mjs`, `tools/pokemonkorea-probe.mjs`, `tools/jp-gap-size.mjs` | research probes; reports stay local | — | their own |
@@ -416,6 +416,18 @@ node tools/prune-overrides.mjs                                                  
 **Withdrawing it.** Delete `data/overrides.json`, the issue form, the
 `missing-card.yml` workflow and the prune steps in `refresh-data.yml`. The app needs no
 change: without the file every list is exactly what its sources give.
+
+### Derived data and conflicts
+
+What a source says is kept apart from what a rule or another language suggests:
+
+- A `data/cat/` row copied from another language's list ends with that list's code
+  (`"en"`, `"ja"`); a row without one is the language's own. Nothing is copied yet.
+- A `data/print-overrides.json` row with `"absent": true` takes away a print the app
+  inferred from a card's rarity (the dashed outline). It never removes a print TCGdex lists.
+- Where an import's source disagrees with TCGdex (another name for a number, a stamp
+  spelled another way), the import writes it to `tools/conflicts.json` (local) and prints
+  set ids and numbers.
 
 ### Jumbo prints
 

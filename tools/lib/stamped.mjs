@@ -20,7 +20,9 @@
 // =============================================================================
 
 import { loose } from './tcgcsv.mjs';
-import { JUMBO_GROUP, bareName, looseName, productFacts, traceOriginal, printingType, flagType } from './jumbo.mjs';
+import {
+  JUMBO_GROUP, bareName, looseName, productFacts, traceOriginal, nameConflict, printingType, flagType,
+} from './jumbo.mjs';
 import { printKind } from '../../js/api/print-overrides-model.js';
 import { numberKey } from '../../js/api/overrides-model.js';
 import { naturalCompare } from '../../js/api/catalog-model.js';
@@ -139,7 +141,7 @@ function tracePromo({ number, name }, index, promoSets) {
  * @param {object} opts.counts  data/sets.json `counts`
  * @param {Set<string>} opts.setNames  loose() names of our sets
  * @param {Set<string>} opts.promoSets  promoSetsOf(): our promo sets
- * @returns {null|{card:string, stamp:string[], promo?:true}|{reason:string}} null: not a
+ * @returns {null|{card:string, stamp:string[], promo?:true}|{reason:string, near?:object}} null: not a
  *   stamped print of ours to judge (no stamp note, no card number, the Jumbo group)
  */
 export function stampedPrintOf(product, groupName, index, { counts = {}, setNames = new Set(), promoSets = new Set() } = {}) {
@@ -161,7 +163,7 @@ export function stampedPrintOf(product, groupName, index, { counts = {}, setName
   }
   // "Gigalith 53/98 (Prerelease)": the number again, with no dash before it.
   const t = traceOriginal({ number, name: f.name.replace(/\s+\d+\/\d+(?=\s*(?:[([]|$))/, '') }, index, { counts });
-  if (!t.card) return { reason: t.reason };
+  if (!t.card) return t;
   return { card: `${t.card.set}-${t.card.number}`, stamp: st.stamps };
 }
 
@@ -179,7 +181,8 @@ const tcgdexKind = v => printKind({
  * @param {Map<number, string[]>} opts.printings  product id → TCGplayer printings
  * @param {Map<string, {flags:object, prints:object[]}>} opts.tcgdex  card id → TCGdex's
  *   flags and variants_detailed
- * @returns {{rows:object[], covered:string[], left:{group:string, number:string, name:string, reason:string}[]}}
+ * @returns {{rows:object[], covered:string[], left:{group:string, number:string, name:string, reason:string}[],
+ *   conflicts:object[]}}  `conflicts`: entries for tools/lib/conflicts.mjs
  */
 export function stampedPrintRows(groups, index, { counts = {}, setNames = new Set(), promoSets = new Set(), printings = new Map(), tcgdex = new Map(), issue } = {}) {
   const found = [];
@@ -190,10 +193,14 @@ export function stampedPrintRows(groups, index, { counts = {}, setNames = new Se
     }
   }
   found.sort((a, b) => naturalCompare(a.facts.number, b.facts.number) || (a.facts.name < b.facts.name ? -1 : a.facts.name > b.facts.name ? 1 : 0));
-  const rows = [], left = [], covered = new Set(), done = new Set();
+  const rows = [], left = [], conflicts = [], covered = new Set(), done = new Set();
   const leave = (x, reason) => left.push({ group: x.group, number: x.facts.number, name: x.facts.name, reason });
   for (const x of found) {
-    if (!x.card) { leave(x, x.reason); continue; }
+    if (!x.card) {
+      leave(x, x.reason);
+      if (x.near) conflicts.push(nameConflict(x.near, x.facts.name.replace(/\s+\d+\/\d+(?=\s*(?:[([]|$))/, '')));
+      continue;
+    }
     const td = tcgdex.get(x.card);
     if (!td) { leave(x, `TCGdex did not answer for ${x.card}`); continue; }
     const kind = printKind({ stamp: x.stamp });
@@ -208,6 +215,9 @@ export function stampedPrintRows(groups, index, { counts = {}, setNames = new Se
     // TCGdex and TCGplayer do not always agree on a Worlds card's year: where TCGdex lists
     // stamped prints of the card, it spells them its own way, and we add none.
     if (x.stamp.some(s => WORLDS.test(s)) && (td.prints || []).some(v => v?.stamp?.length)) {
+      const at = x.card.lastIndexOf('-');
+      conflicts.push({ lang: 'en', set: x.card.slice(0, at), number: x.card.slice(at + 1), what: 'stamp',
+        ours: td.prints.flatMap(v => (v?.stamp?.length ? [v.stamp.join('+')] : [])), theirs: x.stamp.join('+') });
       leave(x, `TCGdex lists other stamped prints of ${x.card}`); continue;
     }
     if (done.has(key)) continue;   // a second product of one print (another printing)
@@ -215,5 +225,5 @@ export function stampedPrintRows(groups, index, { counts = {}, setNames = new Se
     const type = printingType(printings.get(x.facts.id)) || flagType(td.flags) || 'normal';
     rows.push({ lang: 'en', card: x.card, type, stamp: x.stamp, source: priceGuide(x.group), issue });
   }
-  return { rows, covered: [...covered].sort(), left };
+  return { rows, covered: [...covered].sort(), left, conflicts };
 }

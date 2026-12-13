@@ -47,6 +47,8 @@ tools/jp-gap-size.json
 tools/coverage-report.md
 # The ranked gap audit (tools/gap-report.mjs); it names TCGplayer product lines.
 tools/gap-report.md
+# Where an import's source disagrees with TCGdex (tools/lib/conflicts.mjs).
+tools/conflicts.json
 
 # Hosted card images (img/ + data/img-index.json, tools/build-images.mjs) ARE committed:
 # GitHub Pages serves them. To withdraw them, see README "Hosted card images".

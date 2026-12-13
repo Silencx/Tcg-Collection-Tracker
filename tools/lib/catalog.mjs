@@ -18,6 +18,10 @@
 // 7,436 zh-tw, 1,224 of 2,921 th, 1,152 of 2,788 id, 2026-11-26). It is the exception
 // rather than a flag on every row because most English cards have one.
 //
+// A derived row, one copied from another language's list, ends with that list's code
+// (js/api/catalog-model.js, rowVia). TCGdex's own answers carry none, so the build writes
+// none today. A derived row never replaces one the language's own list has.
+//
 // Rows are filed by name like data/jp-cat/: under the first letter of every word of the
 // card's name (js/api/jp-model.js, nameShardLetters), so the app finds a Pokémon's cards
 // by loading one shard. Names with no Latin letter (Traditional Chinese, Thai) go to "0".

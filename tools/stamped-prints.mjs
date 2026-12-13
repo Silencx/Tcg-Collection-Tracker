@@ -23,6 +23,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatPrintOverrides, readPrintOverrides, withImport } from './lib/print-overrides.mjs';
+import { conflictLines, writeConflicts } from './lib/conflicts.mjs';
 import { catalogueIndex } from './lib/jumbo.mjs';
 import { loose } from './lib/tcgcsv.mjs';
 import { priceGuide, promoSetsOf, stampedPrintRows } from './lib/stamped.mjs';
@@ -32,6 +33,7 @@ const DATA = resolve(ROOT, 'data');
 const FILE = resolve(DATA, 'print-overrides.json');
 const CACHE = resolve(ROOT, 'tools/.cache/tcgcsv');
 const REPORT = resolve(ROOT, 'tools/stamped-prints-report.md');
+const CONFLICTS = resolve(ROOT, 'tools/conflicts.json');
 // TCGCSV asks for a User-Agent of the tool's own (its usage guidelines), as the probe sends.
 const USER_AGENT = process.env.TCGCSV_USER_AGENT || 'CardCoverageProbe/0.1';
 const PAUSE_MS = 150;
@@ -128,7 +130,7 @@ async function main() {
   const first = stampedPrintRows(tp.groups, index, { ...opts, tcgdex: td.prints });
   const need = new Set(first.rows.map(r => r.source));
   const pr = await printingsOf(tp.dir, tp.groups.filter(g => need.has(priceGuide(g.name))));
-  const { rows, covered, left } = stampedPrintRows(tp.groups, index, { ...opts, tcgdex: td.prints, printings: pr.printings });
+  const { rows, covered, left, conflicts } = stampedPrintRows(tp.groups, index, { ...opts, tcgdex: td.prints, printings: pr.printings });
 
   const next = formatPrintOverrides(withImport(existing, rows, issue));
   const changed = next !== before;
@@ -151,6 +153,8 @@ async function main() {
 
   console.log(`[stamped] ${covered.length} stamped print(s) TCGdex lists, ${rows.length} row(s) for #${issue}, ${left.length} left out (tools/stamped-prints-report.md)`);
   console.log(`[stamped] requests: TCGCSV ${pr.requests}, TCGdex ${td.requests}; data/print-overrides.json ${changed ? (dryRun ? 'would change (dry run)' : 'written') : 'unchanged'}`);
+  writeConflicts(CONFLICTS, 'stamped-prints', conflicts);
+  for (const line of conflictLines(conflicts, '[stamped]')) console.log(line);
 }
 
 main().catch(err => {

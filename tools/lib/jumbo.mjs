@@ -72,7 +72,8 @@ export function catalogueIndex(rows, { setSeries = {} } = {}) {
  * @param {{number:string, name:string}} facts  productFacts()
  * @param {Map} index  catalogueIndex()
  * @param {object} [opts.counts]  data/sets.json `counts`: set → { official }
- * @returns {{card:object}|{reason:string}}
+ * @returns {{card:object}|{reason:string, near?:object}}  `near`: the one card with that
+ *   number in a set of that size, under another name — TCGplayer and TCGdex disagree
  */
 export function traceOriginal({ number, name }, index, { counts = {} } = {}) {
   if (!number) return { reason: 'no number' };
@@ -83,7 +84,14 @@ export function traceOriginal({ number, name }, index, { counts = {} } = {}) {
   const want = looseName(bareName(name));
   const named = want ? cards.filter(c => looseName(c.name) === want) : [];
   if (named.length === 1) return { card: named[0] };
-  return { reason: named.length ? `${named.length} cards of ours match` : 'no card of ours with this number and name' };
+  if (named.length) return { reason: `${named.length} cards of ours match` };
+  const near = want && size && /^\d+$/.test(size) && cards.length === 1 ? cards[0] : null;
+  return { reason: 'no card of ours with this number and name', ...(near && { near }) };
+}
+
+/** A traced `near` card as a conflict (tools/lib/conflicts.mjs): the names differ. */
+export function nameConflict(near, productName) {
+  return { lang: 'en', set: near.set, number: near.number, what: 'name', ours: near.name, theirs: bareName(productName) };
 }
 
 // TCGplayer printings (TCGCSV prices, subTypeName) and TCGdex flags, most special first:
@@ -106,15 +114,20 @@ export function flagType(flags) {
  * for (`covered`); and the rest with a reason.
  * @param {Map<number, string[]>} opts.printings  TCGplayer product id → printings
  * @param {Map<string, {flags:object, jumbo:boolean}>} opts.tcgdex  card id → TCGdex's prints
- * @returns {{rows:object[], covered:string[], left:{number:string, name:string, reason:string}[]}}
+ * @returns {{rows:object[], covered:string[], left:{number:string, name:string, reason:string}[],
+ *   conflicts:object[]}}  `conflicts`: entries for tools/lib/conflicts.mjs
  */
 export function jumboPrintRows(products, index, { counts = {}, printings = new Map(), tcgdex = new Map(), source, issue } = {}) {
   const facts = (products || []).map(productFacts)
     .sort((a, b) => naturalCompare(a.number, b.number) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  const rows = [], left = [], covered = new Set(), used = new Set();
+  const rows = [], left = [], conflicts = [], covered = new Set(), used = new Set();
   for (const f of facts) {
     const t = traceOriginal(f, index, { counts });
-    if (!t.card) { left.push({ number: f.number, name: f.name, reason: t.reason }); continue; }
+    if (!t.card) {
+      left.push({ number: f.number, name: f.name, reason: t.reason });
+      if (t.near) conflicts.push(nameConflict(t.near, f.name));
+      continue;
+    }
     const card = `${t.card.set}-${t.card.number}`;
     const td = tcgdex.get(card);
     if (!td) { left.push({ number: f.number, name: f.name, reason: `TCGdex did not answer for ${card}` }); continue; }
@@ -124,5 +137,5 @@ export function jumboPrintRows(products, index, { counts = {}, printings = new M
     const type = printingType(printings.get(f.id)) || flagType(td.flags) || 'holo';
     rows.push({ lang: 'en', card, type, size: 'jumbo', source, issue });
   }
-  return { rows, covered: [...covered], left };
+  return { rows, covered: [...covered], left, conflicts };
 }
