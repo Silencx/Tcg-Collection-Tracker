@@ -11,7 +11,7 @@ const files = {
     en: { cards: 4, sets: 2, shards: ['m', 'n', 's'] },
     de: { cards: 1, sets: 1, shards: ['s'] },
   } },
-  'cat/en/cards-s.json': { builtAt: 'x', rows: [['sv05', '1', 'Seedot', 'P'], ['sv05', '2', 'Seedot & Nuzleaf-GX', 'P']] },
+  'cat/en/cards-s.json': { builtAt: 'x', rows: [['sv05', '1', 'Seedot', 'P'], ['sv05', '2', 'Seedot & Nuzleaf-GX', 'P'], ['B1', '8', 'Seedot', 'P']] },
   'cat/en/cards-n.json': { builtAt: 'x', rows: [['sv05', '2', 'Seedot & Nuzleaf-GX', 'P'], ['sv05', '3', 'Nuzleaf', 'P']] },
   // cards-m.json is listed but missing: the catalogue must not answer for an M Pokémon.
   'cat/de/cards-s.json': { builtAt: 'x', rows: [['sv05', '1', 'Samurzel', 'P']] },
@@ -22,7 +22,7 @@ const files = {
   'sets.json': {
     builtAt: 'x', names: { en: { sv05: 'Temporal Forces' }, de: { sv05: 'Gewalten der Zeit' } },
     dates: { sv05: '2024-03-22' }, symbols: {}, logos: {}, counts: { sv05: { official: 162, total: 218 } },
-    setSeries: { sv05: 'sv' }, series: { en: [{ id: 'sv', name: 'Scarlet & Violet' }] }, lang: {},
+    setSeries: { sv05: 'sv', B1: 'tcgp' }, series: { en: [{ id: 'sv', name: 'Scarlet & Violet' }] }, lang: {},
   },
 };
 
@@ -56,6 +56,13 @@ test('the catalogue answers first; pre-built variants are used, the rest asked l
   const gql = live.filter(r => r.url.endsWith('/graphql')).map(r => r.body).join(' ');
   assert.match(gql, /Nuzleaf/);
   assert.doesNotMatch(gql, /Seedot/);
+});
+
+test('TCG Pocket cards are left out of the card list', async () => {
+  resetHealth();
+  const res = await getCards(['Seedot']);
+  assert.ok(res.cards.length > 0);
+  assert.ok(res.cards.every(c => !c.id.startsWith('B1-')), 'B1 is in the tcgp series');
 });
 
 test('a catalogue that cannot answer whole falls back to the shards, then live', async () => {

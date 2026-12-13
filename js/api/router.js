@@ -35,7 +35,7 @@ import { loadOverrides } from './overrides.js';
 import { overrideCards, overrideSetCards, mergeSetCards } from './overrides-model.js';
 import { loadPrintOverrides } from './print-overrides.js';
 import { withPrintOverrides } from './print-overrides-model.js';
-import { LANGUAGES, POKEMON_CATALOG } from '../config.js';
+import { LANGUAGES, POKEMON_CATALOG, DIGITAL_SERIES } from '../config.js';
 
 const TIMEOUT_MS = 8000;
 
@@ -132,7 +132,17 @@ async function catalogueCards(names) {
  * @returns {Promise<{cards:Array, source:'catalogue'|'snapshot'|'tcgdex', missing?:string[]}>}
  */
 export async function getCards(names, opts = {}) {
-  return withPrints(await withOverrides(names, await cardsFromSources(names, opts)), 'en');
+  const res = await withOverrides(names, await cardsFromSources(names, opts));
+  return withPrints(await withoutDigital(res), 'en');
+}
+
+// TCG Pocket cards cannot be owned, so no source's answer keeps them. The series comes
+// from sets.json, else from the card's image path (a set newer than the last build).
+async function withoutDigital(res) {
+  const { setSeries } = await snapshot.getSeries();
+  const digital = c => DIGITAL_SERIES.has(setSeries[c.id.slice(0, c.id.lastIndexOf('-'))])
+    || DIGITAL_SERIES.has(/assets\.tcgdex\.net\/[^/]+\/([^/]+)\//.exec(c.image || '')?.[1]);
+  return { ...res, cards: res.cards.filter(c => !digital(c)) };
 }
 
 // Prints no source lists (a Jumbo print of a card TCGdex has none for), added to the
