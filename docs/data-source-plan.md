@@ -53,7 +53,7 @@ And what it did not find:
   no `ko`, matching the API's empty Korean set. On that evidence, reading the repo instead
   of the API adds only what is merged but not yet deployed.
 
-## Phase 1: Derived data, marked as derived
+## Phase 1: Derived data, marked as derived ✅
 
 The first draft's merge layer, cut to what the later phases need. The app already merges
 at load time: catalogue, then the per-Pokémon shards, then live TCGdex; hand-added cards
@@ -64,20 +64,20 @@ What the later phases need is narrower: a way to ship a card list, a print or an
 came from a rule or another language, marked so the app can say so, and a log of where a
 second source disagrees.
 
-- [ ] A `via` marker on derived rows: a catalogue row copied from another language's list
+- [x] A `via` marker on derived rows: a catalogue row copied from another language's list
   (Phase 2) says which (`en`, `ja`). Rows without it are the language's own. Readers that do
   not know the marker ignore it, so an old app reading a new file shows the card unmarked,
   and a new app reading an old file sees no derived rows.
-- [ ] Prints that are known not to exist: a print-overrides row with `absent: true` removes a
+- [x] Prints that are known not to exist: a print-overrides row with `absent: true` removes a
   print a rule inferred (Phase 4). Validated like the other rows; tests.
-- [ ] Conflicts: each import tool writes where its source disagrees with TCGdex to
+- [x] Conflicts: each import tool writes where its source disagrees with TCGdex to
   `tools/conflicts.json` (local) and prints set ids and numbers to the build log, like the
   TCGplayer check. A derived value never replaces a value the language's own list has.
-- [ ] Matching stays in code, tested, in `tools/lib/`: TCGplayer groups to sets
+- [x] Matching stays in code, tested, in `tools/lib/`: TCGplayer groups to sets
   (`tools/lib/tcgcsv.mjs`), pokemon-tcg-data sets to sets (`matchPtcgSets` in
   `tools/lib/gaps.mjs`; move `tools/ptcg-data-probe.mjs` onto it). No committed set-id map:
   the other sources' ids stay on the build machine (house rule).
-- [ ] Hand fixes keep going to the two override files, which already win over every source.
+- [x] Hand fixes keep going to the two override files, which already win over every source.
   No third overrides file.
 
 Done when: the build writes byte for byte what it writes today (nothing is derived yet), and

@@ -21,6 +21,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatPrintOverrides, readPrintOverrides, withImport } from './lib/print-overrides.mjs';
+import { conflictLines, writeConflicts } from './lib/conflicts.mjs';
 import { JUMBO_GROUP, catalogueIndex, jumboPrintRows } from './lib/jumbo.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,6 +29,7 @@ const DATA = resolve(ROOT, 'data');
 const FILE = resolve(DATA, 'print-overrides.json');
 const CACHE = resolve(ROOT, 'tools/.cache/tcgcsv');
 const REPORT = resolve(ROOT, 'tools/jumbo-prints-report.md');
+const CONFLICTS = resolve(ROOT, 'tools/conflicts.json');
 /** The proof every row links: TCGplayer's public price guide of the group. */
 const SOURCE = 'https://www.tcgplayer.com/categories/trading-and-collectible-card-games/pokemon/price-guides/jumbo-cards';
 // TCGCSV asks for a User-Agent of the tool's own (its usage guidelines), as the probe sends.
@@ -112,7 +114,7 @@ async function main() {
   const tp = await tcgplayer();
   const td = await tcgdexPrints();
   const index = catalogueIndex(catRows, { setSeries: sets.setSeries || {} });
-  const { rows, covered, left } = jumboPrintRows(tp.products, index, {
+  const { rows, covered, left, conflicts } = jumboPrintRows(tp.products, index, {
     counts: sets.counts || {}, printings: tp.printings, tcgdex: td.prints, source: SOURCE, issue,
   });
   const next = formatPrintOverrides(withImport(existing, rows, issue));
@@ -134,6 +136,8 @@ async function main() {
 
   console.log(`[jumbo] ${tp.products.length} TCGplayer Jumbo product(s): ${covered.length} covered by TCGdex, ${rows.length} row(s) for #${issue}, ${left.length} left out (tools/jumbo-prints-report.md)`);
   console.log(`[jumbo] requests: TCGCSV ${tp.requests}, TCGdex ${td.requests}; data/print-overrides.json ${changed ? (dryRun ? 'would change (dry run)' : 'written') : 'unchanged'}`);
+  writeConflicts(CONFLICTS, 'jumbo-prints', conflicts);
+  for (const line of conflictLines(conflicts, '[jumbo]')) console.log(line);
 }
 
 main().catch(err => {

@@ -6,7 +6,9 @@
 //   data/cat/{lang}/cards-{l}.json { builtAt, lang, rows: [[set, number, name, category, [dex…]?, 0?]] }
 //
 // After the category, a row may carry the card's Pokédex numbers (an array; English
-// only) and then a 0 when TCGdex lists the card without a scan (card-image-model.js).
+// only), then a 0 when TCGdex lists the card without a scan (card-image-model.js). A row
+// copied from another language's list also says which ('en' or 'ja', rowVia); a row
+// without that marker is the language's own, and a reader that ignores it loses nothing.
 // The card id is `${set}-${number}`; the image address is rebuilt from data/sets.json's
 // series map.
 //
@@ -65,19 +67,27 @@ export const rowHasScan = row => !row.slice(4).includes(0);
 /** The row card's Pokédex numbers; [] when it has none or the language carries none. */
 export const rowDexIds = row => readDexIds(row.slice(4).find(Array.isArray));
 
+// The lists a row can be copied from.
+const VIA = new Set(['en', 'ja']);
+
+/** The language whose list this row was copied from, or null for the language's own row. */
+export const rowVia = row => row.slice(4).find(v => VIA.has(v)) || null;
+
 /**
- * One row → a card in tcgdex.getCards' shape. `image` is always a base, scan or not, as
+ * One row → a card in tcgdex.getCards' shape, plus `via` for a copied row. `image` is always a base, scan or not, as
  * in getCards: the master set reads the card's set and era from it.
  * @param {string} [opts.cdnLang] TCGdex's CDN folder (zh-tw for the app's zh-Hant).
  */
 export function catalogCard(row, { species = null, setSeries = null, cdnLang = 'en' } = {}) {
   const [set, localId, name] = row;
+  const via = rowVia(row);
   return {
     id: `${set}-${localId}`,
     name,
     species: species || name,
     image: tcgdexAssetBase(cdnLang, tcgdexSerieSegment(set, setSeries), set, localId),
     localId,
+    ...(via && { via }),
   };
 }
 

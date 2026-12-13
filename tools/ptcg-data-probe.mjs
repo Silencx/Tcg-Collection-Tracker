@@ -8,8 +8,8 @@
 // per set on GitHub: sets/en.json, then cards/en/{set}.json. No key. Answers are kept in
 // tools/.cache/ptcg-data/ (gitignored), so a rerun costs nothing; --refresh re-fetches.
 //
-// Sets are matched to TCGdex's by name (loosely), then by release date, then by id;
-// trainer galleries ("swsh9tg") stay sets of their own, as TCGdex files them too.
+// Sets are matched to TCGdex's as the gap report matches them (matchPtcgSets,
+// tools/lib/gaps.mjs): by id and name, else by name, date or id; trainer galleries ("swsh9tg") stay sets of their own, as TCGdex files them too.
 // Numbers compare without case or zero padding ("001" is "1").
 //
 // Writes tools/ptcg-data-probe-report.md (gitignored, like every probe report): per set,
@@ -22,6 +22,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { numberKey } from '../js/api/overrides-model.js';
 import { naturalCompare } from '../js/api/catalog-model.js';
+import { matchPtcgSets } from './lib/gaps.mjs';
+import { loose } from './lib/tcgcsv.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = resolve(ROOT, 'data');
@@ -54,8 +56,6 @@ async function pool(items, n, fn) {
   return out;
 }
 
-const loose = s => String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
-  .replace(/^pok[eé]mon\s+/, '').replace(/\b(set|the)\b/g, '').replace(/[^a-z0-9]+/g, '');
 const day = s => String(s || '').replace(/\//g, '-').slice(0, 10);
 
 // ── Our side: the English catalogue and set table ─────────────────────────────
@@ -76,33 +76,14 @@ const ptCards = await pool(ptSets, 8, s => cached(`cards/en/${s.id}.json`).catch
 
 // Their set → our set id. Trainer and galarian galleries ("swsh9tg") are sets of their
 // own on both sides.
-const byName = new Map(), byDate = new Map();
-for (const [id, name] of Object.entries(enNames)) {
-  if (sets.setSeries?.[id] === 'tcgp') continue;
-  const k = loose(name);
-  if (!byName.has(k)) byName.set(k, []);
-  byName.get(k).push(id);
-  const d = sets.dates?.[id];
-  if (d) { if (!byDate.has(d)) byDate.set(d, []); byDate.get(d).push(id); }
-}
-function matchSet(s) {
-  if (enNames[s.id] && loose(enNames[s.id]) === loose(s.name)) return { id: s.id, how: 'id' };
-  const n = byName.get(loose(s.name)) || [];
-  if (n.length === 1) return { id: n[0], how: 'name' };
-  const d = (byDate.get(day(s.releaseDate)) || []).filter(id => !n.length || n.includes(id));
-  if (d.length === 1) return { id: d[0], how: 'date' };
-  if (enNames[s.id]) return { id: s.id, how: 'id' };
-  return { id: null, how: n.length > 1 ? `name ×${n.length}` : 'none' };
-}
-
+const match = matchPtcgSets(ptSets, sets, loose);
 const theirs = new Map();                    // our set id → Map numberKey → [number, name, their set]
-const unmatched = [], how = {};
+const unmatched = [];
 ptSets.forEach((s, i) => {
-  const m = matchSet(s);
-  how[m.how] = (how[m.how] || 0) + 1;
-  if (!m.id) { unmatched.push(`${s.id} "${s.name}" (${day(s.releaseDate)}, ${s.total} cards): ${m.how}`); return; }
-  if (!theirs.has(m.id)) theirs.set(m.id, new Map());
-  for (const c of ptCards[i] || []) theirs.get(m.id).set(numberKey('en', c.number), [c.number, c.name, s.id]);
+  const id = match.get(s.id);
+  if (!id) { unmatched.push(`${s.id} "${s.name}" (${day(s.releaseDate)}, ${s.total} cards)`); return; }
+  if (!theirs.has(id)) theirs.set(id, new Map());
+  for (const c of ptCards[i] || []) theirs.get(id).set(numberKey('en', c.number), [c.number, c.name, s.id]);
 });
 
 // ── Diff ──────────────────────────────────────────────────────────────────────
@@ -122,7 +103,7 @@ const fmt = list => list.sort((x, y) => naturalCompare(x[0], y[0])).map(([n, nam
 const lines = [
   '# pokemon-tcg-data probe', '',
   `Run ${new Date().toISOString()}: ${ptSets.length} sets, ${requests} request(s), ${((Date.now() - t0) / 1000).toFixed(1)} s.`, '',
-  `Set matching: ${Object.entries(how).map(([k, v]) => `${k} ${v}`).join(', ')}.`,
+  `Sets matched: ${ptSets.length - unmatched.length} of ${ptSets.length}.`,
   `Cards in both: ${both}. Only in pokemon-tcg-data: ${onlyTheirs}. Only in our catalogue (matched sets): ${onlyOurs}.`,
   `Our English sets with no pokemon-tcg-data match: ${notInTheirs.length} (${notInTheirs.join(', ')}).`, '',
   '## Sets that differ', '',
