@@ -12,7 +12,7 @@ import {
   state, saveTms, saveTmsPrints, saveTmsFilter, saveTmsCache, removeTmsCache,
 } from '../state.js';
 import {
-  LANGUAGES, BADGE_ORDER,
+  LANGUAGES, BADGE_ORDER, DIGITAL_SERIES,
 } from '../config.js';
 import { mirrorTileId, mirrorLangs } from './mirror-model.js';
 import {
@@ -209,7 +209,7 @@ async function fetchTmsCardsForPoke(pokeName){
   //   • the zh-tw image folder (a TW URL under /zh-Hant/, which is always a 404).
   if(state.tmsPokeCache.has(pokeName)){
     const cached=state.tmsPokeCache.get(pokeName);
-    const stale=c=>c&&(c.lang==='JP'?!c.imgKey:(!c.serie||isMisfiledCdnUrl(c.imgSrc)));
+    const stale=c=>c&&(c.lang==='JP'?!c.imgKey:(!c.serie||DIGITAL_SERIES.has(c.serie)||isMisfiledCdnUrl(c.imgSrc)));
     if(!cached.some(stale)) return cached;
   }
 

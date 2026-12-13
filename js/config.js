@@ -52,7 +52,7 @@ export const POKESTORE  = 'tcgPokemon_v1';
 export const FILTERSTORE= 'tcgFilter_v1';
 // v23: the renderer reads TCGdex-shaped cards only, so a cache the removed pokemontcg.io
 // fallback wrote under v22 must not be read back.
-export const CACHESTORE = 'tcgData_v23';
+export const CACHESTORE = 'tcgData_v24';
 export const SORTSTORE  = 'tcgSort_v1';
 export const MODESTORE  = 'tcgMode_v1';
 export const TMSSTORE   = 'tcgTMS_v1';

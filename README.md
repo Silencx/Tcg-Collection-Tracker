@@ -225,7 +225,7 @@ Pokémon to `data/prebuilt.json`, so the next scheduled run keeps them.
 - A set's CDN path segment is its TCGdex **series** (`setSeries`), never a slice of its
   id: always go through `tcgdexSerieSegment` in `js/api/images.js`.
 - Sets in `DIGITAL_SERIES` (`js/config.js`; TCG Pocket) are left out of the single-set
-  picker.
+  picker, and their cards out of the Master set and True master set lists.
 
 ### Coverage report
 

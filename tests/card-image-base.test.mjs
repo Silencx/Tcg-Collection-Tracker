@@ -10,11 +10,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const files = {
-  'sets.json': { builtAt: '2026-10-30', names: { en: {} }, setSeries: { xyp: 'xy', B1: 'tcgp' } },
+  'sets.json': { builtAt: '2026-10-30', names: { en: {} }, setSeries: { xyp: 'xy', cel25: 'swsh' } },
 };
 const lists = {
   Seedot: [{ id: 'xyp-XY123', localId: 'XY123', name: 'Seedot' }],
-  Shiftry: [{ id: 'B1-001', localId: '001', name: 'Shiftry' }],
+  Shiftry: [{ id: 'cel25-1', localId: '1', name: 'Shiftry' }],
 };
 
 globalThis.fetch = async (url) => {
@@ -46,5 +46,5 @@ test('the router hands the snapshot\'s series map to the live card index', async
   router.resetHealth();
   const res = await router.getCards(['Shiftry']);
   assert.equal(res.source, 'tcgdex');
-  assert.equal(res.cards[0].image, 'https://assets.tcgdex.net/en/tcgp/B1/001');
+  assert.equal(res.cards[0].image, 'https://assets.tcgdex.net/en/swsh/cel25/1');
 });
