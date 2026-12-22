@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 
 import {
   tcgdexCdnLang, tcgdexCardBase, listedImageBase, isMisfiledCdnUrl, savedCardSources, standInBase, artLabel,
+  enImageKey, hostedEnKey,
 } from '../js/api/card-image-model.js';
 import { LANGUAGES } from '../js/config.js';
 import { imgMeta, metaSources, markBad } from '../js/api/img-cache.js';
@@ -156,4 +157,31 @@ test('a saved card tries its own scan first, then the stand-in, and a failed one
   assert.equal(metaSources(m)[0], `${base('en')}/high.webp`);
   markBad(`${base('en')}/high.webp`);
   assert.deepEqual(metaSources(m), [], 'both missing: the placeholder');
+});
+
+test('a hosted English scan is named by our set id and number, safely', () => {
+  assert.equal(enImageKey('swsh4.5sv', 'SV001'), 'en/swsh4.5sv/SV001');
+  assert.equal(enImageKey('exu', '%3F'), 'en/exu/_3f', 'as TCGdex writes the "?" Unown');
+  assert.equal(enImageKey('exu', '!'), 'en/exu/_21');
+  assert.equal(enImageKey('x', '../a%'), 'en/x/.._2fa_25', 'never another folder');
+});
+
+test('the hosted scan is for English cards, and the languages English stands in for', () => {
+  assert.equal(hostedEnKey('en', 'sm3.5', '1', false), 'en/sm3.5/1');
+  assert.equal(hostedEnKey('de', 'sm3.5', '1', true), 'en/sm3.5/1');
+  assert.equal(hostedEnKey('de', 'sm3.5', '1', false), null, 'stand-in art is switched off');
+  assert.equal(hostedEnKey('th', 'sm3.5', '1', true), null, 'Japanese stands in for Thai');
+  assert.equal(hostedEnKey(undefined, 'sm3.5', '1', true), null);
+  assert.equal(hostedEnKey('en', 'sm3.5', undefined, true), null);
+});
+
+test('a saved card tries the hosted scan last, and it is labelled on another language', () => {
+  const card = { imgSrc: 'https://cdn.test/low.webp', hiSrc: 'https://cdn.test/high.webp' };
+  const { lo, hi } = savedCardSources(card, hostedScan, 'https://alt.test', 'en/sm3.5/1');
+  assert.deepEqual(lo, [card.imgSrc, 'https://alt.test/low.webp', 'https://site.test/img/en/sm3.5/1-low.jpg']);
+  assert.equal(hi.at(-1), 'https://site.test/img/en/sm3.5/1-high.jpg');
+  assert.deepEqual(savedCardSources(card, () => null, null, 'en/sm3.5/1').lo, [card.imgSrc], 'none hosted');
+  assert.equal(artLabel(lo[2], 'DE'), 'EN art');
+  assert.equal(artLabel(lo[2], 'EN'), null);
+  assert.equal(artLabel('https://site.test/img/jp/a/1-low.jpg', 'JP'), null);
 });

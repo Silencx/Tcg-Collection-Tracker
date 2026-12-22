@@ -23,6 +23,10 @@
 //    their cards per language: 73 of 74 Traditional Chinese SV-P cards compared are not
 //    the Japanese card of that number, so those never get a stand-in.
 //
+// 4. Some English cards TCGdex has no scan for have one in img/en/ (tools/en-images.mjs).
+//    It comes after TCGdex's own, so a scan TCGdex adds later wins, and it stands in for
+//    the European languages as the English scan of rule 3 does.
+//
 // Master Set and the TMS popup know cards only by their EN id, so they still build the
 // URL from a template (rule 1) and leave misses to the negative cache in img-cache.js.
 // TW, TH and ID set ids share nothing with English, so those tiles mostly get no scan.
@@ -73,13 +77,32 @@ export function standInBase(code, series, setId, localId, { enId = false } = {})
   return tcgdexAssetBase(folder, series, setId, localId);
 }
 
+/** Manifest entry name of an English card's hosted scan (rule 4), safe as a file name: "?" is "_3f". */
+export function enImageKey(setId, localId) {
+  let n = String(localId);
+  try { n = decodeURIComponent(n); } catch { /* a bare "%" stays as it is */ }
+  return `en/${setId}/${n.replace(/[^A-Za-z0-9.-]/g, c => `_${c.codePointAt(0).toString(16)}`)}`;
+}
+
 /**
- * "EN art" when `url` is a TCGdex scan of another language than the card's, else null.
+ * The hosted English scan a card in `code` may show, as an enImageKey, or null: an English
+ * card its own, a card of a language English stands in for that one when `standIn` is on.
+ * Whether we have the scan is for the manifest to say (local-images.localImage).
+ */
+export function hostedEnKey(code, setId, localId, standIn) {
+  if (!setId || !localId || !(code === 'en' || (standIn && STAND_IN[code] === 'en'))) return null;
+  return enImageKey(setId, localId);
+}
+
+/**
+ * "EN art" when `url` is a TCGdex scan, or a hosted English one, of another language than
+ * the card's, else null.
  * Read from the address that loaded, so no caller has to track which candidate won.
  * @param {string} badge the card's language badge ('DE')
  */
 export function artLabel(url, badge, languages = LANGUAGES) {
-  const folder = /^https:\/\/assets\.tcgdex\.net\/([^/]+)\//.exec(typeof url === 'string' ? url : '')?.[1];
+  const at = typeof url === 'string' ? url : '';
+  const folder = /^https:\/\/assets\.tcgdex\.net\/([^/]+)\//.exec(at)?.[1] || /\/img\/(en)\//.exec(at)?.[1];
   const own = languages.find(l => l.badge === badge);
   if (!folder || !own || folder === tcgdexCdnLang(own.code, languages)) return null;
   const from = folder === 'ja' ? 'JP' : languages.find(l => tcgdexCdnLang(l.code, languages) === folder)?.badge;
@@ -95,14 +118,15 @@ export function artLabel(url, badge, languages = LANGUAGES) {
  * @param {{imgSrc?:string|null, hiSrc?:string|null, imgKey?:string}} card
  * @param {(key:string, size:'low'|'high') => string|null} hosted local-images.localImage
  * @param {string|null} [standIn]
+ * @param {string|null} [enKey]  hostedEnKey() of the card: tried after both
  * @returns {{lo:(string|null)[], hi:(string|null)[]}} for img-cache.imgMeta
  */
-export function savedCardSources(card, hosted, standIn = null) {
+export function savedCardSources(card, hosted, standIn = null, enKey = null) {
   const { imgSrc = null, hiSrc = null, imgKey } = card;
   if (!imgKey) {
     return {
-      lo: [imgSrc, ...(standIn ? [`${standIn}/low.webp`] : [])],
-      hi: [hiSrc, ...(standIn ? [`${standIn}/high.webp`] : [])],
+      lo: [imgSrc, ...(standIn ? [`${standIn}/low.webp`] : []), enKey && hosted(enKey, 'low')].filter(Boolean),
+      hi: [hiSrc, ...(standIn ? [`${standIn}/high.webp`] : []), enKey && hosted(enKey, 'high')].filter(Boolean),
     };
   }
   return { lo: [imgSrc, hosted(imgKey, 'low')], hi: [hiSrc || imgSrc, hosted(imgKey, 'high')] };

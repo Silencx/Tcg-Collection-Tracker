@@ -4,17 +4,20 @@
 // WHY: 11 of the 21 Japanese sets in JP_BULBA_SET_MAP have no Limitless code, so every
 // card in them renders as a placeholder. tools/build-images.mjs fills exactly those
 // gaps (today from PokéWallet) into img/, and records each file in data/img-index.json.
+// The English cards TCGdex has no scan for come from pokemon-tcg-data the same way
+// (tools/en-images.mjs).
 //
 // LAYOUT — keyed on OUR identifiers, never the source's, so a source can change its ids
 // (or be swapped for another) without moving a file:
 //   img/jp/{setKey}/{numKey}-{size}.{ext}        e.g. img/jp/miracle-of-the-desert/1-low.jpg
+//   img/en/{setId}/{number}-low.webp             e.g. img/en/swsh4.5sv/SV001-low.webp
 //   data/img-index.json  { schemaVersion, builtAt, images: { "jp/miracle-of-the-desert/1":
 //                          { sizes: { low: "jpg" }, source, fetched, unavailable? } } }
 // `unavailable` lists sizes the source answered 404 for: it lists the card but has no
 // scan. The build skips those instead of paying for the same 404 every run; delete the
 // entry to ask again.
 // `{setKey}/{numKey}` is the card's stable identity from api/jp-model.js — the same two
-// parts as its checklist id JP_{setKey}_{numKey}. Sizes: `low` for the grid, `high` for
+// parts as its checklist id JP_{setKey}_{numKey}; English: card-image-model.enImageKey. Sizes: `low` for the grid, `high` for
 // the preview — the same split as TCGdex's low.webp / high.png.
 //
 // The manifest is what makes this cheap: the app knows which tiles have a local file

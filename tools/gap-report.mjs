@@ -27,6 +27,8 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DIGITAL_SERIES, LANGUAGES } from '../js/config.js';
+import { enImageKey } from '../js/api/card-image-model.js';
+import { lookupImage } from '../js/api/local-images.js';
 import { readOverrides } from '../js/api/overrides-model.js';
 import { readConfirmed, readPrintOverrides } from '../js/api/print-overrides-model.js';
 import { compareCatalogue, groupCards, loose, matchByCards, matchGroups, ourSets } from './lib/tcgcsv.mjs';
@@ -122,7 +124,9 @@ async function main() {
   const printRows = readPrintOverrides(tryJSON(resolve(DATA, 'print-overrides.json')));
   const jpSets = tryJSON(resolve(DATA, 'jp-cat/sets.json'))?.sets || null;
   const jpRows = shardRows(resolve(DATA, 'jp-cat')) || [];
-  const hosted = new Set(Object.keys(tryJSON(resolve(DATA, 'img-index.json'))?.images || {}));
+  const imgIndex = tryJSON(resolve(DATA, 'img-index.json'));
+  const hosted = new Set(Object.keys(imgIndex?.images || {}));
+  const hostedEn = (set, number) => !!lookupImage(imgIndex, enImageKey(set, number), 'low');
   const catBuilt = tryJSON(resolve(DATA, 'cat/index.json'))?.builtAt || '?';
 
   const catLangs = tryJSON(resolve(DATA, 'cat/index.json'))?.langs || {};
@@ -142,7 +146,7 @@ async function main() {
   const patterns = tp && gql ? patternPrintGaps(tp.groups, tp.setOf, en, gqlById) : null;
   const ptcg = ptcgData(sets);
   const enSets = englishSetRows(counts.entries, gapsBySet, en, { ptcg: ptcg?.bySet, tcgplayerOnly });
-  const scans = new Map([...catalogues].map(([code, cat]) => [code, scanGaps(cat)]));
+  const scans = new Map([...catalogues].map(([code, cat]) => [code, scanGaps(cat, code === 'en' ? hostedEn : undefined)]));
   const jpScans = jpSets ? jpImageGaps(jpSets, jpRows, hosted) : null;
   const stampedLeft = leftOut(resolve(ROOT, 'tools/stamped-prints-report.md'));
   const jumboLeft = leftOut(resolve(ROOT, 'tools/jumbo-prints-report.md'));
@@ -171,10 +175,10 @@ async function main() {
     const lines = tp.res.unmatched;
     items.push({ area: 'sets', lang: 'English', what: 'TCGplayer product lines with no TCGdex set (distinct numbers; mostly stamped reprints)', count: lines.reduce((s, u) => s + (u.cards || 0), 0), sets: lines.length, fill: 'Bulbapedia (phase 4) or TCGplayer' });
   }
-  const ptcgImaged = ptcg ? ptcgImagesFor(en, ptcg.bySet) : null;
+  const ptcgImaged = ptcg ? ptcgImagesFor(en, ptcg.bySet, hostedEn) : null;
   for (const [code, s] of scans) {
-    items.push({ area: 'images', lang: LABEL[code] || code, what: 'cards TCGdex has no scan for', count: s.noScan, sets: s.sets.length,
-      fill: code !== 'en' ? 'no source in phases 2–4' : ptcgImaged != null ? `pokemon-tcg-data has an image for ${n(ptcgImaged)} of them (phase 3)` : 'pokemon-tcg-data images (phase 3)' });
+    items.push({ area: 'images', lang: LABEL[code] || code, what: code === 'en' ? 'cards with no scan at TCGdex nor hosted here' : 'cards TCGdex has no scan for', count: s.noScan, sets: s.sets.length,
+      fill: code !== 'en' ? 'no source in phases 2–4' : ptcgImaged != null ? `pokemon-tcg-data has an image for ${n(ptcgImaged)} of them (tools/en-images.mjs)` : 'pokemon-tcg-data images (phase 3)' });
   }
   if (jpScans) items.push({ area: 'images', lang: 'Japanese', what: 'cards with no hosted scan and no Limitless code', count: jpScans.none, sets: jpScans.sets.length, fill: 'PokéWallet (build-images) or Bulbapedia' });
   if (prints) {
