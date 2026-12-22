@@ -42,13 +42,21 @@ The True master set browser uses the same catalogue.
   mostly show the placeholder.
 - **Korean and Simplified Chinese** sets come from TCGdex too: 95 Korean and 41
   Simplified Chinese sets with names, dates and sizes, but card lists for only a few of
-  them (3 Korean sets and 1 Chinese one, November 2026) and no scans. Open one in Single
-  set; a set with no card list yet is greyed out, and the Missing card form below adds
+  them (3 Korean sets and 1 Chinese one, November 2026) and no scans. 59 more Korean sets
+  show a list copied from Japanese (see "Copied card lists"). Open one in Single
+  set; a set with no card list at all is greyed out, and the Missing card form below adds
   the cards TCGdex lacks. Their tiles in Master set and True master set stay placeholders,
   because no Korean or Chinese set shares an id with English. The 🔔 bell says how many
   of their sets have a card list.
 
-A card with no scan shows a placeholder tile with the card's name, set and number.
+A card with no scan shows the same card in another language when TCGdex has that scan,
+marked **EN art** or **JP art** on the tile, in the preview and on printed cards: the
+English card for German, French, Spanish, Italian and Portuguese, the Japanese one for
+Korean, Thai, Indonesian and Chinese. On 2026-12-22 that covered about 22,900 cards in
+Single set. Asian promo sets are left out, because each language numbers its own promos.
+Turn it off under ⚙ → **Missing scans**; the choice stays on this device.
+
+Without either scan, the tile is a placeholder with the card's name, set and number.
 
 Placeholder tiles show the Pokémon's name in the card's language for every species:
 Japanese, Korean, both Chinese scripts, and German, French, Spanish or Italian wherever

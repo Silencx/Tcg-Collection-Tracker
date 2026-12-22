@@ -29,7 +29,8 @@ import { state } from '../state.js';
 import { buildPlaceholderHTML } from './masterset.js';
 import { imgMeta, metaSources } from '../api/img-cache.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
-import { savedCardSources } from '../api/card-image-model.js';
+import { artLabel, savedCardSources } from '../api/card-image-model.js';
+import { tmsStandIn } from './tms.js';
 import { setModeMetas, openSetName } from './setmode.js';
 import { escapeHtml, escapeUrl } from './html.js';
 import { expandMeta, printsOf } from './prints-model.js';
@@ -55,6 +56,9 @@ const PLACEHOLDER_PRINT_CSS = [
   // Which print a cell is for. Sits over the art too, which is the same for every print.
   '.ptag-print{position:absolute;top:2mm;right:2mm;z-index:2;font:bold 8pt Arial,sans-serif;' +
   'background:#3a2f00;color:#ffd54f;border:.3mm solid #c8a400;border-radius:1mm;padding:.3mm 1.2mm;}',
+  // The art is another language's print of the card.
+  '.art-print{position:absolute;bottom:2mm;left:2mm;font:bold 8pt Arial,sans-serif;' +
+  'background:#fff;color:#333;border:.3mm dashed #777;border-radius:1mm;padding:.3mm 1.2mm;}',
 ].join('');
 
 const CHECKLIST_CSS = [
@@ -143,7 +147,8 @@ function printPlaceholderCard(m) {
 }
 
 /**
- * Best printable image URL for a meta, or null when there is nothing worth asking for.
+ * Printable image URLs for a meta: its best own scan and, unless that one is known to
+ * load, the best of another language (a stand-in). Either can be null.
  *
  * Reads the resolution OUTCOME rather than a guessed URL (see img-cache.imgMeta): the
  * candidates come back best-first with anything already known to 404/403 removed, so a
@@ -154,10 +159,12 @@ function printPlaceholderCard(m) {
  * regex keeps both working (metas built by renderBySet/tms.js already carry full URLs,
  * so this is belt-and-braces).
  */
-function cardImageUrl(m) {
-  const url = metaSources(m)[0];
-  if (!url) return null;
-  return /\.(webp|png|jpg|jpeg)$/i.test(url) ? url : `${url}/high.webp`;
+function cardImageUrls(m) {
+  const file = url => (!url || /\.(webp|png|jpg|jpeg)$/i.test(url) ? url || null : `${url}/high.webp`);
+  const sources = metaSources(m);
+  const own = sources.find(u => !artLabel(u, m.lang));
+  const proven = m.imgOk && !artLabel(m.imgOk, m.lang);
+  return { own: file(own), standIn: proven ? null : file(sources.find(u => artLabel(u, m.lang))) };
 }
 
 /** Group metas by set name, preserving first-seen order. */
@@ -219,12 +226,19 @@ function buildChecklistDoc(metas, heading, title) {
  */
 function buildCardSheetDoc(metas) {
   const cells = metas.map(m => {
-    const imgUrl = escapeUrl(cardImageUrl(m));
+    const urls = cardImageUrls(m);
+    const imgUrl = escapeUrl(urls.own), altUrl = escapeUrl(urls.standIn);
+    // The stand-in and its label lie under the card's own scan, which covers both if it
+    // loads. Each removes itself if it does not.
+    const alt = altUrl
+      ? `<span class="pi-ov" style="display:none"><img src="${altUrl}" class="pi" onload="this.parentNode.style.display='block'" onerror="this.parentNode.remove()">`
+        + `<span class="art-print">${escapeHtml(artLabel(urls.standIn, m.lang))}</span></span>`
+      : '';
     const img = imgUrl
       ? `<img src="${imgUrl}" class="pi pi-ov" style="display:none" onload="this.style.display='block'" onerror="this.remove()">`
       : '';
     const tag = m.print ? `<span class="ptag-print">${escapeHtml(m.print.short)}</span>` : '';
-    return `<div class="pw">${printPlaceholderCard(m)}${img}${tag}</div>`;
+    return `<div class="pw">${printPlaceholderCard(m)}${alt}${img}${tag}</div>`;
   }).join('');
 
   return '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Print</title>'
@@ -265,7 +279,7 @@ function tmsMetas() {
     const poke = state._tmsCardPokemon.get(id); if (!poke) return;
     const pc = state.tmsPokeCache.get(poke);    if (!pc) return;
     const c = pc.find(x => x.id === id);        if (!c) return;
-    const { lo, hi } = savedCardSources(c, localImage);
+    const { lo, hi } = savedCardSources(c, localImage, tmsStandIn(c));
     const m = {
       name: { en: poke, native: (state.nativeNames[c.lang] || {})[poke] || null },
       setName: c.setName, num: `#${c.localId}`, lang: c.lang, langColor: c.langColor,

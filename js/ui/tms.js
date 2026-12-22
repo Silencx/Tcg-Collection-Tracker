@@ -18,13 +18,13 @@ import { mirrorTileId, mirrorLangs } from './mirror-model.js';
 import {
   limitlessJpUrl, tcgdexSymbolUrl, tcgdexSerieSegment,
 } from '../api/images.js';
-import { tcgdexCardBase, isMisfiledCdnUrl } from '../api/card-image-model.js';
+import { tcgdexCardBase, isMisfiledCdnUrl, standInBase } from '../api/card-image-model.js';
 import { router } from '../api/router.js';
 import { viableSources, markBad, markGood } from '../api/img-cache.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
 import { getJpCards } from '../api/jp-source.js';
 import { jpImageKeyFor } from '../api/jp-model.js';
-import { langColor, mkPlaceholderEl, variantBadgesHtml } from './masterset.js';
+import { langColor, mkPlaceholderEl, variantBadgesHtml, markArt } from './masterset.js';
 import { escapeHtml } from './html.js';
 import { searchSpecies, catalogGens } from '../api/species-model.js';
 import { openLanguagePicker, renderLangSummary } from './pickers.js';
@@ -362,6 +362,16 @@ function renderTmsPopupCards(pokeName){
 }
 
 /**
+ * Another language's asset base for a saved card, or null. Worked out when the card is
+ * shown, not saved with it, so the setting and lists saved before it existed both work.
+ */
+export function tmsStandIn(c){
+  if(!state.standInArt||c.imgKey) return null;
+  const code=LANGUAGES.find(l=>l.badge===c.lang)?.code;
+  return standInBase(code,c.serie,c.setId,c.localId,{enId:true});
+}
+
+/**
  * One popup tile: a card, or (tiles view) one print `pr` of it. `chips` is the card's
  * print list when the chips view should give it a chip row.
  */
@@ -382,14 +392,16 @@ function tmsPopupTile(c,pokeName,pr,chips){
   // the Master-Set grid — this popup renders every language for a Pokémon, so it hit
   // the TCGdex language gaps hardest.
   // A JP card falls back to our hosted copy when Limitless has none (or 403s).
-  const srcs=viableSources([c.imgSrc, c.imgKey?localImage(c.imgKey,'low'):null].filter(Boolean));
+  // Any other card falls back to the same card's English scan (tmsStandIn).
+  const alt=tmsStandIn(c);
+  const srcs=viableSources([c.imgSrc, c.imgKey?localImage(c.imgKey,'low'):null, alt&&`${alt}/low.webp`].filter(Boolean));
   if(srcs.length){
     ph.classList.add('ph-over');
     const img=document.createElement('img'); img.className='card-img';
     img.loading='lazy'; img.decoding='async'; img.fetchPriority='low';
     img.alt=`${pokeName} #${c.localId} ${c.lang}`;
     let i=0;
-    img.onload=()=>{ ph.remove(); markGood(srcs[i]); };
+    img.onload=()=>{ ph.remove(); markGood(srcs[i]); markArt(wrap,srcs[i],c.lang); };
     img.onerror=()=>{ markBad(srcs[i]); if(++i<srcs.length){ img.src=srcs[i]; return; } img.remove(); ph.classList.remove('ph-over'); };
     img.src=srcs[0];
     wrap.appendChild(img);

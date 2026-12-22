@@ -8,10 +8,11 @@
 // that reason (see the note in masterset.js where toggleAllFilter used to be).
 //
 // Lives in its own module because it re-renders all three modes, and each of them
-// importing the others' render functions would be a cycle.
+// importing the others' render functions would be a cycle. The switch for stand-in art
+// (state.standInArt) is here for the same reason.
 // =============================================================================
 
-import { state, savePrintView } from '../state.js';
+import { state, savePrintView, saveStandInArt } from '../state.js';
 import { isValidPrintView } from '../config.js';
 import { rerenderMaster, updateStats } from './masterset.js';
 import { repaintSet } from './setmode.js';
@@ -23,6 +24,20 @@ export function setPrintView(v) {
   state.printView = v;
   savePrintView();
   syncPrintViewUI();
+  rerenderAll();
+}
+
+/** Inline-onclick target (gear panel): show another language's scan where there is none. */
+export function setStandInArt(on) {
+  if (on !== state.standInArt) {
+    state.standInArt = on;
+    saveStandInArt();
+    rerenderAll();
+  }
+  syncPrintViewUI();
+}
+
+function rerenderAll() {
   // Every mode that has been rendered, not just the visible one: applyModeUI only
   // toggles display, so a mode rendered earlier would otherwise show the old view when
   // you switch back to it. Each of these is a no-op for a mode that was never rendered.
@@ -41,6 +56,11 @@ export function swapPrintView() {
 export function syncPrintViewUI() {
   document.querySelectorAll('.pv-opt').forEach(b => {
     const on = b.dataset.pv === state.printView;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('.sia-opt').forEach(b => {
+    const on = (b.dataset.sia === 'on') === state.standInArt;
     b.classList.toggle('active', on);
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
