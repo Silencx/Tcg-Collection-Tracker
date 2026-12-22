@@ -8,7 +8,7 @@ import { LANGUAGES } from '../../js/config.js';
 import { naturalCompare } from '../../js/api/catalog-model.js';
 import { printKind, readPrintOverrides } from '../../js/api/print-overrides-model.js';
 
-const KEYS = ['lang', 'card', 'type', 'size', 'stamp', 'absent', 'source', 'issue'];
+const KEYS = ['lang', 'card', 'type', 'foil', 'size', 'stamp', 'absent', 'source', 'issue'];
 const LANG_ORDER = LANGUAGES.map(l => l.code);
 
 /** One row as its line of JSON, keys in the file's order. */

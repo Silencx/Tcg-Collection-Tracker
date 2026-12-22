@@ -92,8 +92,8 @@ sets, so those RH badges are worked out from rarity and checked against
 TCGplayer's catalogue. A dashed outline marks one that is not confirmed: on
 2026-12-22 all 2,981 English ones were, so you only see it on a set opened in
 another language. And 149
-Jumbo prints and 311 stamped prints TCGdex does not list yet come from TCGplayer's
-catalogue.
+Jumbo prints and 1,968 stamped, foil and theme deck prints TCGdex does not list yet come
+from TCGplayer's catalogue.
 
 ### Tracking individual prints (optional)
 Off by default — the plain checklist only asks "do I have this card?". Turn it on
@@ -285,7 +285,7 @@ product, extra prints of a number and stamped prints filed under a card of ours
 The differences already known are in `tools/tcgcsv-baseline.json` (committed): Jumbo
 cards, which TCGdex files as prints; Classic Collection numbering; stamped promos with
 a promo number of their own; the
-Fighting Energy TCGdex leaves out of the Lycanroc trainer kit; and 25 TCGplayer groups
+Fighting Energy TCGdex leaves out of the Lycanroc trainer kit; and 19 TCGplayer groups
 TCGdex has no set for, mostly product lines (see `docs/card-coverage-plan.md`, Phase 6).
 The log shows only what is not in it:
 
@@ -528,8 +528,9 @@ the way a Jumbo card is traced, and turns the product's notes into TCGdex's stam
 (`tools/lib/stamped.mjs`): Prerelease, Staff, W Stamped (`wotc`), City, State, Regional
 and National Championships, the International Championships, Worlds with its placings
 (`worlds-2017`, `finalist`, `top-sixteen`, …), Toys R Us, and "‹set› Stamped"
-(`set-logo`). Every note must be one of these, so a print is never written with half its
-stamps: League Cup, Cosmos Holo and the like are left out and listed in
+(`set-logo`). A Cosmos or Cracked Ice note is the print's `foil`. Every note must be
+one of these, so a print is never written with half its stamps: League Cup and the like
+are left out and listed in
 `tools/stamped-prints-report.md` (local), and so is a Staff or a placing with no event.
 
 More are filed under a promo's own number: "Hawlucha - 007 (Prerelease)" is a print of
@@ -546,7 +547,20 @@ prints TCGdex lacks:
 {"lang":"en","card":"bw4-12","type":"normal","stamp":["pre-release","staff"],"source":"https://www.tcgplayer.com/…/black-and-white-promos","issue":24}
 ```
 
-The print's type is TCGplayer's printing, else the card's own. All rows belong to issue
+**Product lines.** About 25 TCGplayer groups are no set at all: Prize Pack, World
+Championship Decks, league cards, theme deck cards. Most of their products are reprints of
+a card we list. `tools/lib/product-lines.mjs` says, line by line, which TCGdex word that
+makes, and how often TCGdex already uses it on the same cards: every Prize Pack card is
+`player-rewards-program` (its Cosmos version a second print), a World Championship deck
+card carries its player, Trick or Trade is `trick-or-trade`, the Holiday Calendar
+`snowflake`. A theme deck card sold without the holo foil of a card TCGdex lists only as
+holo becomes a plain `normal` print. Where TCGdex has no word (Battle Academy, League Cup,
+most World Championship players since 2013) nothing is added: a word of ours would become
+a second print the day TCGdex files the first. The report counts each line's products as
+listed, added or left out, and says why.
+
+The print's type is TCGplayer's printing, else the card's own; a row that exists keeps the
+type it has, because a collector's saved tick names it. All rows belong to issue
 #24; a rerun replaces them and leaves the Jumbo rows alone.
 
 ```bash

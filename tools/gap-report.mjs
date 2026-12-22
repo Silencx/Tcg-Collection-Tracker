@@ -30,11 +30,12 @@ import { DIGITAL_SERIES, LANGUAGES } from '../js/config.js';
 import { enImageKey } from '../js/api/card-image-model.js';
 import { lookupImage } from '../js/api/local-images.js';
 import { readOverrides } from '../js/api/overrides-model.js';
-import { readConfirmed, readPrintOverrides } from '../js/api/print-overrides-model.js';
+import { readConfirmed, readPrintOverrides, rowPrint } from '../js/api/print-overrides-model.js';
 import { compareCatalogue, groupCards, loose, matchByCards, matchGroups, ourSets } from './lib/tcgcsv.mjs';
-import { catalogueIndex } from './lib/jumbo.mjs';
+import { catalogueIndex, overrideRows } from './lib/jumbo.mjs';
 import { tcgdexEnglishPrints } from './lib/print-sources.mjs';
-import { stampedPrintOf } from './lib/stamped.mjs';
+import { promoSetsOf, stampedPrintOf } from './lib/stamped.mjs';
+import { productLine, stampWords } from './lib/product-lines.mjs';
 import {
   catalogueSets, numbersByLang, setCounts, languageSummary, matchPtcgSets, ptcgBySet, englishSetRows,
   scanGaps, jpImageGaps, printGaps, patternPrintGaps, rankGaps, table, ranges, some, ptcgImagesFor, FILED_ELSEWHERE,
@@ -66,14 +67,14 @@ async function tcgdexPrints() {
 
 // ── TCGplayer (cached by tools/tcgcsv-probe.mjs) ──────────────────────────────
 
-function tcgplayer(sets, enRows) {
+function tcgplayer(sets, enRows, words, overrides) {
   const dir = resolve(CACHE, 'tcgcsv');
   const build = (existsSync(dir) ? readdirSync(dir).sort() : []).at(-1);
   const groupsFile = build && resolve(dir, build, 'tcgplayer__3__groups.json');
   if (!groupsFile || !existsSync(groupsFile)) return null;
   // As the probe counts them: a stamped print of a card of ours is that card's print.
-  const index = catalogueIndex(enRows, { setSeries: sets.setSeries || {} });
-  const opts = { counts: sets.counts || {}, setNames: new Set(Object.values(sets.names?.en || {}).map(loose)) };
+  const index = catalogueIndex([...enRows, ...overrideRows(overrides)], { setSeries: sets.setSeries || {} });
+  const opts = { counts: sets.counts || {}, setNames: new Set(Object.values(sets.names?.en || {}).map(loose)), linePromos: promoSetsOf(sets.names?.en), words };
   const mine = ourSets('en', { sets, rows: enRows });
   const groups = [];
   for (const g of readJSON(groupsFile).results || []) {
@@ -138,12 +139,18 @@ async function main() {
   const gql = await tcgdexPrints();
   const gqlById = new Map((gql?.cards || []).map(c => [c.id, c]));
   const prints = gql ? printGaps(en, gqlById, { confirmed: readConfirmed(tryJSON(resolve(DATA, 'reverse-check.json'))) }) : null;
-  const tp = tcgplayer(sets, enRows);
+  const tp = tcgplayer(sets, enRows, gql ? stampWords(gql.cards) : null, overrides);
   const baseline = tryJSON(resolve(ROOT, 'tools/tcgcsv-baseline.json'));
   const tcgplayerOnly = new Map(tp
     ? tp.res.diffs.filter(d => d.theirs.length).map(d => [d.id, d.theirs.map(t => t.number)])
     : Object.entries(baseline?.onlyTcgplayer || {}));
-  const patterns = tp && gql ? patternPrintGaps(tp.groups, tp.setOf, en, gqlById) : null;
+  // With the prints added here: what is left is what neither lists.
+  const withRows = new Map(gqlById);
+  for (const r of printRows.filter(r => r.lang === 'en' && !r.absent && withRows.has(r.card))) {
+    const c = withRows.get(r.card);
+    withRows.set(r.card, { ...c, variants_detailed: [...(c.variants_detailed || []), rowPrint(r)] });
+  }
+  const patterns = tp && gql ? patternPrintGaps(tp.groups, tp.setOf, en, withRows) : null;
   const ptcg = ptcgData(sets);
   const enSets = englishSetRows(counts.entries, gapsBySet, en, { ptcg: ptcg?.bySet, tcgplayerOnly });
   const scans = new Map([...catalogues].map(([code, cat]) => [code, scanGaps(cat, code === 'en' ? hostedEn : undefined)]));
@@ -173,7 +180,7 @@ async function main() {
   }
   if (tp) {
     const lines = tp.res.unmatched;
-    items.push({ area: 'sets', lang: 'English', what: 'TCGplayer product lines with no TCGdex set (distinct numbers; mostly stamped reprints)', count: lines.reduce((s, u) => s + (u.cards || 0), 0), sets: lines.length, fill: 'Bulbapedia (phase 4) or TCGplayer' });
+    items.push({ area: 'sets', lang: 'English', what: 'products of TCGplayer product lines with no TCGdex set that are neither a print TCGdex lists nor one added here (distinct numbers)', count: lines.reduce((s, u) => s + (u.cards || 0), 0), sets: lines.length, fill: 'Bulbapedia (phase 9); why each is left: section 3' });
   }
   const ptcgImaged = ptcg ? ptcgImagesFor(en, ptcg.bySet, hostedEn) : null;
   for (const [code, s] of scans) {
@@ -188,9 +195,9 @@ async function main() {
   }
   if (patterns) {
     const miss = patterns.bySet.filter(p => p.missing.length);
-    items.push({ area: 'prints', lang: 'English', what: 'pattern and foil prints TCGplayer sells that TCGdex lacks (Poké Ball, Master Ball, Energy, Cosmos, Cracked Ice…)', count: miss.reduce((s, p) => s + p.missing.length, 0), sets: new Set(miss.map(p => p.set)).size, fill: 'print overrides, like the stamped ones' });
+    items.push({ area: 'prints', lang: 'English', what: 'pattern and foil prints TCGplayer sells that neither TCGdex nor data/print-overrides.json has (Poké Ball, Master Ball, Energy, Cosmos, Cracked Ice…)', count: miss.reduce((s, p) => s + p.missing.length, 0), sets: new Set(miss.map(p => p.set)).size, fill: 'print overrides, like the stamped ones' });
   }
-  if (stampedLeft) items.push({ area: 'prints', lang: 'English', what: 'stamped prints TCGplayer lists that tools/stamped-prints.mjs left out (league, staff, placings…)', count: stampedLeft, sets: null, fill: 'Bulbapedia (phase 4)' });
+  if (stampedLeft) items.push({ area: 'prints', lang: 'English', what: 'stamped prints TCGplayer lists that tools/stamped-prints.mjs left out outside those product lines (staff alone, basic Energy…)', count: stampedLeft, sets: null, fill: 'Bulbapedia (phase 4)' });
   if (jumboLeft) items.push({ area: 'prints', lang: 'English', what: 'Jumbo products tools/jumbo-prints.mjs could not trace to one card', count: jumboLeft, sets: null, fill: 'by hand' });
   if (jumboOnly) items.push({ area: 'prints', lang: 'English', what: 'Jumbo numbers TCGplayer lists (TCGdex files Jumbo as a print; 149 added as print overrides)', count: jumboOnly, sets: 1, fill: 'print overrides (tools/jumbo-prints.mjs)' });
   const ranked = rankGaps(items);
@@ -258,7 +265,7 @@ async function main() {
       `${prints.unread.length} were not in the GraphQL answer${prints.unread.length ? ` (${some(prints.unread, 20)})` : ''}.`, '',
       `Reverse holo inferred from rarity and not confirmed, per set: ${[...prints.inferred].sort((a, b) => b[1] - a[1]).map(([s, c]) => `${s} ${c}`).join(', ') || 'none'}.`, '',
       `Print overrides already added (data/print-overrides.json): ${printRows.length} rows — ` +
-      `${printRows.filter(r => r.size === 'jumbo').length} Jumbo, ${printRows.filter(r => r.stamp).length} stamped.`, '');
+      `${printRows.filter(r => r.size === 'jumbo').length} Jumbo, ${printRows.filter(r => r.stamp && !r.size).length} stamped, ${printRows.filter(r => r.foil && !r.stamp).length} foils, ${printRows.filter(r => !r.size && !r.stamp && !r.foil).length} without their holo foil.`, '');
   }
   if (patterns) {
     out.push('### Pattern and foil prints against TCGplayer', '',
@@ -285,7 +292,7 @@ async function main() {
   out.push('');
   if (tp) {
     out.push('### TCGplayer product lines with no TCGdex set', '',
-      ...table(['Group', 'Released', '>Numbered cards'], tp.res.unmatched.map(u => [u.name, u.date, u.cards])), '',
+      ...table(['Group', 'Released', '>Numbers left', 'Why'], tp.res.unmatched.map(u => [u.name, u.date, u.cards, productLine(u.name)?.why ?? 'no rule reads it'])), '',
       `Our sets no TCGplayer group matched: ${tp.res.lonely.join(', ') || 'none'}.`, '');
   }
   const named = [

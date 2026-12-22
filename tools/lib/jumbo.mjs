@@ -67,6 +67,9 @@ export function catalogueIndex(rows, { setSeries = {} } = {}) {
   return index;
 }
 
+/** data/overrides.json's English cards (readOverrides()), as rows for catalogueIndex(). */
+export const overrideRows = overrides => (overrides || []).filter(r => r.lang === 'en').map(r => [r.set, r.number, r.name]);
+
 /**
  * The one card of ours a Jumbo card enlarges, or why there is none.
  * @param {{number:string, name:string}} facts  productFacts()

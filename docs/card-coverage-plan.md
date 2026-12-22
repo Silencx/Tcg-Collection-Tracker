@@ -607,7 +607,8 @@ Left open on purpose. Pick them up once Phases 7 and 8 are done, or when one is 
   2026-11-28): League Cup and regional championship series stamps, Cosmos Holo and
   magazine notes, which need TCGdex's word for them first; and 36 with only Staff or a
   placing in the name, mostly SV and ME promos, which TCGdex may list as `set-logo` and
-  `staff`.
+  `staff`. Cosmos Holo and the league stamps were added in Phase 6 of
+  `docs/data-source-plan.md` (2026-12-22).
 - [x] Phase 6: stamped prints filed under a promo's own number ("005 (Prerelease)"):
   about 300 products, mostly in the SM, SV and SWSH promo groups, which the check counts
   as extra prints of that number. Compare them with TCGdex's prints of the promo card.

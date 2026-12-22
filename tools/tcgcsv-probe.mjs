@@ -39,8 +39,9 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { baselineOf, compareCatalogue, formatBaseline, groupCards, logLines, loose, newSince, ourSets } from './lib/tcgcsv.mjs';
-import { catalogueIndex } from './lib/jumbo.mjs';
-import { stampedPrintOf } from './lib/stamped.mjs';
+import { readOverrides } from '../js/api/overrides-model.js';
+import { catalogueIndex, overrideRows } from './lib/jumbo.mjs';
+import { promoSetsOf, stampedPrintOf } from './lib/stamped.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = resolve(ROOT, 'data');
@@ -87,15 +88,17 @@ async function cached(path) {
  * product is a stamped print of a card of ours filed under that card's number
  * (tools/lib/stamped.mjs), which is that card's print, not a number of its group's set.
  * No promo sets are passed: a stamped print under a promo's own number ("007 (Prerelease)")
- * is a print of that number, and counts as one.
+ * is a print of that number, and counts as one. In a product line that is no set (Prize
+ * Pack) it is a print too: the line has no numbers of its own (`linePromos`).
  */
 function ours(lang) {
   const dir = resolve(DATA, lang === 'ja' ? 'jp-cat' : 'cat/en');
   const rows = readdirSync(dir).filter(f => /^cards-[a-z0]\.json$/.test(f)).flatMap(f => readJSON(resolve(dir, f)).rows || []);
   if (lang === 'ja') return { mine: ourSets('ja', { jpSets: readJSON(resolve(DATA, 'jp-cat/sets.json')).sets || [], rows }), isStampedPrint: () => false };
   const sets = readJSON(resolve(DATA, 'sets.json'));
-  const index = catalogueIndex(rows, { setSeries: sets.setSeries || {} });
-  const opts = { counts: sets.counts || {}, setNames: new Set(Object.values(sets.names?.en || {}).map(loose)) };
+  const added = resolve(DATA, 'overrides.json');
+  const index = catalogueIndex([...rows, ...overrideRows(existsSync(added) ? readOverrides(readJSON(added)) : [])], { setSeries: sets.setSeries || {} });
+  const opts = { counts: sets.counts || {}, setNames: new Set(Object.values(sets.names?.en || {}).map(loose)), linePromos: promoSetsOf(sets.names?.en) };
   return { mine: ourSets('en', { sets, rows }), isStampedPrint: (p, group) => !!stampedPrintOf(p, group, index, opts)?.card };
 }
 

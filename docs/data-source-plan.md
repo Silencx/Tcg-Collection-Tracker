@@ -234,7 +234,7 @@ are on Scrydex, a paid service, and were left alone.
 
 Done when: the English "no scan" row in the gap report drops by about 850.
 
-## Phase 6: TCGplayer product lines as stamped prints
+## Phase 6: TCGplayer product lines as stamped prints ✅
 
 TCGplayer has 25 product lines TCGdex has no set for, with 1,497 numbered products: Prize
 Pack Series (203), World Championship Decks (208), Deck Exclusives (152), League &
@@ -244,17 +244,50 @@ stamped reprints of cards we list, which is how TCGdex files them when it has th
 (`player-rewards-program` 221 prints, World Championship player stamps, `pokemon-center`,
 `countdown-calendar`).
 
-- [ ] VERIFY first: trace every product in those groups to the card it reprints, with
+- [x] VERIFY first: trace every product in those groups to the card it reprints, with
   `stampedPrintOf` and the number-in-name reading it already has. Count three outcomes per
   group: TCGdex already lists the print, TCGdex lacks the print, and not a reprint (a card
   of its own). Report only; nothing written.
-- [ ] For the prints TCGdex lacks: extend the stamp vocabulary in `tools/lib/stamped.mjs` with
+- [x] For the prints TCGdex lacks: extend the stamp vocabulary in `tools/lib/stamped.mjs` with
   TCGdex's own slugs for these lines, and import them as print-overrides rows, like issue
   #24. The 109 left out today get the same pass.
-- [ ] Cards of their own (not reprints) go through the Missing card path as overrides.
-- [ ] The 9 pattern and foil prints TCGdex lacks (bwp Cosmos and Cracked Ice, smp-SM184
+- [x] Cards of their own (not reprints) go through the Missing card path as overrides.
+  The Alternate Art Promos are all listed: by TCGdex, or since Phase 5 by
+  `data/overrides.json`. Trading Card Game Classic (102 cards), McDonald's 2026 (15) and the
+  Pikachu World Collection need a set TCGdex does not have, which an override cannot make.
+- [x] The 9 pattern and foil prints TCGdex lacks (bwp Cosmos and Cracked Ice, smp-SM184
   Cosmos) as print-overrides rows.
-- [ ] The TCGplayer check's baseline shrinks by what was imported; update it in the same PR.
+- [x] The TCGplayer check's baseline shrinks by what was imported; update it in the same PR.
+
+As built (`tools/lib/product-lines.mjs`, `tools/stamped-prints.mjs`), 2026-12-22: issue #24
+went from 311 rows to 1,968, none of the old ones lost or changed: 1,515 stamped (9 of
+them Jumbo), 291 Cosmos, Cracked Ice and league foils, 162 theme deck cards without their
+holo foil. 1,720 prints TCGdex lists already. The rows gained a `foil` field. A line or a
+note gets a word only where TCGdex uses that word on the same cards, and nothing is invented.
+
+| Line | TCGdex lists | Added | Left | Why |
+|---|---:|---:|---:|---|
+| Alternate Art Promos | 56 | 0 | 0 |  |
+| Blister Exclusives | 20 | 116 | 3 | foils TCGdex has no word for |
+| Burger King Promos | 22 | 0 | 2 | numbers TCGplayer writes wrong |
+| Countdown Calendar Promos | 23 | 0 | 1 | a number TCGdex writes another way |
+| Deck Exclusives | 182 | 205 | 65 | holos of a theme deck, whose pattern TCGplayer does not name |
+| First Partner Pack | 15 | 9 | 0 |  |
+| Kids WB Promos | 5 | 0 | 0 |  |
+| League & Championship Cards | 121 | 209 | 100 | league cups, challenges with no placing and the North America Championships, which TCGdex has no word for |
+| Miscellaneous Cards & Products | 278 | 155 | 14 | shop promos with no stamp of their own (Library, Costco, General Mills), metal cards and cards with no note |
+| Prize Pack Series Cards | 153 | 647 | 49 | basic Energy, whose number alone names no set |
+| Professor Program Promos | 18 | 27 | 25 | basic Energy, whose number alone names no set, and placings TCGdex has no print of |
+| Southeast Asia Exclusives | 7 | 31 | 0 |  |
+| Trick or Trade BOOster Bundle 2023 | 1 | 29 | 0 |  |
+| Trick or Trade BOOster Bundle 2024 | 4 | 26 | 0 |  |
+| Trick or Trade BOOster Bundle | 0 | 30 | 0 |  |
+| World Championship Decks | 620 | 270 | 826 | players TCGdex has no word for yet (most decks of 2013-2024) |
+
+The gap report's product-line row went from 1,497 to 739. It counts distinct numbers; the
+table counts products, and one number can have many. Left whole, for want of a
+TCGdex word or set: Battle Academy (3 lines), the Alolan Sandslash & Ninetales trainer kit,
+EX Battle Stadium, Trading Card Game Classic, McDonald's 2026 and the Pikachu World Collection.
 
 Done when: the gap report's product-line row counts only products that are neither imported
 nor already in TCGdex, and each group left says why.
