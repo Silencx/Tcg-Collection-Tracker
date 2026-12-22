@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  jpNumKey, jpCardId, jpImageKeyFor, isStableJpId, assignJpKeys, jpEra,
+  jpCardRows, jpNumKey, jpCardId, jpImageKeyFor, isStableJpId, assignJpKeys, jpEra,
   parseOldMasterId, parseOldTmsId, isOldJpId, replayOldMasterOrder, migrateJpId, plainJpId, currentJpCard,
 } from '../js/api/jp-model.js';
 
@@ -44,6 +44,37 @@ test('shared set names get their code; repeats and prints never collide', () => 
   assert.deepEqual(setKeys, ['battle-academy-svi', 'battle-academy-sviba', 'unnumbered-promotional-cards']);
   assert.deepEqual(numKeys, ['1', '1', 'n-pikachu', 'n-pikachu-2', 'n-pikachu--mirror-holofoil']);
   for (let i = 0; i < cards.length; i++) assert.ok(isStableJpId(jpCardId(setKeys[cards[i][0]], numKeys[i])));
+});
+
+test('a card listed only as a print is a card; a print of a listed card is not', () => {
+  const rows = [
+    ['a', '001/9', 'Weedle', null, '1'], ['a', '001/9', 'Weedle', 'Mirror Holofoil', '1--mirror-holofoil'],
+    ['a', '002/9', 'Fearow', 'Delta Species', '2--delta-species'], ['a', '002/9', 'Fearow', 'Mirror', '2--mirror'],
+    ['b', '002/9', 'Zubat', 'Mirror', '2--mirror-2'],
+    ['b', '', 'Kadabra', 'Miki Tanaka', 'n-kadabra--miki-tanaka'], ['b', '', 'Kadabra', 'Shin-ichi Yoshida', 'n-kadabra--shin-ichi-yoshida'],
+    ['b', '', 'Mew', null, 'n-mew'], ['b', '', 'Mew', 'Jumbo', 'n-mew--jumbo'],
+  ];
+  assert.deepEqual(jpCardRows(rows), [
+    rows[0], ['a', '002/9', 'Fearow', null, '2'],
+    ['b', '', 'Kadabra (Miki Tanaka)', null, 'n-kadabra--miki-tanaka'], ['b', '', 'Kadabra (Shin-ichi Yoshida)', null, 'n-kadabra--shin-ichi-yoshida'],
+    rows[7],
+  ]);
+  assert.deepEqual(jpCardRows(undefined), []);
+});
+
+test('in data/jp-cat, one name shard tells what is a card as well as all of them', () => {
+  const dir = resolve(ROOT, 'data/jp-cat');
+  const all = new Map(), byShard = new Set();
+  for (const f of readdirSync(dir).filter(f => /^cards-[a-z0]\.json$/.test(f))) {
+    const { rows } = JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
+    for (const r of jpCardRows(rows)) byShard.add(jpCardId(r[0], r[4]));
+    for (const r of rows) all.set(jpCardId(r[0], r[4]), r);
+  }
+  const ids = jpCardRows([...all.values()]).map(r => jpCardId(r[0], r[4]));
+  assert.equal(new Set(ids).size, ids.length, 'no two cards share an id');
+  assert.deepEqual([...byShard].filter(id => !ids.includes(id)), []);
+  assert.equal(byShard.size, ids.length);
+  assert.ok(ids.every(isStableJpId));
 });
 
 // What happened on 2026-11-17: PokéWallet listed a second "Start Deck 100" and the first

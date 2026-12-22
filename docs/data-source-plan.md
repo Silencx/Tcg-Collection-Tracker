@@ -322,20 +322,42 @@ What is known (2026-12-04):
 Done when: the owner has decided, and if prices ship, a price shows for every English card
 the chosen source prices.
 
-## Phase 8: TCGdex's Japanese list as a second Japanese source
+## Phase 8: TCGdex's Japanese list as a second Japanese source ✅ (rows wait on an issue)
 
 Japanese cards come from PokéWallet's catalogue (`data/jp-cat/`, 485 sets, 28,964 cards)
 and Bulbapedia. TCGdex has a Japanese list too: 124 sets with 13,361 cards and 4,010
 scans, keyless, in one request (`/v2/ja/cards`), already read build-side by Phase 2.
 
-- [ ] Match TCGdex's Japanese sets to `data/jp-cat/` sets by the code both carry (`SV5M`)
+- [x] Match TCGdex's Japanese sets to `data/jp-cat/` sets by the code both carry (`SV5M`)
   where they share one, else by name and date, and diff the
   card numbers, like the TCGplayer check: a local report, set keys and numbers in the log.
 - [ ] Holes in `data/jp-cat/` that TCGdex fills (95 today, in 40 sets) become `ja` overrides
-  after a look.
-- [ ] Scans: for the 823 Japanese cards with no hosted scan and no Limitless code, use
+  after a look. Looked at: 89 Pokémon cards, written by `tools/jp-check.mjs --issue N` once
+  the owner has opened an issue for them.
+- [x] Scans: for the 823 Japanese cards with no hosted scan and no Limitless code, use
   TCGdex's scan where it has one (VERIFY how many), linked from TCGdex's CDN like the other
   languages.
+
+As built (`tools/jp-check.mjs`, `tools/lib/jp-check.mjs`), 2026-12-22:
+
+- **The larger gap was ours.** 439 cards were in `data/jp-cat/` and never shown, because
+  PokéWallet lists them only as a print ("Delta Species") and the app hides prints: 61 of the
+  68 cards of Offense and Defense of the Furthest Ends, 42 of Holon Phantom's 52. The app
+  now shows them (`jpCardRows`), as 505 cards: a numberless one counts once per print.
+- **Match**: 123 of 124 sets, 24 of them by a table, since the old sets share no code. Of
+  the numbers both lists have, 9,368 name the same Pokémon and 7 another. Ten sets have no
+  numbers in our list and are only counted.
+- **Only TCGdex**: 89 Pokémon cards (58 M-P and 24 SV-P promos, 5 of 30th Celebration,
+  Hop's Sandaconda, Luxio), 137 Trainer and Energy cards, which the app shows nowhere, and 2
+  cards our list has under a neighbour's number.
+- **A set we lack**: Start Deck 100 Battle Collection (MC, 774 cards). An override needs a
+  set we have, so it is left for a phase of its own.
+- **Scans: none needed.** TCGdex has Japanese scans for 34 sets, all on Limitless already
+  (270 of 272 sampled cards answered). The 823 were all prints the app does not show.
+  Counting only the cards it shows, 1,064 have no scan: 644 PokéWallet has none for, and
+  420 shown for the first time, which the daily image build now asks for.
+- The gap report has the holes neither source fills (86 in 32 sets), and TCGdex's cards and
+  sets on rows of their own.
 
 Done when: the Japanese rows of the gap report show what neither source has.
 

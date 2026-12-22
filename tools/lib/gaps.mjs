@@ -20,7 +20,7 @@ import { looseCard, numberOf, head } from './tcgcsv.mjs';
 import { numberKey } from '../../js/api/overrides-model.js';
 import { rowHasScan, naturalCompare } from '../../js/api/catalog-model.js';
 import { normalizeVariants } from '../../js/api/variants.js';
-import { jpImageKeyFor } from '../../js/api/jp-model.js';
+import { jpCardRows, jpImageKeyFor } from '../../js/api/jp-model.js';
 
 const byNumber = (a, b) => naturalCompare(a, b);
 
@@ -241,15 +241,16 @@ export function scanGaps(catalogue, hosted = () => false) {
 /**
  * Japanese cards by where their picture comes from: a scan hosted here (data/img-index.json),
  * a Limitless address (the set has a Limitless code; the scan itself is not checked), or none.
+ * Only the cards the app shows (jp-model.jpCardRows), not their separately-listed prints.
  * @param {Array<{key,limitless}>} jpSets
  * @param {Array[]} jpRows  [setKey, number, name, print, numKey]
- * @param {Set<string>} hosted  img-index keys ("jp/{setKey}/{numKey}")
+ * @param {Set<string>} hosted  img-index keys ("jp/{setKey}/{numKey}") that have a file
  */
 export function jpImageGaps(jpSets, jpRows, hosted) {
   const limitless = new Set((jpSets || []).filter(s => s.limitless).map(s => s.key));
   const seen = new Set(), bySet = new Map();
   let cards = 0, local = 0, viaLimitless = 0, none = 0;
-  for (const r of jpRows || []) {
+  for (const r of jpCardRows(jpRows)) {
     const key = jpImageKeyFor(r[0], r[4]);
     if (seen.has(key)) continue;
     seen.add(key);

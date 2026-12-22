@@ -126,7 +126,7 @@ test('scans are counted per set, the worst first', () => {
 test('a Japanese card has a hosted scan, a Limitless address, or neither', () => {
   const r = jpImageGaps(
     [{ key: 'a', limitless: 'SV1' }, { key: 'b', limitless: null }],
-    [['a', '1/9', 'x', null, '1'], ['a', '2/9', 'x', null, '2'], ['b', '1/9', 'x', null, '1'], ['b', '2/9', 'x', null, '2'], ['b', '2/9', 'x', 'holo', '2']],
+    [['a', '1/9', 'x', null, '1'], ['a', '2/9', 'x', null, '2'], ['b', '1/9', 'x', null, '1'], ['b', '2/9', 'x', null, '2'], ['b', '2/9', 'x', 'holo', '2--holo']],
     new Set(['jp/a/1', 'jp/b/1']));
   assert.deepEqual([r.cards, r.local, r.viaLimitless, r.none], [4, 2, 1, 1]);
   assert.deepEqual(r.sets, [{ set: 'b', noScan: 1 }]);

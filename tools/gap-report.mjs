@@ -36,6 +36,9 @@ import { catalogueIndex, overrideRows } from './lib/jumbo.mjs';
 import { tcgdexEnglishPrints } from './lib/print-sources.mjs';
 import { promoSetsOf, stampedPrintOf } from './lib/stamped.mjs';
 import { productLine, stampWords } from './lib/product-lines.mjs';
+import { compareJapanese } from './lib/jp-check.mjs';
+import { readSpeciesFile } from '../js/api/species-model.js';
+import { numberKey } from '../js/api/overrides-model.js';
 import {
   catalogueSets, numbersByLang, setCounts, languageSummary, matchPtcgSets, ptcgBySet, englishSetRows,
   scanGaps, jpImageGaps, printGaps, patternPrintGaps, rankGaps, table, ranges, some, ptcgImagesFor, FILED_ELSEWHERE,
@@ -103,6 +106,28 @@ function ptcgData(sets) {
   return { bySet: ptcgBySet(theirSets, cards, match), unmatched: theirSets.filter(s => !match.get(s.id)) };
 }
 
+// ── TCGdex's Japanese list (cached by tools/jp-check.mjs) ─────────────────────
+
+/**
+ * What only TCGdex lists of the Japanese sets, or null without a cached answer:
+ * `lists` set → its number keys ours lacks, `toAdd` Pokémon cards not in the overrides yet,
+ * `sets` the sets we do not have.
+ */
+function tcgdexJapanese(jpSets, jpRows, overrides) {
+  const cards = tryJSON(resolve(CACHE, 'tcgdex/ja-cards.json'));
+  const species = readSpeciesFile(tryJSON(resolve(DATA, 'species.json')));
+  if (!cards || !species || !jpSets) return null;
+  const res = compareJapanese({ cards, sets: jpSets, rows: jpRows, catalog: species.catalog, speciesJa: species.native.JP });
+  const added = new Set(overrides.filter(r => r.lang === 'ja').map(r => `${r.set}|${numberKey('ja', r.number)}`));
+  const lists = new Map(), toAdd = [];
+  for (const { key: set, pokemon, unnamed, other, misfiled } of res.sets) {
+    lists.set(set, new Set([...pokemon, ...unnamed, ...other, ...misfiled].map(c => numberKey('ja', c.number))));
+    const left = pokemon.filter(c => !added.has(`${set}|${numberKey('ja', c.number)}`)).length;
+    if (left) toAdd.push(left);
+  }
+  return { lists, toAdd, sets: res.unmatched };
+}
+
 /** "…, 109 left out." in another tool's local report → 109, or null. */
 function leftOut(file) {
   const m = existsSync(file) && readFileSync(file, 'utf8').match(/(\d+) left out/);
@@ -126,7 +151,8 @@ async function main() {
   const jpSets = tryJSON(resolve(DATA, 'jp-cat/sets.json'))?.sets || null;
   const jpRows = shardRows(resolve(DATA, 'jp-cat')) || [];
   const imgIndex = tryJSON(resolve(DATA, 'img-index.json'));
-  const hosted = new Set(Object.keys(imgIndex?.images || {}));
+  // An entry without a file records a scan the source does not have: that is a gap.
+  const hosted = new Set(Object.entries(imgIndex?.images || {}).filter(([, e]) => Object.keys(e?.sizes || {}).length).map(([k]) => k));
   const hostedEn = (set, number) => !!lookupImage(imgIndex, enImageKey(set, number), 'low');
   const catBuilt = tryJSON(resolve(DATA, 'cat/index.json'))?.builtAt || '?';
 
@@ -154,6 +180,8 @@ async function main() {
   const ptcg = ptcgData(sets);
   const enSets = englishSetRows(counts.entries, gapsBySet, en, { ptcg: ptcg?.bySet, tcgplayerOnly });
   const scans = new Map([...catalogues].map(([code, cat]) => [code, scanGaps(cat, code === 'en' ? hostedEn : undefined)]));
+  const jpTcgdex = tcgdexJapanese(jpSets, jpRows, overrides);
+  const jpHoles = g => (g.lang === 'ja' && jpTcgdex ? (g.missingNumbers || []).filter(x => jpTcgdex.lists.get(g.set)?.has(String(x))) : []);
   const jpScans = jpSets ? jpImageGaps(jpSets, jpRows, hosted) : null;
   const stampedLeft = leftOut(resolve(ROOT, 'tools/stamped-prints-report.md'));
   const jumboLeft = leftOut(resolve(ROOT, 'tools/jumbo-prints-report.md'));
@@ -167,10 +195,19 @@ async function main() {
     const name = LABEL[l.lang] || l.lang;
     const others = l.lang === 'en'
       ? 'TCGdex upstream; second lists below'
-      : l.lang === 'ja' ? 'Bulbapedia JP set lists (phase 4); PokéWallet is the source today'
+      : l.lang === 'ja' ? 'no source: neither PokéWallet nor TCGdex lists them'
         : 'only TCGdex lists this language; no source in phases 2–4';
-    items.push({ area: 'cards', lang: name, what: 'cards missing from sets that have a card list (holes in the run, and cards other languages list)', count: l.holes + l.short, sets: l.holeSets, fill: others });
+    // Japanese: less the holes TCGdex lists, which are ranked on their own below.
+    const filled = counts.result.gaps.filter(g => g.lang === l.lang).map(g => ({ all: g.missing + g.short, tcgdex: jpHoles(g).length })).filter(g => g.tcgdex);
+    items.push({ area: 'cards', lang: name, what: 'cards missing from sets that have a card list (holes in the run, and cards other languages list)',
+      count: l.holes + l.short - filled.reduce((s, g) => s + g.tcgdex, 0), sets: l.holeSets - filled.filter(g => g.tcgdex >= g.all).length, fill: others });
     items.push({ area: 'sets', lang: name, what: 'sets TCGdex names with no card list (their printed size)', count: l.noListCards, sets: l.noList, fill: others });
+  }
+  if (jpTcgdex?.toAdd.length) {
+    items.push({ area: 'cards', lang: 'Japanese', what: 'Pokémon cards only TCGdex lists, not in data/overrides.json yet', count: jpTcgdex.toAdd.reduce((a, b) => a + b, 0), sets: jpTcgdex.toAdd.length, fill: 'tools/jp-check.mjs --issue N' });
+  }
+  if (jpTcgdex?.sets.length) {
+    items.push({ area: 'sets', lang: 'Japanese', what: `sets TCGdex lists that PokéWallet does not (${jpTcgdex.sets.map(s => s.id).join(', ')})`, count: jpTcgdex.sets.reduce((s, x) => s + x.cards, 0), sets: jpTcgdex.sets.length, fill: 'TCGdex; an override needs a set we have' });
   }
   if (tpOnly.length) {
     items.push({ area: 'cards', lang: 'English', what: 'numbers TCGplayer lists in a set we have, that TCGdex lacks (Jumbo left out; includes numbering differences such as Classic Collection and Unown)', count: tpOnly.reduce((s, [, l]) => s + l.length, 0), sets: tpOnly.length, fill: 'TCGplayer via TCGCSV (check source today)' });
@@ -245,8 +282,8 @@ async function main() {
     const mine = counts.result.gaps.filter(g => g.lang === l.lang && g.listed > 0 && (g.missing || g.short));
     if (!mine.length) continue;
     out.push(`### ${LABEL[l.lang] || l.lang}: sets with holes`, '',
-      ...table(['Set', 'Name', '>Listed', '>Printed', '>Full', '>Holes', '>Short', 'Hole numbers'],
-        mine.sort((a, b) => (b.missing + b.short) - (a.missing + a.short)).map(g => [g.set, g.name, g.listed, g.official, g.total ?? '', g.missing, g.short, g.missingNumbers ? ranges(g.missingNumbers) : '(not numbered)'])), '');
+      ...table(['Set', 'Name', '>Listed', '>Printed', '>Full', '>Holes', '>Short', 'Hole numbers', ...(l.lang === 'ja' ? ['TCGdex lists'] : [])],
+        mine.sort((a, b) => (b.missing + b.short) - (a.missing + a.short)).map(g => [g.set, g.name, g.listed, g.official, g.total ?? '', g.missing, g.short, g.missingNumbers ? ranges(g.missingNumbers) : '(not numbered)', ...(l.lang === 'ja' ? [ranges(jpHoles(g))] : [])])), '');
   }
 
   out.push('## 2. Cards', '', '### Scans', '',
