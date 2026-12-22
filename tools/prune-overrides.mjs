@@ -11,14 +11,14 @@
 //
 //   node tools/prune-overrides.mjs                     # prune, log what went
 //   node tools/prune-overrides.mjs --report <dir>      # ... and write <dir>/<issue>.md,
-//                                                      # the comment for each report
+//                                                      # one comment per issue
 // =============================================================================
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { overrideId } from '../js/api/overrides-model.js';
-import { pruneOverrides, formatOverrides, prunedComment } from './lib/overrides.mjs';
+import { pruneOverrides, formatOverrides, prunedComments } from './lib/overrides.mjs';
 import { listedNumbers, readOverridesFile } from './lib/override-files.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,7 +46,7 @@ function main() {
   if (reportDir) {
     mkdirSync(reportDir, { recursive: true });
     const date = new Date().toISOString().slice(0, 10);
-    for (const r of dropped) writeFileSync(resolve(reportDir, `${r.issue}.md`), prunedComment(r, date));
+    for (const [issue, text] of prunedComments(dropped, date)) writeFileSync(resolve(reportDir, `${issue}.md`), text);
   }
 }
 
