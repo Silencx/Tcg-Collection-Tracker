@@ -32,7 +32,7 @@ import { escapeHtml } from './html.js';
 import { el } from './dom.js';
 import {
   setProgress, percentComplete, buildSetList, matchesSetQuery, groupSetsBySeries,
-  belongsToSet, pickerLanguages,
+  belongsToSet, pickerLanguages, copiedNote,
 } from './setmode-model.js';
 import { formatSetDate } from './dashboard-model.js';
 import {
@@ -45,12 +45,15 @@ import { mkPrintChips, syncChips, markUnset, mkPrintTag } from './prints-ui.js';
 let openSet = null;      // { id, name, releaseDate, symbol, serie, count, lang }
 let openCards = [];      // the provider's card array
 let pickerMeta = null;   // data/sets.json, loaded once
+let pickerCopied = {};   // language code → sets whose card list is a copy (router.copiedSets)
 let pickerRows = [];     // buildSetList output for rowsCacheKey
 let rowsCacheKey = null; // the language pickerRows was built for
 let pickerQuery = '';
 // Per-print tracking: checklist card id → its prints, for the open set's cards that have
 // two or more. Rebuilt by paintSet; read by the tiles, the stats and the print sheet.
 const openPrints = new Map();
+
+let openNote = null;     // copiedNote for the open set, or null when the list is its own
 
 const app = () => document.getElementById('set-app');
 
@@ -61,7 +64,10 @@ async function loadPickerMeta() {
   if (pickerMeta) return pickerMeta;
   // Snapshot-first, like every other read — data/sets.json covers every set, so the
   // picker normally costs no network at all.
-  pickerMeta = await router.getSetMeta({ setIds: [] });
+  [pickerMeta, pickerCopied] = await Promise.all([
+    router.getSetMeta({ setIds: [] }),
+    router.copiedSets().catch(() => ({})),
+  ]);
   // Cache the denominators on state so the header can show one before the set loads.
   state.ssCardCounts = pickerMeta.counts || {};
   return pickerMeta;
@@ -71,7 +77,7 @@ async function loadPickerMeta() {
 function currentRows() {
   const key = state.ssPickerLang;
   if (rowsCacheKey !== key) {
-    pickerRows = buildSetList(pickerMeta || {}, { lang: key });
+    pickerRows = buildSetList(pickerMeta || {}, { lang: key, copied: pickerCopied });
     rowsCacheKey = key;
   }
   return pickerRows;
@@ -240,6 +246,8 @@ function pickerCard(row) {
     // Says WHY it cannot be opened. TCGdex lists the set but ships no card list for it
     // in this language — 80 of Italian's 190 sets, 43 of Thai's 72.
     card.title = `${row.name} — no card list published in this language yet`;
+  } else if (row.copied) {
+    card.title += ' — card list copied from another language';
   }
   return card;
 }
@@ -356,6 +364,7 @@ function cardTile(card, badge, color, code, pr = null) {
   // With prints tracked, the chips / the print tag say what the badges did.
   footer.innerHTML = `<span class="card-num">#${escapeHtml(card.localId)}</span>`
     + (chips || pr ? '' : variantBadgesHtml(card.variants))
+    + (card.via ? `<span class="card-via" title="${escapeHtml(openNote?.card || '')}">copy</span>` : '')
     + `<span class="lang lang-${escapeHtml(badge)}" style="background:${escapeHtml(color)}">${escapeHtml(badge)}</span>`;
   if (pr) footer.insertBefore(mkPrintTag(pr), footer.querySelector('.lang'));
 
@@ -605,6 +614,12 @@ export async function renderSetMode() {
 
   let res;
   try {
+    // setLanguage reads the set list. After a reload the picker has not loaded it yet, and
+    // without it every set opened in English, ticks included. Without a list at all, the
+    // English set is still the best guess.
+    const target = state.ssTarget;
+    await loadPickerMeta().catch(() => {});
+    if (state.appMode !== 'set' || state.ssTarget !== target) return;
     // LOAD-BEARING: the fetch language comes from the SET's own namespace, never from
     // the picker's current language. zh-Hant/th/id sets share no ids with English, so
     // /en/sets/SC2b is a 404 — and browsing the picker in Thai while sv05 is the chosen
@@ -688,6 +703,8 @@ function paintSet(root) {
   // a question the picker had already answered.
   const code = openSet?.lang || setLanguage(state.ssTarget);
   const def = LANGUAGES.find(l => l.code === code) || LANGUAGES[0];
+  openNote = copiedNote(openCards, def.label.replace(/\s*\([^)]*\)\s*$/, ''));
+  if (openNote) root.appendChild(el('p', 'set-note', openNote.set));
   const grid = el('div', 'cards-grid');
   openPrints.clear();
   for (const card of openCards) {

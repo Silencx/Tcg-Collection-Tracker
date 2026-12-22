@@ -1205,6 +1205,10 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 /* Inferred from the era rule, not listed by TCGdex (api/variants.js REVERSE_GAP): same
    pill, dashed outline, so "very likely" reads differently from "listed". */
 .vbadge-inferred{border-style:dashed;}
+/* A card listed from another language's set (js/ui/setmode-model.js, copiedNote): dashed
+   like an inferred print, for the same reason. */
+.card-via{font-size:clamp(6px,4cqw,10px);line-height:1.4;padding:1px clamp(2px,1.8cqw,5px);border-radius:3px;border:1px dashed var(--c-border-strong,#ccc);color:var(--c-text-dim,#555);}
+.set-note{margin:0 0 12px;padding:8px 12px;border-radius:8px;border:1px dashed var(--c-border-strong,#ccc);color:var(--c-text-dim,#555);font-size:var(--fs-base);line-height:1.45;}
 
 /* ── PER-PRINT TRACKING (js/ui/prints-ui.js) ──
    Chips view: a row of toggles under the art, one per print. Same gold-on-dark pill as

@@ -50,15 +50,28 @@ export async function getCatalogCards(names, { setSeries = null, dexByName = nul
   return { ...matchCatalog(shards, names, { setSeries, dexByName }), builtAt: idx.builtAt };
 }
 
+/** Language code → the ids of the sets whose card list is a copy; {} with no catalogue. */
+export async function copiedSets() {
+  const idx = await catalogIndex();
+  const out = {};
+  for (const [code, l] of Object.entries(idx?.langs || {})) if (l.copied) out[code] = l.copied;
+  return out;
+}
+
 /**
- * Every card of one set in language `code` (LANGUAGES code). Loads all of that
- * language's shards, so the router asks only when TCGdex's own one-request answer
- * failed. null when the catalogue has no card of that set.
+ * Every card of one set in language `code` (LANGUAGES code). A copied set is one file;
+ * any other loads all of that language's shards, so the router asks only when TCGdex's
+ * own one-request answer failed. null when the catalogue has no card of that set.
  */
 export async function getCatalogSetCards(setId, { code = 'en', setSeries = null } = {}) {
   const idx = await catalogIndex();
   const lang = idx?.langs[code];
   if (!lang) return null;
+  if (lang.copied?.includes(setId)) {
+    const rows = readCatalogShard(await load(`${code}/copied.json`));
+    const copies = rows ? catalogSetCards([rows], setId, { setSeries, code }) : [];
+    return copies.length ? copies : null;
+  }
   const shards = await loadShards(code, lang.shards);
   if (!shards) return null;
   const cards = catalogSetCards(shards.values(), setId, { setSeries, code });

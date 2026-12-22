@@ -76,8 +76,12 @@ export function percentComplete(cards, official) {
  *   are returned, named in it.
  * @param {boolean} [opts.includeDigital] include TCG Pocket. Off: the picker is a tool
  *   for completing a PHYSICAL set.
+ * @param {object} [opts.copied] language code → ids of the sets with a copied card list
+ *   (router.copiedSets)
  */
-export function buildSetList(meta = {}, { lang = 'en', includeDigital = false } = {}) {
+export function buildSetList(meta = {}, { lang = 'en', includeDigital = false, copied = {} } = {}) {
+  const noCards = new Set(meta.lang?.[lang]?.noCards || []);
+  const copies = new Set(copied[lang] || []);
   const names = meta.names?.[lang] || {};
   const setSeries = meta.setSeries || {};
   const rows = [];
@@ -93,11 +97,33 @@ export function buildSetList(meta = {}, { lang = 'en', includeDigital = false } 
       serie: setSeries[id] || OTHER_SERIES_ID,
       // TCGdex lists the set but has no card list for it in this language — 80 of
       // Italian's 190, 43 of Thai's 72. The picker renders these inert; clicking one
-      // would otherwise land on "no cards" with no way to have known.
-      empty: (meta.lang?.[lang]?.noCards || []).includes(id),
+      // would otherwise land on "no cards" with no way to have known. A set whose list we
+      // copied from another language (data/cat/{lang}/copied.json) opens like any other.
+      empty: noCards.has(id) && !copies.has(id),
+      ...(noCards.has(id) && copies.has(id) && { copied: true }),
     });
   }
   return sortSetRows(rows);
+}
+
+const VIA_LABEL = { en: 'English', ja: 'Japanese' };
+
+/**
+ * What Set mode says about a copied card list: a sentence above the grid and a shorter one
+ * on each tile. null for a set with its own list.
+ * @param {Array<{via?:string}>} cards the open set's cards
+ * @param {string} label the set's language ("Italian")
+ */
+export function copiedNote(cards, label) {
+  const via = (cards || []).find(c => c.via)?.via;
+  if (!via) return null;
+  const from = VIA_LABEL[via] || via;
+  return {
+    set: `TCGdex has no ${label} card list for this set yet, so this one is copied from the ${from} set. ` +
+      (via === 'ja' ? 'It covers the main numbered cards only, without secret rares. ' : '') +
+      `Names that could not be translated are in ${from}. Your ticks stay when the real list arrives.`,
+    card: `Copied from the ${from} set's list; not confirmed in ${label}`,
+  };
 }
 
 /**

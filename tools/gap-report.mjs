@@ -151,7 +151,9 @@ async function main() {
   const hosted = new Set(Object.keys(tryJSON(resolve(DATA, 'img-index.json'))?.images || {}));
   const catBuilt = tryJSON(resolve(DATA, 'cat/index.json'))?.builtAt || '?';
 
-  const counts = setCounts(sets, numbersByLang(sets.names, catalogues, overrides), { jpSets, jpRows, overrides, skip });
+  const catLangs = tryJSON(resolve(DATA, 'cat/index.json'))?.langs || {};
+  const copied = Object.fromEntries(Object.entries(catLangs).map(([code, l]) => [code, l.copied?.sets || []]));
+  const counts = setCounts(sets, numbersByLang(sets.names, catalogues, overrides), { jpSets, jpRows, overrides, skip, copied });
   const langs = languageSummary(counts);
   const gapsBySet = new Map(counts.result.gaps.filter(g => g.lang === 'en').map(g => [g.set, g]));
 
@@ -238,9 +240,9 @@ async function main() {
 
   out.push('## 1. Set counts', '',
     'Per language: the sets TCGdex names, the cards listed, the holes in sets that have a list (numbers 1..printed ' +
-    'with no card), the cards other languages list beyond that (short), and the sets with no list at all.', '',
-    ...table(['Language', '>Sets', '>With a list', '>Cards listed', '>Holes', '>Short', '>Sets with holes or short', '>No list', '>Cards in sets with no list', '>Unchecked'],
-      langs.map(l => [LABEL[l.lang] || l.lang, l.sets, l.withList, n(l.listed), n(l.holes), n(l.short), l.holeSets, l.noList, n(l.noListCards), l.unchecked])), '',
+    'with no card), the cards other languages list beyond that (short), the sets shown from another language\'s list (copied, tools/lib/copied.mjs), and the sets with no list at all.', '',
+    ...table(['Language', '>Sets', '>With a list', '>Cards listed', '>Holes', '>Short', '>Sets with holes or short', '>Copied sets', '>Copied cards', '>No list', '>Cards in sets with no list', '>Unchecked'],
+      langs.map(l => [LABEL[l.lang] || l.lang, l.sets, l.withList, n(l.listed), n(l.holes), n(l.short), l.holeSets, l.copied, n(catLangs[l.lang]?.copied?.cards), l.noList, n(l.noListCards), l.unchecked])), '',
     `Empty sets TCGdex files elsewhere (${Object.keys(FILED_ELSEWHERE).join(', ')}) are not counted as sets with no list.`, '',
     '### English, every set', '',
     'Printed = TCGdex\'s official count. Full = the most cards any language lists for the set. PTCG = pokemon-tcg-data\'s ' +

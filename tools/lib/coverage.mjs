@@ -92,16 +92,22 @@ export const hasGap = c => !!c && (c.missing > 0 || c.short > 0 || c.over > 0 ||
  * @param {Array<{lang:string, set:string, name?:string, count:object|null,
  *   numbers:Array|undefined}>} entries  numbers undefined = we could not read the list
  *   (a failed request), which is not the same as an empty one
- * @returns {{langs:string[], checked:number, gaps:object[], unchecked:object[]}}
+ * @param {object} [opts]
+ * @param {Object<string, Iterable<string>>} [opts.copied]  language → sets the app fills with
+ *   another language's list (tools/lib/copied.mjs). An empty one is reported as copied,
+ *   not as a gap and not as listed.
+ * @returns {{langs:string[], checked:number, gaps:object[], unchecked:object[], copied:object[]}}
  *   gaps sorted by language (in the order the entries first name them), then set id
  */
-export function findGaps(entries) {
+export function findGaps(entries, { copied = {} } = {}) {
   const langs = [];
-  const gaps = [], unchecked = [];
+  const gaps = [], unchecked = [], copies = [];
+  const isCopy = e => !e.numbers.length && [...(copied[e.lang] || [])].includes(e.set);
   let checked = 0;
   for (const e of entries || []) {
     if (!langs.includes(e.lang)) langs.push(e.lang);
     if (!Array.isArray(e.numbers)) { unchecked.push({ lang: e.lang, set: e.set, reason: 'no card list read' }); continue; }
+    if (isCopy(e)) { copies.push({ lang: e.lang, set: e.set, name: e.name ?? e.set }); continue; }
     const c = compareSet(e.count, e.numbers);
     if (!c) { unchecked.push({ lang: e.lang, set: e.set, reason: 'no set count' }); continue; }
     checked++;
@@ -109,7 +115,7 @@ export function findGaps(entries) {
   }
   const order = l => langs.indexOf(l);
   const bySet = (a, b) => order(a.lang) - order(b.lang) || (a.set < b.set ? -1 : a.set > b.set ? 1 : 0);
-  return { langs, checked, gaps: gaps.sort(bySet), unchecked: unchecked.sort(bySet) };
+  return { langs, checked, gaps: gaps.sort(bySet), unchecked: unchecked.sort(bySet), copied: copies.sort(bySet) };
 }
 
 /**
@@ -209,9 +215,10 @@ const gapToken = g => {
 };
 
 /** Build-log lines: a headline, then one line per language naming every set with a gap. */
-export function summaryLines({ langs, checked, gaps, unchecked }, { prefix = '[coverage]' } = {}) {
+export function summaryLines({ langs, checked, gaps, unchecked, copied = [] }, { prefix = '[coverage]' } = {}) {
   const lines = [`${prefix} ${checked} set lists checked, ${gaps.length} with a gap, ` +
     `${unchecked.length} unchecked (-N missing, +N duplicate)`];
+  if (copied.length) lines.push(`${prefix} ${copied.length} more set(s) have no list of their own and show a copied one`);
   for (const lang of langs) {
     const mine = gaps.filter(g => g.lang === lang);
     const skipped = unchecked.filter(u => u.lang === lang).length;
@@ -230,7 +237,7 @@ export function summaryLines({ langs, checked, gaps, unchecked }, { prefix = '[c
 const cell = s => String(s ?? '').replace(/\|/g, '\\|').replace(/\s+/g, ' ');
 
 /** The local Markdown report (tools/coverage-report.md). */
-export function reportMarkdown({ langs, checked, gaps, unchecked }, { builtAt = '' } = {}) {
+export function reportMarkdown({ langs, checked, gaps, unchecked, copied = [] }, { builtAt = '' } = {}) {
   const out = ['# Card coverage report', ''];
   if (builtAt) out.push(`Built ${builtAt} by \`tools/build-data.mjs\`. Local only, never committed.`, '');
   out.push(`${checked} set lists checked, ${gaps.length} with a gap, ${unchecked.length} unchecked.`, '',
@@ -254,6 +261,8 @@ export function reportMarkdown({ langs, checked, gaps, unchecked }, { builtAt = 
     } else {
       out.push('No gaps.');
     }
+    const copies = copied.filter(c => c.lang === lang);
+    if (copies.length) out.push('', `Shown from another language's list (${copies.length}): ${copies.map(c => c.set).join(', ')}`);
     if (skipped.length) {
       out.push('', `Unchecked (${skipped.length}): ` +
         skipped.map(u => `${u.set} (${u.reason})`).join(', '));

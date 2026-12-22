@@ -25,7 +25,7 @@
 
 import { tcgdex } from './providers/tcgdex.js';
 import { snapshot } from './providers/snapshot.js';
-import { getCatalogCards, getCatalogSetCards } from './catalog.js';
+import { getCatalogCards, getCatalogSetCards, copiedSets } from './catalog.js';
 import { catalogSetInfo } from './catalog-model.js';
 import * as bulbaJp from './bulba-jp.js';
 import { mergeCardSets, mergeSource } from './merge.js';
@@ -249,9 +249,10 @@ function setMetaShape(meta = {}) {
 /**
  * Every card in one set (single-set mode). Live TCGdex first: it is one request for the
  * set, with print variants, where the catalogue would load every shard of the language.
- * When TCGdex fails, the catalogue's list for that set, with the set's name, date and
- * count from the snapshot (no print variants: those only come live). The per-Pokémon
- * shards cannot answer "what is in this set" at all.
+ * When TCGdex fails, or names the set without listing a card, the catalogue's list for
+ * that set, with the set's name, date and count from the snapshot (no print variants: those only come live). The per-Pokémon
+ * shards cannot answer "what is in this set" at all. A set with no list of its own may be a
+ * copy of the English or Japanese one; its cards then carry `via`.
  * The set's overrides for that language (data/overrides.json) are added to either answer,
  * in number order; they never make a set out of nothing when both sources fail.
  * @returns {Promise<{cards:Array, set:Object, source:'tcgdex'|'catalogue'}>}
@@ -300,4 +301,4 @@ export async function getJpRaw(names) {
   return bulbaJp.fetchJpRaw(names);
 }
 
-export const router = { getCards, getSetCards, getSetMeta, getJpRaw };
+export const router = { getCards, getSetCards, getSetMeta, getJpRaw, copiedSets };

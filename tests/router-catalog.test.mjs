@@ -9,12 +9,13 @@ const V = { normal: true, reverse: true, holo: false, firstEdition: false, wProm
 const files = {
   'cat/index.json': { builtAt: 'x', langs: {
     en: { cards: 4, sets: 2, shards: ['m', 'n', 's'] },
-    de: { cards: 1, sets: 1, shards: ['s'] },
+    de: { cards: 1, sets: 1, shards: ['s'], copied: { cards: 1, sets: ['xya'] } },
   } },
   'cat/en/cards-s.json': { builtAt: 'x', rows: [['sv05', '1', 'Seedot', 'P'], ['sv05', '2', 'Seedot & Nuzleaf-GX', 'P'], ['B1', '8', 'Seedot', 'P']] },
   'cat/en/cards-n.json': { builtAt: 'x', rows: [['sv05', '2', 'Seedot & Nuzleaf-GX', 'P'], ['sv05', '3', 'Nuzleaf', 'P']] },
   // cards-m.json is listed but missing: the catalogue must not answer for an M Pokémon.
   'cat/de/cards-s.json': { builtAt: 'x', rows: [['sv05', '1', 'Samurzel', 'P']] },
+  'cat/de/copied.json': { builtAt: 'x', rows: [['xya', '2', 'Glurak', 'P', 0, 'en']] },
   'index.json': { pokemon: { Seedot: 'seedot' } },
   'cards/seedot.json': { builtAt: 'x', cards: [
     { id: 'sv05-1', name: 'Seedot', species: 'Seedot', image: 'https://assets.tcgdex.net/en/sv/sv05/1', localId: '1', variants: V },
@@ -38,7 +39,7 @@ globalThis.fetch = async (url, init) => {
   throw new TypeError('fetch failed');
 };
 
-const { getCards, getSetCards, resetHealth } = await import('../js/api/router.js');
+const { getCards, getSetCards, resetHealth, router: { copiedSets } } = await import('../js/api/router.js');
 
 test('the catalogue answers first; pre-built variants are used, the rest asked live', async () => {
   resetHealth();
@@ -100,4 +101,12 @@ test('single-set mode: a language with no catalogue (Korean here) fails with the
   // data/cat/ko/ may be missing, like any language's files: the index above lists none.
   resetHealth();
   await assert.rejects(getSetCards('SV4M', { lang: 'ko' }), /fetch failed/);
+});
+
+test('a set with no list of its own is served from the copied file alone', async () => {
+  resetHealth();
+  const res = await getSetCards('xya', { lang: 'de' });
+  assert.equal(res.source, 'catalogue');
+  assert.deepEqual(res.cards.map(c => [c.id, c.via, c.image]), [['xya-2', 'en', null]]);
+  assert.deepEqual(await copiedSets(), { de: ['xya'] });
 });
