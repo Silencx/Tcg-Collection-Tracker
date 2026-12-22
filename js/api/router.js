@@ -33,8 +33,8 @@ import { loadSpecies } from './species.js';
 import { dexByNameFrom } from './match-model.js';
 import { loadOverrides } from './overrides.js';
 import { overrideCards, overrideSetCards, mergeSetCards } from './overrides-model.js';
-import { loadPrintOverrides } from './print-overrides.js';
-import { withPrintOverrides } from './print-overrides-model.js';
+import { loadConfirmed, loadPrintOverrides } from './print-overrides.js';
+import { hasInferred, withConfirmed, withPrintOverrides } from './print-overrides-model.js';
 import { LANGUAGES, POKEMON_CATALOG, DIGITAL_SERIES } from '../config.js';
 
 const TIMEOUT_MS = 8000;
@@ -149,8 +149,9 @@ async function withoutDigital(res) {
 // cards' `variants`; a card TCGdex already gives a print of that kind keeps its own.
 async function withPrints(res, lang) {
   const rows = await loadPrintOverrides();
-  if (!rows.length) return res;
-  const cards = withPrintOverrides(res.cards, rows, lang);
+  let cards = withPrintOverrides(res.cards, rows, lang);
+  // The check is of English printings, so another language's stay inferred.
+  if (lang === 'en' && hasInferred(cards)) cards = withConfirmed(cards, await loadConfirmed());
   return cards === res.cards ? res : { ...res, cards };
 }
 

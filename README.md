@@ -87,9 +87,11 @@ Each card's footer shows which prints exist: **H** holo, **RH** reverse holo,
 **1ED** 1st Edition, **SL** shadowless, **P** promo, and **+N** for anything
 rarer (stamps, Poké Ball / Master Ball patterns, jumbo, error prints). Hover
 the badges for the full list of prints. Nearly all of it comes from TCGdex. Two
-exceptions. TCGdex has no reverse-holo data for the Black & White, XY and Sun &
-Moon eras, so those RH badges are worked out from rarity and drawn with a
-dashed outline; that rule matched TCGplayer on 99.9% of the era's cards. And 149
+exceptions. TCGdex has no reverse-holo data for most XY and Sun & Moon
+sets, so those RH badges are worked out from rarity and checked against
+TCGplayer's catalogue. A dashed outline marks one that is not confirmed: on
+2026-12-22 all 2,981 English ones were, so you only see it on a set opened in
+another language. And 149
 Jumbo prints and 311 stamped prints TCGdex does not list yet come from TCGplayer's
 catalogue.
 
@@ -205,6 +207,7 @@ can't be reassigned across files). The markup uses inline `onclick="fn()"` handl
 | `tools/prune-overrides.mjs` | `data/overrides.json`, `data/cat/`, `data/jp-cat/` | `data/overrides.json` | none |
 | `tools/tcgcsv-probe.mjs` (Mondays, and by hand) | TCGplayer via TCGCSV, `data/cat/en/`, `tools/tcgcsv-baseline.json` | `[coverage]` log lines, report (local); the baseline with `--update-baseline` | none |
 | `tools/jumbo-prints.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/` | `data/print-overrides.json`, report and `tools/conflicts.json` (local) | none |
+| `tools/reverse-check.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/`, `data/sets.json` | `data/reverse-check.json`, `data/print-overrides.json` with `--issue`, `tools/conflicts.json` (local) | none |
 | `tools/stamped-prints.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/`, `data/sets.json` | `data/print-overrides.json`, report and `tools/conflicts.json` (local) | none |
 | `tools/gap-report.mjs` (`npm run gap-report`; by hand) | `data/`, TCGdex GraphQL (cached), the TCGCSV and pokemon-tcg-data caches if present | `tools/gap-report.md` (local): every gap in the snapshot, ranked | none |
 | `tools/check.mjs` | `js/`, `tools/` | — | none |
@@ -458,12 +461,30 @@ change: without the file every list is exactly what its sources give.
 What a source says is kept apart from what a rule or another language suggests:
 
 - A `data/cat/` row copied from another language's list ends with that list's code
-  (`"en"`, `"ja"`); a row without one is the language's own. Nothing is copied yet.
+  (`"en"`, `"ja"`); a row without one is the language's own (see "Copied card lists").
 - A `data/print-overrides.json` row with `"absent": true` takes away a print the app
   inferred from a card's rarity (the dashed outline). It never removes a print TCGdex lists.
+- `data/reverse-check.json` lists the inferred reverse holos TCGplayer sells too. The app
+  drops their dashed outline.
 - Where an import's source disagrees with TCGdex (another name for a number, a stamp
   spelled another way), the import writes it to `tools/conflicts.json` (local) and prints
   set ids and numbers.
+
+### Reverse holo check
+
+`tools/reverse-check.mjs` compares every reverse holo the app works out from rarity (Black &
+White, XY and Sun & Moon, `REVERSE_GAP` in `js/api/variants.js`) with the printings TCGplayer
+lists for that set and number. It writes `data/reverse-check.json`: set ids and card numbers
+only. With `--issue N` it also writes rows to `data/print-overrides.json` for reverses that
+TCGplayer does not list, or lists against the rule; on 2026-12-22 there were none.
+
+```bash
+node tools/tcgcsv-probe.mjs     # cache TCGplayer's catalogue (TCGCSV)
+node tools/reverse-check.mjs    # check the rule again
+```
+
+**Withdrawing it.** Delete `data/reverse-check.json`. The app needs no change: those badges
+get their dashed outline back.
 
 ### Jumbo prints
 
@@ -702,7 +723,7 @@ Card data and images come from:
 - [Limitless TCG](https://limitlesstcg.com/) — Japanese card scans
 - [PokéAPI](https://pokeapi.co/) — the Pokémon catalogue and its names in other languages (`data/species.json`)
 - Collectors' "Missing card" reports — cards no source lists (`data/overrides.json`)
-- [TCGplayer](https://www.tcgplayer.com/), via [TCGCSV](https://tcgcsv.com/) — Jumbo and stamped prints TCGdex does not list yet (`data/print-overrides.json`), and the weekly check of the English catalogue
+- [TCGplayer](https://www.tcgplayer.com/), via [TCGCSV](https://tcgcsv.com/) — Jumbo and stamped prints TCGdex does not list yet (`data/print-overrides.json`), the reverse holo check (`data/reverse-check.json`), and the weekly check of the English catalogue
 
 This project is [MIT-licensed](LICENSE) and is not affiliated with, endorsed
 by, or sponsored by Nintendo, The Pokémon Company, or The Pokémon Company

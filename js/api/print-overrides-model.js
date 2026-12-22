@@ -19,7 +19,10 @@
 // row). So once TCGdex lists a card's Jumbo print, the row steps aside on its own.
 // An `absent` row instead takes away the print of its type that api/variants.js inferred
 // (`variants.inferred`); a print TCGdex lists itself is never removed.
-// Pure: no fetch, no DOM. js/api/print-overrides.js loads the file; the tools read it too.
+//
+// data/reverse-check.json is the other half of that check: the inferred reverse holos
+// TCGplayer lists as well (tools/reverse-check.mjs). They stop being inferred.
+// Pure: no fetch, no DOM. js/api/print-overrides.js loads the files; the tools read them too.
 // =============================================================================
 
 import { LANGUAGES } from '../config.js';
@@ -142,4 +145,32 @@ export function withPrintOverrides(cards, rows, lang = 'en') {
     return { ...c, variants: v };
   });
   return changed ? out : cards;
+}
+
+/** data/reverse-check.json → the ids of the cards whose reverse holo is confirmed. */
+export function readConfirmed(json) {
+  const out = new Set();
+  const sets = json?.confirmed;
+  if (!sets || typeof sets !== 'object') return out;
+  for (const [set, numbers] of Object.entries(sets)) {
+    if (Array.isArray(numbers)) for (const n of numbers) if (typeof n === 'string') out.add(`${set}-${n}`);
+  }
+  return out;
+}
+
+/** Does any card carry a reverse holo that is only inferred? */
+export const hasInferred = cards => !!cards?.some(c => c?.variants?.inferred?.includes('reverse'));
+
+/**
+ * The cards with their confirmed reverse holos no longer marked `inferred`. Changed cards
+ * are copies; the rest are the same objects.
+ */
+export function withConfirmed(cards, confirmed) {
+  if (!confirmed?.size || !hasInferred(cards)) return cards;
+  return cards.map(c => {
+    if (!c?.variants?.inferred?.includes('reverse') || !confirmed.has(c.id)) return c;
+    const { inferred, ...variants } = c.variants;
+    const left = inferred.filter(t => t !== 'reverse');
+    return { ...c, variants: left.length ? { ...variants, inferred: left } : variants };
+  });
 }
