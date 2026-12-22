@@ -684,7 +684,7 @@ git history unless the history is rewritten.
 
 ### Hosted English scans
 
-TCGdex has no scan for about 1,600 English cards. `tools/en-images.mjs` hosts 856 of them in
+TCGdex has no scan for about 1,600 English cards. `tools/en-images.mjs` hosts 856 of them, and of the 55 hand-added Sun & Moon a/b cards, in
 `img/en/<set id>/<number>-low.webp`, listed in the same manifest: Shiny Vaults, trainer
 galleries, Shining Legends, Dragon Majesty, McDonald's collections, promos. The pictures are
 those of [pokemon-tcg-data](https://github.com/PokemonTCG/pokemon-tcg-data). They are copied

@@ -195,7 +195,7 @@ a set opened in another language keeps the dashed outline.
 
 Done when: the dashed outline is left only on cards TCGplayer does not list.
 
-## Phase 5: English scans and numbers from pokemon-tcg-data (scans done, a/b cards open)
+## Phase 5: English scans and numbers from pokemon-tcg-data ✅
 
 pokemon-tcg-data (MIT, `PokemonTCG/pokemon-tcg-data`, static JSON on GitHub, already
 probed and cached) has an image for 852 of the 1,622 English cards TCGdex has no scan for:
@@ -221,14 +221,14 @@ are on Scrydex, a paid service, and were left alone.
 - [x] Hosted: download low-size images, add them to `data/img-index.json` under the English
   card id, and let `js/api/card-image-model.js` use a hosted English scan before the
   placeholder. Credit in the footer, a "Withdrawing it" note in the README.
-- [ ] The 110 numbers only pokemon-tcg-data lists: 28 Unown (TCGdex's `exu`), 22 Classic
+- [x] The 110 numbers only pokemon-tcg-data lists: 28 Unown (TCGdex's `exu`), 22 Classic
   Collection cards and 4 Aquapolis `a`/`b` cards are numbering differences; the 56 Sun &
   Moon `a`/`b` cards (Tapu Lele-GX 60a, Pokégear 3.0 182a…) are reviewed by hand and become
   overrides where they are real cards. Now 109.
   Unown and Classic Collection got their scans by matching around the numbering. The 4
   Aquapolis numbers did not: TCGdex splits each into `a` and `b`, and there is one picture.
   The `a`/`b` cards number 55 and are real: TCGplayer does list all 55, with the same
-  number and name. Open: adding them as overrides, which needs a GitHub issue to file them under.
+  number and name. They are in `data/overrides.json` under issue #37, with a hosted scan each.
 - [x] The weekly build does not depend on it: pokemon-tcg-data stays a by-hand step, and its
   repository going stale costs nothing already shipped.
 

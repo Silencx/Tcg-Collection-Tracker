@@ -112,6 +112,7 @@ test('the committed data/overrides.json is valid, sorted and in the build\'s for
   assert.equal(text, formatOverrides(rows), 'written by tools/lib/overrides.mjs');
   const keys = rows.map(r => cardKey(r.lang, r.set, r.number));
   assert.equal(new Set(keys).size, keys.length, 'no card twice');
-  const issues = rows.map(r => r.issue);
+  // #37 is an import by hand: 55 Sun & Moon a/b cards.
+  const issues = rows.map(r => r.issue).filter(n => n !== 37);
   assert.equal(new Set(issues).size, issues.length, 'one row per report');
 });

@@ -422,3 +422,11 @@ export function prunedComment(row, date) {
   const by = row.lang === 'ja' ? 'the Japanese card list' : `TCGdex's ${langLabel(row.lang)} card list`;
   return `${by} now has ${quote(row.set)} ${quote(row.number)}, so the hand-added entry for it was removed in the data refresh of ${date}. The card stays in the tracker. Thanks for reporting it!\n`;
 }
+
+/** Issue → its comment. An import has many rows under one issue: they share the comment. */
+export function prunedComments(rows, date) {
+  const out = new Map();
+  for (const r of rows) out.set(r.issue, [...(out.get(r.issue) || []), r]);
+  return new Map([...out].map(([issue, list]) => [issue, list.length === 1 ? prunedComment(list[0], date)
+    : `The card lists now have ${list.length} of these cards, so their hand-added entries were removed in the data refresh of ${date}: ${list.map(r => `${quote(r.set)} ${quote(r.number)}`).join(', ')}. The cards stay in the tracker.\n`]));
+}

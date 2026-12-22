@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import {
   FORM_FIELDS, FORM_LANGS, cleanText, quote, parseIssueForm, resolveLang, resolveSet, normaliseNumber,
   resolveDex, checkProof, checkReport, rowJson, formatOverrides, upsertOverride, pruneOverrides,
-  numbersBySet, problemComment, prBody, prTitle, commitMessage, prunedComment,
+  numbersBySet, problemComment, prBody, prTitle, commitMessage, prunedComment, prunedComments,
 } from '../tools/lib/overrides.mjs';
 import { readOverrides } from '../js/api/overrides-model.js';
 import { dexByNameFrom } from '../js/api/match-model.js';
@@ -294,4 +294,12 @@ test('the report workflow starts with no permissions and pushes only its own bra
   assert.deepEqual(pushes.map(l => l.trim()), ['git push --force origin "HEAD:refs/heads/$branch"']);
   assert.match(yml, /branch="missing-card\/issue-\$ISSUE_NUMBER"/);
   assert.doesNotMatch(yml, /pull_request_target|workflow_run/);
+});
+
+test('rows of one issue that go together share one comment', () => {
+  const r = (number, issue) => ({ lang: 'en', set: 'sm2', number, name: 'X', source: '', issue });
+  const got = prunedComments([r('19a', 37), r('5', 8), r('60a', 37)], '2026-12-22');
+  assert.deepEqual([...got.keys()], [37, 8]);
+  assert.match(got.get(37), /2 of these cards.*`sm2` `19a`, `sm2` `60a`/);
+  assert.equal(got.get(8), prunedComment(r('5', 8), '2026-12-22'));
 });
