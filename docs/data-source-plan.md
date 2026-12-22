@@ -134,7 +134,7 @@ Done when: Set mode opens every named Italian, Spanish, Portuguese and German ex
 and the reachable Korean, Thai and Indonesian sets with a card list, and the gap report's
 "no card list" rows shrink by about 16,600 cards.
 
-## Phase 3: Stand-in scans from the same card in another language 🔑 OWNER
+## Phase 3: Stand-in scans from the same card in another language ✅
 
 App-side only, no new source. A card with no scan in its language often has one in the
 language it shares the card with. German has 5,488 cards with no scan, and the English
@@ -142,17 +142,24 @@ card of the same id has one for 4,613 of them; French 1,402 of 2,941; Portuguese
 1,157, Italian 339 of 1,030, Spanish 298 of 1,005. The copied lists of Phase 2 get the
 same treatment.
 
-Owner decides: may a tile show another language's art, with a corner badge saying so ("EN
-art"), and is it on by default?
+Owner decided (2026-12-22): yes, with the badge, on by default, with a setting to turn it
+off.
 
-- [ ] Image order in `js/api/card-image-model.js`: the language's own scan, then the same card
+As built, measured against TCGdex's lists on 2026-12-22 without TCG Pocket: 22,885 cards,
+of which 12,562 have a list of their own (German 4,613, Traditional Chinese 2,001, French
+1,402, Spanish 1,387, Thai 1,322, Indonesian 752, Portuguese 507, Italian 339, Korean 239)
+and 10,323 are in the copied lists of Phase 2. The same id was checked to be the same card
+by comparing Pokémon names. Asian promo sets fail that check (73 of 74 Traditional Chinese
+SV-P cards differ from the Japanese card of that number), so they get no stand-in.
+
+- [x] Image order in `js/api/card-image-model.js`: the language's own scan, then the same card
   in English (European languages) or Japanese (Asian languages, from TCGdex's Japanese
   scans: 4,010 of its 13,361 cards have one; VERIFY how many of the missing Thai,
   Indonesian and Traditional Chinese scans that covers), then the placeholder.
-- [ ] The badge on the tile and in the print views; a setting to turn stand-ins off.
-- [ ] The image negative cache (`IMGFAILSTORE`) keys on the address, so a failed stand-in
+- [x] The badge on the tile and in the print views; a setting to turn stand-ins off.
+- [x] The image negative cache (`IMGFAILSTORE`) keys on the address, so a failed stand-in
   falls through to the placeholder like a failed scan today.
-- [ ] Tests in `tests/card-image-model.test.mjs`.
+- [x] Tests in `tests/card-image-model.test.mjs`.
 
 Done when: German and French Set mode show art for about 6,000 more cards, each marked.
 

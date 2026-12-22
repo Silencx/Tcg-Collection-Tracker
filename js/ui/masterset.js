@@ -16,7 +16,7 @@ import {
   LANGUAGES, BADGE_ORDER, CACHE_TTL,
 } from '../config.js';
 import { limitlessJpUrl, tcgdexSymbolUrl } from '../api/images.js';
-import { tcgdexCardBase } from '../api/card-image-model.js';
+import { tcgdexCardBase, standInBase, artLabel } from '../api/card-image-model.js';
 import { router } from '../api/router.js';
 import { variantBadges, printsSummary } from '../api/variants.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
@@ -587,11 +587,11 @@ function updCount(block,n){ const e=block.querySelector('.set-count'); if(e) e.t
 // A URL that has already 404'd/403'd is skipped WITHOUT a request (img-cache.js), so
 // a language TCGdex holds no artwork for costs one failed request per URL ever
 // instead of one per render. `recheck` (the retry button) ignores that memory.
-function mkImgWrap(loSrc,cardName,localId,enSetName,symSrc,badge,bColor,cardId,speciesName=cardName){
+function mkImgWrap(loSrc,cardName,localId,enSetName,symSrc,badge,bColor,cardId,speciesName=cardName,standInSrc=null){
   const wrap=document.createElement('div');
   wrap.className='img-wrap';
   const nat=(state.nativeNames[badge]||{})[speciesName]||null;
-  const allSources=[loSrc].filter(Boolean);
+  const allSources=[loSrc,standInSrc].filter(Boolean);
 
   // Retry is only offered once every candidate has failed — otherwise the button would
   // flash over every card that is merely still loading.
@@ -621,6 +621,7 @@ function mkImgWrap(loSrc,cardName,localId,enSetName,symSrc,badge,bColor,cardId,s
     img.onload=()=>{
       ph.remove();
       markGood(src);
+      markArt(wrap,src,badge);
       // Record the OUTCOME, not the guess: preview and print read imgOk so they
       // no longer re-request a URL this tile already proved works (or doesn't).
       const m=state._meta.get(cardId);
@@ -644,6 +645,16 @@ function mkImgWrap(loSrc,cardName,localId,enSetName,symSrc,badge,bColor,cardId,s
 
   start();
   return wrap;
+}
+
+/** Say so on the tile when the scan that loaded is another language's ("EN art"). */
+function markArt(wrap,src,badge){
+  const label=artLabel(src,badge);
+  if(!label) return;
+  const tag=document.createElement('span');
+  tag.className='art-tag'; tag.textContent=label;
+  tag.title=`No ${badge} scan yet, so this is the same card's ${label.replace(' art','')} one`;
+  wrap.appendChild(tag);
 }
 
 // Returns an HTML STRING (not an element) because the print views embed the same
@@ -933,10 +944,12 @@ function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, sym
             // tiles mostly 404 once and are then skipped by the negative cache.
             const base=tcgdexCardBase(langDef.code, card.series, card.setId, card.localId);
             const loSrc=`${base}/low.webp`, hiSrc=`${base}/high.webp`;
-            state._meta.set(id,{name:{en:card.name,native:(state.nativeNames[langDef.badge]||{})[spec]||null},setName:si.enName,num:`#${card.localId}`,lang:langDef.badge,langColor:langDef.color,...imgMeta([loSrc],[hiSrc]),symSrc:si.symSrc,...pmeta});
+            const alt=state.standInArt?standInBase(langDef.code,card.series,card.setId,card.localId,{enId:true}):null;
+            const altLo=alt&&`${alt}/low.webp`, altHi=alt&&`${alt}/high.webp`;
+            state._meta.set(id,{name:{en:card.name,native:(state.nativeNames[langDef.badge]||{})[spec]||null},setName:si.enName,num:`#${card.localId}`,lang:langDef.badge,langColor:langDef.color,...imgMeta([loSrc,altLo],[hiSrc,altHi]),symSrc:si.symSrc,...pmeta});
             // hiSrc is not passed — mkImgWrap only renders the low-res tile; the high-res
             // candidate reaches the preview/print via _meta.hiSources above.
-            const mkWrap=()=>mkImgWrap(loSrc,card.name,card.localId,si.enName,si.symSrc,langDef.badge,langDef.color,id,spec);
+            const mkWrap=()=>mkImgWrap(loSrc,card.name,card.localId,si.enName,si.symSrc,langDef.badge,langDef.color,id,spec,altLo);
             // Tiles view: one tile per print, in place of the card's single tile.
             if(tracked&&state.printView==='tiles'){
               plist.forEach((pr,pi)=>{
@@ -1471,6 +1484,8 @@ async function openPreviewMeta(m){
   ph?.classList.remove('ph-loading');
   if(!hit) return;                          // every candidate failed — placeholder stands
   m.imgOk=m.imgOk||hit.url;                 // remember for print and the next open
+  const art=artLabel(hit.url,m.lang);
+  if(art) meta.insertAdjacentHTML('beforeend',` &middot; ${escapeHtml(art)}`);
   hit.img.className='preview-img'; hit.img.alt=en;
   content.replaceChildren(hit.img);
 }
@@ -1490,5 +1505,5 @@ export {
   buildAll, renderPokeChips, updateSortBtn, updateStats, rerenderMaster,
   clearCache, closePreview, doRefresh,
   resetAll, selectAll, toggleSort,
-  langColor, buildPlaceholderHTML, mkPlaceholderEl, openPreviewMeta, markCardToggle,
+  langColor, buildPlaceholderHTML, mkPlaceholderEl, openPreviewMeta, markCardToggle, markArt,
 };

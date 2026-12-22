@@ -41,7 +41,7 @@ import { initNotify } from './ui/notify.js';
 import { initHScroll } from './ui/hscroll.js';
 import { renderDashboard } from './ui/dashboard.js';
 import { renderSetMode, changeSet, selectAllSet, resetSet, openSetName } from './ui/setmode.js';
-import { setPrintView, swapPrintView, syncPrintViewUI } from './ui/printview.js';
+import { setPrintView, setStandInArt, swapPrintView, syncPrintViewUI } from './ui/printview.js';
 import { migrateJpIdsOnBoot, refreshJpCacheOnBoot } from './ui/jp-migrate.js';
 import { loadSpecies } from './api/species.js';
 import { mergeNativeNames } from './api/species-model.js';
@@ -410,5 +410,5 @@ Object.assign(window, {
   // collapse (sidebar button + its control-row twin)
   toggleCollapseAll,
   // per-print tracking (gear panel + the chips/tiles switch)
-  setPrintView, swapPrintView,
+  setPrintView, setStandInArt, swapPrintView,
 });

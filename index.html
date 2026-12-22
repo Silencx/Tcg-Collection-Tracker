@@ -73,6 +73,14 @@
           <button class="theme-opt pv-opt" data-pv="tiles" aria-pressed="false" onclick="setPrintView('tiles')" title="Every print gets its own tile">Tiles</button>
         </div>
       </div>
+      <!-- js/ui/printview.js setStandInArt; the badge on such a tile is .art-tag. -->
+      <div class="settings-section">
+        <span class="settings-label">Missing scans</span>
+        <div class="theme-grid pv-grid sia-grid" role="group" aria-label="What to show for a card with no scan">
+          <button class="theme-opt sia-opt" data-sia="on" aria-pressed="true" onclick="setStandInArt(true)" title="Show the same card in English or Japanese, marked &quot;EN art&quot; or &quot;JP art&quot;">Other language</button>
+          <button class="theme-opt sia-opt" data-sia="off" aria-pressed="false" onclick="setStandInArt(false)" title="Show a placeholder instead">Placeholder</button>
+        </div>
+      </div>
       <div class="settings-section">
         <span class="settings-label">Your data</span>
         <div class="settings-actions">
