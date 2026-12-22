@@ -119,6 +119,8 @@ test('scans are counted per set, the worst first', () => {
   const s = scanGaps(catalogueSets([['a', '1', 'x', 'P', null, 0], ['b', '1', 'x', 'P', null, 0], ['b', '2', 'x', 'P', null, 0], ['b', '3', 'x', 'P']]));
   assert.deepEqual([s.cards, s.noScan], [4, 3]);
   assert.deepEqual(s.sets.map(x => [x.set, x.noScan, x.cards]), [['b', 2, 3], ['a', 1, 1]]);
+  const h = scanGaps(catalogueSets([['a', '1', 'x', 'P', null, 0], ['b', '1', 'x', 'P', null, 0]]), (set, number) => set === 'b' && number === '1');
+  assert.deepEqual([h.noScan, h.sets.map(x => x.set)], [1, ['a']], 'one we host is no gap');
 });
 
 test('a Japanese card has a hosted scan, a Limitless address, or neither', () => {

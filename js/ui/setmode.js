@@ -22,7 +22,8 @@
 import { state, saveSetChk, saveSsPrints, saveSetTarget, saveSetPicker } from '../state.js';
 import { LANGUAGES } from '../config.js';
 import { router } from '../api/router.js';
-import { listedImageBase, standInBase } from '../api/card-image-model.js';
+import { hostedEnKey, listedImageBase, standInBase } from '../api/card-image-model.js';
+import { loadImageIndex, localImage } from '../api/local-images.js';
 import {
   langColor, mkPlaceholderEl, variantBadgesHtml, openPreviewMeta, markCardToggle, markArt,
 } from './masterset.js';
@@ -290,12 +291,18 @@ function assetBaseFor(card) {
 }
 
 /**
- * The base to show for a card: its own scan, else the same card's in another language
- * (unless that is switched off), else null.
+ * What to show for a card, best first: its own scan, else the same card's in another
+ * language (unless that is switched off), then the English scan we host. Empty when there
+ * is none, so nothing is requested.
  */
-function shownBaseFor(card, code) {
-  return assetBaseFor(card)
+function sourcesFor(card, code) {
+  const base = assetBaseFor(card)
     || (state.standInArt ? standInBase(code, openSet?.serie?.id, openSet?.id, card.localId) : null);
+  const enKey = hostedEnKey(code, openSet?.id || state.ssTarget, card.localId, state.standInArt);
+  return {
+    lo: [base && `${base}/low.webp`, enKey && localImage(enKey, 'low')].filter(Boolean),
+    hi: [base && `${base}/high.webp`, enKey && localImage(enKey, 'high')].filter(Boolean),
+  };
 }
 
 /**
@@ -308,7 +315,7 @@ function shownBaseFor(card, code) {
  * both modes would race.
  */
 function cardMeta(card, def) {
-  const base = shownBaseFor(card, def.code);
+  const { lo, hi } = sourcesFor(card, def.code);
   return {
     name: { en: card.name, native: (state.nativeNames[def.badge] || {})[card.species || card.name] || null },
     setName: openSet?.name || state.ssTarget,
@@ -316,7 +323,7 @@ function cardMeta(card, def) {
     lang: def.badge,
     langColor: def.color,
     symSrc: openSet?.symbol || null,
-    ...imgMeta(base ? [`${base}/low.webp`] : [], base ? [`${base}/high.webp`] : []),
+    ...imgMeta(lo, hi),
   };
 }
 
@@ -352,20 +359,23 @@ function cardTile(card, badge, color, code, pr = null) {
     openSet?.name || state.ssTarget, card.localId);
   wrap.appendChild(ph);
 
-  // null when the listing gave this card no scan and no other language stands in: the
-  // placeholder stays, no request.
-  const base = shownBaseFor(card, code);
-  const src = base ? `${base}/low.webp` : null;
+  // Empty when there is nothing to show: the placeholder stays, no request.
   // A listed scan that still fails is remembered (img-cache.js), so it is not asked
   // for again on the next render.
-  if (src && viableSources([src]).length) {
+  const srcs = viableSources(sourcesFor(card, code).lo);
+  if (srcs.length) {
     ph.classList.add('ph-over');
     const img = el('img', 'card-img');
     img.loading = 'lazy'; img.decoding = 'async'; img.fetchPriority = 'low';
     img.alt = `${card.name} #${card.localId} ${badge}`;
-    img.onload = () => { ph.remove(); markGood(src); markArt(wrap, src, badge); };
-    img.onerror = () => { img.remove(); markBad(src); ph.classList.remove('ph-over'); };
-    img.src = src;
+    let i = 0;
+    img.onload = () => { ph.remove(); markGood(srcs[i]); markArt(wrap, srcs[i], badge); };
+    img.onerror = () => {
+      markBad(srcs[i]);
+      if (++i < srcs.length) { img.src = srcs[i]; return; }
+      img.remove(); ph.classList.remove('ph-over');
+    };
+    img.src = srcs[0];
     wrap.appendChild(img);
   }
 
@@ -645,6 +655,8 @@ export async function renderSetMode() {
     root.appendChild(fail);
     return;
   }
+  // Only a set with a card TCGdex has no scan for needs the list of hosted ones.
+  if (res.cards?.some(c => !assetBaseFor(c))) await loadImageIndex();
   // A mode switch or a different set can land while the fetch is in flight.
   if (state.appMode !== 'set' || !state.ssTarget) return;
 

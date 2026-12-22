@@ -178,13 +178,13 @@ export function ptcgBySet(theirSets, theirCards, match) {
   return out;
 }
 
-/** How many of our English cards with no TCGdex scan pokemon-tcg-data has an image for. */
-export function ptcgImagesFor(catalogue, ptcg) {
+/** How many of our English cards with no scan (as scanGaps) pokemon-tcg-data has an image for. */
+export function ptcgImagesFor(catalogue, ptcg, hosted = () => false) {
   let n = 0;
   for (const [set, numbers] of catalogue) {
     const imaged = ptcg?.get(set)?.imaged;
     if (!imaged) continue;
-    for (const [k, c] of numbers) if (!c.scan && imaged.has(k)) n++;
+    for (const [k, c] of numbers) if (!c.scan && !hosted(set, c.number) && imaged.has(k)) n++;
   }
   return n;
 }
@@ -222,12 +222,15 @@ export function englishSetRows(entries, gapsBySet, ours, { ptcg = new Map(), tcg
 
 // ── Images ────────────────────────────────────────────────────────────────────
 
-/** Per set: cards and cards TCGdex has no scan for. Sorted by the most missing. */
-export function scanGaps(catalogue) {
+/**
+ * Per set: cards, and cards with a scan neither at TCGdex nor hosted here. Most missing first.
+ * @param {(set:string, number:string) => boolean} [hosted]
+ */
+export function scanGaps(catalogue, hosted = () => false) {
   const sets = [];
   let cards = 0, noScan = 0;
   for (const [set, numbers] of catalogue) {
-    const n = numbers.size, without = [...numbers.values()].filter(c => !c.scan).length;
+    const n = numbers.size, without = [...numbers.values()].filter(c => !c.scan && !hosted(set, c.number)).length;
     cards += n; noScan += without;
     if (without) sets.push({ set, cards: n, noScan: without });
   }

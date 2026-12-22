@@ -202,6 +202,7 @@ can't be reassigned across files). The markup uses inline `onclick="fn()"` handl
 | `tools/build-jp-catalog.mjs` (`npm run build-jp-catalog`) | PokéWallet | `data/jp-cat/` (committed), `data/jp-catalog/` + report (local) | `POKEWALLET_IO_PROD_KEY` |
 | `tools/build-images.mjs` (`npm run build-images`) | `data/jp-catalog/`, PokéWallet | `img/`, `data/img-index.json` (committed) | `POKEWALLET_IO_PROD_KEY` |
 | `tools/build-catalog.mjs` (`npm run build-catalog`) | TCGdex | `data/cat/` | none |
+| `tools/en-images.mjs` (by hand; after `tools/ptcg-data-probe.mjs`) | pokemon-tcg-data (cached) and its image site, `data/cat/en/`, `data/sets.json` | `img/en/`, `data/img-index.json` (committed) | none |
 | `tools/build-species.mjs` (`npm run build-species`; one-off, per new generation) | PokéAPI | `data/species.json` | none |
 | `tools/missing-card.mjs` (run by `missing-card.yml`) | an issue body, `data/` | `data/overrides.json` | none |
 | `tools/prune-overrides.mjs` | `data/overrides.json`, `data/cat/`, `data/jp-cat/` | `data/overrides.json` | none |
@@ -676,11 +677,34 @@ Pass flags to the scripts with `node`, not through `npm run x -- …`: PowerShel
 `--`, and npm then takes `--all` and `--max` as its own options.
 
 **Withdrawing them.** If PokéWallet asks, delete every `img/` file whose manifest entry
-says `"source":"pokewallet"` (today that is all of them, so `git rm -r img
-data/img-index.json`), remove the "Fetch new Japanese card images" workflow step, and
+says `"source":"pokewallet"` (all of `img/jp/`, so `git rm -r img/jp`) and those entries, remove the "Fetch new Japanese card images" workflow step, and
 drop PokéWallet from the footer's scan credit. The app needs no change: a missing
 manifest is read as empty, and those tiles go back to placeholders. Removed files stay in
 git history unless the history is rewritten.
+
+### Hosted English scans
+
+TCGdex has no scan for about 1,600 English cards. `tools/en-images.mjs` hosts 856 of them in
+`img/en/<set id>/<number>-low.webp`, listed in the same manifest: Shiny Vaults, trainer
+galleries, Shining Legends, Dragon Majesty, McDonald's collections, promos. The pictures are
+those of [pokemon-tcg-data](https://github.com/PokemonTCG/pokemon-tcg-data). They are copied
+because the site that serves them (`images.pokemontcg.io`) may be retired.
+
+- A picture is used only when set, number and name all agree.
+- TCGdex's own scan comes first, so one it adds later wins.
+- German, French, Spanish, Italian and Portuguese cards show them too, marked "EN art",
+  unless stand-in scans are switched off.
+- The weekly job does not run it. An installed Chrome or Edge makes the WebP files
+  (`CHROME_PATH` names another one).
+
+```bash
+node tools/ptcg-data-probe.mjs --refresh   # cache pokemon-tcg-data
+node tools/en-images.mjs --dry-run         # how many cards still need a file
+node tools/en-images.mjs                   # fetch them
+```
+
+**Withdrawing them.** `git rm -r img/en`, delete the `en/` lines of `data/img-index.json`,
+and drop pokemon-tcg-data from the footer. The app needs no change.
 
 ### Build keys
 
@@ -721,6 +745,7 @@ Card data and images come from:
 - [PokéWallet](https://pokewallet.io/) — the Japanese card list (every Japanese set; `data/jp-cat/`)
 - [Bulbapedia](https://bulbapedia.bulbagarden.net/) — Japanese card listings (fallback)
 - [Limitless TCG](https://limitlesstcg.com/) — Japanese card scans
+- [pokemon-tcg-data](https://github.com/PokemonTCG/pokemon-tcg-data) — scans of English cards TCGdex has none for (`img/en/`)
 - [PokéAPI](https://pokeapi.co/) — the Pokémon catalogue and its names in other languages (`data/species.json`)
 - Collectors' "Missing card" reports — cards no source lists (`data/overrides.json`)
 - [TCGplayer](https://www.tcgplayer.com/), via [TCGCSV](https://tcgcsv.com/) — Jumbo and stamped prints TCGdex does not list yet (`data/print-overrides.json`), the reverse holo check (`data/reverse-check.json`), and the weekly check of the English catalogue

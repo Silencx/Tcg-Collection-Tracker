@@ -18,7 +18,7 @@ import { mirrorTileId, mirrorLangs } from './mirror-model.js';
 import {
   limitlessJpUrl, tcgdexSymbolUrl, tcgdexSerieSegment,
 } from '../api/images.js';
-import { tcgdexCardBase, isMisfiledCdnUrl, standInBase } from '../api/card-image-model.js';
+import { tcgdexCardBase, isMisfiledCdnUrl, standInBase, hostedEnKey, savedCardSources } from '../api/card-image-model.js';
 import { router } from '../api/router.js';
 import { viableSources, markBad, markGood } from '../api/img-cache.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
@@ -371,6 +371,12 @@ export function tmsStandIn(c){
   return standInBase(code,c.serie,c.setId,c.localId,{enId:true});
 }
 
+/** The hosted English scan a saved card may show (card-image-model.hostedEnKey), or null. */
+export function tmsEnKey(c){
+  if(c.imgKey) return null;
+  return hostedEnKey(LANGUAGES.find(l=>l.badge===c.lang)?.code,c.setId,c.localId,state.standInArt);
+}
+
 /**
  * One popup tile: a card, or (tiles view) one print `pr` of it. `chips` is the card's
  * print list when the chips view should give it a chip row.
@@ -392,9 +398,9 @@ function tmsPopupTile(c,pokeName,pr,chips){
   // the Master-Set grid — this popup renders every language for a Pokémon, so it hit
   // the TCGdex language gaps hardest.
   // A JP card falls back to our hosted copy when Limitless has none (or 403s).
-  // Any other card falls back to the same card's English scan (tmsStandIn).
-  const alt=tmsStandIn(c);
-  const srcs=viableSources([c.imgSrc, c.imgKey?localImage(c.imgKey,'low'):null, alt&&`${alt}/low.webp`].filter(Boolean));
+  // Any other card falls back to the same card's English scan (tmsStandIn), then to the
+  // English one we host.
+  const srcs=viableSources(savedCardSources(c,localImage,tmsStandIn(c),tmsEnKey(c)).lo.filter(Boolean));
   if(srcs.length){
     ph.classList.add('ph-over');
     const img=document.createElement('img'); img.className='card-img';

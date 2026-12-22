@@ -16,7 +16,7 @@ import {
   LANGUAGES, BADGE_ORDER, CACHE_TTL,
 } from '../config.js';
 import { limitlessJpUrl, tcgdexSymbolUrl } from '../api/images.js';
-import { tcgdexCardBase, standInBase, artLabel } from '../api/card-image-model.js';
+import { tcgdexCardBase, standInBase, artLabel, hostedEnKey } from '../api/card-image-model.js';
 import { router } from '../api/router.js';
 import { variantBadges, printsSummary } from '../api/variants.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
@@ -587,11 +587,11 @@ function updCount(block,n){ const e=block.querySelector('.set-count'); if(e) e.t
 // A URL that has already 404'd/403'd is skipped WITHOUT a request (img-cache.js), so
 // a language TCGdex holds no artwork for costs one failed request per URL ever
 // instead of one per render. `recheck` (the retry button) ignores that memory.
-function mkImgWrap(loSrc,cardName,localId,enSetName,symSrc,badge,bColor,cardId,speciesName=cardName,standInSrc=null){
+function mkImgWrap(loSrc,cardName,localId,enSetName,symSrc,badge,bColor,cardId,speciesName=cardName,fallbacks=[]){
   const wrap=document.createElement('div');
   wrap.className='img-wrap';
   const nat=(state.nativeNames[badge]||{})[speciesName]||null;
-  const allSources=[loSrc,standInSrc].filter(Boolean);
+  const allSources=[loSrc,...fallbacks].filter(Boolean);
 
   // Retry is only offered once every candidate has failed — otherwise the button would
   // flash over every card that is merely still loading.
@@ -946,10 +946,12 @@ function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, sym
             const loSrc=`${base}/low.webp`, hiSrc=`${base}/high.webp`;
             const alt=state.standInArt?standInBase(langDef.code,card.series,card.setId,card.localId,{enId:true}):null;
             const altLo=alt&&`${alt}/low.webp`, altHi=alt&&`${alt}/high.webp`;
-            state._meta.set(id,{name:{en:card.name,native:(state.nativeNames[langDef.badge]||{})[spec]||null},setName:si.enName,num:`#${card.localId}`,lang:langDef.badge,langColor:langDef.color,...imgMeta([loSrc,altLo],[hiSrc,altHi]),symSrc:si.symSrc,...pmeta});
+            const enKey=hostedEnKey(langDef.code,card.setId,card.localId,state.standInArt);
+            const hostLo=enKey&&localImage(enKey,'low'), hostHi=enKey&&localImage(enKey,'high');
+            state._meta.set(id,{name:{en:card.name,native:(state.nativeNames[langDef.badge]||{})[spec]||null},setName:si.enName,num:`#${card.localId}`,lang:langDef.badge,langColor:langDef.color,...imgMeta([loSrc,altLo,hostLo],[hiSrc,altHi,hostHi]),symSrc:si.symSrc,...pmeta});
             // hiSrc is not passed — mkImgWrap only renders the low-res tile; the high-res
             // candidate reaches the preview/print via _meta.hiSources above.
-            const mkWrap=()=>mkImgWrap(loSrc,card.name,card.localId,si.enName,si.symSrc,langDef.badge,langDef.color,id,spec,altLo);
+            const mkWrap=()=>mkImgWrap(loSrc,card.name,card.localId,si.enName,si.symSrc,langDef.badge,langDef.color,id,spec,[altLo,hostLo]);
             // Tiles view: one tile per print, in place of the card's single tile.
             if(tracked&&state.printView==='tiles'){
               plist.forEach((pr,pi)=>{
@@ -1158,7 +1160,8 @@ function updRefreshBtn(ts){
 //   EN card list → router (data/ snapshot → live TCGdex)
 //   JP card list → api/jp-source.js (PokéWallet catalogue → Bulbapedia); ids are
 //                  api/jp-model.js's stable `JP_{set}_{number}`, the same in TMS
-//   Images: TCGdex CDN for EN and the other TCGdex languages; JP from the Limitless
+//   Images: TCGdex CDN for EN and the other TCGdex languages, then a hosted English scan
+//   (card-image-model.js, rule 4); JP from the Limitless
 //   CDN → hosted copy (img/) → placeholder.
 
 async function fetchAndInjectJPCards(container){
@@ -1335,6 +1338,7 @@ async function buildAll(forceRefresh){
   const btn=document.getElementById('btn-refresh');
   if(btn){btn.disabled=true;btn.textContent='Loading…';}
 
+  loadImageIndex();   // alongside the cards; awaited before they render
   try{
     const cached=loadCache();
     // A cache saved before setMeta carried setSeries would put its sets back under the
@@ -1380,6 +1384,8 @@ async function buildAll(forceRefresh){
       }
     }
 
+    // The hosted scans must be known before a tile picks its image. Never rejects.
+    await loadImageIndex();
     // Clear any remaining loading banner before rendering
     loadBanner?.remove?.();
     renderBySet(cards,setNamesAll,container,setMeta);

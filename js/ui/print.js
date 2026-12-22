@@ -30,7 +30,7 @@ import { buildPlaceholderHTML } from './masterset.js';
 import { imgMeta, metaSources } from '../api/img-cache.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
 import { artLabel, savedCardSources } from '../api/card-image-model.js';
-import { tmsStandIn } from './tms.js';
+import { tmsEnKey, tmsStandIn } from './tms.js';
 import { setModeMetas, openSetName } from './setmode.js';
 import { escapeHtml, escapeUrl } from './html.js';
 import { expandMeta, printsOf } from './prints-model.js';
@@ -279,7 +279,7 @@ function tmsMetas() {
     const poke = state._tmsCardPokemon.get(id); if (!poke) return;
     const pc = state.tmsPokeCache.get(poke);    if (!pc) return;
     const c = pc.find(x => x.id === id);        if (!c) return;
-    const { lo, hi } = savedCardSources(c, localImage, tmsStandIn(c));
+    const { lo, hi } = savedCardSources(c, localImage, tmsStandIn(c), tmsEnKey(c));
     const m = {
       name: { en: poke, native: (state.nativeNames[c.lang] || {})[poke] || null },
       setName: c.setName, num: `#${c.localId}`, lang: c.lang, langColor: c.langColor,
@@ -291,11 +291,11 @@ function tmsMetas() {
   return metas;
 }
 
-/** Is a Japanese card included, i.e. one whose scan may be hosted by us? */
+/** Is a card included whose scan may be hosted by us? */
 function tmsMayUseHosted() {
   for (const id of state.tmsIncluded) {
     const cards = state.tmsPokeCache.get(state._tmsCardPokemon.get(id));
-    if (cards?.some(c => c.id === id && c.imgKey)) return true;
+    if (cards?.some(c => c.id === id && (c.imgKey || tmsEnKey(c)))) return true;
   }
   return false;
 }
