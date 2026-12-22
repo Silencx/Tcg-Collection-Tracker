@@ -265,12 +265,13 @@ export function jpImageGaps(jpSets, jpRows, hosted) {
  * English print data, card by card: what TCGdex's GraphQL gives each catalogue card once
  * api/variants.js has read it.
  *   none       TCGdex sets no flag (whatever the BW/XY/SM rule would add)
- *   inferred   the reverse holo comes from the BW/XY/SM rarity rule, not from TCGdex
+ *   inferred   the reverse holo comes from the BW/XY/SM rarity rule, not from TCGdex, and
+ *              is not among the `confirmed` card ids (data/reverse-check.json)
  *   unread     the card is in the catalogue but not in the GraphQL answer
  * @param {Map} catalogue  catalogueSets('en')
  * @param {Map<string, object>} gqlById  card id → GraphQL card
  */
-export function printGaps(catalogue, gqlById) {
+export function printGaps(catalogue, gqlById, { confirmed = new Set() } = {}) {
   const out = { cards: 0, special: 0, none: [], unread: [], inferred: new Map() };
   for (const [set, numbers] of catalogue) {
     for (const c of numbers.values()) {
@@ -282,7 +283,7 @@ export function printGaps(catalogue, gqlById) {
       if (!(f.normal || f.reverse || f.holo || f.firstEdition || f.wPromo)) { out.none.push(id); continue; }
       const v = normalizeVariants(d);
       if (v.prints) out.special++;
-      if (v.inferred?.includes('reverse')) out.inferred.set(set, (out.inferred.get(set) || 0) + 1);
+      if (v.inferred?.includes('reverse') && !confirmed.has(id)) out.inferred.set(set, (out.inferred.get(set) || 0) + 1);
     }
   }
   return out;

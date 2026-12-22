@@ -163,7 +163,7 @@ SV-P cards differ from the Japanese card of that number), so they get no stand-i
 
 Done when: German and French Set mode show art for about 6,000 more cards, each marked.
 
-## Phase 4: Check the inferred reverse holos against TCGplayer
+## Phase 4: Check the inferred reverse holos against TCGplayer ✅
 
 TCGdex has no reverse-holo data for Black & White, XY and Sun & Moon, so 3,064 English
 reverse holos come from the rarity rule (`REVERSE_GAP` in `js/api/variants.js`) and show
@@ -171,19 +171,27 @@ with a dashed outline. The rule matched TCGplayer on 99.92% of those sets' cards
 via pokemontcg.io. This phase makes that check repeatable and turns "inferred" into
 "confirmed" or "absent".
 
-- [ ] VERIFY: TCGCSV's per-group prices file lists each product's printings (`subTypeName`:
+As built (`tools/reverse-check.mjs`), 2026-12-22: all 2,981 inferred reverses are confirmed,
+none is absent and none is missing. They are in 27 XY and Sun & Moon era sets: TCGdex now
+lists the Black & White reverses itself. The two October misses are
+gone: TCGplayer now lists a reverse for bw6-53, and TCGdex lists bw1-110's itself. So no
+print-overrides row was needed. The confirmed ids are in `data/reverse-check.json`, a file of
+its own, so the Jumbo and stamped imports cannot drop them. The check is of English prints:
+a set opened in another language keeps the dashed outline.
+
+- [x] VERIFY: TCGCSV's per-group prices file lists each product's printings (`subTypeName`:
   Normal, Holofoil, Reverse Holofoil), which `tools/stamped-prints.mjs` already reads. The
   sets in `REVERSE_GAP` are about 40 groups, so about 40 requests, cached, under the
   probe's guidelines. TCGdex's REST card detail would also do (`pricing.tcgplayer` has one
   key per printing) but costs one request per card, about 6,200.
-- [ ] `tools/reverse-check.mjs`: per card the rule marks, TCGplayer lists a reverse →
+- [x] `tools/reverse-check.mjs`: per card the rule marks, TCGplayer lists a reverse →
   confirmed; TCGplayer has the card but no reverse → a print-overrides row with
   `absent: true`; no TCGplayer product → left inferred. Cards outside the rule that
   TCGplayer sells in reverse → print-overrides rows.
-- [ ] The app drops the dashed outline for confirmed cards. "Confirmed" travels with the card
+- [x] The app drops the dashed outline for confirmed cards. "Confirmed" travels with the card
   as a list of card ids in `data/print-overrides.json` or a small file of its own; decide
   in the PR.
-- [ ] Rerun by hand like the Jumbo and stamped imports, after `tools/tcgcsv-probe.mjs`.
+- [x] Rerun by hand like the Jumbo and stamped imports, after `tools/tcgcsv-probe.mjs`.
 
 Done when: the dashed outline is left only on cards TCGplayer does not list.
 

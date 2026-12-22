@@ -23,14 +23,15 @@
 // The report names TCGplayer's product lines, so it stays local like the probe reports.
 // =============================================================================
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DIGITAL_SERIES, LANGUAGES } from '../js/config.js';
 import { readOverrides } from '../js/api/overrides-model.js';
-import { readPrintOverrides } from '../js/api/print-overrides-model.js';
+import { readConfirmed, readPrintOverrides } from '../js/api/print-overrides-model.js';
 import { compareCatalogue, groupCards, loose, matchByCards, matchGroups, ourSets } from './lib/tcgcsv.mjs';
 import { catalogueIndex } from './lib/jumbo.mjs';
+import { tcgdexEnglishPrints } from './lib/print-sources.mjs';
 import { stampedPrintOf } from './lib/stamped.mjs';
 import {
   catalogueSets, numbersByLang, setCounts, languageSummary, matchPtcgSets, ptcgBySet, englishSetRows,
@@ -42,11 +43,6 @@ const DATA = resolve(ROOT, 'data');
 const CACHE = resolve(ROOT, 'tools/.cache');
 const PRINTS_CACHE = resolve(CACHE, 'tcgdex/en-prints.json');
 const REPORT = resolve(ROOT, 'tools/gap-report.md');
-const GQL = 'https://api.tcgdex.net/v2/graphql';
-const GQL_QUERY = 'query($f:CardsFilters,$p:Int!,$k:Int){ cards(filters:$f, pagination:{page:$p,itemsPerPage:$k}){ '
-  + 'id localId name suffix rarity category trainerType set{id} '
-  + 'variants{normal reverse holo firstEdition wPromo} variants_detailed{type subtype stamp size foil} } }';
-const GQL_PAGE = 5000;
 
 const argv = process.argv.slice(2);
 const refresh = argv.includes('--refresh');
@@ -62,30 +58,8 @@ const LABEL = Object.fromEntries([...LANGUAGES.map(l => [l.code, l.label]), ['ja
 // ── TCGdex: every English card's prints (cached) ──────────────────────────────
 
 async function tcgdexPrints() {
-  if (!refresh && existsSync(PRINTS_CACHE)) return { ...readJSON(PRINTS_CACHE), requests: 0 };
-  if (offline) return null;
-  const cards = [];
-  let requests = 0;
-  for (const category of ['Pokemon', 'Trainer', 'Energy']) {
-    for (let page = 1; ; page++) {
-      if (page > 20) throw new Error(`GraphQL ${category}: still paging at ${GQL_PAGE * 20} cards`);
-      requests++;
-      const r = await fetch(GQL, {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ query: GQL_QUERY, variables: { f: { category }, p: page, k: GQL_PAGE } }),
-      });
-      if (!r.ok) throw new Error(`TCGdex GraphQL: HTTP ${r.status}`);
-      const list = (await r.json())?.data?.cards;
-      if (!Array.isArray(list)) throw new Error(`TCGdex GraphQL ${category}: no data`);
-      cards.push(...list.filter(Boolean));
-      if (list.length < GQL_PAGE) break;
-    }
-  }
-  if (cards.length < 10000) throw new Error(`TCGdex GraphQL answered for only ${cards.length} cards`);
-  const body = { fetchedAt: new Date().toISOString(), cards };
-  mkdirSync(dirname(PRINTS_CACHE), { recursive: true });
-  writeFileSync(PRINTS_CACHE, JSON.stringify(body));
-  return { ...body, requests };
+  if (offline && (refresh || !existsSync(PRINTS_CACHE))) return null;
+  return tcgdexEnglishPrints({ cache: PRINTS_CACHE, refresh });
 }
 
 // ── TCGplayer (cached by tools/tcgcsv-probe.mjs) ──────────────────────────────
@@ -159,7 +133,7 @@ async function main() {
 
   const gql = await tcgdexPrints();
   const gqlById = new Map((gql?.cards || []).map(c => [c.id, c]));
-  const prints = gql ? printGaps(en, gqlById) : null;
+  const prints = gql ? printGaps(en, gqlById, { confirmed: readConfirmed(tryJSON(resolve(DATA, 'reverse-check.json'))) }) : null;
   const tp = tcgplayer(sets, enRows);
   const baseline = tryJSON(resolve(ROOT, 'tools/tcgcsv-baseline.json'));
   const tcgplayerOnly = new Map(tp
@@ -205,7 +179,7 @@ async function main() {
   if (jpScans) items.push({ area: 'images', lang: 'Japanese', what: 'cards with no hosted scan and no Limitless code', count: jpScans.none, sets: jpScans.sets.length, fill: 'PokéWallet (build-images) or Bulbapedia' });
   if (prints) {
     const inferred = [...prints.inferred.values()].reduce((a, b) => a + b, 0);
-    items.push({ area: 'prints', lang: 'English', what: 'reverse holos inferred from rarity (BW, XY, SM), not listed by TCGdex', count: inferred, sets: prints.inferred.size, fill: 'TCGplayer printings (TCGdex REST pricing, or the Pokémon TCG API) or Bulbapedia; the rule scored 99.92%' });
+    items.push({ area: 'prints', lang: 'English', what: 'reverse holos inferred from rarity (BW, XY, SM) that TCGplayer does not confirm', count: inferred, sets: prints.inferred.size, fill: 'rerun tools/reverse-check.mjs, then Bulbapedia' });
     items.push({ area: 'prints', lang: 'English', what: 'cards with no print data at all', count: prints.none.length + prints.unread.length, sets: new Set([...prints.none, ...prints.unread].map(id => id.replace(/-[^-]+$/, ''))).size, fill: 'TCGdex' });
   }
   if (patterns) {
@@ -278,7 +252,7 @@ async function main() {
       `${n(prints.special)} of them list special prints (stamps, patterns, Jumbo, shadowless…). ` +
       `${prints.none.length} have no flag set${prints.none.length ? ` (${some(prints.none, 20)})` : ''}; ` +
       `${prints.unread.length} were not in the GraphQL answer${prints.unread.length ? ` (${some(prints.unread, 20)})` : ''}.`, '',
-      `Reverse holo inferred from rarity, per set: ${[...prints.inferred].sort((a, b) => b[1] - a[1]).map(([s, c]) => `${s} ${c}`).join(', ') || 'none'}.`, '',
+      `Reverse holo inferred from rarity and not confirmed, per set: ${[...prints.inferred].sort((a, b) => b[1] - a[1]).map(([s, c]) => `${s} ${c}`).join(', ') || 'none'}.`, '',
       `Print overrides already added (data/print-overrides.json): ${printRows.length} rows — ` +
       `${printRows.filter(r => r.size === 'jumbo').length} Jumbo, ${printRows.filter(r => r.stamp).length} stamped.`, '');
   }

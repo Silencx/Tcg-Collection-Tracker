@@ -25,84 +25,16 @@ import { fileURLToPath } from 'node:url';
 import { formatPrintOverrides, readPrintOverrides, withImport } from './lib/print-overrides.mjs';
 import { conflictLines, writeConflicts } from './lib/conflicts.mjs';
 import { catalogueIndex } from './lib/jumbo.mjs';
+import { cachedTcgplayer, printingsOf, tcgdexEnglishPrints } from './lib/print-sources.mjs';
 import { loose } from './lib/tcgcsv.mjs';
 import { priceGuide, promoSetsOf, stampedPrintRows } from './lib/stamped.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = resolve(ROOT, 'data');
 const FILE = resolve(DATA, 'print-overrides.json');
-const CACHE = resolve(ROOT, 'tools/.cache/tcgcsv');
 const REPORT = resolve(ROOT, 'tools/stamped-prints-report.md');
 const CONFLICTS = resolve(ROOT, 'tools/conflicts.json');
-// TCGCSV asks for a User-Agent of the tool's own (its usage guidelines), as the probe sends.
-const USER_AGENT = process.env.TCGCSV_USER_AGENT || 'CardCoverageProbe/0.1';
-const PAUSE_MS = 150;
-const GQL = 'https://api.tcgdex.net/v2/graphql';
-const GQL_QUERY = 'query($f:CardsFilters,$p:Int!,$k:Int){ cards(filters:$f, pagination:{page:$p,itemsPerPage:$k}){ id variants{normal holo reverse} variants_detailed{type subtype stamp size foil} } }';
-const GQL_PAGE = 5000;
-
 const readJSON = p => JSON.parse(readFileSync(p, 'utf8'));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-/** The newest cached TCGCSV build: its folder, and every group with its products. */
-function tcgplayer() {
-  const build = (existsSync(CACHE) ? readdirSync(CACHE).sort() : []).at(-1);
-  const dir = build && resolve(CACHE, build);
-  const groupsFile = dir && resolve(dir, 'tcgplayer__3__groups.json');
-  if (!groupsFile || !existsSync(groupsFile)) throw new Error('no TCGCSV answers cached: run node tools/tcgcsv-probe.mjs first');
-  const groups = [];
-  for (const g of readJSON(groupsFile).results || []) {
-    const file = resolve(dir, `tcgplayer__3__${g.groupId}__products.json`);
-    if (!existsSync(file)) throw new Error(`build ${build} has no products cached for a group: rerun node tools/tcgcsv-probe.mjs`);
-    groups.push({ id: g.groupId, name: g.name, products: readJSON(file).results || [] });
-  }
-  return { build, dir, groups };
-}
-
-/** product id → TCGplayer printings, for the given groups (cached; fetched once per build). */
-async function printingsOf(dir, groups) {
-  const out = new Map();
-  let requests = 0;
-  for (const g of groups) {
-    const file = resolve(dir, `tcgplayer__3__${g.id}__prices.json`);
-    if (!existsSync(file)) {
-      if (requests) await sleep(PAUSE_MS);
-      requests++;
-      const r = await fetch(`https://tcgcsv.com/tcgplayer/3/${g.id}/prices`, { headers: { 'User-Agent': USER_AGENT } });
-      if (r.status === 403 || r.status === 429) throw new Error(`TCGCSV answered ${r.status}: stopping, as its guidelines ask`);
-      if (!r.ok) throw new Error(`TCGCSV prices: HTTP ${r.status}`);
-      writeFileSync(file, JSON.stringify(await r.json()));
-    }
-    for (const p of readJSON(file).results || []) {
-      if (p?.productId != null && p.subTypeName) out.set(p.productId, [...(out.get(p.productId) || []), p.subTypeName]);
-    }
-  }
-  return { printings: out, requests };
-}
-
-/** card id → { flags, prints }, for every English TCGdex card. */
-async function tcgdexPrints() {
-  const out = new Map();
-  let requests = 0;
-  for (const category of ['Pokemon', 'Trainer', 'Energy']) {
-    for (let page = 1; ; page++) {
-      if (page > 20) throw new Error(`GraphQL ${category}: still paging at ${GQL_PAGE * 20} cards`);
-      requests++;
-      const r = await fetch(GQL, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ query: GQL_QUERY, variables: { f: { category }, p: page, k: GQL_PAGE } }),
-      });
-      if (!r.ok) throw new Error(`TCGdex GraphQL: HTTP ${r.status}`);
-      const list = (await r.json())?.data?.cards;
-      if (!Array.isArray(list)) throw new Error(`TCGdex GraphQL ${category}: no data`);
-      for (const c of list) if (c?.id) out.set(c.id, { flags: c.variants || {}, prints: c.variants_detailed || [] });
-      if (list.length < GQL_PAGE) break;
-    }
-  }
-  if (out.size < 10000) throw new Error(`TCGdex GraphQL answered for only ${out.size} cards`);
-  return { prints: out, requests };
-}
 
 async function main() {
   const argv = process.argv.slice(2);
@@ -124,13 +56,14 @@ async function main() {
   const index = catalogueIndex(catRows, { setSeries: sets.setSeries || {} });
   const opts = { counts: sets.counts || {}, setNames: new Set(Object.values(sets.names?.en || {}).map(loose)), promoSets: promoSetsOf(sets.names?.en), issue };
 
-  const tp = tcgplayer();
-  const td = await tcgdexPrints();
+  const tp = cachedTcgplayer(ROOT);
+  const td = await tcgdexEnglishPrints();
+  const tdPrints = new Map(td.cards.map(c => [c.id, { flags: c.variants || {}, prints: c.variants_detailed || [] }]));
   // Printings only for the groups that get rows.
-  const first = stampedPrintRows(tp.groups, index, { ...opts, tcgdex: td.prints });
+  const first = stampedPrintRows(tp.groups, index, { ...opts, tcgdex: tdPrints });
   const need = new Set(first.rows.map(r => r.source));
   const pr = await printingsOf(tp.dir, tp.groups.filter(g => need.has(priceGuide(g.name))));
-  const { rows, covered, left, conflicts } = stampedPrintRows(tp.groups, index, { ...opts, tcgdex: td.prints, printings: pr.printings });
+  const { rows, covered, left, conflicts } = stampedPrintRows(tp.groups, index, { ...opts, tcgdex: tdPrints, printings: pr.printings });
 
   const next = formatPrintOverrides(withImport(existing, rows, issue));
   const changed = next !== before;

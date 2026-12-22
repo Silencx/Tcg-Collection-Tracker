@@ -73,7 +73,8 @@ export function compactPrint(v) {
 //   · never: promo and special products — Black Star promos, Dragon Vault, Kalos
 //     Starter Set, Shiny Vault, Detective Pikachu — which is why they are not listed.
 // Scored against TCGplayer's own printing list (via pokemontcg.io) for every card in
-// these sets on 2026-10-22; the numbers are pinned in tests/variants.test.mjs.
+// these sets on 2026-10-22; the numbers are pinned in tests/variants.test.mjs. Checked
+// card by card since: tools/reverse-check.mjs, whose answer takes the mark off again.
 //
 // Only applied when TCGdex itself says reverse:false, and marked `inferred` so the UI
 // can say "very likely". If TCGdex fills a set in, its cards arrive with reverse:true
