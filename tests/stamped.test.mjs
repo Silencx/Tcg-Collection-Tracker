@@ -70,7 +70,9 @@ test('a name\'s stamps, staff last; one unknown note spoils them all', () => {
   assert.deepEqual(stampsOf('Torchic [Staff] (City Championships)'), { stamps: ['city-championships', 'staff'] });
   assert.deepEqual(stampsOf('Exeggutor (Delta Species) - 41/110 (Prerelease)'), { stamps: ['pre-release'] }, 'Delta Species is the name');
   assert.deepEqual(stampsOf('Nest Ball - 123/149 (League Cup) [Staff]'), { unknown: 'League Cup' });
-  assert.equal(stampsOf('Regice - 28/111 (Cosmos Holo)'), null, 'no stamp at all');
+  assert.deepEqual(stampsOf('Regice - 28/111 (Cosmos Holo)'), { stamps: [], foil: 'cosmos' }, 'a foil and no stamp');
+  assert.deepEqual(stampsOf('Pikachu (Reverse Cosmos Holo)'), { stamps: [], foil: 'cosmos', type: 'reverse' });
+  assert.deepEqual(stampsOf('Zoroark - 71/114 (Cracked Ice Holo) (Prerelease)'), { stamps: ['pre-release'], foil: 'cracked-ice' });
   assert.equal(stampsOf('Pikachu'), null);
 });
 
@@ -88,7 +90,8 @@ test('a stamped product filed under an original number traces to one card', () =
   // Stamped, but no row: why, for a person.
   assert.match(of('123/149', 'Nest Ball - 123/149 (League Cup) [Staff]').reason, /"League Cup" is no TCGdex stamp/);
   assert.match(of('12/99', 'Arcanine - 12/99 [Staff]').reason, /^staff alone/);
-  assert.match(of('12/99', 'Arcanine (Prerelease)', 'Alternate Art Promos').reason, /^alternate art/);
+  assert.match(of('12/99', 'Arcanine (Alternate Art) (Prerelease)').reason, /^alternate art/);
+  assert.deepEqual(of('12/99', 'Arcanine (Prerelease)', 'Alternate Art Promos'), { card: 'bw4-12', stamp: [], own: true }, 'a card of its own, which we list');
   assert.match(of('12/98', 'Arcanine - 12/98 (Prerelease)').reason, /no card of ours/, 'a set of 98 cards has no Arcanine 12');
   assert.match(of('12/99', 'Arcanine - 12/99 [Champion]').reason, /^champion alone/);
   // The number only half given, and whole in the name.

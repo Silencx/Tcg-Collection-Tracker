@@ -1,16 +1,17 @@
 // =============================================================================
 // api/print-overrides-model.js — prints no source lists, added by hand
 // (data/print-overrides.json). The print counterpart of overrides-model.js: there a card
-// is missing, here a print of a card TCGdex does list. Today that is the Jumbo cards
-// TCGdex has no Jumbo print for (tools/jumbo-prints.mjs).
+// is missing, here a print of a card TCGdex does list. Today those are Jumbo cards
+// (tools/jumbo-prints.mjs) and stamped, foil and theme deck prints (tools/stamped-prints.mjs).
 //
-// A row is { lang, card, type, size?, stamp?, absent?, source, issue }:
+// A row is { lang, card, type, foil?, size?, stamp?, absent?, source, issue }:
 //   lang    the language whose card it is: a LANGUAGES code ('en', 'de', …)
 //   card    the card's TCGdex id ('xyp-XY17')
 //   type    the print's type, as TCGdex's variants_detailed has it ('holo', 'normal', …)
+//   foil    the foil's pattern, as TCGdex spells it ('cosmos')
 //   size    'jumbo' for an oversized print
 //   stamp   stamps on the print, as TCGdex spells them (['pre-release'])
-//   absent  true: a print a rule inferred does not exist (a plain print, so no size/stamp)
+//   absent  true: a print a rule inferred does not exist (a plain print, so no foil/size/stamp)
 //   source  the proof link
 //   issue   the GitHub issue the row belongs to; one issue may hold a whole import
 //
@@ -49,10 +50,12 @@ export function readPrintOverrides(json) {
     if (typeof r.card !== 'string' || !CARD_RE.test(r.card)) continue;
     if (!PRINT_TYPES.includes(r.type)) continue;
     if (r.size !== undefined && !SIZES.has(r.size)) continue;
+    if (r.foil !== undefined && !(typeof r.foil === 'string' && SLUG_RE.test(r.foil))) continue;
     if (r.stamp !== undefined && !(Array.isArray(r.stamp) && r.stamp.length && r.stamp.every(s => typeof s === 'string' && SLUG_RE.test(s)))) continue;
-    if (r.absent !== undefined && !(r.absent === true && r.size === undefined && r.stamp === undefined)) continue;
+    if (r.absent !== undefined && !(r.absent === true && r.foil === undefined && r.size === undefined && r.stamp === undefined)) continue;
     if (!Number.isInteger(r.issue) || r.issue < 1) continue;
     const row = { lang: r.lang, card: r.card, type: r.type };
+    if (r.foil) row.foil = r.foil;
     if (r.size) row.size = r.size;
     if (r.stamp) row.stamp = [...r.stamp];
     if (r.absent) row.absent = true;
@@ -63,9 +66,10 @@ export function readPrintOverrides(json) {
   return out;
 }
 
-/** A row's print, in api/variants.js's compact shape ({type, size?, stamp?}). */
+/** A row's print, in api/variants.js's compact shape ({type, foil?, size?, stamp?}). */
 export function rowPrint(r) {
   const p = { type: r.type };
+  if (r.foil) p.foil = r.foil;
   if (r.size) p.size = r.size;
   if (r.stamp?.length) p.stamp = [...r.stamp];
   return p;
