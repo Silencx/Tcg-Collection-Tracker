@@ -19,8 +19,8 @@
 // rather than a flag on every row because most English cards have one.
 //
 // A derived row, one copied from another language's list, ends with that list's code
-// (js/api/catalog-model.js, rowVia). TCGdex's own answers carry none, so the build writes
-// none today. A derived row never replaces one the language's own list has.
+// (js/api/catalog-model.js, rowVia). Those are in data/cat/{lang}/copied.json, never in the
+// letter shards (tools/lib/copied.mjs), and only for sets the language lists no card of.
 //
 // Rows are filed by name like data/jp-cat/: under the first letter of every word of the
 // card's name (js/api/jp-model.js, nameShardLetters), so the app finds a Pokémon's cards

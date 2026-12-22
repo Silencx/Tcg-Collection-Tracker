@@ -71,13 +71,13 @@ export function numbersByLang(names, catalogues, overrides = []) {
  * Every set of every language compared with its count (coverage.mjs), Japanese included.
  * @returns {{entries: object[], result: ReturnType<typeof findGaps>}}
  */
-export function setCounts(sets, numbers, { jpSets = null, jpRows = [], overrides = [], skip = () => false } = {}) {
+export function setCounts(sets, numbers, { jpSets = null, jpRows = [], overrides = [], skip = () => false, copied = {} } = {}) {
   const entries = tcgdexEntries(sets, numbers, { skip });
   if (jpSets) {
     const extra = overrides.filter(o => o.lang === 'ja').map(o => [o.set, o.number, o.name, null, numberKey('ja', o.number)]);
     entries.push(...jpEntries(jpSets, [...jpRows, ...extra]));
   }
-  return { entries, result: findGaps(entries) };
+  return { entries, result: findGaps(entries, { copied }) };
 }
 
 // Sets TCGdex names but files its cards elsewhere, so an empty list there is no gap.
@@ -90,17 +90,20 @@ export const FILED_ELSEWHERE = Object.freeze({
  * One line per language: how many sets it names, how many of them have a card list, and
  * how many cards are missing from the sets that have one and from the sets that do not.
  * A set with no count is left out of the card sums (and counted as unchecked); an empty
- * set in `filedElsewhere` is counted as `elsewhere`, not as a set with no list.
+ * set in `filedElsewhere` is counted as `elsewhere`, and one shown from another language's
+ * list as `copied`, not as a set with no list.
  */
 export function languageSummary({ entries, result }, { filedElsewhere = FILED_ELSEWHERE } = {}) {
   const gapOf = new Map(result.gaps.map(g => [`${g.lang}|${g.set}`, g]));
+  const copies = new Set((result.copied || []).map(c => `${c.lang}|${c.set}`));
   const out = new Map();
   for (const e of entries) {
-    if (!out.has(e.lang)) out.set(e.lang, { lang: e.lang, sets: 0, withList: 0, noList: 0, noListCards: 0, elsewhere: 0, listed: 0, holes: 0, short: 0, holeSets: 0, unchecked: 0 });
+    if (!out.has(e.lang)) out.set(e.lang, { lang: e.lang, sets: 0, withList: 0, noList: 0, noListCards: 0, elsewhere: 0, copied: 0, listed: 0, holes: 0, short: 0, holeSets: 0, unchecked: 0 });
     const s = out.get(e.lang);
     s.sets++;
     const listed = Array.isArray(e.numbers) ? new Set(e.numbers.map(n => numberKey(e.lang, n))).size : 0;
     s.listed += listed;
+    if (copies.has(`${e.lang}|${e.set}`)) { s.copied++; continue; }
     if (!Array.isArray(e.numbers) || !e.count?.official) { s.unchecked++; if (listed) s.withList++; continue; }
     if (!listed && filedElsewhere[e.set]) { s.elsewhere++; continue; }
     if (!listed) { s.noList++; s.noListCards += Math.max(e.count.official, e.count.total || 0); continue; }

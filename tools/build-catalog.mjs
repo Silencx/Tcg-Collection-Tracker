@@ -18,9 +18,14 @@
 //   node tools/build-catalog.mjs              # every language
 //   node tools/build-catalog.mjs en de        # just these (LANGUAGES codes)
 //   node tools/build-catalog.mjs --force      # accept a list that shrank by over 10%
+//   node tools/build-catalog.mjs --copies     # only redo the copied lists, from the
+//                                             # committed ones (one request)
 //
-// Writes data/cat/{lang}/cards-{a…z,0}.json and data/cat/index.json. A language is only
-// replaced by a complete answer: one that fails, or lost over a tenth of its cards, keeps
+// A set a language names without a card gets the English or Japanese list of the same set,
+// marked as copied (tools/lib/copied.mjs; one more request, TCGdex's Japanese list).
+//
+// Writes data/cat/{lang}/cards-{a…z,0}.json, data/cat/{lang}/copied.json and
+// data/cat/index.json. A language is only replaced by a complete answer: one that fails, or lost over a tenth of its cards, keeps
 // its committed files. Unchanged files are written back byte for byte. Exits 1 when a
 // language failed, after writing the ones that did not.
 // =============================================================================
@@ -33,6 +38,8 @@ import {
   CATALOG_LANGS, categoryCode, catalogRows, rowLetters, rowShardLetters, dexLetters, shardRows, shardFile,
   langSummary, indexFile, acceptCount,
 } from './lib/catalog.mjs';
+import { COPY_FROM, copiedRows, nameIn, rowsBySet } from './lib/copied.mjs';
+import { LANGUAGES } from '../js/config.js';
 import { rowDexIds, rowHasScan } from '../js/api/catalog-model.js';
 import { SET_LIST_QUIRKS, setListFor } from '../js/api/set-list-model.js';
 
@@ -41,6 +48,7 @@ const OUT = resolve(ROOT, 'data', 'cat');
 const API = 'https://api.tcgdex.net/v2';
 const args = process.argv.slice(2);
 const FORCE = args.includes('--force');
+const COPIES_ONLY = args.includes('--copies');
 const ONLY = args.filter(a => !a.startsWith('--'));
 const SHARD_WARN_BYTES = 1024 * 1024;
 
@@ -197,6 +205,57 @@ async function buildLang({ code, apiCode }, prevSummary, builtAt, knownSets, byD
   return summary;
 }
 
+/** Every row of a language's committed letter shards. */
+function committedRows(code, shards) {
+  return (shards || []).flatMap(l => {
+    const rows = readJson(resolve(OUT, code, `cards-${l}.json`))?.rows;
+    if (!Array.isArray(rows)) throw new Error(`data/cat/${code}/cards-${l}.json is unreadable`);
+    return rows;
+  });
+}
+
+let jaList = null;
+/** TCGdex's Japanese list as catalogue rows. The app's Japanese cards do not come from it. */
+function japaneseRows() {
+  jaList ||= getJSON(`${API}/ja/cards`).then(list => {
+    if (!Array.isArray(list) || !list.length) throw new Error('TCGdex listed no Japanese cards');
+    return catalogRows(list).rows;
+  });
+  return jaList;
+}
+
+/**
+ * Write the copied card lists of one language, from the files this run just wrote, so a set
+ * TCGdex now lists itself is no longer copied. → what data/cat/index.json says about them,
+ * or null when there is nothing to copy.
+ */
+async function copyLang(code, summary, enShards, prev, { sets, species, builtAt }) {
+  const log = s => console.log(`[build-catalog]   ${code}: ${s}`);
+  const own = rowsBySet(committedRows(code, summary.shards));
+  const source = COPY_FROM[code] === 'en' ? committedRows('en', enShards) : await japaneseRows();
+  const badge = LANGUAGES.find(l => l.code === code).badge;
+  const { rows, sets: filled, without } = copiedRows(code, own.keys(), source, sets, nameIn(species, code, badge));
+
+  // A copy may only go because the language now has its own list. Several gone for no such
+  // reason means the source's answer was short, so the committed copies stay.
+  const lost = (prev?.sets || []).filter(id => !filled.includes(id) && !own.has(id));
+  if (lost.length > (prev?.sets.length || 0) / 10 && !FORCE) {
+    throw new Error(`the source no longer lists ${lost.length} copied set(s) (${lost.slice(0, 5).join(', ')}); kept the committed copies (rerun with --force to accept)`);
+  }
+  const switched = (prev?.sets || []).filter(id => own.has(id));
+  if (switched.length) log(`TCGdex now lists ${switched.length} set(s) itself, no longer copied: ${switched.join(', ')}`);
+
+  const file = resolve(OUT, code, 'copied.json');
+  if (!rows.length) {
+    if (existsSync(file)) unlinkSync(file);
+    return null;
+  }
+  const w = writeStamped(file, shardFile(code, rows), builtAt);
+  log(`${rows.length} cards copied from ${COPY_FROM[code]} into ${filled.length} empty sets (${kb(w.bytes)}, ` +
+    `${w.changed ? 'written' : 'unchanged'}); no source for ${without.length}${without.length ? `: ${without.join(', ')}` : ''}`);
+  return { cards: rows.length, sets: filled };
+}
+
 async function main() {
   const langs = ONLY.length ? CATALOG_LANGS.filter(l => ONLY.includes(l.code)) : CATALOG_LANGS;
   const unknown = ONLY.filter(c => !CATALOG_LANGS.some(l => l.code === c));
@@ -209,9 +268,9 @@ async function main() {
   const knownSets = new Set(Object.keys(sets?.setSeries || {}));
   // Which shard each Pokémon is looked up in, so a card is also filed under the Pokémon
   // its numbers name. Without the file, cards are filed by their own names only.
-  const species = readJson(resolve(ROOT, 'data', 'species.json'))?.species;
-  if (!Array.isArray(species)) console.warn('[build-catalog] ! data/species.json unreadable: cards are filed by name only');
-  const byDexLetter = dexLetters(species);
+  const speciesFile = readJson(resolve(ROOT, 'data', 'species.json'));
+  if (!Array.isArray(speciesFile?.species)) console.warn('[build-catalog] ! data/species.json unreadable: cards are filed by name only');
+  const byDexLetter = dexLetters(speciesFile?.species);
   const builtAt = new Date().toISOString();
   console.log(`[build-catalog] TCGdex card lists for ${langs.map(l => l.code).join(', ')}`);
 
@@ -222,7 +281,7 @@ async function main() {
     if (existsSync(resolve(OUT, code))) out[code] = s;
   }
   const failed = [];
-  for (const lang of langs) {
+  for (const lang of COPIES_ONLY ? [] : langs) {
     try {
       out[lang.code] = await buildLang(lang, prevIndex?.langs?.[lang.code], builtAt, knownSets, byDexLetter);
     } catch (e) {
@@ -231,13 +290,29 @@ async function main() {
     }
   }
 
+  // Copies come last: they read the lists written above, English's included.
+  const species = speciesFile?.native ? speciesFile : null;
+  for (const { code } of langs) {
+    if (!COPY_FROM[code] || !out[code]) continue;
+    const prev = prevIndex?.langs?.[code]?.copied || null;
+    let copied = prev;
+    try {
+      copied = await copyLang(code, out[code], out.en?.shards, prev, { sets, species, builtAt });
+    } catch (e) {
+      failed.push(`${code} copies`);
+      console.warn(`[build-catalog]   ${code}: copying card lists FAILED, committed copies kept — ${e.message}`);
+    }
+    const { copied: _, ...summary } = out[code];
+    out[code] = copied ? { ...summary, copied } : summary;
+  }
+
   if (!Object.keys(out).length) throw new Error('no language has a catalogue; nothing written');
   const w = writeStamped(indexPath, indexFile(out), builtAt);
   const cards = Object.values(out).reduce((n, s) => n + s.cards, 0);
   console.log(`[build-catalog] ${w.changed ? 'wrote' : 'unchanged'} data/cat/index.json ` +
     `(${Object.keys(out).length} languages, ${cards} cards)`);
   if (failed.length) {
-    console.error(`[build-catalog] ${failed.length} language(s) failed: ${failed.join(', ')}`);
+    console.error(`[build-catalog] ${failed.length} step(s) failed: ${failed.join(', ')}`);
     process.exitCode = 1;
   }
 }

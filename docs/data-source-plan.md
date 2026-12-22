@@ -83,7 +83,7 @@ second source disagrees.
 Done when: the build writes byte for byte what it writes today (nothing is derived yet), and
 tests show readers load rows with and without the marker, and skip an `absent` print.
 
-## Phase 2: Card lists for sets TCGdex names without one 🔑 OWNER
+## Phase 2: Card lists for sets TCGdex names without one ✅
 
 The largest gap, and it needs no new source: the cards are already in TCGdex, under another
 language.
@@ -103,25 +103,31 @@ language.
 - Not reachable: Traditional Chinese's 15 empty CS sets and Simplified Chinese's 40 (no
   list anywhere in TCGdex), and the Thai and Indonesian SC sets.
 
-Owner decides: may the app show a card list it copied, marked as such ("card list from the
-English set; names not translated")?
+Owner decided (2026-12-22): yes, marked as copied.
 
-- [ ] `tools/build-catalog.mjs`: for each set a language names without cards, copy the rows of
+As built (`tools/lib/copied.mjs`), re-measured on 2026-12-22: 15,032 cards in 199 sets
+(Italian 4,973, Korean 4,789, Portuguese 2,152, Indonesian 1,441, Thai 960, Spanish 686,
+German 31). Two differences from the steps below: the copies are in a file of their own,
+`data/cat/{lang}/copied.json`, so a copied set costs one file to open and no tool takes a
+copy for TCGdex's own list; and a name is translated only when all of it is known, so
+"Dark Charizard" stays English rather than becoming half German.
+
+- [x] `tools/build-catalog.mjs`: for each set a language names without cards, copy the rows of
   the same set id from English (European languages) or from TCGdex Japanese (Korean, Thai,
   Indonesian; main run only), marked `via` (Phase 1). Promo sets and the two sets TCGdex
   files elsewhere (`jumbo`, `rc`) are skipped. Only set, number and name are copied.
-- [ ] Names: the language's own Pokémon name from `data/species.json` where the card's
+- [x] Names: the language's own Pokémon name from `data/species.json` where the card's
   Pokémon is known (by Pokédex number for English rows, by Japanese name for Japanese rows),
   otherwise the source language's name, shown as untranslated.
-- [ ] Set mode asks TCGdex first and reads the catalogue only when that fails; a set TCGdex
+- [x] Set mode asks TCGdex first and reads the catalogue only when that fails; a set TCGdex
   answers with no cards must fall back to the copied rows too, and stop being greyed out.
-- [ ] Set mode shows a copied list with a note, and its tiles a small marker. Ticks use the
+- [x] Set mode shows a copied list with a note, and its tiles a small marker. Ticks use the
   language's own card id (`IT_base3-1`), the id the card will keep when TCGdex adds the
   real list, so no tick is lost and no migration is needed.
-- [ ] When TCGdex lists a set itself, the copy stops for that set at the next build; the
+- [x] When TCGdex lists a set itself, the copy stops for that set at the next build; the
   build log says which sets switched.
-- [ ] The coverage report and the gap report count copied sets apart from listed ones.
-- [ ] Tests: the copy rule (promos skipped, main run only for Asian languages, own list
+- [x] The coverage report and the gap report count copied sets apart from listed ones.
+- [x] Tests: the copy rule (promos skipped, main run only for Asian languages, own list
   wins), the marker in Set mode, stable tick ids.
 
 Done when: Set mode opens every named Italian, Spanish, Portuguese and German expansion
@@ -295,11 +301,16 @@ reverses are complete in TCGdex.
 Done when: the eras picked have complete print lists, and their mismatches with TCGdex
 have been checked by hand.
 
-## Phase 10: TCG Collector (optional) 🔑 OWNER
+## Phase 10: TCG Collector ❌ rejected
 
-Unchanged from the first draft. Once the pipeline is stable, contact TCG Collector as a
-contributor and offer the conflict lists as corrections. Use their data only with written
-permission to publish a snapshot.
+Its terms (tcgcollector.com/legal/terms-of-service, updated 2026-12-20) give API access to
+approved business partners only and say personal projects are not approved. They also forbid
+republishing its materials, and its acceptable use policy forbids bulk collection outside the
+API. Linking to it as proof in a Missing card report is fine.
+
+Looked at the same day and not used: JustTCG, tcgapi.dev and tcgapis.com. They sell
+TCGplayer and Cardmarket prices for English and Japanese cards, which TCGdex's card detail
+already carries (Phase 7), and their terms bar publishing the data as files.
 
 ## Order
 
@@ -309,7 +320,7 @@ permission to publish a snapshot.
 3. Phase 4: about 40 requests to a source already in use.
 4. Phases 5, 6 and 8, in the order the gap report ranks them after 2–4.
 5. Phase 7 whenever the owner decides on prices; it depends on nothing above.
-6. Phases 9 and 10 only if gaps remain that need them.
+6. Phase 9 only if gaps remain that need it.
 
 ## Changes from the first draft
 
@@ -321,5 +332,5 @@ permission to publish a snapshot.
 | 3 Pokémon TCG API: prices, legality, a second count | split: counts and images in Phase 5, prices in Phase 7 | pokemon-tcg-data's second count adds 56 possible cards; its images add 852 scans. Prices are an owner decision, and TCGdex already carries them. Legality needs no new source either: TCGdex has `legal` on every card, GraphQL included; the app does not show it today. |
 | 4 Bulbapedia, starting with Scarlet & Violet | Phase 9, deferred | Scarlet & Violet's special reverses are complete in TCGdex. Bulbapedia's blocks and licence make it the last resort. |
 | 5 Variants in the UI, session hash size | dropped | Already built: print tracking (chips or tiles) in all three modes and in print views, kept in Export/Import. The shared link carries view settings, not ticks, so it does not grow with prints. Each phase above adds its own UI marker. |
-| 6 TCG Collector | Phase 10 | Unchanged. |
+| 6 TCG Collector | Phase 10 | Rejected 2026-12-22: no API access for personal projects. |
 | — | Phases 2, 3, 4, 6 and 8 | New: the gap report showed the largest gaps can be filled from data already at hand. |

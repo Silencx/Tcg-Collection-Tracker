@@ -68,7 +68,7 @@ jobs:
 
       # Every card TCGdex lists, in all nine languages (data/cat/), with English cards'
       # Pokédex numbers: the app reads it before the per-Pokémon shards, so any Pokémon
-      # gets its full list without a live name search. Keyless, about 52 requests. A
+      # gets its full list without a live name search. Keyless, about 53 requests. A
       # language whose answer fails or lost over a tenth of its cards keeps its committed
       # files (English too when its numbers did not come back), and the log prints each
       # language's size.

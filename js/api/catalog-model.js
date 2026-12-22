@@ -3,6 +3,9 @@
 // tools/build-catalog.mjs). No DOM and no fetch: js/api/catalog.js loads the files.
 //
 //   data/cat/index.json            { builtAt, langs: { en: { cards, sets, shards:['0','a',…] } } }
+//                                    + copied: { cards, sets: [id…] } where lists were copied
+//   data/cat/{lang}/copied.json    the same shape as a shard: the sets the language names
+//                                  without a card, copied from another language's list
 //   data/cat/{lang}/cards-{l}.json { builtAt, lang, rows: [[set, number, name, category, [dex…]?, 0?]] }
 //
 // After the category, a row may carry the card's Pokédex numbers (an array; English
@@ -46,7 +49,10 @@ export function readCatalogIndex(json) {
   const langs = {};
   for (const [code, s] of Object.entries(json.langs)) {
     const shards = Array.isArray(s?.shards) ? s.shards.filter(l => typeof l === 'string' && LETTER.test(l)) : [];
-    if (shards.length) langs[code] = { cards: Number(s.cards) || 0, sets: Number(s.sets) || 0, shards };
+    if (!shards.length) continue;
+    langs[code] = { cards: Number(s.cards) || 0, sets: Number(s.sets) || 0, shards };
+    const copied = Array.isArray(s.copied?.sets) ? s.copied.sets.filter(id => typeof id === 'string' && id) : [];
+    if (copied.length) langs[code].copied = copied;
   }
   return Object.keys(langs).length ? { builtAt: json.builtAt, langs } : null;
 }
@@ -74,8 +80,9 @@ const VIA = new Set(['en', 'ja']);
 export const rowVia = row => row.slice(4).find(v => VIA.has(v)) || null;
 
 /**
- * One row → a card in tcgdex.getCards' shape, plus `via` for a copied row. `image` is always a base, scan or not, as
- * in getCards: the master set reads the card's set and era from it.
+ * One row → a card in tcgdex.getCards' shape, plus `via` for a copied row.
+ * `image` is always a base, scan or not, as in getCards: the master set reads the card's
+ * set and era from it.
  * @param {string} [opts.cdnLang] TCGdex's CDN folder (zh-tw for the app's zh-Hant).
  */
 export function catalogCard(row, { species = null, setSeries = null, cdnLang = 'en' } = {}) {

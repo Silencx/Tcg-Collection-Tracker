@@ -167,7 +167,8 @@ Start with `js/main.js` (boot, mode switching, the window handler manifest),
   Pokémon by name or number, by the one rule in `js/api/match-model.js`, with the
   numbers from `data/species.json`. Print variants: the Pokémon's shard, else live TCGdex
   GraphQL (by name and by number).
-- Single set: live TCGdex → `data/cat/{lang}/` catalogue when TCGdex is down.
+- Single set: live TCGdex → `data/cat/{lang}/` catalogue when TCGdex is down or has no
+  list for the set (see "Copied card lists" below).
 - Set names, dates, symbols: `data/sets.json` → live TCGdex.
 - Pokémon catalogue and native names: `data/species.json` → the built-in 357 in
   `js/config.js` (see "Pokémon catalogue" below).
@@ -309,6 +310,7 @@ built by `tools/build-catalog.mjs`:
 ```
 data/cat/index.json                  # which languages, how many cards, which shards
 data/cat/{lang}/cards-{a-z,0}.json   # [set, number, name, category, [dex…]?, 0?], split by name letter
+data/cat/{lang}/copied.json          # sets with no list of their own, copied from English or Japanese
 ```
 
 About 126,000 cards and 5 MB in all; English is 23,900 cards in 993 KB, and no shard is
@@ -359,6 +361,32 @@ single-set mode simply has no fallback. To withdraw only Korean or Simplified Ch
 `hasSetsApi: false` on its entry in `js/config.js` and delete its `data/cat/` folder: the
 next build leaves its sets out of `data/sets.json` and Single set stops offering it,
 while its tiles on English cards stay placeholders, ticks and all.
+
+### Copied card lists
+
+TCGdex names many sets in a language without listing a card. Where the same set has a list
+in another language, `build-catalog` copies it (`tools/lib/copied.mjs`) and Single set
+shows it with a note above the cards and a "copy" mark on each:
+
+- **German, French, Spanish, Italian, Portuguese** sets get the English set's list.
+- **Korean, Thai, Indonesian** sets get the main run (1 to the printed size) of TCGdex's
+  Japanese list, one request. These languages print fewer secret rares, so those are left out.
+- Promo sets, TCG Pocket and the sets TCGdex files elsewhere (`jumbo`, `rc`) are skipped.
+
+On 2026-12-22 that was 15,032 cards in 199 sets. Each row ends in the list it came from
+(`en`, `ja`). A card's name is translated only when it is a Pokémon's name, alone or with
+ex, GX, V and the like, and `data/species.json` has it; any other name stays in the source
+language. The card ids are the language's own (`IT_base3-1`), so ticks stay when TCGdex adds
+the real list; the next build then drops the copy and logs which sets switched. If the
+source stops listing over a tenth of the copied sets, the committed copies stay.
+
+```bash
+node tools/build-catalog.mjs --copies   # redo only the copies, from the committed lists
+```
+
+**Withdrawing it.** Delete every `data/cat/*/copied.json`, empty `COPY_FROM` in
+`tools/lib/copied.mjs` and remove `copied` from `data/cat/index.json`. Those sets go back
+to being greyed out.
 
 ### Missing cards
 

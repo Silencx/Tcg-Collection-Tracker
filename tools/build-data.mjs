@@ -283,7 +283,10 @@ function reportCoverage(meta, setNumbers, builtAt) {
     const jp = readJpCatalogue();
     if (jp) entries.push(...jpEntries(jp.sets, jp.rows));
     else console.log('[coverage] no Japanese catalogue in data/jp-cat/; Japanese sets not checked');
-    const result = findGaps(entries);
+    // The sets the app shows a copied list for, as of the last catalogue build.
+    const langs = readJSON('cat/index.json')?.langs || {};
+    const copied = Object.fromEntries(Object.entries(langs).map(([code, l]) => [code, l.copied?.sets || []]));
+    const result = findGaps(entries, { copied });
     for (const line of summaryLines(result)) console.log(line);
     writeFileSync(COVERAGE_REPORT, reportMarkdown(result, { builtAt }));
     console.log('[coverage] full table: tools/coverage-report.md (local only)');
