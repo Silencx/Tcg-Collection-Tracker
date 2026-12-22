@@ -322,7 +322,7 @@ What is known (2026-12-04):
 Done when: the owner has decided, and if prices ship, a price shows for every English card
 the chosen source prices.
 
-## Phase 8: TCGdex's Japanese list as a second Japanese source ✅ (rows wait on an issue)
+## Phase 8: TCGdex's Japanese list as a second Japanese source ✅
 
 Japanese cards come from PokéWallet's catalogue (`data/jp-cat/`, 485 sets, 28,964 cards)
 and Bulbapedia. TCGdex has a Japanese list too: 124 sets with 13,361 cards and 4,010
@@ -331,9 +331,8 @@ scans, keyless, in one request (`/v2/ja/cards`), already read build-side by Phas
 - [x] Match TCGdex's Japanese sets to `data/jp-cat/` sets by the code both carry (`SV5M`)
   where they share one, else by name and date, and diff the
   card numbers, like the TCGplayer check: a local report, set keys and numbers in the log.
-- [ ] Holes in `data/jp-cat/` that TCGdex fills (95 today, in 40 sets) become `ja` overrides
-  after a look. Looked at: 89 Pokémon cards, written by `tools/jp-check.mjs --issue N` once
-  the owner has opened an issue for them.
+- [x] Holes in `data/jp-cat/` that TCGdex fills (95 today, in 40 sets) become `ja` overrides
+  after a look. 89 Pokémon cards, under issue #40 (`tools/jp-check.mjs --issue 40`).
 - [x] Scans: for the 823 Japanese cards with no hosted scan and no Limitless code, use
   TCGdex's scan where it has one (VERIFY how many), linked from TCGdex's CDN like the other
   languages.
