@@ -6,10 +6,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  tcgdexCdnLang, tcgdexCardBase, listedImageBase, isMisfiledCdnUrl, savedCardSources,
+  tcgdexCdnLang, tcgdexCardBase, listedImageBase, isMisfiledCdnUrl, savedCardSources, standInBase, artLabel,
 } from '../js/api/card-image-model.js';
 import { LANGUAGES } from '../js/config.js';
-import { imgMeta, metaSources } from '../js/api/img-cache.js';
+import { imgMeta, metaSources, markBad } from '../js/api/img-cache.js';
+
+// img-cache.js writes a failure to storage a moment later.
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 
 // What print asks for: metaSources' first candidate (ui/print.js cardImageUrl).
 const printed = (card, hosted) => {
@@ -113,4 +116,44 @@ test('correctly filed and non-TCGdex URLs are not misfiled', () => {
     'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/SV5K/SV5K_1_R_JP_SM.png',
     null, undefined, '',
   ]) assert.equal(isMisfiledCdnUrl(url), false, String(url));
+});
+
+test('a European card stands in with English art, an Asian one with Japanese', () => {
+  for (const code of ['de', 'fr', 'es', 'it', 'pt']) {
+    assert.equal(standInBase(code, 'base', 'base3', '1'), 'https://assets.tcgdex.net/en/base/base3/1');
+  }
+  for (const code of ['zh-Hant', 'th', 'id', 'ko', 'zh-Hans']) {
+    assert.equal(standInBase(code, 'SV', 'SV5M', '001'), 'https://assets.tcgdex.net/ja/SV/SV5M/001');
+  }
+  assert.equal(standInBase('en', 'base', 'base3', '1'), null, 'English has nothing to fall back on');
+  assert.equal(standInBase('de', undefined, 'base3', '1'), null, 'no era known: no guess');
+});
+
+test('no stand-in where the same id is not the same card', () => {
+  assert.equal(standInBase('zh-Hant', 'SV', 'SV-P', '005'), null, 'Asian promos are numbered per language');
+  assert.equal(standInBase('th', 'sv', 'sv05', '1', { enId: true }), null, 'an EN id is no Japanese card');
+  assert.equal(standInBase('de', 'sv', 'svp', '1', { enId: true }), 'https://assets.tcgdex.net/en/sv/svp/1');
+});
+
+test('art is labelled only when it is another language\'s', () => {
+  const at = folder => `https://assets.tcgdex.net/${folder}/SV/SV5M/001/low.webp`;
+  assert.equal(artLabel(at('en'), 'DE'), 'EN art');
+  assert.equal(artLabel(at('ja'), 'KR'), 'JP art');
+  assert.equal(artLabel(at('de'), 'DE'), null);
+  assert.equal(artLabel(at('zh-tw'), 'TW'), null, 'the CDN folder, not the app code');
+  assert.equal(artLabel('https://limitless.test/M5_1.png', 'JP'), null);
+  assert.equal(artLabel(null, 'DE'), null);
+});
+
+test('a saved card tries its own scan first, then the stand-in, and a failed one is skipped', () => {
+  const base = l => `https://assets.tcgdex.net/${l}/base/base3/7`;
+  const card = { imgSrc: `${base('de')}/low.webp`, hiSrc: `${base('de')}/high.webp` };
+  const { lo, hi } = savedCardSources(card, () => null, base('en'));
+  assert.deepEqual(lo, [card.imgSrc, `${base('en')}/low.webp`]);
+  const m = imgMeta(lo, hi);
+  assert.equal(metaSources(m)[0], card.hiSrc);
+  markBad(card.imgSrc);
+  assert.equal(metaSources(m)[0], `${base('en')}/high.webp`);
+  markBad(`${base('en')}/high.webp`);
+  assert.deepEqual(metaSources(m), [], 'both missing: the placeholder');
 });

@@ -22,9 +22,9 @@
 import { state, saveSetChk, saveSsPrints, saveSetTarget, saveSetPicker } from '../state.js';
 import { LANGUAGES } from '../config.js';
 import { router } from '../api/router.js';
-import { listedImageBase } from '../api/card-image-model.js';
+import { listedImageBase, standInBase } from '../api/card-image-model.js';
 import {
-  langColor, mkPlaceholderEl, variantBadgesHtml, openPreviewMeta, markCardToggle,
+  langColor, mkPlaceholderEl, variantBadgesHtml, openPreviewMeta, markCardToggle, markArt,
 } from './masterset.js';
 import { expansionCard } from './dashboard.js';
 import { viableSources, markGood, markBad, imgMeta } from '../api/img-cache.js';
@@ -290,6 +290,15 @@ function assetBaseFor(card) {
 }
 
 /**
+ * The base to show for a card: its own scan, else the same card's in another language
+ * (unless that is switched off), else null.
+ */
+function shownBaseFor(card, code) {
+  return assetBaseFor(card)
+    || (state.standInArt ? standInBase(code, openSet?.serie?.id, openSet?.id, card.localId) : null);
+}
+
+/**
  * Print/preview metadata for one card in one language.
  *
  * ONE builder for both consumers. The preview modal and the print sheet want the same
@@ -299,7 +308,7 @@ function assetBaseFor(card) {
  * both modes would race.
  */
 function cardMeta(card, def) {
-  const base = assetBaseFor(card);
+  const base = shownBaseFor(card, def.code);
   return {
     name: { en: card.name, native: (state.nativeNames[def.badge] || {})[card.species || card.name] || null },
     setName: openSet?.name || state.ssTarget,
@@ -343,8 +352,9 @@ function cardTile(card, badge, color, code, pr = null) {
     openSet?.name || state.ssTarget, card.localId);
   wrap.appendChild(ph);
 
-  // null when the listing gave this card no scan: the placeholder stays, no request.
-  const base = assetBaseFor(card);
+  // null when the listing gave this card no scan and no other language stands in: the
+  // placeholder stays, no request.
+  const base = shownBaseFor(card, code);
   const src = base ? `${base}/low.webp` : null;
   // A listed scan that still fails is remembered (img-cache.js), so it is not asked
   // for again on the next render.
@@ -353,7 +363,7 @@ function cardTile(card, badge, color, code, pr = null) {
     const img = el('img', 'card-img');
     img.loading = 'lazy'; img.decoding = 'async'; img.fetchPriority = 'low';
     img.alt = `${card.name} #${card.localId} ${badge}`;
-    img.onload = () => { ph.remove(); markGood(src); };
+    img.onload = () => { ph.remove(); markGood(src); markArt(wrap, src, badge); };
     img.onerror = () => { img.remove(); markBad(src); ph.classList.remove('ph-over'); };
     img.src = src;
     wrap.appendChild(img);

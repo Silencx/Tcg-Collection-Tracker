@@ -16,6 +16,13 @@
 //    of 2,921 th, 1,152 of 2,788 id), so single-set mode asks the listing instead of
 //    requesting every card and collecting the 404s.
 //
+// 3. A card with no scan of its own can show another language's: the English one for the
+//    European languages, the Japanese one for the Asian. The same id is the same card
+//    there (measured 2026-12-22 by comparing Pokémon names over every shared id: the few
+//    differences are nearly all wording). The exception is Asian promo sets, which number
+//    their cards per language: 73 of 74 Traditional Chinese SV-P cards compared are not
+//    the Japanese card of that number, so those never get a stand-in.
+//
 // Master Set and the TMS popup know cards only by their EN id, so they still build the
 // URL from a template (rule 1) and leave misses to the negative cache in img-cache.js.
 // TW, TH and ID set ids share nothing with English, so those tiles mostly get no scan.
@@ -45,18 +52,59 @@ export function tcgdexCardBase(code, series, setId, localId) {
   return folder ? tcgdexAssetBase(folder, series, setId, localId) : null;
 }
 
+const STAND_IN = {
+  de: 'en', fr: 'en', es: 'en', it: 'en', pt: 'en',
+  'zh-Hant': 'ja', th: 'ja', id: 'ja', ko: 'ja', 'zh-Hans': 'ja',
+};
+
 /**
- * Image candidates for a card saved in the TMS cache, best first. A Japanese card
+ * Asset base of the same card's scan in the language that stands in for `code` (rule 3),
+ * or null when none does. Built from the set and number, so it can be a 404.
+ *
+ * Only for a card known by its own language's id. The Asian tiles of Master Set and the
+ * TMS popup carry EN ids, which no Japanese card has: they pass `enId`.
+ * @param {string} code a LANGUAGES `code`
+ * @param {{enId?:boolean}} [opts]
+ */
+export function standInBase(code, series, setId, localId, { enId = false } = {}) {
+  const folder = STAND_IN[code];
+  if (!folder || !series || !setId || !localId) return null;
+  if (folder === 'ja' && (enId || /-P$/.test(setId))) return null;
+  return tcgdexAssetBase(folder, series, setId, localId);
+}
+
+/**
+ * "EN art" when `url` is a TCGdex scan of another language than the card's, else null.
+ * Read from the address that loaded, so no caller has to track which candidate won.
+ * @param {string} badge the card's language badge ('DE')
+ */
+export function artLabel(url, badge, languages = LANGUAGES) {
+  const folder = /^https:\/\/assets\.tcgdex\.net\/([^/]+)\//.exec(typeof url === 'string' ? url : '')?.[1];
+  const own = languages.find(l => l.badge === badge);
+  if (!folder || !own || folder === tcgdexCdnLang(own.code, languages)) return null;
+  const from = folder === 'ja' ? 'JP' : languages.find(l => tcgdexCdnLang(l.code, languages) === folder)?.badge;
+  return from ? `${from} art` : null;
+}
+
+/**
+ * Image candidates for a card saved in the TMS cache, best first. `standIn` is another
+ * language's asset base for it (standInBase), tried last. A Japanese card
  * (`imgKey`) falls back to our hosted scan. Its Limitless URL comes first in both lists,
  * as in the Master Set: Limitless serves one size, and print tries `hi` before `lo`, so
  * a hosted scan alone in `hi` would replace it.
  * @param {{imgSrc?:string|null, hiSrc?:string|null, imgKey?:string}} card
  * @param {(key:string, size:'low'|'high') => string|null} hosted local-images.localImage
+ * @param {string|null} [standIn]
  * @returns {{lo:(string|null)[], hi:(string|null)[]}} for img-cache.imgMeta
  */
-export function savedCardSources(card, hosted) {
+export function savedCardSources(card, hosted, standIn = null) {
   const { imgSrc = null, hiSrc = null, imgKey } = card;
-  if (!imgKey) return { lo: [imgSrc], hi: [hiSrc] };
+  if (!imgKey) {
+    return {
+      lo: [imgSrc, ...(standIn ? [`${standIn}/low.webp`] : [])],
+      hi: [hiSrc, ...(standIn ? [`${standIn}/high.webp`] : [])],
+    };
+  }
   return { lo: [imgSrc, hosted(imgKey, 'low')], hi: [hiSrc || imgSrc, hosted(imgKey, 'high')] };
 }
 

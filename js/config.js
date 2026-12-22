@@ -90,6 +90,9 @@ export const DEFAULT_PRINT_VIEW = 'off';
 export function isValidPrintView(v) {
   return PRINT_VIEWS.includes(v);
 }
+// Whether a card with no scan shows another language's (api/card-image-model.js, rule 3).
+// On unless switched off. Like the picker's chrome it belongs to this device: not in #s=.
+export const STANDINSTORE = 'tcgStandInArt_v1';   // 'off', or absent
 export const DEFAULT_POKEMON = ['Seedot', 'Nuzleaf', 'Shiftry']; // default list + pre-build target
 export const CACHE_TTL  = 24*60*60*1000; // 24h EN card-data cache TTL
 
