@@ -48,6 +48,13 @@ export async function catalogueSets() {
   return Array.isArray(j?.sets) && j.sets.length ? j.sets : null;
 }
 
+/** Every Japanese set we have cards for, PokéWallet's and ours: [{key, code, …}]. */
+export async function jpSetList() {
+  const [cat, extra] = await Promise.all([catalogueSets(), loadCat('../jp-extra.json')]);
+  const sets = cat || [], known = new Set(sets.map(s => s.key));
+  return [...sets, ...readJpExtra(extra).sets.filter(s => !known.has(s.key))];
+}
+
 /** Catalogue rows [setKey, number, name, print, numKey] that show the Pokémon `name`. */
 function addCatalogueRows(from, name, rows, seen) {
   for (const r of from) {

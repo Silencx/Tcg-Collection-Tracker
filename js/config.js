@@ -93,6 +93,14 @@ export function isValidPrintView(v) {
 // Whether a card with no scan shows another language's (api/card-image-model.js, rule 3).
 // On unless switched off. Like the picker's chrome it belongs to this device: not in #s=.
 export const STANDINSTORE = 'tcgStandInArt_v1';   // 'off', or absent
+// Prices on hover and in the preview (ui/prices.js): Cardmarket's in euros, TCGplayer's in
+// dollars, or none. This device's choice too: not in #s=.
+export const PRICECURSTORE = 'tcgPriceCur_v1';
+export const DEFAULT_PRICE_CUR = 'eur';
+/** @returns {boolean} whether `v` is a price setting this build knows. */
+export function isValidPriceCur(v) {
+  return v === 'eur' || v === 'usd' || v === 'off';
+}
 export const DEFAULT_POKEMON = ['Seedot', 'Nuzleaf', 'Shiftry']; // default list + pre-build target
 export const CACHE_TTL  = 24*60*60*1000; // 24h EN card-data cache TTL
 

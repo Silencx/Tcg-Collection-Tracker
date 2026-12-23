@@ -15,8 +15,9 @@ import {
   CHKSTORE, POKESTORE, FILTERSTORE, CACHESTORE, SORTSTORE,
   MODESTORE, TMSSTORE, TMSFILTERSTORE, TMSCACHESTORE,
   SETTARGETSTORE, SETCHKSTORE, SETPICKERSTORE,
-  CHKPRINTSTORE, SETCHKPRINTSTORE, TMSPRINTSTORE, PRINTVIEWSTORE, STANDINSTORE,
+  CHKPRINTSTORE, SETCHKPRINTSTORE, TMSPRINTSTORE, PRINTVIEWSTORE, STANDINSTORE, PRICECURSTORE,
   BADGE_ORDER, DEFAULT_POKEMON, DEFAULT_MODE, DEFAULT_PRINT_VIEW, isValidPrintView,
+  DEFAULT_PRICE_CUR, isValidPriceCur,
   POKEMON_CATALOG, NATIVE_NAMES,
 } from './config.js';
 import { prunePrints } from './ui/prints-model.js';
@@ -85,6 +86,7 @@ export const state = {
   tmsPrints:        new Set(),  // Set<printId>, True Master Set (beside `tmsIncluded`)
   // 'off' | 'chips' | 'tiles'. A shareable setting, like the language filters.
   standInArt:       storage.get(STANDINSTORE) !== 'off',   // show another language's scan when there is none
+  priceCur:         (v => isValidPriceCur(v) ? v : DEFAULT_PRICE_CUR)(storage.get(PRICECURSTORE)),   // 'eur' | 'usd' | 'off'
   printView:        (v => isValidPrintView(v) ? v : DEFAULT_PRINT_VIEW)(storage.get(PRINTVIEWSTORE)),
 
   // — Pokémon catalogue, runtime only —
@@ -200,6 +202,7 @@ export function saveSort()       { storage.set(SORTSTORE,          state.sortDes
 export function saveMode()       { storage.set(MODESTORE,          state.appMode);                settingsChanged(); }
 export function saveTmsFilter()  { storage.setJSON(TMSFILTERSTORE, [...state.tmsActiveLangs]);     settingsChanged(); }
 export function saveStandInArt() { storage.set(STANDINSTORE,       state.standInArt ? 'on' : 'off'); }
+export function savePriceCur()   { storage.set(PRICECURSTORE,      state.priceCur); }
 export function savePrintView()  { storage.set(PRINTVIEWSTORE,     state.printView);              settingsChanged(); }
 // Single set. The chosen set is a shareable SETTING (it rides the #s= hash); the
 // checklist is data, so it is debounced like the other two.
