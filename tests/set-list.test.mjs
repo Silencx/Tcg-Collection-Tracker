@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { cleanSetList, setListFor, SET_LIST_QUIRKS } from '../js/api/set-list-model.js';
+import { cleanSetList, setListFor, SET_LIST_QUIRKS, SET_NAMES } from '../js/api/set-list-model.js';
 
 const count = (official, total = official) => ({ official, total });
 const ZH_TW = [
@@ -80,6 +80,17 @@ test('Simplified Chinese sets are left out of the four lists that hold them, and
   assert.ok(setListFor('zh-cn', c => ({ 'zh-cn': ZH_CN, 'zh-tw': ZH_TW })[c]).sets.some(s => s.id === 'CSV1C'));
 });
 
+test('S11 gets its own name back, until TCGdex gives it one', () => {
+  const named = (code, name) => setListFor(code, c => (c === code ? [{ id: 'S11', name }, { id: 'SV1a', name }] : null)).sets.map(s => s.name);
+  for (const [code, { S11 }] of Object.entries(SET_NAMES)) {
+    assert.deepEqual(named(code, S11.wrong), [S11.name, S11.wrong], `${code}: Triplet Beat itself keeps its name`);
+    assert.deepEqual(named(code, 'corrected'), ['corrected', 'corrected']);
+    assert.ok(SET_LIST_QUIRKS[code], `${code} is a cleaned language, so the names are applied`);
+  }
+  const { names } = JSON.parse(readFileSync(new URL('../data/sets.json', import.meta.url), 'utf8'));
+  assert.deepEqual(['zh-Hant', 'th', 'id', 'ko'].map(l => names[l].S11), ['zh-tw', 'th', 'id', 'ko'].map(c => SET_NAMES[c].S11.name));
+});
+
 test('the committed set list has them in Simplified Chinese only', () => {
   const { names } = JSON.parse(readFileSync(new URL('../data/sets.json', import.meta.url), 'utf8'));
   const withCs = Object.keys(names).filter(l => Object.keys(names[l]).some(id => /^CS/.test(id)));
@@ -120,12 +131,13 @@ globalThis.fetch = async (url) => {
   m = /\/v2\/([^/]+)\/sets\/([^/]+)$/.exec(u);
   if (m) {
     const id = decodeURIComponent(m[2]);
+    if (id === 'S11') return ok({ id, name: '三連音爆', cards: [{ id: 'S11-001', localId: '001', name: '毛球' }] });
     return ok({ id, releaseDate: '2025-01-17', cards: m[1] === 'ko' && id === 'SV4M' ? [{ id: 'SV4M-001' }] : [] });
   }
   return { ok: false, status: 404, json: async () => null };
 };
 
-const { getSetMeta } = await import('../js/api/providers/tcgdex.js');
+const { getSetMeta, getSetCards } = await import('../js/api/providers/tcgdex.js');
 
 test('getSetMeta: Simplified Chinese gets its own sets only, from the list and the series sweep', async () => {
   const meta = await getSetMeta({ allEnSets: true, withSeries: true });
@@ -148,4 +160,9 @@ test('getSetMeta: Korean sets are listed, with their own card lists and counts',
   assert.deepEqual(meta.lang.ko.counts.SV4M, count(66, 95));
   assert.deepEqual(meta.lang.th.counts.SV4M, count(66, 92));
   assert.equal(meta.lang.ko.counts.SV5K, undefined);
+});
+
+test('getSetCards: an opened S11 has its own name too', async () => {
+  const { set } = await getSetCards('S11', { lang: 'zh-Hant', withVariants: false });
+  assert.equal(set.name, '迷途深淵');
 });

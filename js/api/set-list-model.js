@@ -19,6 +19,8 @@
 // those Simplified Chinese sets too (CS1a, CS4Da, CSA…), all under the name of Triplet
 // Beat, with 101 cards, the same date and no card list. No set of these four languages has
 // an id that starts with CS, so those are left out.
+// The same four give S11 (Lost Abyss) Triplet Beat's name as well. SET_NAMES has its name
+// from the official card searches (asia.pokemon-card.com, pokemoncard.co.kr).
 // =============================================================================
 
 /**
@@ -32,8 +34,23 @@ export const SET_LIST_QUIRKS = Object.freeze({
   'zh-tw': MAINLAND, th: MAINLAND, id: MAINLAND, ko: MAINLAND,
 });
 
+/** Right names for sets TCGdex lists under another set's: API code → set id → `wrong`, the
+ *  name to replace, and `name`. Any other name is TCGdex's own correction and stays. */
+export const SET_NAMES = Object.freeze({
+  'zh-tw': { S11: { wrong: '三連音爆', name: '迷途深淵' } },
+  th: { S11: { wrong: 'ทริปเปิลบีต', name: 'ลอสต์เวิลด์' } },
+  id: { S11: { wrong: 'Hantaman Triplet', name: 'Neraka Sirna' } },
+  ko: { S11: { wrong: '트리플렛비트', name: '로스트어비스' } },
+});
+
 const total = s => Number(s?.cardCount?.total) || 0;
 const nameOf = s => String(s?.name ?? '').trim();
+
+/** A TCGdex set's name in language `apiCode`, with SET_NAMES applied; '' when it has none. */
+export function setNameFor(apiCode, set) {
+  const fix = SET_NAMES[apiCode]?.[set?.id];
+  return fix && fix.wrong === nameOf(set) ? fix.name : set?.name || '';
+}
 
 /**
  * One TCGdex set list, cleaned.
@@ -75,8 +92,8 @@ export function cleanSetList(sets, { copyOf = null, twins = false, foreign = nul
 }
 
 /**
- * A language's set list as the app uses it: cleaned when SET_LIST_QUIRKS names it,
- * else as TCGdex sent it.
+ * A language's set list as the app uses it: cleaned when SET_LIST_QUIRKS names it, with
+ * the names of SET_NAMES, else as TCGdex sent it.
  * @param {string} apiCode TCGdex language code
  * @param {(apiCode:string) => (Array|null)} listOf the /sets answer of a TCGdex
  *   language, null when it is not there (its request failed)
@@ -92,5 +109,7 @@ export function setListFor(apiCode, listOf) {
   if (!q) return { sets: Array.isArray(own) ? own : [], ...none };
   const ref = q.copyOf ? listOf(q.copyOf) : null;
   if (q.copyOf && !Array.isArray(ref)) return { sets: [], ...none, missing: q.copyOf };
-  return { ...cleanSetList(own, { copyOf: ref, twins: !!q.twins, foreign: q.foreign }), missing: null };
+  const clean = cleanSetList(own, { copyOf: ref, twins: !!q.twins, foreign: q.foreign });
+  const sets = clean.sets.map(s => (SET_NAMES[apiCode]?.[s.id] ? { ...s, name: setNameFor(apiCode, s) } : s));
+  return { ...clean, sets, missing: null };
 }

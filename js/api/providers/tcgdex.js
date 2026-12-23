@@ -25,7 +25,7 @@
 import { LANGUAGES } from '../../config.js';
 import { tcgdexAssetBase, tcgdexSerieSegment } from '../images.js';
 import { listedImageBase } from '../card-image-model.js';
-import { SET_LIST_QUIRKS, setListFor } from '../set-list-model.js';
+import { SET_LIST_QUIRKS, setListFor, setNameFor } from '../set-list-model.js';
 import { namesSpecies, cardIsSpecies, readDexIds } from '../match-model.js';
 import { normalizeVariants } from '../variants.js';
 
@@ -584,7 +584,7 @@ export async function getSetCards(setId, { signal, withVariants = true, lang = '
     cards,
     set: {
       id: s.id || setId,
-      name: s.name || setId,
+      name: setNameFor(apiCode, s) || setId,
       releaseDate: s.releaseDate || null,
       symbol: s.symbol ? assetUrl(s.symbol) : null,
       logo: s.logo ? assetUrl(s.logo) : null,
