@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  jpCardRows, jpNumKey, jpCardId, jpImageKeyFor, isStableJpId, assignJpKeys, jpEra,
+  jpCardRows, jpNumKey, jpCardId, jpImageKeyFor, isStableJpId, assignJpKeys, jpEra, readJpExtra, withExtraKeys,
   parseOldMasterId, parseOldTmsId, isOldJpId, replayOldMasterOrder, migrateJpId, plainJpId, currentJpCard,
 } from '../js/api/jp-model.js';
 
@@ -267,4 +267,22 @@ test('a print id is never an old JP id', async () => {
     assert.equal(isOldJpId(id), false, id);
     assert.equal(migrateJpId(id), null, id);
   }
+});
+
+test('an extra set keeps its key when PokéWallet lists it under another name', () => {
+  const extra = [{ key: 'battle-collection', name: 'Battle Collection', code: 'MC' }];
+  const prior = [{ key: 'old', name: 'Old', code: 'A' }];
+  const keys = sets => assignJpKeys(sets, [], withExtraKeys(prior, sets, extra)).setKeys;
+  const old = { name: 'Old', code: 'A' };
+  assert.deepEqual(keys([old, { name: 'Start Deck 100 Battle', code: 'mC' }]), ['old', 'battle-collection']);
+  assert.deepEqual(keys([old]), ['old'], 'not listed: nothing changes');
+  const published = [...prior, { key: 'battle-collection', name: 'Start Deck 100 Battle', code: 'mC' }];
+  assert.equal(withExtraKeys(published, [{ name: 'Start Deck 100 Battle', code: 'mC' }], extra).length, 2, 'once published it is not added again');
+});
+
+test('data/jp-extra.json: missing or malformed parts are skipped', () => {
+  assert.deepEqual(readJpExtra(null), { sets: [], rows: [] });
+  const set = { key: 'a-set', name: 'A Set' }, row = ['a-set', '001/742', 'Mew', null, '1'];
+  assert.deepEqual(readJpExtra({ sets: [set, { key: 'Bad Key', name: 'x' }, null],
+    rows: [row, ['other', '1', 'Mew', null, '1'], ['a-set', '002/742', 'Mew', null, '9'], 'x'] }), { sets: [set], rows: [row] });
 });

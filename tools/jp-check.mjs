@@ -8,16 +8,19 @@
 // rows. A row leaves again by itself once PokéWallet lists the card
 // (tools/prune-overrides.mjs). The rules are in tools/lib/jp-check.mjs.
 //
+// With --sets it also writes data/jp-extra.json: the sets PokéWallet does not list at all
+// (EXTRA_SETS in tools/lib/jp-check.mjs), which an override cannot add (Phase 11).
+//
 // By hand. One request, /v2/ja/cards, kept in tools/.cache/tcgdex/ja-cards.json;
 // --offline uses that copy. Prints set keys, numbers and counts.
-// Run: node tools/jp-check.mjs [--issue N] [--dry-run] [--offline]
+// Run: node tools/jp-check.mjs [--issue N] [--sets] [--dry-run] [--offline]
 // =============================================================================
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readSpeciesFile } from '../js/api/species-model.js';
-import { compareJapanese, jpOverrideRows } from './lib/jp-check.mjs';
+import { compareJapanese, extraSets, formatExtra, jpOverrideRows } from './lib/jp-check.mjs';
 import { formatOverrides } from './lib/overrides.mjs';
 import { readOverridesFile } from './lib/override-files.mjs';
 
@@ -26,6 +29,7 @@ const DATA = resolve(ROOT, 'data');
 const CACHE = resolve(ROOT, 'tools/.cache/tcgdex/ja-cards.json');
 const REPORT = resolve(ROOT, 'tools/jp-check-report.md');
 const OVERRIDES = resolve(DATA, 'overrides.json');
+const EXTRA = resolve(DATA, 'jp-extra.json');
 const MIN_CARDS = 10000;   // 13,361 on 2026-12-22: far fewer is a broken answer
 
 const readJSON = p => JSON.parse(readFileSync(p, 'utf8'));
@@ -74,8 +78,9 @@ async function main() {
     for (const r of readJSON(resolve(DATA, 'jp-cat', f)).rows || []) rows.set(`${r[0]}|${r[4]}`, r);
   }
   const { catalog, native } = readSpeciesFile(readJSON(resolve(DATA, 'species.json')));
+  const cards = await tcgdexCards(argv.includes('--offline'));
   const res = compareJapanese({
-    cards: await tcgdexCards(argv.includes('--offline')),
+    cards,
     sets: readJSON(resolve(DATA, 'jp-cat/sets.json')).sets, rows: [...rows.values()], catalog, speciesJa: native.JP,
   });
 
@@ -86,6 +91,18 @@ async function main() {
   for (const s of res.sets.filter(s => s.pokemon.length)) log(`  ${s.key}: ${s.pokemon.map(c => c.number.split('/')[0]).join(' ')}`);
   writeReport(res);
   log('report: tools/jp-check-report.md (local)');
+
+  if (argv.includes('--sets')) {
+    const { file, unnamed, other } = extraSets(cards, res.english, { catalog, speciesJa: native.JP });
+    if (!file.sets.length) throw new Error('TCGdex lists none of the extra sets: data/jp-extra.json left as it is');
+    for (const s of file.sets) log(`${s.key}: ${file.rows.filter(r => r[0] === s.key).length} Pokémon cards of ${s.cards}`);
+    if (unnamed.length) log(`no English name, left out: ${unnamed.map(c => `${c.set} ${c.number}`).join(', ')}`);
+    log(`${other.length} Trainer and Energy cards left out`);
+    const was = existsSync(EXTRA) ? readFileSync(EXTRA, 'utf8').replace(/\r\n/g, '\n') : '';
+    const text = formatExtra(file);
+    if (text !== was && !dryRun) writeFileSync(EXTRA, text);
+    log(`data/jp-extra.json ${text === was ? 'unchanged' : dryRun ? 'would change (dry run)' : 'written'}`);
+  }
 
   const { rows: existing, malformed } = readOverridesFile(OVERRIDES);
   if (malformed) throw new Error('data/overrides.json has rows the app skips: fix them first');

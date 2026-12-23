@@ -350,7 +350,7 @@ As built (`tools/jp-check.mjs`, `tools/lib/jp-check.mjs`), 2026-12-22:
   Hop's Sandaconda, Luxio), 137 Trainer and Energy cards, which the app shows nowhere, and 2
   cards our list has under a neighbour's number.
 - **A set we lack**: Start Deck 100 Battle Collection (MC, 774 cards). An override needs a
-  set we have, so it is left for a phase of its own.
+  set we have, so it is Phase 11.
 - **Scans: none needed.** TCGdex has Japanese scans for 34 sets, all on Limitless already
   (270 of 272 sampled cards answered). The 823 were all prints the app does not show.
   Counting only the cards it shows, 1,064 have no scan: 644 PokéWallet has none for, and
@@ -393,6 +393,23 @@ Looked at the same day and not used: JustTCG, tcgapi.dev and tcgapis.com. They s
 TCGplayer and Cardmarket prices for English and Japanese cards, which TCGdex's card detail
 already carries (Phase 7), and their terms bar publishing the data as files.
 
+## Phase 11: Start Deck 100 Battle Collection ✅
+
+The one Japanese set Phase 8 found that TCGdex lists and PokéWallet does not: MC,
+2025-12-19, 774 cards. An override needs a set `data/jp-cat/` has, and `data/jp-cat/` is
+rebuilt from PokéWallet every day, so the set needs a file of its own.
+
+- [x] `data/jp-extra.json`, written by `tools/jp-check.mjs --sets`; the app, the gap report
+  and the "Missing card" check read it next to the catalogue.
+- [x] Names: the reader learned regional forms, Mega X and Y, and Larry's Pokémon.
+- [x] The set keeps its key, and so its ticks, when PokéWallet lists it (`withExtraKeys`).
+
+As built, 2026-12-23: 653 Pokémon cards; the 121 Trainer and Energy cards are left out, as
+the app shows them nowhere in Japanese. Every name was checked against the species number
+TCGdex gives the card: 653 of 653 agree. Scans come from Limitless, which has all 653.
+
+Done when: the set shows for its Pokémon, with scans.
+
 ## Order
 
 1. Phase 1 (small, and every later phase writes through it).
@@ -402,6 +419,7 @@ already carries (Phase 7), and their terms bar publishing the data as files.
 4. Phases 5, 6 and 8, in the order the gap report ranks them after 2–4.
 5. Phase 7 whenever the owner decides on prices; it depends on nothing above.
 6. Phase 9 only if gaps remain that need it.
+7. Phase 11 after 8, which found it.
 
 ## Changes from the first draft
 

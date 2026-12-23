@@ -10,6 +10,8 @@
 // With the catalogue present, Bulbapedia's snapshot still fills in cards the catalogue
 // lacks (World Champions Pack). Either way every row gets the stable id from
 // jp-model.js, so a tick survives the source changing underneath it.
+// data/jp-extra.json adds the sets PokéWallet does not list (from TCGdex, written by
+// tools/jp-check.mjs --sets), card by card, so it only fills in once PokéWallet lists one.
 // Last, the Japanese overrides (data/overrides.json) add cards no source lists, for sets
 // the catalogue knows (overrides-model.js).
 //
@@ -25,7 +27,7 @@ import { loadOverrides } from './overrides.js';
 import { overrideJpRows } from './overrides-model.js';
 import { namesSpecies } from './providers/tcgdex.js';
 import { setSlug } from './local-images.js';
-import { jpCardId, jpCardRows, jpNumKey, speciesShardLetter } from './jp-model.js';
+import { jpCardId, jpCardRows, jpNumKey, readJpExtra, speciesShardLetter } from './jp-model.js';
 
 const CAT_BASE = new URL('../../data/jp-cat/', import.meta.url);
 
@@ -44,6 +46,24 @@ function loadCat(file) {
 export async function catalogueSets() {
   const j = await loadCat('sets.json');
   return Array.isArray(j?.sets) && j.sets.length ? j.sets : null;
+}
+
+/** Catalogue rows [setKey, number, name, print, numKey] that show the Pokémon `name`. */
+function addCatalogueRows(from, name, rows, seen) {
+  for (const r of from) {
+    if (!namesSpecies(r[2], name)) continue;
+    const id = jpCardId(r[0], r[4]);
+    if (seen.has(id)) continue;                  // a shared card goes to the first-listed Pokémon
+    seen.add(id);
+    rows.push({ id, setKey: r[0], number: r[1], numKey: r[4], cardName: r[2], pokemonName: name });
+  }
+}
+
+/** Cards of the sets PokéWallet does not list, for the Pokémon asked for. */
+async function addExtraRows(names, rows, sets, seen) {
+  const extra = readJpExtra(await loadCat('../jp-extra.json'));
+  for (const s of extra.sets) if (!sets.has(s.key)) sets.set(s.key, s);
+  for (const name of names) addCatalogueRows(extra.rows, name, rows, seen);
 }
 
 /** A JP set's metadata from the hand-made Bulbapedia table, in catalogue shape. */
@@ -80,19 +100,14 @@ export async function getJpCards(names, { live = true } = {}) {
     const letters = [...new Set(names.map(speciesShardLetter).filter(Boolean))];
     const shards = new Map(await Promise.all(letters.map(async l => [l, jpCardRows((await loadCat(`cards-${l}.json`))?.rows)])));
     for (const name of names) {
-      for (const r of shards.get(speciesShardLetter(name)) || []) {
-        // [setKey, number, name, print, numKey], cards only (jpCardRows): a separately-listed
-        // print is a variant of its base card, and the checklist shows the base card.
-        if (!namesSpecies(r[2], name)) continue;
-        const id = jpCardId(r[0], r[4]);
-        if (seen.has(id)) continue;              // a shared card goes to the first-listed Pokémon
-        seen.add(id);
-        rows.push({ id, setKey: r[0], number: r[1], numKey: r[4], cardName: r[2], pokemonName: name });
-      }
+      // Cards only (jpCardRows): a separately-listed print is a variant of its base card,
+      // and the checklist shows the base card.
+      addCatalogueRows(shards.get(speciesShardLetter(name)) || [], name, rows, seen);
     }
     // Whatever Bulbapedia's committed snapshot has that the catalogue does not.
     const snap = await snapshot.getJpRawPartial(names).catch(() => null);
     addBulbaRows(snap?.data, rows, sets, seen);
+    await addExtraRows(names, rows, sets, seen);
     await addOverrideRows(names, rows, sets, seen);
     return { rows, sets, source: 'catalogue' };
   }
@@ -101,6 +116,7 @@ export async function getJpCards(names, { live = true } = {}) {
     ? await router.getJpRaw(names)
     : (await snapshot.getJpRawPartial(names).catch(() => null))?.data || [];
   addBulbaRows(raw, rows, sets, seen);
+  await addExtraRows(names, rows, sets, seen);
   await addOverrideRows(names, rows, sets, seen);
   return { rows, sets, source: 'bulbapedia' };
 }

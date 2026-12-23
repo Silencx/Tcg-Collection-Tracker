@@ -210,7 +210,7 @@ can't be reassigned across files). The markup uses inline `onclick="fn()"` handl
 | `tools/jumbo-prints.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/` | `data/print-overrides.json`, report and `tools/conflicts.json` (local) | none |
 | `tools/reverse-check.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/`, `data/sets.json` | `data/reverse-check.json`, `data/print-overrides.json` with `--issue`, `tools/conflicts.json` (local) | none |
 | `tools/stamped-prints.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/`, `data/sets.json` | `data/print-overrides.json`, report and `tools/conflicts.json` (local) | none |
-| `tools/jp-check.mjs` (by hand) | TCGdex's Japanese card list, `data/jp-cat/`, `data/species.json` | report (local); `data/overrides.json` with `--issue` | none |
+| `tools/jp-check.mjs` (by hand) | TCGdex's Japanese card list, `data/jp-cat/`, `data/species.json` | report (local); `data/overrides.json` with `--issue`, `data/jp-extra.json` with `--sets` | none |
 | `tools/gap-report.mjs` (`npm run gap-report`; by hand) | `data/`, TCGdex GraphQL (cached), the TCGCSV, pokemon-tcg-data and Japanese TCGdex caches if present | `tools/gap-report.md` (local): every gap in the snapshot, ranked | none |
 | `tools/check.mjs` | `js/`, `tools/` | — | none |
 | `tools/apitcg-probe.mjs`, `tools/pokewallet-probe.mjs`, `tools/tcgdex-catalog-probe.mjs`, `tools/tcgdex-dexid-probe.mjs`, `tools/ptcg-data-probe.mjs`, `tools/cardmarket-probe.mjs`, `tools/pokemonkorea-probe.mjs`, `tools/jp-gap-size.mjs` | research probes; reports stay local | — | their own |
@@ -638,7 +638,17 @@ Energy cards, which the app shows nowhere in Japanese.
 ```bash
 node tools/jp-check.mjs                    # report only: tools/jp-check-report.md
 node tools/jp-check.mjs --issue N          # also (re)write issue N's rows
+node tools/jp-check.mjs --sets             # also (re)write data/jp-extra.json
 ```
+
+**Sets PokéWallet does not list.** An override needs a set the catalogue has, so a whole
+set goes in `data/jp-extra.json`, in the catalogue's shapes: today Start Deck 100 Battle
+Collection (code MC, 653 Pokémon cards), from TCGdex, with scans from Limitless. The set's
+name, key and date are in `EXTRA_SETS` (`tools/lib/jp-check.mjs`). The app adds its cards
+after the catalogue's, each only if the catalogue does not have it. When PokéWallet lists
+the set, the catalogue build finds it by code and gives it the same key
+(`withExtraKeys`), so ticks stay; if PokéWallet gives it another code, set the key by hand
+first. To withdraw it, delete the file (ticks on its cards are kept but not shown).
 
 Two rules keep those ids stable as PokéWallet's list changes. Each rebuild reads the
 published `data/jp-cat/sets.json` first:
@@ -776,7 +786,7 @@ print badges and Bulbapedia Japanese rows.
 ## Credits
 
 Card data and images come from:
-- [TCGdex](https://www.tcgdex.net/) — primary card index and the card catalogue (`data/cat/`), set metadata, print variants, and images
+- [TCGdex](https://www.tcgdex.net/) — primary card index and the card catalogue (`data/cat/`), set metadata, print variants, images, and the Japanese sets PokéWallet lacks (`data/jp-extra.json`)
 - [PokéWallet](https://pokewallet.io/) — the Japanese card list (every Japanese set; `data/jp-cat/`)
 - [Bulbapedia](https://bulbapedia.bulbagarden.net/) — Japanese card listings (fallback)
 - [Limitless TCG](https://limitlesstcg.com/) — Japanese card scans
