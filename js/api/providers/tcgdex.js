@@ -311,8 +311,8 @@ export async function getCards(names, { signal, withVariants = true, setSeries =
  *   setSeries: { setId: seriesId }                    — language-INVARIANT (0 disagreements measured)
  *   series:    { langCode: [{id,name,date}] }         — newest first, for picker grouping
  *   lang:      { langCode: {dates,counts,noCards} }   — ONLY values that differ from the flat maps
- *   cleaned:   { langCode: {copies,twins,repeats,missing} } — what set-list-model.js left
- *              out of a language's list (zh-Hans), for the build's log; not written out
+ *   cleaned:   { langCode: {copies,twins,repeats,foreign,missing} } — what set-list-model.js
+ *              left out of a language's list, for the build's log; not written out
  *
  * SHAPE NOTE: dates/symbols/logos/counts stay FLAT `{setId: value}` maps keyed on the
  * set id, exactly as before, and are now the UNION across languages rather than EN only.

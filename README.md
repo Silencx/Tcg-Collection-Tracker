@@ -236,6 +236,9 @@ Pokémon to `data/prebuilt.json`, so the next scheduled run keeps them.
 - TCGdex's Simplified Chinese set list is cleaned first (`js/api/set-list-model.js`):
   its copies of the Traditional Chinese sets, eight lowercase twins of CSM sets and a
   repeated id are left out, and the build log names them.
+- Its Traditional Chinese, Thai, Indonesian and Korean lists each hold 15 Simplified Chinese
+  sets (`CS1a`, `CSA`…) under Triplet Beat's name, with no cards; the same file leaves
+  those out.
 - A set's CDN path segment is its TCGdex **series** (`setSeries`), never a slice of its
   id: always go through `tcgdexSerieSegment` in `js/api/images.js`.
 - Sets in `DIGITAL_SERIES` (`js/config.js`; TCG Pocket) are left out of the single-set

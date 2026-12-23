@@ -14,14 +14,22 @@
 //     also how Cardmarket files them; the lowercase entries' names, dates and counts
 //     look like the right ones for some of them, which is TCGdex's to fix.
 // The real Simplified Chinese sets are the CS…C, CSM…C and CSV…C ids.
+//
+// Traditional Chinese, Thai, Indonesian and Korean, checked 2026-12-23: each lists 15 of
+// those Simplified Chinese sets too (CS1a, CS4Da, CSA…), all under the name of Triplet
+// Beat, with 101 cards, the same date and no card list. No set of these four languages has
+// an id that starts with CS, so those are left out.
 // =============================================================================
 
 /**
  * Which TCGdex languages need cleaning, by API code. `copyOf`: the language whose sets
- * this one has copies of. `twins`: lowercase twins of `…C` ids are listed.
+ * this one has copies of. `twins`: lowercase twins of `…C` ids are listed. `foreign`: the
+ * ids of another language's sets.
  */
+const MAINLAND = Object.freeze({ foreign: /^CS/ });
 export const SET_LIST_QUIRKS = Object.freeze({
   'zh-cn': Object.freeze({ copyOf: 'zh-tw', twins: true }),
+  'zh-tw': MAINLAND, th: MAINLAND, id: MAINLAND, ko: MAINLAND,
 });
 
 const total = s => Number(s?.cardCount?.total) || 0;
@@ -35,10 +43,11 @@ const nameOf = s => String(s?.name ?? '').trim();
  *   sets from: a set listed there with the same id and name is left out
  * @param {boolean} [opts.twins] leave out an all-lowercase id `x` when `xC` (any case)
  *   is also listed: csm1a of CSM1aC
- * @returns {{sets:Array, copies:string[], twins:string[], repeats:string[]}} the sets
+ * @param {RegExp|null} [opts.foreign] leave out the ids that match
+ * @returns {{sets:Array, copies:string[], twins:string[], repeats:string[], foreign:string[]}} the sets
  *   kept, in TCGdex's order, and the ids left out for each reason
  */
-export function cleanSetList(sets, { copyOf = null, twins = false } = {}) {
+export function cleanSetList(sets, { copyOf = null, twins = false, foreign = null } = {}) {
   const list = (Array.isArray(sets) ? sets : []).filter(s => s && typeof s.id === 'string' && s.id);
 
   // One entry per id: the one with more cards (first listed on a tie), in the place
@@ -55,13 +64,14 @@ export function cleanSetList(sets, { copyOf = null, twins = false } = {}) {
   const other = new Map((Array.isArray(copyOf) ? copyOf : [])
     .filter(s => s && typeof s.id === 'string').map(s => [s.id, nameOf(s)]));
   const lower = new Set([...byId.keys()].map(id => id.toLowerCase()));
-  const copies = [], twinIds = [], kept = [];
+  const copies = [], twinIds = [], foreignIds = [], kept = [];
   for (const s of byId.values()) {
+    if (foreign?.test(s.id)) { foreignIds.push(s.id); continue; }
     if (other.has(s.id) && other.get(s.id) === nameOf(s)) { copies.push(s.id); continue; }
     if (twins && s.id === s.id.toLowerCase() && lower.has(`${s.id}c`)) { twinIds.push(s.id); continue; }
     kept.push(s);
   }
-  return { sets: kept, copies, twins: twinIds, repeats };
+  return { sets: kept, copies, twins: twinIds, repeats, foreign: foreignIds };
 }
 
 /**
@@ -70,7 +80,7 @@ export function cleanSetList(sets, { copyOf = null, twins = false } = {}) {
  * @param {string} apiCode TCGdex language code
  * @param {(apiCode:string) => (Array|null)} listOf the /sets answer of a TCGdex
  *   language, null when it is not there (its request failed)
- * @returns {{sets:Array, copies:string[], twins:string[], repeats:string[], missing:string|null}}
+ * @returns {{sets:Array, copies:string[], twins:string[], repeats:string[], foreign:string[], missing:string|null}}
  *   `missing`: the language whose list the cleaning needs and did not get. `sets` is
  *   then empty, because the copies could not be told apart and would be published as
  *   this language's sets.
@@ -78,9 +88,9 @@ export function cleanSetList(sets, { copyOf = null, twins = false } = {}) {
 export function setListFor(apiCode, listOf) {
   const own = listOf(apiCode);
   const q = SET_LIST_QUIRKS[apiCode];
-  const none = { copies: [], twins: [], repeats: [], missing: null };
+  const none = { copies: [], twins: [], repeats: [], foreign: [], missing: null };
   if (!q) return { sets: Array.isArray(own) ? own : [], ...none };
   const ref = q.copyOf ? listOf(q.copyOf) : null;
   if (q.copyOf && !Array.isArray(ref)) return { sets: [], ...none, missing: q.copyOf };
-  return { ...cleanSetList(own, { copyOf: ref, twins: !!q.twins }), missing: null };
+  return { ...cleanSetList(own, { copyOf: ref, twins: !!q.twins, foreign: q.foreign }), missing: null };
 }
