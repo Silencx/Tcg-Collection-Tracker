@@ -110,6 +110,37 @@ export function assignJpKeys(sets, cards, prior = []) {
   return { setKeys, numKeys };
 }
 
+/**
+ * The cards among catalogue rows [setKey, number, name, print, numKey], in their order.
+ * A separately-listed print ("Mirror Holofoil") is a print of its base card and is left
+ * out. But PokéWallet lists some 440 cards only as a print (2026-12-22): every Delta
+ * Species card of three 2005-06 sets, the Team Plasma cards, Wormadam's three cloaks.
+ * Those are cards:
+ *   numbered     one card per number, under the number's own key ("10--delta-species" →
+ *                "10"), so its id stays the same if the plain card is listed later;
+ *   numberless   every print under its published key, with the print in its name: they are
+ *                nearly all different cards ("Kadabra (Miki Tanaka)").
+ * A repeated print key ("37--mirror-holofoil-2") is a card filed under another's number
+ * and stays out. All prints of a card share a name, so one name shard is enough to tell.
+ * @returns {Array[]} rows of the same shape, print null, with the key the card goes by
+ */
+export function jpCardRows(rows) {
+  const at = r => `${r[0]}|${r[4].split('--')[0]}`;
+  const taken = new Set((rows || []).filter(r => !r[3]).map(r => `${r[0]}|${r[4]}`));
+  const out = [];
+  for (const r of rows || []) {
+    if (!r[3]) { out.push(r); continue; }
+    if (taken.has(at(r))) continue;
+    const base = r[4].split('--')[0];
+    if (blank(r[1])) out.push([r[0], r[1], `${r[2]} (${r[3]})`, null, r[4]]);
+    else if (r[4] === `${base}--${setSlug(r[3])}`) {
+      taken.add(at(r));
+      out.push([r[0], r[1], r[2], null, base]);
+    }
+  }
+  return out;
+}
+
 // ── name shards ───────────────────────────────────────────────────────────────
 // The app-facing catalogue is split by the first letter of every word in a card's name
 // (data/jp-cat/cards-{a…z,0}.json), so looking up one Pokémon loads ~1/26th of 28,000

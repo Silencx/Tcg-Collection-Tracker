@@ -210,7 +210,8 @@ can't be reassigned across files). The markup uses inline `onclick="fn()"` handl
 | `tools/jumbo-prints.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/` | `data/print-overrides.json`, report and `tools/conflicts.json` (local) | none |
 | `tools/reverse-check.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/`, `data/sets.json` | `data/reverse-check.json`, `data/print-overrides.json` with `--issue`, `tools/conflicts.json` (local) | none |
 | `tools/stamped-prints.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/`, `data/sets.json` | `data/print-overrides.json`, report and `tools/conflicts.json` (local) | none |
-| `tools/gap-report.mjs` (`npm run gap-report`; by hand) | `data/`, TCGdex GraphQL (cached), the TCGCSV and pokemon-tcg-data caches if present | `tools/gap-report.md` (local): every gap in the snapshot, ranked | none |
+| `tools/jp-check.mjs` (by hand) | TCGdex's Japanese card list, `data/jp-cat/`, `data/species.json` | report (local); `data/overrides.json` with `--issue` | none |
+| `tools/gap-report.mjs` (`npm run gap-report`; by hand) | `data/`, TCGdex GraphQL (cached), the TCGCSV, pokemon-tcg-data and Japanese TCGdex caches if present | `tools/gap-report.md` (local): every gap in the snapshot, ranked | none |
 | `tools/check.mjs` | `js/`, `tools/` | — | none |
 | `tools/apitcg-probe.mjs`, `tools/pokewallet-probe.mjs`, `tools/tcgdex-catalog-probe.mjs`, `tools/tcgdex-dexid-probe.mjs`, `tools/ptcg-data-probe.mjs`, `tools/cardmarket-probe.mjs`, `tools/pokemonkorea-probe.mjs`, `tools/jp-gap-size.mjs` | research probes; reports stay local | — | their own |
 
@@ -418,7 +419,8 @@ place of a card a source lists (`js/api/overrides-model.js`):
 - **Any TCGdex language**: Single set for that set and language, in number order.
 - **Japanese** rows join the Japanese cards, for sets the Japanese catalogue has.
 
-Override tiles are placeholders: no source has a scan of the card either. A missing or
+Override tiles are placeholders: no source has a scan of the card either. A Japanese one
+still tries Limitless, like every card of its set. A missing or
 malformed file means no overrides.
 
 **Reports.** Rows come from the "Missing card" issue form
@@ -605,7 +607,7 @@ Japanese cards come from a catalogue of every Japanese set, built from
 [PokéWallet](https://pokewallet.io/) by `tools/build-jp-catalog.mjs` and committed as:
 
 ```
-data/jp-cat/sets.json            # 457 sets: name, code, date, era, Limitless code
+data/jp-cat/sets.json            # 485 sets: name, code, date, era, Limitless code
 data/jp-cat/cards-{a-z,0}.json   # ~30,000 cards, split by name letter
 ```
 
@@ -618,6 +620,25 @@ keep that line for as long as the list is published. Japanese checklist ids are
 are moved over once at boot (`js/ui/jp-migrate.js`), and an id it cannot place with
 certainty is kept, never dropped. Boot also brings cached TMS cards in line with their
 ids (hosted-image key and number), so a renamed image is still found.
+
+**Cards listed only as a print.** PokéWallet files a version such as "(Mirror Holofoil)" as
+a row of its own, and the app leaves those out: they are prints of a card already shown.
+Some 440 cards exist only as such a row, though: every Delta Species card of three 2005-06
+sets, the Team Plasma cards, Wormadam's three cloaks. `jpCardRows` (`js/api/jp-model.js`)
+shows those as cards, a numbered one once under its number, a numberless one per print
+with the print in its name. The image build uses the same function.
+
+**Second list.** `tools/jp-check.mjs` compares the catalogue with TCGdex's Japanese list
+(one request): under 9,368 shared numbers both name the same Pokémon, under 7 another. With
+`--issue N` it writes the Pokémon cards only TCGdex has to `data/overrides.json`, named as
+our list names the same Japanese name elsewhere, or from the species' Japanese name. Cards
+our list has under a neighbour's number are reported and not added, and so are Trainer and
+Energy cards, which the app shows nowhere in Japanese.
+
+```bash
+node tools/jp-check.mjs                    # report only: tools/jp-check-report.md
+node tools/jp-check.mjs --issue N          # also (re)write issue N's rows
+```
 
 Two rules keep those ids stable as PokéWallet's list changes. Each rebuild reads the
 published `data/jp-cat/sets.json` first:

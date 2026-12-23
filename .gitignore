@@ -41,6 +41,7 @@ tools/jumbo-prints-report.md
 tools/stamped-prints-report.md
 tools/pokewallet-probe-images/
 tools/jp-gap-size-report.md
+tools/jp-check-report.md
 tools/jp-gap-size.json
 
 # Coverage gap table written by tools/build-data.mjs (its summary is in the build log).

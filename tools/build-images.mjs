@@ -48,7 +48,7 @@ import { loadEnvKey } from './lib/env-key.mjs';
 import { createClient, extFor, oversizeForLow } from './lib/pokewallet.mjs';
 import { cleanTuple, dropTwinSets, japaneseOnly } from './lib/jp-catalog.mjs';
 import { imagePath, emptyIndex, serializeIndex, sizesToFetch, IMAGE_SIZES } from '../js/api/local-images.js';
-import { assignJpKeys, jpImageKeyFor } from '../js/api/jp-model.js';
+import { assignJpKeys, jpCardRows, jpImageKeyFor } from '../js/api/jp-model.js';
 import { namesSpecies } from '../js/api/providers/tcgdex.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -103,12 +103,23 @@ function planFromCatalogue(names) {
     readJSON(resolve(CAT_DIR, 'cards.json')).cards.map(cleanTuple));
   const { sets, cards } = dropTwinSets(jp.sets, jp.cards, prior);
   const { setKeys, numKeys } = assignJpKeys(sets, cards, prior);
-  const out = [];
+  // The cards the app shows (jp-model.jpCardRows), under the keys it shows them by. A card
+  // listed only as a print has its first print's scan.
+  const setOf = new Map(setKeys.map((k, i) => [k, sets[i]]));
+  const refOf = new Map();
   cards.forEach((c, i) => {
-    if (c[3] || sets[c[0]].limitless) return;                  // a print, or Limitless has the set
-    if (!all && !names.some(n => namesSpecies(c[2], n))) return;
-    out.push({ key: jpImageKeyFor(setKeys[c[0]], numKeys[i]), ref: c[5], label: `${sets[c[0]].name} ${c[1] || c[2]}` });
+    for (const k of [numKeys[i], numKeys[i].split('--')[0]]) {
+      const id = `${setKeys[c[0]]}|${k}`;
+      if (k === numKeys[i] || !refOf.has(id)) refOf.set(id, c[5]);
+    }
   });
+  const out = [];
+  for (const [setKey, number, name, , numKey] of jpCardRows(cards.map((c, i) => [setKeys[c[0]], c[1], c[2], c[3], numKeys[i]]))) {
+    const set = setOf.get(setKey);
+    if (set.limitless) continue;                               // Limitless has the set
+    if (!all && !names.some(n => namesSpecies(name, n))) continue;
+    out.push({ key: jpImageKeyFor(setKey, numKey), ref: refOf.get(`${setKey}|${numKey}`), label: `${set.name} ${number || name}` });
+  }
   return out;
 }
 

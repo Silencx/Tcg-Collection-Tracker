@@ -25,7 +25,7 @@ import { loadOverrides } from './overrides.js';
 import { overrideJpRows } from './overrides-model.js';
 import { namesSpecies } from './providers/tcgdex.js';
 import { setSlug } from './local-images.js';
-import { jpCardId, jpNumKey, speciesShardLetter } from './jp-model.js';
+import { jpCardId, jpCardRows, jpNumKey, speciesShardLetter } from './jp-model.js';
 
 const CAT_BASE = new URL('../../data/jp-cat/', import.meta.url);
 
@@ -78,12 +78,12 @@ export async function getJpCards(names, { live = true } = {}) {
   if (catSets) {
     for (const s of catSets) sets.set(s.key, s);
     const letters = [...new Set(names.map(speciesShardLetter).filter(Boolean))];
-    const shards = new Map(await Promise.all(letters.map(async l => [l, (await loadCat(`cards-${l}.json`))?.rows || []])));
+    const shards = new Map(await Promise.all(letters.map(async l => [l, jpCardRows((await loadCat(`cards-${l}.json`))?.rows)])));
     for (const name of names) {
       for (const r of shards.get(speciesShardLetter(name)) || []) {
-        // [setKey, number, name, print, numKey]. Separately-listed prints are variants of a
-        // base card, not cards of their own — the checklist shows the base card.
-        if (r[3] || !namesSpecies(r[2], name)) continue;
+        // [setKey, number, name, print, numKey], cards only (jpCardRows): a separately-listed
+        // print is a variant of its base card, and the checklist shows the base card.
+        if (!namesSpecies(r[2], name)) continue;
         const id = jpCardId(r[0], r[4]);
         if (seen.has(id)) continue;              // a shared card goes to the first-listed Pokémon
         seen.add(id);
