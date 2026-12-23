@@ -43,6 +43,7 @@ import { renderDashboard } from './ui/dashboard.js';
 import { renderSetMode, changeSet, selectAllSet, resetSet, openSetName } from './ui/setmode.js';
 import { setPrintView, setStandInArt, swapPrintView, syncPrintViewUI } from './ui/printview.js';
 import { initPrices, setPriceCur, swapPriceCur, syncPriceUI } from './ui/prices.js';
+import { initSetTotal } from './ui/set-total.js';
 import { migrateJpIdsOnBoot, refreshJpCacheOnBoot } from './ui/jp-migrate.js';
 import { loadSpecies } from './api/species.js';
 import { mergeNativeNames } from './api/species-model.js';
@@ -309,6 +310,7 @@ document.addEventListener('tcg:set-mode', e => setMode(e.detail?.mode));
 // `<script type="module">` is deferred, so the DOM is parsed by the time this runs.
 installStorageQuotaHandler();   // route storage-quota failures to a visible banner
 initNotify();                   // before anything can raise a banner, so none is missed
+initSetTotal();                 // Single set's "Set total"; no request until it is clicked
 initPrices();                   // prices on hover; listeners only, no request until a card is pointed at
 installSymbolFallback();        // before the first render, so no set symbol fails unseen
 // Session restore: a #s= link overrides the per-key persisted settings. Must run

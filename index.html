@@ -230,10 +230,13 @@
      Shown by js/ui/setmode.js only while a set is open. -->
 <div class="set-status-bar" id="set-status-bar">
   <div class="set-status-track"><div class="set-status-fill" id="set-progress-fill"></div></div>
+  <!-- js/ui/set-total.js: what the set's cards add up to, read when the button is clicked. -->
+  <div class="set-total" id="set-total" role="region" aria-label="Set total" aria-live="polite" hidden></div>
   <div class="set-status-row">
     <button type="button" class="set-back" id="set-status-back" title="Back to the set list">&#8592; All sets</button>
     <span class="set-bar-name" id="set-status-name"></span>
     <span class="set-bar-sub" id="set-progress-label"></span>
+    <button type="button" class="set-back set-total-btn" id="btn-set-total" aria-controls="set-total" aria-expanded="false" hidden>Set total</button>
   </div>
 </div>
 

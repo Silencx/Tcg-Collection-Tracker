@@ -118,8 +118,13 @@ These are two markets, not one price converted, so they can be far apart.
 
 A print with no price says so. English cards and their translations share a price, as the
 markets do not split them by language. Most Japanese cards of older sets, Pokémon TCG
-Pocket and many special prints have none, and only English cards have dollar prices. There
-are no set or collection totals yet.
+Pocket and many special prints have none, and only English cards have dollar prices.
+
+**Set total**, at the bottom of an open set in Single set, adds the set up: your cards, the
+cards you still need, one of each card, and every print if you track prints. It reads each
+card once, which takes a few seconds. A card ticked without naming its print counts as its
+cheapest one, and the total says how many cards or prints have no price. There is no total
+for a whole collection.
 
 ### Printable checklists
 Print a photo-accurate 9-up sheet of your current selection, or a compact
@@ -785,9 +790,16 @@ prices a tile:
 - A Chinese, Korean, Thai or Indonesian tile on an English card has no price. Cards of
   those languages' own sets, in Single set, do.
 
+**Set totals** (`js/ui/set-total.js`, sums in `js/ui/set-total-model.js`) read the same
+card details live, on a click: TCGdex has no price list per set. Six at a time, stopped by
+a second click, by leaving the set or after 10 failures, and kept in the same hour of
+memory, so a tick or a currency switch asks for nothing. Storing prices in `data/` was
+left out: neither market's terms could be read (their pages refuse automated reading), and
+it would take a weekly request for every card.
+
 **Withdrawing it.** In `js/config.js` set `DEFAULT_PRICE_CUR` to `'off'` and let
 `isValidPriceCur` accept only `'off'`, so a saved choice goes too. Then remove the "Prices" section, the
-`btn-price-cur` button and `preview-price` from `index.html`, and its credit from the
+`btn-price-cur` and `btn-set-total` buttons, `set-total` and `preview-price` from `index.html`, and its credit from the
 footer. To drop one market, do the same for its value and buttons.
 
 ### Build keys

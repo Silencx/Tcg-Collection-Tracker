@@ -27,7 +27,7 @@ const on = () => state.priceCur !== 'off';
 // ── ONE CARD'S PRICES AS NODES ────────────────────────────────────────────────
 
 /** What a price does not split, said where it matters: any card that is not English. */
-function languageNote(cardId) {
+export function languageNote(cardId) {
   if (cardId.startsWith('EN_')) return '';
   return state.priceCur === 'usd' ? 'Price of the English card' : 'One price for all languages of this card';
 }
@@ -196,8 +196,9 @@ export function swapPriceCur() {
   setPriceCur(state.priceCur === 'usd' ? 'eur' : 'usd');
 }
 
-/** Paint every price control from state. */
+/** Paint every price control from state; the set total (ui/set-total.js) follows the event. */
 export function syncPriceUI() {
+  document.dispatchEvent(new CustomEvent('tcg:price-cur'));
   document.querySelectorAll('.cur-opt').forEach(b => {
     const active = b.dataset.cur === state.priceCur;
     b.classList.toggle('active', active);

@@ -41,6 +41,7 @@ import {
   printUnset, expandMeta, splitPrintId,
 } from './prints-model.js';
 import { mkPrintChips, syncChips, markUnset, mkPrintTag } from './prints-ui.js';
+import { setTotalTarget, syncSetTotal } from './set-total.js';
 
 // Cards for the currently-open set, so a language-pill click re-filters without refetching.
 let openSet = null;      // { id, name, releaseDate, symbol, serie, count, lang }
@@ -202,6 +203,7 @@ function showStatusBar() {
 function hideStatusBar() {
   const bar = document.getElementById('set-status-bar');
   if (bar) bar.style.display = 'none';
+  setTotalTarget(null);
 }
 
 function paintPickerList(list) {
@@ -497,6 +499,7 @@ function renderSetStats() {
   }
   const pb = document.getElementById('btn-set-print-sel');
   if (pb) pb.textContent = `Print selected (${pr ? pr.slots : prog.cards})`;
+  syncSetTotal();
 }
 
 // NO IN-PAGE SET HEADER, DELIBERATELY. The symbol/name/date block that used to open the
@@ -631,6 +634,7 @@ export async function renderSetMode() {
 
   root.textContent = '';
   root.appendChild(el('p', 'set-loading', 'Loading cards…'));
+  setTotalTarget(null);   // the last set's prices stop loading
 
   let res;
   try {
@@ -743,6 +747,10 @@ function paintSet(root) {
     }
   }
   root.appendChild(grid);
+  setTotalTarget({
+    setKey: `${def.badge}_${openSet?.id}`,
+    cards: openCards.map(c => ({ id: `${def.badge}_${c.id}`, keys: printsOf(c.variants).map(p => p.key) })),
+  });
   renderSetStats();
 }
 

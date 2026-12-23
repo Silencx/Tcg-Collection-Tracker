@@ -292,7 +292,7 @@ EX Battle Stadium, Trading Card Game Classic, McDonald's 2026 and the Pikachu Wo
 Done when: the gap report's product-line row counts only products that are neither imported
 nor already in TCGdex, and each group left says why.
 
-## Phase 7: Prices (step 1 ✅, totals 🔑 OWNER)
+## Phase 7: Prices ✅ (collection totals not planned)
 
 `docs/card-coverage-plan.md` lists prices as out of scope, and the snapshot has none. The
 first draft wanted TCGplayer and Cardmarket prices. Decide first whether the app shows
@@ -314,20 +314,19 @@ What is known (2026-12-04):
   first: the price of the card being looked at, live from TCGdex, with nothing stored.
 - [x] Step 1: on hover in all three modes and in the preview, per print
   (`js/api/prices-model.js`, `js/ui/prices.js`; README, "Prices").
-- [ ] Step 2, owner: set and collection totals. They need every card's price at once, so
-  the sweep and the stored file below, and the terms for republishing either market.
-- [ ] VERIFY, for step 2: ask TCGdex whether a weekly sweep of every card's detail is acceptable, or
-  whether there is a bulk price export.
-- [ ] Step 2, if yes: `data/prices/{lang}.json` (card id → per-print market price and date, our ids
-  only), refreshed by the weekly job, written byte for byte when unchanged; the app reads
-  it like any other optional file and shows a set total. Credit and "Withdrawing it" note.
+- [x] Step 2, owner, 2026-12-23: set totals. Read live when the user asks for one, a request
+  per card of that set and nothing stored (`js/ui/set-total.js`), so no sweep, no price file
+  and nothing republished.
+- Not built: collection totals, and the stored `data/prices/{lang}.json` they need. That
+  waits on both markets' terms and on asking TCGdex about a weekly sweep of every card.
 
 As read on 2026-12-23: TCGdex's site states no terms for showing prices, no key and no hard
-rate limit, and asks apps to be considerate and cache. Cardmarket's and TCGplayer's own
-terms were not read. Its card detail prices every print it links to a product.
+rate limit, and asks apps to be considerate and cache. It documents no bulk or per-set
+price call. Cardmarket's and TCGplayer's own terms were not read: their pages refuse
+automated reading. Its card detail prices every print it links to a product.
 
-Done when: step 1, a price shows for every English card TCGdex prices. Step 2, the owner
-has decided on totals.
+Done when: step 1, a price shows for every English card TCGdex prices. Step 2, a set adds
+up in both currencies.
 
 ## Phase 8: TCGdex's Japanese list as a second Japanese source ✅
 
