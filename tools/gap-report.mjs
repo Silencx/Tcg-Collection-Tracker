@@ -37,6 +37,7 @@ import { tcgdexEnglishPrints } from './lib/print-sources.mjs';
 import { promoSetsOf, stampedPrintOf } from './lib/stamped.mjs';
 import { productLine, stampWords } from './lib/product-lines.mjs';
 import { compareJapanese } from './lib/jp-check.mjs';
+import { readExtra } from './lib/override-files.mjs';
 import { readSpeciesFile } from '../js/api/species-model.js';
 import { numberKey } from '../js/api/overrides-model.js';
 import {
@@ -125,7 +126,8 @@ function tcgdexJapanese(jpSets, jpRows, overrides) {
     const left = pokemon.filter(c => !added.has(`${set}|${numberKey('ja', c.number)}`)).length;
     if (left) toAdd.push(left);
   }
-  return { lists, toAdd, sets: res.unmatched };
+  const shown = new Set(readExtra(DATA).sets.map(s => s.code));   // data/jp-extra.json
+  return { lists, toAdd, sets: res.unmatched.filter(s => !shown.has(s.id)) };
 }
 
 /** "…, 109 left out." in another tool's local report → 109, or null. */
@@ -207,7 +209,7 @@ async function main() {
     items.push({ area: 'cards', lang: 'Japanese', what: 'Pokémon cards only TCGdex lists, not in data/overrides.json yet', count: jpTcgdex.toAdd.reduce((a, b) => a + b, 0), sets: jpTcgdex.toAdd.length, fill: 'tools/jp-check.mjs --issue N' });
   }
   if (jpTcgdex?.sets.length) {
-    items.push({ area: 'sets', lang: 'Japanese', what: `sets TCGdex lists that PokéWallet does not (${jpTcgdex.sets.map(s => s.id).join(', ')})`, count: jpTcgdex.sets.reduce((s, x) => s + x.cards, 0), sets: jpTcgdex.sets.length, fill: 'TCGdex; an override needs a set we have' });
+    items.push({ area: 'sets', lang: 'Japanese', what: `sets TCGdex lists that PokéWallet does not (${jpTcgdex.sets.map(s => s.id).join(', ')})`, count: jpTcgdex.sets.reduce((s, x) => s + x.cards, 0), sets: jpTcgdex.sets.length, fill: 'tools/jp-check.mjs --sets, once EXTRA_SETS names the set' });
   }
   if (tpOnly.length) {
     items.push({ area: 'cards', lang: 'English', what: 'numbers TCGplayer lists in a set we have, that TCGdex lacks (Jumbo left out; includes numbering differences such as Classic Collection and Unown)', count: tpOnly.reduce((s, [, l]) => s + l.length, 0), sets: tpOnly.length, fill: 'TCGplayer via TCGCSV (check source today)' });

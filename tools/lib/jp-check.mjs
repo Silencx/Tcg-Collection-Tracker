@@ -10,7 +10,7 @@
 // and never guessed.
 // =============================================================================
 
-import { jpCardRows, jpNumKey } from '../../js/api/jp-model.js';
+import { jpCardRows, jpEra, jpNumKey } from '../../js/api/jp-model.js';
 import { namesSpecies } from '../../js/api/match-model.js';
 import { naturalCompare } from '../../js/api/catalog-model.js';
 
@@ -25,6 +25,13 @@ export const SET_KEYS = Object.freeze({
   SM4p: 'gx-battle-boost', SM5p: 'ultra-force', SVLS: 'ceruledge-ex-stellar-tera-type-starter-set',
 });
 
+/** TCGdex sets PokéWallet does not list, shown from data/jp-extra.json. `name` is ours:
+ *  TCGdex has the Japanese one. `limitless` as in data/jp-cat/sets.json; `printed` is the number
+ *  after the slash on its cards. */
+export const EXTRA_SETS = Object.freeze({
+  MC: { key: 'start-deck-100-battle-collection', name: 'Start Deck 100 Battle Collection', code: 'MC', date: '2025-12-19', limitless: 'MC', printed: 742 },
+});
+
 const code = c => String(c || '').toLowerCase().replace(/[^a-z0-9+]/g, '');
 
 /** Our set for a TCGdex set id: by the table, else the one set with that code; or null. */
@@ -35,8 +42,11 @@ export function jpSetFor(id, sets) {
 }
 
 const setIdOf = card => card.id.slice(0, card.id.lastIndexOf('-'));
-// [Mega][owner の]species[suffix]
-const JA_NAME = /^(メガ)?(?:(.+?)の)?(.+?) ?(ex|EX|GX|VMAX|VSTAR|V|BREAK)?$/;
+// [Mega][owner の][region ]species[X or Y][suffix]
+const JA_NAME = /^(メガ)?(?:(.+?)の)?(?:(アローラ|ガラル|ヒスイ|パルデア) )?(.+?)([XY])? ?(ex|EX|GX|VMAX|VSTAR|V|BREAK)?$/;
+const REGIONS = { アローラ: 'Alolan', ガラル: 'Galarian', ヒスイ: 'Hisuian', パルデア: 'Paldean' };
+// Owners no Pokémon in our Japanese list has yet ("Larry's Starly", English set me02.5).
+const OWNERS = [['アオキ', "Larry's"]];
 
 /**
  * A function giving a Japanese card name in English, or null.
@@ -56,17 +66,17 @@ export function nameReader(pairs, speciesJa) {
     if (n * 2 > [...v.values()].reduce((a, b) => a + b, 0)) learned.set(ja, en);
   }
   const species = new Map(Object.entries(speciesJa).map(([en, ja]) => [ja, en]));
-  const owners = new Map();
+  const owners = new Map(OWNERS);
   for (const [ja, en] of learned) {
     const m = JA_NAME.exec(ja), o = /^(.+?['’]s) /.exec(en);
-    if (m?.[2] && o && species.has(m[3])) owners.set(m[2], o[1]);
+    if (m?.[2] && o && species.has(m[4])) owners.set(m[2], o[1]);
   }
   return ja => {
-    const m = JA_NAME.exec(ja), spelled = m && species.get(m[3]);
+    const m = JA_NAME.exec(ja), spelled = m && species.get(m[4]);
     // A name seen only on a misnumbered card is another card's: it must name the species.
     if (learned.has(ja) && (!spelled || namesSpecies(learned.get(ja), spelled))) return learned.get(ja);
-    if (!m || !species.has(m[3]) || (m[2] && !owners.has(m[2]))) return null;
-    return [m[2] && owners.get(m[2]), m[1] && 'Mega', species.get(m[3]), m[4]].filter(Boolean).join(' ');
+    if (!m || !spelled || (m[2] && !owners.has(m[2]))) return null;
+    return [m[2] && owners.get(m[2]), m[1] && 'Mega', REGIONS[m[3]], spelled, m[5], m[6]].filter(Boolean).join(' ');
   };
 }
 
@@ -88,8 +98,8 @@ function numberTail(rows) {
  * @param {Array[]} o.rows  the catalogue rows, each once
  * @param {{name,dex}[]} o.catalog  species
  * @param {Record<string,string>} o.speciesJa
- * @returns {{sets: object[], unmatched: {id,cards}[], names: {agree,differ}}} one entry
- *   per matched set. `pokemon` are the cards to add; `misfiled` those our list has under a
+ * @returns {{sets: object[], unmatched: {id,cards}[], names: {agree,differ}, english}} one
+ *   entry per matched set; `english` is the nameReader it used. `pokemon` are the cards to add; `misfiled` those our list has under a
  *   neighbour's number, so adding them would show the card twice; `differ` the numbers
  *   where the two lists name another Pokémon. A set whose cards have no numbers in our
  *   list is only counted.
@@ -151,7 +161,37 @@ export function compareJapanese({ cards, sets, rows, catalog, speciesJa }) {
     res.onlyOurs = numbers.filter(r => !byKey.has(r[4])).map(r => r[1]);
     return res;
   });
-  return { sets: out, unmatched, names };
+  return { sets: out, unmatched, names, english };
+}
+
+/**
+ * data/jp-extra.json: the sets of EXTRA_SETS, in the shapes of data/jp-cat/. Pokémon cards
+ * only, for the reason above; `unnamed` are Pokémon cards with no English name and `other`
+ * the Trainer and Energy cards, both left out and for the log.
+ * @param {{id,localId,name}[]} cards  TCGdex's /v2/ja/cards
+ * @param {(ja:string)=>string|null} english  compareJapanese's name reader
+ */
+export function extraSets(cards, english, { catalog, speciesJa }) {
+  const jaNames = Object.values(speciesJa).filter(n => n.length > 1);
+  const file = { schemaVersion: 1, source: 'tcgdex', sets: [], rows: [] }, unnamed = [], other = [];
+  for (const [id, set] of Object.entries(EXTRA_SETS)) {
+    const mine = cards.filter(c => setIdOf(c) === id).sort((a, b) => naturalCompare(a.localId, b.localId));
+    if (!mine.length) continue;
+    file.sets.push({ key: set.key, name: set.name, code: set.code, date: set.date, era: jpEra(set.code, set.date),
+      limitless: set.limitless, sym: null, cards: mine.length });
+    for (const c of mine) {
+      const en = english(c.name);
+      if (en && catalog.some(p => namesSpecies(en, p.name))) file.rows.push([set.key, `${c.localId}/${set.printed}`, en, null, jpNumKey(c.localId, en)]);
+      else (!en && jaNames.some(n => c.name.includes(n)) ? unnamed : other).push({ set: set.key, number: c.localId, ja: c.name });
+    }
+  }
+  return { file, unnamed, other };
+}
+
+/** The file's text, one row per line, so a changed card reads as one line in a diff. */
+export function formatExtra({ schemaVersion, source, sets, rows }) {
+  const lines = l => l.map(x => `    ${JSON.stringify(x)}`).join(',\n');
+  return `{\n  "schemaVersion": ${schemaVersion},\n  "source": "${source}",\n  "sets": [\n${lines(sets)}\n  ],\n  "rows": [\n${lines(rows)}\n  ]\n}\n`;
 }
 
 /** data/overrides.json rows for the Pokémon cards only TCGdex lists. */

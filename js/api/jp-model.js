@@ -141,6 +141,35 @@ export function jpCardRows(rows) {
   return out;
 }
 
+// ── sets PokéWallet does not list (data/jp-extra.json) ────────────────────────
+const codeOf = c => String(c || '').toLowerCase().replace(/[^a-z0-9+]/g, '');
+
+/** data/jp-extra.json as {sets, rows}, less anything malformed; empty when it is missing. */
+export function readJpExtra(json) {
+  const sets = (Array.isArray(json?.sets) ? json.sets : [])
+    .filter(s => s && /^[a-z0-9-]+$/.test(s.key) && typeof s.name === 'string' && s.name);
+  const keys = new Set(sets.map(s => s.key));
+  const rows = (Array.isArray(json?.rows) ? json.rows : []).filter(r => Array.isArray(r) && keys.has(r[0])
+    && typeof r[1] === 'string' && typeof r[2] === 'string' && r[4] === jpNumKey(r[1], r[2]));
+  return { sets, rows };
+}
+
+/**
+ * The published set list (`prior`) for a build, plus the extra sets the source now lists
+ * itself, under its own spelling of their name. assignJpKeys then gives such a set the key
+ * its cards already have, so their ticks stay.
+ */
+export function withExtraKeys(prior, sets, extraSets) {
+  const held = new Set(prior.map(p => p.key)), known = new Set(prior.map(jpSetIdentity));
+  const add = [];
+  for (const x of extraSets) {
+    const hits = sets.filter(s => codeOf(x.code) && codeOf(s.code) === codeOf(x.code));
+    if (hits.length !== 1 || held.has(x.key) || known.has(jpSetIdentity(hits[0]))) continue;
+    add.push({ key: x.key, name: hits[0].name, code: hits[0].code });
+  }
+  return [...prior, ...add];
+}
+
 // ── name shards ───────────────────────────────────────────────────────────────
 // The app-facing catalogue is split by the first letter of every word in a card's name
 // (data/jp-cat/cards-{a…z,0}.json), so looking up one Pokémon loads ~1/26th of 28,000

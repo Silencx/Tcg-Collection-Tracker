@@ -30,7 +30,7 @@ import {
   parseIssueForm, resolveLang, checkReport, upsertOverride, formatOverrides,
   problemComment, prTitle, prBody, commitMessage,
 } from './lib/overrides.mjs';
-import { listedNumbers, readOverridesFile } from './lib/override-files.mjs';
+import { listedNumbers, readExtra, readOverridesFile } from './lib/override-files.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = resolve(ROOT, 'data');
@@ -71,7 +71,7 @@ function main() {
     result = checkReport(parsed.values, {
       issue,
       sets: readJSON(resolve(DATA, 'sets.json')),
-      jpSets: readJSON(resolve(DATA, 'jp-cat', 'sets.json')).sets || [],
+      jpSets: [...(readJSON(resolve(DATA, 'jp-cat', 'sets.json')).sets || []), ...readExtra(DATA).sets],
       numbersFor: numbers,
       dexByName: dexByNameFrom(readSpeciesFile(readJSON(resolve(DATA, 'species.json')))?.catalog),
       overrides,

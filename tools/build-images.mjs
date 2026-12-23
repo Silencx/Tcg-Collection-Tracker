@@ -48,7 +48,8 @@ import { loadEnvKey } from './lib/env-key.mjs';
 import { createClient, extFor, oversizeForLow } from './lib/pokewallet.mjs';
 import { cleanTuple, dropTwinSets, japaneseOnly } from './lib/jp-catalog.mjs';
 import { imagePath, emptyIndex, serializeIndex, sizesToFetch, IMAGE_SIZES } from '../js/api/local-images.js';
-import { assignJpKeys, jpCardRows, jpImageKeyFor } from '../js/api/jp-model.js';
+import { assignJpKeys, jpCardRows, jpImageKeyFor, withExtraKeys } from '../js/api/jp-model.js';
+import { readExtra } from './lib/override-files.mjs';
 import { namesSpecies } from '../js/api/providers/tcgdex.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -101,6 +102,7 @@ function planFromCatalogue(names) {
   try { prior = readJSON(resolve(ROOT, 'data/jp-cat/sets.json')).sets || []; } catch { /* none published yet */ }
   const jp = japaneseOnly(readJSON(resolve(CAT_DIR, 'sets.json')).sets,
     readJSON(resolve(CAT_DIR, 'cards.json')).cards.map(cleanTuple));
+  prior = withExtraKeys(prior, jp.sets, readExtra(resolve(ROOT, 'data')).sets);
   const { sets, cards } = dropTwinSets(jp.sets, jp.cards, prior);
   const { setKeys, numKeys } = assignJpKeys(sets, cards, prior);
   // The cards the app shows (jp-model.jpCardRows), under the keys it shows them by. A card

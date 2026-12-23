@@ -1,17 +1,25 @@
 // =============================================================================
 // tools/lib/override-files.mjs — the files the override scripts read: the committed
-// card lists a report is checked against, and data/overrides.json itself.
+// card lists a report is checked against, and data/overrides.json itself. Also the Japanese
+// sets of data/jp-extra.json, for every tool that reads them.
 // =============================================================================
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { readJpExtra } from '../../js/api/jp-model.js';
 import { numbersBySet, readOverrides } from './overrides.mjs';
+
+/** data/jp-extra.json (sets PokéWallet does not list) as {sets, rows}; empty when missing. */
+export function readExtra(dataDir) {
+  const file = resolve(dataDir, 'jp-extra.json');
+  return readJpExtra(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null);
+}
 
 const SHARD = /^cards-[a-z0]\.json$/;
 
 /**
  * (lang, set) → the numbers that set's committed card list has: data/cat/{lang}/ for a
- * TCGdex language, data/jp-cat/ for Japanese. Each language is read once, on first use.
+ * TCGdex language, data/jp-cat/ and data/jp-extra.json for Japanese. Each language is read once, on first use.
  * A language with no readable list answers null for every set.
  */
 export function listedNumbers(dataDir) {
@@ -23,6 +31,7 @@ export function listedNumbers(dataDir) {
     for (const f of readdirSync(dir).filter(f => SHARD.test(f))) {
       rows.push(...(JSON.parse(readFileSync(resolve(dir, f), 'utf8')).rows || []));
     }
+    if (rows.length && lang === 'ja') rows.push(...readExtra(dataDir).rows);
     return rows.length ? numbersBySet(rows) : null;
   };
   return (lang, set) => {

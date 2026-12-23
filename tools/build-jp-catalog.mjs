@@ -47,7 +47,8 @@ import {
 } from './lib/jp-catalog.mjs';
 import { stampBuiltAt } from './lib/built-at.mjs';
 import { JP_BULBA_SET_MAP } from '../js/api/bulba-jp.js';
-import { assignJpKeys, jpEra, nameShardLetters } from '../js/api/jp-model.js';
+import { assignJpKeys, jpEra, nameShardLetters, withExtraKeys } from '../js/api/jp-model.js';
+import { readExtra } from './lib/override-files.mjs';
 import { findLimitlessCode } from './lib/limitless.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -223,8 +224,8 @@ function publishedSets() {
 
 function writeAppFiles(allSets, rawCards, builtAt) {
   // What is published now: sets in it keep their keys and are never dropped as twins.
-  const prior = publishedSets();
   const jp = japaneseOnly(allSets, rawCards.map(cleanTuple));
+  const prior = withExtraKeys(publishedSets(), jp.sets, readExtra(resolve(ROOT, 'data')).sets);
   const { sets, cards, dropped } = dropTwinSets(jp.sets, jp.cards, prior);
   if (dropped.length) {
     say(`left out ${dropped.length} set(s) that repeat another: `
