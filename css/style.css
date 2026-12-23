@@ -1287,6 +1287,38 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
   color:rgba(255,255,255,.6);font-size:var(--fs-2xl);cursor:pointer;line-height:1;
 }
 .preview-close:hover{color:white;}
+/* ── PRICES (js/ui/prices.js) ── the same rows in the hover note and the preview, on the
+   placeholder palette like the rest of the preview. Above every overlay: the True master
+   set popup has priced tiles too. */
+.price-tip{
+  position:fixed;z-index:1000;pointer-events:none;
+  width:max-content;max-width:min(280px,90vw);padding:7px 10px;border-radius:8px;
+  background:var(--ph-bg1,#1a2a1a);border:1px solid var(--ph-inner,rgba(200,164,0,.35));
+  box-shadow:0 6px 18px rgba(0,0,0,.45);color:var(--ph-set,#a5d6a7);font-size:var(--fs-sm);line-height:1.5;
+}
+.price-tip[hidden],.preview-price[hidden]{display:none;}
+.price-row{display:flex;justify-content:space-between;gap:14px;}
+.price-amount{color:var(--ph-name,#ffd54f);font-weight:bold;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.price-note{font-size:var(--fs-xs);opacity:.8;}
+.preview-price{
+  width:100%;display:flex;align-items:flex-start;gap:12px;padding-top:9px;
+  border-top:1px solid var(--ph-inner,rgba(200,164,0,.35));
+  color:var(--ph-set,#a5d6a7);font-size:var(--fs-sm);line-height:1.5;
+}
+/* The prices need room under the card, so the card gives some up; a small screen scrolls. */
+.preview-box:has(#preview-price:not([hidden])){
+  width:min(88vw,calc(58vh * 63.5 / 88.9));min-width:min(88vw,290px);
+  max-height:100%;overflow-y:auto;
+}
+.price-rows{flex:1;min-width:0;max-height:18vh;overflow-y:auto;}
+.price-switch{display:flex;flex-shrink:0;border:1px solid var(--ph-inner,rgba(200,164,0,.35));border-radius:6px;overflow:hidden;}
+.price-switch .cur-opt{
+  min-width:34px;min-height:30px;border:none;background:none;color:inherit;
+  font-size:var(--fs-md);cursor:pointer;
+}
+.price-switch .cur-opt:hover{background:rgba(255,255,255,.1);}
+.price-switch .cur-opt.active{background:rgba(255,255,255,.2);color:var(--ph-name,#ffd54f);font-weight:bold;}
+@media print{.price-tip{display:none!important;}}
 /* Was font-size:var(--fs-2xs) with 1px padding — a ~12px target, unusable with a finger and
    fiddly with a mouse. Sized against the tile now, so it is a comfortable target on a
    large card and still fits beside the checkbox on a narrow one. That is what let the

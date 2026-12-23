@@ -1,0 +1,194 @@
+// =============================================================================
+// prices-model.js — what a card costs, from TCGdex's card detail. Pure: no DOM, no
+// fetch, no state.
+//
+// TCGdex's REST card detail carries two markets, on the card and again on each entry of
+// `variants_detailed` (GraphQL and the list endpoints have neither):
+//   pricing.cardmarket  euros, per PRODUCT: trend, avg30 … and the same with "-holo"
+//   pricing.tcgplayer   dollars, per product and FINISH: holofoil, reverse-holofoil …
+// Neither is converted into the other: they are two markets, often far apart.
+//
+// Which figure belongs to which print (measured 2026-12-23):
+//   · On Cardmarket a normal or holo card and its reverse holo are ONE product: the plain
+//     fields are the card, the "-holo" fields its reverse holo. A Poké Ball, Master Ball
+//     or cosmos reverse is a product of its own, priced under "-holo", or under the plain
+//     fields when "-holo" is empty.
+//   · Cardmarket does not split 1st Edition from Unlimited in most sets, so those prints
+//     have the same figure and are shown on one line (mergeRows).
+//   · 0 means no price, never "free".
+//   · A print TCGdex links to no product has no price. It is never given the card's: a
+//     stamped or Jumbo card is worth something else.
+// =============================================================================
+
+import { LANGUAGES } from '../config.js';
+import { normalizeVariants, readPrint } from './variants.js';
+import { printKey, printsOf } from '../ui/prints-model.js';
+
+/** The two markets, by currency. */
+export const MARKETS = {
+  eur: { field: 'cardmarket', name: 'Cardmarket', unit: 'EUR', sign: '€', label: 'euros' },
+  usd: { field: 'tcgplayer', name: 'TCGplayer', unit: 'USD', sign: '$', label: 'dollars' },
+};
+
+// ── WHICH CARD TO ASK FOR ─────────────────────────────────────────────────────
+
+// English cards and their translations share ids, and TCGdex gives them all one price.
+const WESTERN = new Set(['EN', 'DE', 'FR', 'ES', 'IT', 'PT']);
+const API_CODE = new Map(LANGUAGES.map(l => [l.badge, l.apiCode]));
+
+/**
+ * Set key → TCGdex set id, for the Japanese sets whose code only one set carries. A code
+ * two sets share could price the wrong card, so those sets have none.
+ * @param {Array<{key:string, code?:string}>} sets
+ */
+export function uniqueSetCodes(sets) {
+  const owners = new Map();
+  for (const s of sets || []) {
+    if (!s?.key || !s.code) continue;
+    const c = String(s.code).toLowerCase();
+    if (!owners.has(c)) owners.set(c, new Map());
+    owners.get(c).set(s.key, String(s.code));
+  }
+  const out = new Map();
+  for (const m of owners.values()) if (m.size === 1) for (const [key, code] of m) out.set(key, code);
+  return out;
+}
+
+/**
+ * The TCGdex cards that can price a checklist card, best first: [[apiCode, id], …].
+ * Empty when none can, so nothing is requested.
+ * @param {string} cardId a checklist id ('EN_sv05-163', 'JP_wild-force_12')
+ * @param {{ownSet?:boolean, jpCodes?:Map<string,string>}} [o]
+ *   ownSet: the card comes from its own language's set (Single set). Elsewhere a Chinese,
+ *   Korean, Thai or Indonesian tile is an English card's id, which is no card there.
+ */
+export function priceRefs(cardId, { ownSet = false, jpCodes = null } = {}) {
+  const m = /^([A-Z]{2})_(.+)$/.exec(String(cardId));
+  if (!m) return [];
+  const [, badge, id] = m;
+  if (badge === 'JP') {
+    const jp = /^(.+)_([^_]+)$/.exec(id);
+    const code = jp && jpCodes?.get(jp[1]);
+    if (!code) return [];
+    return [['ja', `${code}-${/^\d+$/.test(jp[2]) ? jp[2].padStart(3, '0') : jp[2]}`]];
+  }
+  const api = API_CODE.get(badge);
+  if (!api) return [];
+  if (badge === 'EN') return [['en', id]];
+  // English first: a copied list has cards TCGdex does not serve in that language.
+  if (WESTERN.has(badge)) return [['en', id], [api, id]];
+  return ownSet ? [[api, id]] : [];
+}
+
+// ── WHAT IT COSTS ─────────────────────────────────────────────────────────────
+
+const amount = n => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : null);
+
+// One TCGdex `pricing` object per market → {product, figures}. `product` only tells two
+// prints of one listing apart; it stays in memory.
+const cardmarketOf = p => (p?.cardmarket ? { product: p.cardmarket.idProduct ?? null, f: p.cardmarket } : null);
+function tcgplayerOf(p) {
+  if (!p?.tcgplayer) return null;
+  const f = {};
+  let product = null;
+  for (const [finish, v] of Object.entries(p.tcgplayer)) {
+    if (!v || typeof v !== 'object') continue;
+    f[finish] = amount(v.marketPrice);
+    product ??= v.productId ?? null;
+  }
+  return Object.keys(f).length ? { product, f } : null;
+}
+
+// The trend is what Cardmarket shows as a card's price; the 30-day average stands in for
+// a card that sells too rarely to have one.
+function eurFor(print, src, sharedWithOther) {
+  const plain = [amount(src.f.trend) ?? amount(src.f.avg30), 'plain'];
+  const holo = [amount(src.f['trend-holo']) ?? amount(src.f['avg30-holo']), 'holo'];
+  const order = print.type === 'reverse' ? [holo, plain] : [plain, holo];
+  // The other half of a shared listing is the other print's price.
+  return (sharedWithOther ? order.slice(0, 1) : order).find(([n]) => n !== null) || [null, null];
+}
+
+const FINISHES = {
+  reverse: ['reverse-holofoil'],
+  holo: ['holofoil', 'unlimited-holofoil'],
+  normal: ['normal', 'unlimited'],
+};
+const FIRST_FINISHES = { holo: ['1st-edition-holofoil'], normal: ['1st-edition'] };
+
+function usdFor(print, src, shared) {
+  const first = (print.stamp || []).includes('1st-edition');
+  const wanted = (first ? FIRST_FINISHES : FINISHES)[print.type] || [];
+  const hit = wanted.find(k => src.f[k] != null);
+  if (hit) return [src.f[hit], hit];
+  // TCGplayer files a Poké Ball reverse as "holofoil": a listing that is this print's
+  // alone and has one price can only mean this print.
+  const priced = Object.keys(src.f).filter(k => src.f[k] != null);
+  return !shared && priced.length === 1 ? [src.f[priced[0]], priced[0]] : [null, null];
+}
+
+/** Lines with the same figure from the same listing are one line: "Holo / Holo · 1st …". */
+function mergeRows(rows) {
+  const out = [], by = new Map();
+  for (const { source, ...r } of rows) {
+    const same = source && by.get(source);
+    if (same) { same.keys.push(...r.keys); same.label += ` / ${r.label}`; continue; }
+    if (source) by.set(source, r);
+    out.push(r);
+  }
+  return out;
+}
+
+/**
+ * A card's prices on one market, one row per print, in the order the checklist shows them.
+ * @param {object|null} detail TCGdex's REST card detail
+ * @param {'eur'|'usd'} currency
+ * @returns {{rows:Array<{keys:string[], label:string, price:number|null}>, updated:string|null}}
+ *   `price` null: that print has no price there. `updated`: when TCGdex read the market.
+ */
+export function cardPrices(detail, currency) {
+  const market = MARKETS[currency];
+  if (!detail || !market) return { rows: [], updated: null };
+  const read = currency === 'eur' ? cardmarketOf : tcgplayerOf;
+  const base = read(detail.pricing);
+
+  const prints = new Map();
+  for (const v of Array.isArray(detail.variants_detailed) ? detail.variants_detailed : []) {
+    const print = readPrint(v, detail.set?.id);
+    if (!print) continue;
+    const id = printKey(print);
+    if (!prints.has(id)) prints.set(id, { print, src: read(v.pricing), linked: !!v.pricing });
+  }
+  // No print linked to a listing (Sun & Moon, some of Sword & Shield): the card's own
+  // price is all there is, and it is the plain prints' price.
+  const anyLinked = [...prints.values()].some(p => p.linked);
+
+  const list = printsOf(normalizeVariants(detail));
+  if (!list.length) list.push({ key: 'normal', label: 'Card' });
+  const entries = list.map(({ key: id, label }) => {
+    const known = prints.get(id);
+    // A plain print TCGdex describes only by a flag, or that we infer, sits on the card's.
+    const plain = id === 'normal' || id === 'holo' || id === 'reverse';
+    const src = known?.src || (plain && !(known && anyLinked) ? base : null);
+    return { id, label, src, print: known?.print || { type: id } };
+  });
+
+  const rows = entries.map(e => {
+    if (!e.src) return { keys: [e.id], label: e.label, price: null, source: null };
+    const mates = entries.filter(o => o !== e && o.src && o.src.product === e.src.product);
+    const [price, field] = currency === 'eur'
+      ? eurFor(e.print, e.src, mates.some(o => (o.print.type === 'reverse') !== (e.print.type === 'reverse')))
+      : usdFor(e.print, e.src, mates.length > 0 || e.src === base);
+    return { keys: [e.id], label: e.label, price, source: price === null ? null : `${e.src.product}:${field}` };
+  });
+  const updated = detail.pricing?.[market.field]?.updated;
+  return { rows: mergeRows(rows), updated: typeof updated === 'string' ? updated : null };
+}
+
+/** The rows for one print of the card: its own line, or none when it is not priced apart. */
+export const rowsForPrint = (rows, id) => (id ? rows.filter(r => r.keys.includes(id)) : rows);
+
+/** "€303.58", written the reader's way. */
+export function formatPrice(n, currency, locale) {
+  return new Intl.NumberFormat(locale, { style: 'currency', currency: MARKETS[currency].unit }).format(n);
+}

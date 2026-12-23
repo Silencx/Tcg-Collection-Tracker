@@ -40,6 +40,7 @@ import { seriesNames, eraKey, eraLabel } from './era-model.js';
 import { setNavReset, setNavRebuild, setNavSync } from './setnav.js';
 import { toggleBlockCollapsed, applyCollapseState, resetCollapse } from './collapse.js';
 import { cacheAge } from './notify-model.js';
+import { showPreviewPrice } from './prices.js';
 import { record as recordNotice } from './notify.js';
 import { mirrorTileId, mirrorLangs, cardListShare, mirrorNotice } from './mirror-model.js';
 import { getSetMeta as snapshotSetMeta } from '../api/providers/snapshot.js';
@@ -1447,7 +1448,7 @@ let previewToken = 0;
 // opens empty beside an already-painted meta line while the image loads or 404s.
 async function openPreview(id){
   const m=state._meta.get(id); if(!m) return;
-  return openPreviewMeta(m);
+  return openPreviewMeta(m,{cardId:id});
 }
 
 /**
@@ -1456,8 +1457,10 @@ async function openPreview(id){
  * Split out for single-set mode, which renders its own tiles and keeps no index in
  * state._meta — and must NOT write to it, because buildAll clears that map and refills
  * it with Master Set's cards, so an id present in both modes would race.
+ *
+ * `price` says which card to price ({cardId, ownSet}, see ui/prices.js).
  */
-async function openPreviewMeta(m){
+async function openPreviewMeta(m,price=null){
   if(!m) return;
   const overlay=document.getElementById('preview-overlay');
   const content=document.getElementById('preview-content');
@@ -1483,6 +1486,7 @@ async function openPreviewMeta(m){
 
   // Open BEFORE awaiting: the overlay must appear on click, not once the network says so.
   overlay.classList.add('open');
+  showPreviewPrice(price);
 
   if(!sources.length) return;
   const hit=await loadFirstImage(sources);

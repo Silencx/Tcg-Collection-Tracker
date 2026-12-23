@@ -406,7 +406,7 @@ function cardTile(card, badge, color, code, pr = null) {
   tile.addEventListener('dblclick', e => {
     if (e.target.closest('.pchip')) return;
     toggleSetTile(tile);                      // revert the first click of this double
-    openPreviewMeta(cardMeta(card, { badge, color, code }));
+    openPreviewMeta(cardMeta(card, { badge, color, code }), { cardId, ownSet: true });
   });
   return tile;
 }

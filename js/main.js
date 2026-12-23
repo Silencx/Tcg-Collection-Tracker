@@ -42,6 +42,7 @@ import { initHScroll } from './ui/hscroll.js';
 import { renderDashboard } from './ui/dashboard.js';
 import { renderSetMode, changeSet, selectAllSet, resetSet, openSetName } from './ui/setmode.js';
 import { setPrintView, setStandInArt, swapPrintView, syncPrintViewUI } from './ui/printview.js';
+import { initPrices, setPriceCur, swapPriceCur, syncPriceUI } from './ui/prices.js';
 import { migrateJpIdsOnBoot, refreshJpCacheOnBoot } from './ui/jp-migrate.js';
 import { loadSpecies } from './api/species.js';
 import { mergeNativeNames } from './api/species-model.js';
@@ -233,6 +234,7 @@ function applyModeUI(mode) {
   if (mode === 'tms') buildTmsPillsTms();
   setNavApplyMode(mode);
   syncPrintViewUI();   // the chips/tiles switch belongs to the three checklist modes only
+  syncPriceUI();       // and so does the € / $ one
 }
 
 function applyModeTitle(mode) {
@@ -307,6 +309,7 @@ document.addEventListener('tcg:set-mode', e => setMode(e.detail?.mode));
 // `<script type="module">` is deferred, so the DOM is parsed by the time this runs.
 installStorageQuotaHandler();   // route storage-quota failures to a visible banner
 initNotify();                   // before anything can raise a banner, so none is missed
+initPrices();                   // prices on hover; listeners only, no request until a card is pointed at
 installSymbolFallback();        // before the first render, so no set symbol fails unseen
 // Session restore: a #s= link overrides the per-key persisted settings. Must run
 // before the first render so mode/filters/pokémon/sort/palette are already set.
@@ -411,4 +414,6 @@ Object.assign(window, {
   toggleCollapseAll,
   // per-print tracking (gear panel + the chips/tiles switch)
   setPrintView, setStandInArt, swapPrintView,
+  // prices (gear panel, preview, the toolbar's € / $ switch)
+  setPriceCur, swapPriceCur,
 });

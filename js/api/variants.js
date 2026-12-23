@@ -122,6 +122,15 @@ function exLogoReverse(p) {
 }
 
 /**
+ * One `variants_detailed` entry of a card in `setId` → the print the checklist knows it
+ * as, or null. The prices (prices-model.js) read the same entries by the same name.
+ */
+export function readPrint(v, setId) {
+  const p = compactPrint(v);
+  return p && EX_LOGO_REVERSE.has(setId) ? exLogoReverse(p) : p;
+}
+
+/**
  * A TCGdex full card (REST detail or GraphQL) → the `variants` object we store, or null
  * when the card carries no variant data at all.
  * @returns {null | {normal,reverse,holo,firstEdition,wPromo, prints?:Array, inferred?:string[]}}
@@ -133,12 +142,9 @@ export function normalizeVariants(d) {
     normal: !!f.normal, reverse: !!f.reverse, holo: !!f.holo,
     firstEdition: !!f.firstEdition, wPromo: !!f.wPromo,
   };
-  let prints = (Array.isArray(d.variants_detailed) ? d.variants_detailed : [])
-    .map(compactPrint).filter(Boolean);
-  if (EX_LOGO_REVERSE.has(d.set?.id)) {
-    prints = prints.map(exLogoReverse);
-    if (prints.some(p => p.type === 'reverse')) v.reverse = true;
-  }
+  const prints = (Array.isArray(d.variants_detailed) ? d.variants_detailed : [])
+    .map(p => readPrint(p, d.set?.id)).filter(Boolean);
+  if (EX_LOGO_REVERSE.has(d.set?.id) && prints.some(p => p.type === 'reverse')) v.reverse = true;
   if (prints.some(p => !isPlain(p))) v.prints = prints;
   if (!v.reverse && inferReverse(d)) {
     v.reverse = true;

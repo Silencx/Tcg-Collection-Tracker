@@ -648,6 +648,6 @@ Left open on purpose. Pick them up once Phases 7 and 8 are done, or when one is 
 
 ## Out of scope for now
 
-- Prices, buy links and accounts.
+- Buy links and accounts. (Prices: `docs/data-source-plan.md`, Phase 7.)
 - TCG Pocket cards (already excluded via `DIGITAL_SERIES`).
 - High-res image hosting beyond what `tools/build-images.mjs` already does.

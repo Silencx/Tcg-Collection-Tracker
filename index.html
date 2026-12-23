@@ -81,6 +81,15 @@
           <button class="theme-opt sia-opt" data-sia="off" aria-pressed="false" onclick="setStandInArt(false)" title="Show a placeholder instead">Placeholder</button>
         </div>
       </div>
+      <!-- js/ui/prices.js. Two markets, not a conversion; Off asks for no prices at all. -->
+      <div class="settings-section">
+        <span class="settings-label">Prices</span>
+        <div class="theme-grid" role="group" aria-label="Which prices to show">
+          <button class="theme-opt cur-opt" data-cur="eur" aria-pressed="true" onclick="setPriceCur('eur')" title="Cardmarket prices, in euros">&euro; Euro</button>
+          <button class="theme-opt cur-opt" data-cur="usd" aria-pressed="false" onclick="setPriceCur('usd')" title="TCGplayer prices, in dollars">$ Dollar</button>
+          <button class="theme-opt cur-opt" data-cur="off" aria-pressed="false" onclick="setPriceCur('off')" title="Show no prices">Off</button>
+        </div>
+      </div>
       <div class="settings-section">
         <span class="settings-label">Your data</span>
         <div class="settings-actions">
@@ -121,6 +130,8 @@
        same reason as Sets: one button serves all three checklist modes. Its label is
        written by js/ui/printview.js syncPrintViewUI. -->
   <button class="btn btn-secondary" id="btn-print-view" hidden onclick="swapPrintView()">&#9638; Prints as tiles</button>
+  <!-- € ⇄ $, for the price shown on hover and in the preview. Label from js/ui/prices.js. -->
+  <button class="btn btn-secondary" id="btn-price-cur" hidden onclick="swapPriceCur()">Prices in &euro;</button>
   <!-- Master Set controls. Everyday actions only, in one row that scrolls sideways
        rather than wrapping — settings and destructive actions live in the gear panel
        above. -->
@@ -232,6 +243,13 @@
     <button class="preview-close" onclick="closePreview()">×</button>
     <div id="preview-content"></div>
     <div class="preview-meta" id="preview-meta"></div>
+    <div class="preview-price" id="preview-price" hidden>
+      <div class="price-switch" role="group" aria-label="Currency">
+        <button type="button" class="cur-opt" data-cur="eur" aria-pressed="true" onclick="setPriceCur('eur')" title="Cardmarket prices, in euros">&euro;</button>
+        <button type="button" class="cur-opt" data-cur="usd" aria-pressed="false" onclick="setPriceCur('usd')" title="TCGplayer prices, in dollars">$</button>
+      </div>
+      <div class="price-rows" id="preview-price-rows" aria-live="polite"></div>
+    </div>
   </div>
 </div>
 
@@ -262,6 +280,8 @@
   · Pokémon names: <a href="https://pokeapi.co/" target="_blank" rel="noopener">PokéAPI</a>
   · Cards no source lists: reported by collectors (<a href="https://github.com/Silencx/Tcg-Collection-Tracker/issues/new?template=missing-card.yml" target="_blank" rel="noopener">report a missing card</a>)
   · Prints TCGdex lacks and the reverse holo check: <a href="https://www.tcgplayer.com/" target="_blank" rel="noopener">TCGplayer</a> via <a href="https://tcgcsv.com/" target="_blank" rel="noopener">TCGCSV</a>
+  · Prices: <a href="https://www.cardmarket.com/" target="_blank" rel="noopener">Cardmarket</a> (€)
+  and <a href="https://www.tcgplayer.com/" target="_blank" rel="noopener">TCGplayer</a> ($) via TCGdex
   <br>Not affiliated with, endorsed or sponsored by Nintendo, The Pokémon Company or The Pokémon Company International.
 </footer>
 
