@@ -108,7 +108,8 @@ async function main() {
     `${serieCount} series-mapped`);
   if (emptyByLang.length) console.log(`[build-data]   → sets with no card list: ${emptyByLang.join(' ')}`);
   // TCGdex's zh-cn list holds copies of the Traditional Chinese sets, and twins and a
-  // repeat of its own; js/api/set-list-model.js leaves them out.
+  // repeat of its own, and four Asian lists hold Simplified Chinese sets;
+  // js/api/set-list-model.js leaves them out.
   for (const [code, c] of Object.entries(meta.cleaned || {})) {
     if (c.missing) {
       console.warn(`[build-data]   ! ${code}: no ${c.missing} set list to tell its copies apart, so no ${code} sets are written this week`);
@@ -116,6 +117,7 @@ async function main() {
       console.log(`[build-data]   → ${code}: left out ${c.copies.length} copies of other languages' sets (${c.copies.join(', ')}), ` +
         `${c.twins.length} lowercase twins (${c.twins.join(', ')}), ${c.repeats.length} repeated ids (${c.repeats.join(', ')})`);
     }
+    if (c.foreign.length) console.log(`[build-data]   → ${code}: left out ${c.foreign.length} Simplified Chinese sets (${c.foreign.join(', ')})`);
   }
 
   // ── CANARIES ──

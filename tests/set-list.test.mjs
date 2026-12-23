@@ -4,6 +4,7 @@
 // cards as its own, CSV1C twice, and lowercase twins of eight CSM sets.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { cleanSetList, setListFor, SET_LIST_QUIRKS } from '../js/api/set-list-model.js';
 
@@ -63,11 +64,26 @@ test('junk entries are dropped without a throw', () => {
 });
 
 test('a language with no quirks gets its list exactly as TCGdex sent it', () => {
-  const ko = [{ id: 'SV4M', name: '퓨처 플래시' }, { id: 'SV4M', name: 'again' }];
-  const r = setListFor('ko', c => (c === 'ko' ? ko : null));
-  assert.equal(r.sets, ko);
+  const de = [{ id: 'SV4M', name: '퓨처 플래시' }, { id: 'SV4M', name: 'again' }];
+  const r = setListFor('de', c => (c === 'de' ? de : null));
+  assert.equal(r.sets, de);
   assert.equal(r.missing, null);
-  assert.deepEqual(setListFor('ko', () => null).sets, []);
+  assert.deepEqual(setListFor('de', () => null).sets, []);
+});
+
+test('Simplified Chinese sets are left out of the four lists that hold them, and only there', () => {
+  const list = [{ id: 'SV1a', name: '트리플렛비트' }, { id: 'CS1a', name: '트리플렛비트' }, { id: 'CSA', name: '트리플렛비트' }, { id: 'SC1a', name: 'x' }];
+  for (const code of ['zh-tw', 'th', 'id', 'ko']) {
+    const r = setListFor(code, c => (c === code ? list : null));
+    assert.deepEqual([r.sets.map(s => s.id), r.foreign], [['SV1a', 'SC1a'], ['CS1a', 'CSA']], code);
+  }
+  assert.ok(setListFor('zh-cn', c => ({ 'zh-cn': ZH_CN, 'zh-tw': ZH_TW })[c]).sets.some(s => s.id === 'CSV1C'));
+});
+
+test('the committed set list has them in Simplified Chinese only', () => {
+  const { names } = JSON.parse(readFileSync(new URL('../data/sets.json', import.meta.url), 'utf8'));
+  const withCs = Object.keys(names).filter(l => Object.keys(names[l]).some(id => /^CS/.test(id)));
+  assert.deepEqual(withCs, ['zh-Hans']);
 });
 
 test('zh-cn is cleaned against zh-tw, and dropped whole when zh-tw is not there', () => {
@@ -86,11 +102,11 @@ const LISTS = {
   en: [{ id: 'sv05', name: 'Temporal Forces', cardCount: count(162, 218) }],
   'zh-tw': ZH_TW,
   th: [{ id: 'SV4M', name: 'TH name', cardCount: count(66, 92) }],
-  ko: [{ id: 'SV4M', name: '퓨처 플래시', cardCount: count(66, 95) }, { id: 'SV5K', name: '와일드 포스', cardCount: count(71) }],
+  ko: [{ id: 'CS1a', name: '트리플렛비트', cardCount: count(101) }, { id: 'SV4M', name: '퓨처 플래시', cardCount: count(66, 95) }, { id: 'SV5K', name: '와일드 포스', cardCount: count(71) }],
   'zh-cn': ZH_CN,
 };
 // zh-cn's series list names every set again, copies and twins included.
-const SERIES = { 'zh-cn': { SV: ['SV7a', 'SV8', 'CSV1C', 'CBB2C'], SM: ['CSM1aC', 'csm1a', 'CSM1.5C', 'csm1.5'] } };
+const SERIES = { ko: { S: ['CS1a'] }, 'zh-cn': { SV: ['SV7a', 'SV8', 'CSV1C', 'CBB2C'], SM: ['CSM1aC', 'csm1a', 'CSM1.5C', 'csm1.5'] } };
 
 globalThis.fetch = async (url) => {
   const u = String(url);
@@ -115,7 +131,7 @@ test('getSetMeta: Simplified Chinese gets its own sets only, from the list and t
   const meta = await getSetMeta({ allEnSets: true, withSeries: true });
   assert.deepEqual(Object.keys(meta.names['zh-Hans']).sort(), ['CBB2C', 'CSM1.5C', 'CSM1aC', 'CSV1C']);
   assert.equal(meta.names['zh-Hans'].CSV1C, '亘古开来');
-  assert.deepEqual(meta.cleaned['zh-Hans'], { copies: ['SV7a', 'SV8'], twins: ['csm1a', 'csm1.5'], repeats: ['CSV1C'], missing: null });
+  assert.deepEqual(meta.cleaned['zh-Hans'], { copies: ['SV7a', 'SV8'], twins: ['csm1a', 'csm1.5'], repeats: ['CSV1C'], foreign: [], missing: null });
   // The twins got no symbol, logo or series entry by the back door either.
   assert.equal(meta.setSeries.csm1a, undefined);
   // Traditional Chinese is untouched.
@@ -124,7 +140,7 @@ test('getSetMeta: Simplified Chinese gets its own sets only, from the list and t
 
 test('getSetMeta: Korean sets are listed, with their own card lists and counts', async () => {
   const meta = await getSetMeta({ allEnSets: true, withSeries: true });
-  assert.deepEqual(Object.keys(meta.names.ko).sort(), ['SV4M', 'SV5K']);
+  assert.deepEqual(Object.keys(meta.names.ko).sort(), ['SV4M', 'SV5K'], 'CS1a is Simplified Chinese, in the list and the series sweep');
   assert.deepEqual(meta.lang.ko.noCards, ['SV5K']);
   // SV4M is a TW set too: the flat count is TW's, and KR's and TH's differing ones are
   // overrides (they used to show TW's).

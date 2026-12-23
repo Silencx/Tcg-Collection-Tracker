@@ -144,9 +144,11 @@ async function buildLang({ code, apiCode }, prevSummary, builtAt, knownSets, byD
   const { rows: listed, skipped } = catalogRows(list, catById, dexById);
   // A language whose set list TCGdex gets wrong keeps the rows of the sets the app has
   // for it, and no others: zh-cn's copies of Traditional Chinese sets are TW cards.
+  // The Simplified Chinese sets other lists hold have no cards, so there is nothing to
+  // drop there; if they get some, the "not in data/sets.json" line below names them.
   let rows = listed;
   const quirk = SET_LIST_QUIRKS[apiCode];
-  if (quirk) {
+  if (quirk?.copyOf) {
     const lists = new Map();
     for (const c of [apiCode, quirk.copyOf].filter(Boolean)) lists.set(c, await getJSON(`${API}/${c}/sets`));
     const clean = setListFor(apiCode, c => lists.get(c) ?? null);
