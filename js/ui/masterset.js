@@ -115,7 +115,7 @@ function renderStats(){
 // one place that owns these numbers, and it also refreshes the sidebar rows. Both
 // are rare, deliberate actions — the per-card and per-set paths below stay deltas.
 function resetAll(){
-  if(!confirm('Mark every card as not owned?')) return;
+  if(!confirm('Clear every Master set tick?')) return;
   state.checked.clear(); saveChk();
   state.msPrints.clear(); saveMsPrints();
   document.querySelectorAll('#dyn .card.done').forEach(e=>{
@@ -316,11 +316,10 @@ function installCardDelegation(container){
   // the grid you are ticking.
   container.addEventListener('keydown',e=>{
     if(e.key!==' '&&e.key!=='Enter') return;
-    const card=e.target.closest?.('.card[data-id]');
-    if(!card||!container.contains(card)) return;
-    if(e.target.closest('.pchip')) return;   // a chip is a real button: its own click handles it
+    // The tile itself: a chip or the 🔍 on it is a real button, with its own click.
+    if(!e.target.matches?.('.card[data-id]')) return;
     e.preventDefault();
-    toggleTile(card);
+    toggleTile(e.target);
   });
 }
 
@@ -855,7 +854,7 @@ function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, sym
   const names=seriesNames(setMeta.series);
   const bySeries=new Map();
   setsMap.forEach(si=>{
-    const key=eraKey(si.tcgdexSetId,si.series,setMeta.setSeries,names);
+    const key=eraKey(si.setId,si.series,setMeta.setSeries,names);
     if(!bySeries.has(key)) bySeries.set(key,[]);
     bySeries.get(key).push(si);
   });

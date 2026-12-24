@@ -186,7 +186,7 @@ async function openTmsPopup(pokeName){
   const body=document.getElementById('tms-popup-body');
   titleEl.textContent=pokeName;
   subEl.textContent='Loading cards…';
-  toolbar.innerHTML=''; body.innerHTML='<div style="padding:24px;text-align:center;color:#999;font-size:11px">Fetching card data…</div>';
+  toolbar.innerHTML=''; body.innerHTML='<div style="padding:24px;text-align:center;color:var(--c-text-muted);font-size:11px">Fetching card data…</div>';
   overlay.classList.add('open');
   try{
     // The hosted-image manifest never rejects; it is read at RENDER time (see
@@ -343,7 +343,7 @@ function renderTmsPopupCards(pokeName){
   const grid=document.createElement('div'); grid.className='tms-popup-grid';
 
   if(!visible.length){
-    const e=document.createElement('div'); e.style.cssText='grid-column:1/-1;padding:20px;text-align:center;color:#999;font-size:11px;';
+    const e=document.createElement('div'); e.style.cssText='grid-column:1/-1;padding:20px;text-align:center;color:var(--c-text-muted);font-size:11px;';
     e.textContent='No cards match the selected languages.'; grid.appendChild(e);
   }
 
@@ -559,7 +559,7 @@ function closeTmsPopup(e){
 
 function resetTms(){
   if(!state.tmsIncluded.size){ alert('No cards selected.'); return; }
-  if(!confirm('Reset all TMS selections? Card data cache is kept.')) return;
+  if(!confirm('Clear every True master set tick?')) return;
   state.tmsIncluded.clear(); state.tmsPrints.clear();
   saveTmsPrints(); saveTms();
   renderTMS(); updateTmsPrintSelBtn();
@@ -567,7 +567,7 @@ function resetTms(){
 
 // ── TMS: Clear card data cache (keep selections) ──────────────────────────────
 function clearTmsCache(){
-  if(!confirm('Clear TMS card data cache? Selections are kept, but card images/data will need to reload.')) return;
+  if(!confirm('Clear the downloaded True master set card lists? Your ticks stay.')) return;
   state.tmsPokeCache.clear(); state.tmsCacheTimes.clear();
   removeTmsCache();
   renderTMS();
