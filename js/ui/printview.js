@@ -14,7 +14,7 @@
 
 import { state, savePrintView, saveStandInArt } from '../state.js';
 import { isValidPrintView } from '../config.js';
-import { rerenderMaster, updateStats } from './masterset.js';
+import { rerenderMaster, renderStats } from './masterset.js';
 import { repaintSet } from './setmode.js';
 import { rerenderTmsPopup } from './tms.js';
 
@@ -42,7 +42,7 @@ function rerenderAll() {
   // toggles display, so a mode rendered earlier would otherwise show the old view when
   // you switch back to it. Each of these is a no-op for a mode that was never rendered.
   if (document.querySelector('#dyn .set-block')) rerenderMaster();
-  else updateStats();
+  else renderStats();
   repaintSet();
   rerenderTmsPopup();
 }

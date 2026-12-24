@@ -136,6 +136,7 @@ all three checklist modes.
 - **Export** downloads everything you have ticked as one JSON file; **Import**
   restores it on another device and replaces the ticks there (old exports are migrated
   automatically). A damaged file, or one that does not fit, changes nothing.
+  The app can be open in two tabs: each takes over the ticks of the other.
 - **Share view** copies a link capturing your current mode, filters, Pokémon list,
   sort order, theme, chosen set and print view — anyone who opens it sees the same
   view, after a question when it would replace their own Pokémon list. **Open shared

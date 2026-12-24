@@ -8,6 +8,8 @@
 // always-on red banner guarantees the failure is never silent.
 // =============================================================================
 
+import { TMSCACHESTORE, IMGFAILSTORE } from './config.js';
+
 /**
  * UI hook for storage write failures (quota exceeded, private-mode, etc.).
  * banners.js can override this via setQuotaErrorHandler().
@@ -42,10 +44,19 @@ function showFallbackBanner(msg) {
 /** @returns {string|null} */
 export function get(key) { return localStorage.getItem(key); }
 
+// Downloaded again when needed, so they make room for what cannot be.
+const isCache = key => key.startsWith('tcgData') || key === TMSCACHESTORE || key === IMGFAILSTORE;
+
 /** @returns {boolean} true on success, false if the write was rejected. */
 export function set(key, value) {
+  try { localStorage.setItem(key, value); return true; } catch { /* full: make room below */ }
+  keys('tcg').filter(isCache).forEach(remove);
   try { localStorage.setItem(key, value); return true; }
-  catch (err) { onQuotaError(key, err); return false; }
+  catch (err) {
+    if (isCache(key)) console.warn('[storage] no room to cache', key);   // nothing of the user's is lost
+    else onQuotaError(key, err);
+    return false;
+  }
 }
 
 export function remove(key) { localStorage.removeItem(key); }

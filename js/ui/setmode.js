@@ -560,6 +560,13 @@ export function selectAllSet() {
   renderSetStats();
 }
 
+/** Repaint the open set's ticks after another tab changed them. */
+export function syncSetTicks() {
+  if (!openCards.length) return;
+  app()?.querySelectorAll('.card[data-id]').forEach(syncSetTile);
+  renderSetStats();
+}
+
 /** Inline-onclick target: clear THIS set's ticks in ITS language, nothing else. */
 export function resetSet() {
   if (!state.ssTarget) return;

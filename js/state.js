@@ -21,6 +21,7 @@ import {
   POKEMON_CATALOG, NATIVE_NAMES,
 } from './config.js';
 import { prunePrints } from './ui/prints-model.js';
+import { mergeTicks } from './ticks-model.js';
 
 // Persisted blobs are read back defensively. `new Set(nonIterable)` throws, and
 // this module runs at import time — so one corrupt localStorage value (a manual
@@ -30,6 +31,20 @@ import { prunePrints } from './ui/prints-model.js';
 function persistedArray(key, fallback) {
   const v = storage.getJSON(key, null);
   return Array.isArray(v) ? v : fallback;
+}
+
+/** Tick lists whose saved text could not be read; main.js tells the user. */
+export const damagedLists = new Set();
+
+/** A saved tick list, or null when there is none. Unreadable text is kept as `<key>_bad`. */
+function storedTicks(key) {
+  const raw = storage.get(key);
+  if (raw === null) return null;
+  const list = storage.getJSON(key, null);
+  if (Array.isArray(list)) return list;
+  if (!damagedLists.has(key)) storage.set(`${key}_bad`, raw);   // the next tick writes over the original
+  damagedLists.add(key);
+  return null;
 }
 
 const tmsFilter = persistedArray(TMSFILTERSTORE, BADGE_ORDER);
@@ -43,7 +58,7 @@ const pickerPrefs = (() => {
 // ── THE STATE OBJECT ──────────────────────────────────────────────────────────
 export const state = {
   // — Master Set, persisted —
-  checked:          new Set(persistedArray(CHKSTORE, [])),                        // Set<cardId>
+  checked:          new Set(storedTicks(CHKSTORE)),                        // Set<cardId>
   pokemonList:      persistedArray(POKESTORE, null) || [...DEFAULT_POKEMON],
   // English only on a fresh profile. The grid renders one tile PER LANGUAGE per card
   // (12 badges), so an all-on default buried the cards most people actually want under
@@ -58,7 +73,7 @@ export const state = {
   appMode:          DEFAULT_MODE,
 
   // — True Master Set, persisted —
-  tmsIncluded:      new Set(persistedArray(TMSSTORE, [])),                        // Set<cardId>
+  tmsIncluded:      new Set(storedTicks(TMSSTORE)),                        // Set<cardId>
   tmsActiveLangs:   new Set(tmsFilter),                                           // TMS sticky lang filter
   tmsPokeCache:     new Map(),  // pokeName → card[] (restored below)
   tmsCacheTimes:    new Map(),  // pokeName → when that list was read; 0 or absent = read it again
@@ -69,7 +84,7 @@ export const state = {
   // of mode prefix as tms*. `setTarget`/`setChecked` were the obvious names and are
   // exactly the ones a future `function setChecked(...)` would collide with.
   ssTarget:         storage.get(SETTARGETSTORE) || null,                          // chosen set id
-  ssChecked:        new Set(persistedArray(SETCHKSTORE, [])),                     // Set<cardId>, SEPARATE from `checked`
+  ssChecked:        new Set(storedTicks(SETCHKSTORE)),                     // Set<cardId>, SEPARATE from `checked`
   // NO ssActiveLangs. Single-set mode has no language filter: the language is chosen in
   // the picker, before the set, so the open set has exactly one. ssPickerLang below is
   // that choice.
@@ -111,9 +126,9 @@ export const state = {
 // Restore the three print sets. prunePrints keeps the first rule true on load: a print
 // whose card is not ticked (a hand edit, a partial import) would otherwise show as owned
 // on a card that is not.
-state.msPrints  = new Set(prunePrints(persistedArray(CHKPRINTSTORE, []), state.checked));
-state.ssPrints  = new Set(prunePrints(persistedArray(SETCHKPRINTSTORE, []), state.ssChecked));
-state.tmsPrints = new Set(prunePrints(persistedArray(TMSPRINTSTORE, []), state.tmsIncluded));
+state.msPrints  = new Set(prunePrints(storedTicks(CHKPRINTSTORE) || [], state.checked));
+state.ssPrints  = new Set(prunePrints(storedTicks(SETCHKPRINTSTORE) || [], state.ssChecked));
+state.tmsPrints = new Set(prunePrints(storedTicks(TMSPRINTSTORE) || [], state.tmsIncluded));
 
 // Restore the persisted TMS per-Pokémon card cache (array of [pokeName, card[], readAt]),
 // rebuilding the reverse cardId → pokeName index as we go.
@@ -155,28 +170,61 @@ const WRITE_DEBOUNCE_MS = 250;
  * always the latest state — the point of coalescing is to stringify once, not
  * once per click.
  */
-function debouncedWrite(key, serialize) {
+function debouncedWrite(key, serialize, put = () => storage.setJSON(key, serialize())) {
   let timer = null;
-  const write = () => { timer = null; storage.setJSON(key, serialize()); };
+  const write = () => { timer = null; put(); };
   const cancel = () => { if (timer !== null) { clearTimeout(timer); timer = null; } };
   const flush = () => { if (timer === null) return; clearTimeout(timer); write(); };
   const save = () => { cancel(); timer = setTimeout(write, WRITE_DEBOUNCE_MS); };
   return [save, flush, cancel];
 }
 
-const [saveChkInner, flushChk] = debouncedWrite(CHKSTORE, () => [...state.checked]);
+const tickLists = new Map();   // storage key → take over a value another tab wrote
+const ticksSynced = () => document.dispatchEvent(new CustomEvent('tcg:ticks-synced'));
+
+/**
+ * The debounced write of one tick list, `state[prop]`. Another open tab may have changed
+ * the stored list, so a write applies only this tab's own ticks to it (ticks-model.js).
+ */
+function tickList(key, prop) {
+  let base = new Set(storedTicks(key) || []);
+  /** Bring the live list in line with `stored`; true when that changed it. */
+  const take = stored => {
+    const live = state[prop], merged = mergeTicks(stored, base, live);
+    if (merged.size === live.size && [...merged].every(id => live.has(id))) return false;
+    live.clear();
+    for (const id of merged) live.add(id);
+    return true;
+  };
+  tickLists.set(key, newValue => {
+    let stored;
+    try { stored = JSON.parse(newValue) ?? []; } catch { return false; }
+    if (!Array.isArray(stored)) return false;
+    const changed = take(stored);
+    base = new Set(stored);
+    return changed;
+  });
+  return debouncedWrite(key, null, () => {
+    // Nothing stored any more: keep what this tab has, never empty a list by accident.
+    const changed = take(storedTicks(key) || base);
+    if (storage.setJSON(key, [...state[prop]])) base = new Set(state[prop]);
+    if (changed) ticksSynced();
+  });
+}
+
+const [saveChkInner, flushChk] = tickList(CHKSTORE, 'checked');
 // Same treatment, same reason: saveTms fired on every single card click in the TMS
 // popup, and saveTmsCache re-stringified the entire multi-Pokémon card cache — the
 // biggest blob the app writes — on every popup fetch.
-const [saveTmsInner, flushTms] = debouncedWrite(TMSSTORE, () => [...state.tmsIncluded]);
+const [saveTmsInner, flushTms] = tickList(TMSSTORE, 'tmsIncluded');
 const [saveTmsCacheInner, flushTmsCache, cancelTmsCache] = debouncedWrite(TMSCACHESTORE, () => [...state.tmsPokeCache].map(([k, v]) => [k, v, state.tmsCacheTimes.get(k) || 0]));
 // Same treatment as the other two checklists: one write per burst of ticks, not one per tick.
-const [saveSetChkInner, flushSetChk] = debouncedWrite(SETCHKSTORE, () => [...state.ssChecked]);
+const [saveSetChkInner, flushSetChk] = tickList(SETCHKSTORE, 'ssChecked');
 // The print sets change on the same clicks as their card sets, so they are debounced the
 // same way and flushed alongside them.
-const [saveMsPrintsInner, flushMsPrints] = debouncedWrite(CHKPRINTSTORE, () => [...state.msPrints]);
-const [saveSsPrintsInner, flushSsPrints] = debouncedWrite(SETCHKPRINTSTORE, () => [...state.ssPrints]);
-const [saveTmsPrintsInner, flushTmsPrints] = debouncedWrite(TMSPRINTSTORE, () => [...state.tmsPrints]);
+const [saveMsPrintsInner, flushMsPrints] = tickList(CHKPRINTSTORE, 'msPrints');
+const [saveSsPrintsInner, flushSsPrints] = tickList(SETCHKPRINTSTORE, 'ssPrints');
+const [saveTmsPrintsInner, flushTmsPrints] = tickList(TMSPRINTSTORE, 'tmsPrints');
 
 export { flushChk, flushTms, flushTmsCache, flushSetChk };
 export function saveChk() { saveChkInner(); }
@@ -196,6 +244,8 @@ if (typeof window !== 'undefined') {
   // pagehide covers the bfcache case that 'unload' misses; visibilitychange
   // catches a tab being backgrounded on mobile, where pagehide may not fire.
   window.addEventListener('pagehide', flushAll);
+  // Another tab wrote a list: take its ticks over now. This tab's unsaved ones stay.
+  window.addEventListener('storage', e => { if (tickLists.get(e.key)?.(e.newValue)) ticksSynced(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAll(); });
 }
 export function savePoke()       { storage.setJSON(POKESTORE,      state.pokemonList);            settingsChanged(); }
