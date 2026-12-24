@@ -1,0 +1,85 @@
+// Export, then import, through the real ui/io.js with a stand-in for the browser.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { TICK_STORES } from '../js/ui/import-model.js';
+import { CHKSTORE, CHKPRINTSTORE, SETCHKSTORE, TMSSTORE, TMSCACHESTORE } from '../js/config.js';
+
+const store = new Map();
+let room = Infinity;
+globalThis.localStorage = new Proxy({
+  getItem: k => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => {
+    const used = [...store].reduce((n, [key, val]) => n + (key === k ? 0 : val.length), 0);
+    if (used + v.length > room) throw new Error('quota');
+    store.set(k, String(v));
+  },
+  removeItem: k => { store.delete(k); },
+}, { ownKeys: () => [...store.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) });
+
+const alerts = [];
+let reloads = 0;
+globalThis.alert = m => alerts.push(m);
+globalThis.confirm = () => true;
+globalThis.location = { hash: '', reload: () => { reloads++; } };
+globalThis.CustomEvent = class { constructor(type) { this.type = type; } };
+const el = () => ({ click() {}, remove() {}, style: {}, append() {}, appendChild() {} });
+globalThis.document = { createElement: el, getElementById: () => null, body: { appendChild() {}, className: '' }, dispatchEvent() {}, addEventListener() {} };
+let exported = null;
+URL.createObjectURL = blob => { exported = blob; return 'blob:x'; };
+URL.revokeObjectURL = () => {};
+
+const ids = ['EN_swsh7-5', 'EN_sv05-001', 'EN_base1-1', 'JP_cyber-judge_1'];
+for (const key of TICK_STORES) store.set(key, JSON.stringify(/Prints/.test(key) ? ids.map(i => `${i}#holo`) : ids));
+const { state, saveChk } = await import('../js/state.js');
+const io = await import('../js/ui/io.js');
+const ticks = () => Object.fromEntries(TICK_STORES.map(k => [k, store.get(k)]));
+const pick = blob => io.importData({ files: [blob], value: 'x' });
+
+test('export then import gives the same six lists, whatever Master set is showing', async () => {
+  state._meta.set('EN_xy1-1', {});   // a render with none of these cards
+  const before = ticks();
+  io.exportData();
+  store.clear();
+  await pick(exported);
+  assert.deepEqual(ticks(), before);
+  assert.equal(reloads, 1);
+});
+
+test('a backup that does not fit changes nothing and says so', async () => {
+  store.set('tcgData_v24', 'x'.repeat(50));
+  const before = ticks();
+  const big = Array.from({ length: 500 }, (_, i) => `EN_sv05-${i}`);
+  const blob = new Blob([JSON.stringify({ tool: 'pokemon-master-set-tool', keys: { [CHKSTORE]: JSON.stringify(big) } })]);
+  room = 2000;
+  await pick(blob);
+  room = Infinity;
+  assert.deepEqual(ticks(), before);
+  assert.match(alerts.at(-1), /failed.*unchanged/);
+  assert.equal(reloads, 1);
+});
+
+test('a cache that does not fit is left out, the ticks still arrive', async () => {
+  const keys = { [CHKSTORE]: '["EN_sv05-009"]', [TMSCACHESTORE]: JSON.stringify([['Mew', [{ id: 'EN_sv05-009', x: 'x'.repeat(3000) }]]]) };
+  room = 2000;
+  await pick(new Blob([JSON.stringify({ tool: 'pokemon-master-set-tool', keys })]));
+  room = Infinity;
+  assert.equal(store.get(CHKSTORE), '["EN_sv05-009"]');
+  assert.equal(store.has(TMSCACHESTORE), false);
+  assert.equal(store.has(SETCHKSTORE), false);
+});
+
+test('ids an older version padded are put right once at boot, in all lists', () => {
+  state.checked = new Set(['EN_swsh7-005', 'EN_sv05-001']);
+  state.msPrints = new Set(['EN_swsh7-005#holo']);
+  state.ssChecked = new Set(['EN_swsh4-010']);
+  state.tmsIncluded = new Set(['EN_swsh1-001', 'EN_swsh9-001']);
+  io.migrateCheckedOnBoot();
+  io.exportData();   // lands the pending writes
+  assert.equal(store.get(CHKSTORE), '["EN_swsh7-5","EN_sv05-001"]');
+  assert.equal(store.get(CHKPRINTSTORE), '["EN_swsh7-5#holo"]');
+  assert.equal(store.get(SETCHKSTORE), '["EN_swsh4-10"]');
+  assert.equal(store.get(TMSSTORE), '["EN_swsh1-1","EN_swsh9-001"]');
+  state.checked.add('EN_swsh7-005'); saveChk();
+  io.migrateCheckedOnBoot();
+  assert.ok(state.checked.has('EN_swsh7-005'), 'runs once');
+});

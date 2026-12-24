@@ -134,7 +134,8 @@ all three checklist modes.
 
 ### Backup, transfer, sharing and themes
 - **Export** downloads everything you have ticked as one JSON file; **Import**
-  restores it on another device (old exports are migrated automatically).
+  restores it on another device and replaces the ticks there (old exports are migrated
+  automatically). A damaged file, or one that does not fit, changes nothing.
 - **Share view** copies a link capturing your current mode, filters, Pokémon list,
   sort order, theme, chosen set and print view — anyone who opens it sees the same
   view. **Restore view** applies a shared link (or reloads your last saved one). Your

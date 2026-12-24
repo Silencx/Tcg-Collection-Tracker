@@ -232,15 +232,11 @@ test('the print view rides the session hash and is whitelisted on the way in', (
   assert.match(io, /isValidPrintView\(p\.pv\)/, 'applySession must whitelist pv');
 });
 
-test('every print store is exported (tcg* prefix) and pruned on import', () => {
+test('every print store is exported (tcg* prefix)', () => {
   const config = readFileSync(resolve(ROOT, 'js/config.js'), 'utf8');
   for (const k of ['CHKPRINTSTORE', 'SETCHKPRINTSTORE', 'TMSPRINTSTORE', 'PRINTVIEWSTORE']) {
     const m = new RegExp(`export const ${k}\\s*=\\s*'([^']+)'`).exec(config);
     assert.ok(m, `${k} not declared`);
     assert.ok(m[1].startsWith('tcg'), `${k} must start with tcg or exportData skips it`);
-  }
-  const io = readFileSync(resolve(ROOT, 'js/ui/io.js'), 'utf8');
-  for (const k of ['CHKPRINTSTORE', 'SETCHKPRINTSTORE', 'TMSPRINTSTORE']) {
-    assert.ok(io.includes(`[${k},`), `${k} missing from io.js PRINT_STORES`);
   }
 });
