@@ -155,6 +155,17 @@ export function applyCard(cards, prints, cardId, on) {
   clearPrintsOf(prints, new Set([cardId]));
 }
 
+/** One card's ticks as they are now, for writeTicks to put back (a double-click). */
+export function readTicks(cards, prints, cardId) {
+  return { on: cards.has(cardId), prints: [...prints].filter(id => splitPrintId(id).cardId === cardId) };
+}
+
+export function writeTicks(cards, prints, cardId, ticks) {
+  applyCard(cards, prints, cardId, false);
+  if (ticks.on) cards.add(cardId);
+  for (const id of ticks.prints) prints.add(id);
+}
+
 /**
  * Drop every print of the given cards, in ONE pass over the print set — bulk deselect
  * would otherwise be cards × prints.
