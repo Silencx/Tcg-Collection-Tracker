@@ -406,7 +406,8 @@ function renderSetStats() {
   const pr = state.printView !== 'off' && openSet?.id === state.ssTarget ? setPrintStats(badge) : null;
   const stats = document.getElementById('stats');
   if (stats) {
-    stats.textContent = official ? `${prog.cards} / ${official} cards` : `${prog.cards} cards`;
+    stats.textContent = official ? `${prog.cards} / ${official}` : `${prog.cards}`;
+    stats.appendChild(el('span', 'stats-word', ' cards'));
     if (pr) stats.appendChild(el('span', 'stats-prints', ` · ${pr.done} / ${pr.total} prints`));
   }
 

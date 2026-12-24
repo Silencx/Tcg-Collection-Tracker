@@ -4,11 +4,13 @@
 
 import { artLabel } from '../api/card-image-model.js';
 import { loadFirstImage, metaSources } from '../api/img-cache.js';
+import { enterDialog, leaveDialog } from './dialog.js';
 import { escapeHtml } from './html.js';
 import { showPreviewPrice } from './prices.js';
 import { buildPlaceholderHTML } from './tile.js';
 
 const overlay = () => document.getElementById('preview-overlay');
+const box = () => document.getElementById('preview-box');
 
 // Each open takes a number, and an image is only shown while its number is the current
 // one: a slow scan must not land on the card opened after it.
@@ -39,6 +41,7 @@ export async function openPreview(m, price = null) {
     <span class="preview-lang" style="background:${escapeHtml(m.langColor)}">${escapeHtml(m.lang)}</span>`;
 
   overlay().classList.add('open');
+  enterDialog(box(), closePreview);
   showPreviewPrice(price);
   if (!sources.length) return;
 
@@ -57,6 +60,5 @@ export async function openPreview(m, price = null) {
 export function closePreview(e) {
   if (e && e.target !== overlay()) return;
   overlay().classList.remove('open');
+  leaveDialog(box());
 }
-
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closePreview(); });

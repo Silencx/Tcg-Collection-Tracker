@@ -242,8 +242,8 @@
 
 <!-- PREVIEW MODAL -->
 <div class="preview-overlay" id="preview-overlay" onclick="closePreview(event)">
-  <div class="preview-box" id="preview-box">
-    <button class="preview-close" onclick="closePreview()">×</button>
+  <div class="preview-box" id="preview-box" role="dialog" aria-modal="true" aria-label="Card preview">
+    <button class="preview-close" onclick="closePreview()" aria-label="Close">×</button>
     <div id="preview-content"></div>
     <div class="preview-meta" id="preview-meta"></div>
     <div class="preview-price" id="preview-price" hidden>
@@ -258,8 +258,8 @@
 
 <!-- TRUE MASTER SET POPUP -->
 <div class="tms-overlay" id="tms-overlay" onclick="closeTmsPopup(event)">
-  <div class="tms-popup" id="tms-popup">
-    <button class="tms-popup-close" onclick="closeTmsPopup()">×</button>
+  <div class="tms-popup" id="tms-popup" role="dialog" aria-modal="true" aria-labelledby="tms-popup-title">
+    <button class="tms-popup-close" onclick="closeTmsPopup()" aria-label="Close">×</button>
     <div class="tms-popup-head">
       <div class="tms-popup-title" id="tms-popup-title">Pokémon</div>
       <div class="tms-popup-sub" id="tms-popup-sub"></div>

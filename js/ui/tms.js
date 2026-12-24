@@ -26,6 +26,7 @@ import { getJpCards } from '../api/jp-source.js';
 import { jpImageKeyFor } from '../api/jp-model.js';
 import { langColor, mkTile, mkArt, syncTile, tilesOfCard, onTiles } from './tile.js';
 import { openPreview } from './preview.js';
+import { enterDialog, leaveDialog } from './dialog.js';
 import { confirmUntick } from './dom.js';
 import { searchSpecies, catalogGens } from '../api/species-model.js';
 import { openLanguagePicker, renderLangSummary } from './pickers.js';
@@ -183,6 +184,7 @@ async function openTmsPopup(pokeName){
   subEl.textContent='Loading cards…';
   toolbar.innerHTML=''; body.innerHTML='<div style="padding:24px;text-align:center;color:var(--c-text-muted);font-size:11px">Fetching card data…</div>';
   overlay.classList.add('open');
+  enterDialog(document.getElementById('tms-popup'),closeTmsPopup);
   try{
     // The hosted-image manifest never rejects; it is read at RENDER time (see
     // renderTmsPopupCards) so entries already in the persisted TMS cache pick it up too.
@@ -501,7 +503,9 @@ function _updateTmsStats(){
   const t=state.tmsIncluded.size;
   const el=document.getElementById('stats');
   if(el&&state.appMode==='tms'){
-    el.textContent=`${t} card${t===1?'':'s'} included`;
+    el.textContent=`${t} card${t===1?'':'s'}`;
+    const word=document.createElement('span'); word.className='stats-word'; word.textContent=' included';
+    el.appendChild(word);   // left out on a phone
     if(state.printView!=='off'){
       // A TMS has no fixed size, so no denominator: this is the number of binder slots —
       // one per included print, one per included card with no print chosen.
@@ -518,6 +522,7 @@ function closeTmsPopup(e){
   if(e&&e.target!==document.getElementById('tms-overlay')) return;
   document.getElementById('tms-overlay').classList.remove('open');
   state._tmsOpenPoke=null; state._tmsPopupAllCards=[];
+  leaveDialog(document.getElementById('tms-popup'));
 }
 
 
