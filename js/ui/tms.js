@@ -12,7 +12,7 @@ import {
   state, saveTms, saveTmsPrints, saveTmsFilter, saveTmsCache, removeTmsCache,
 } from '../state.js';
 import {
-  LANGUAGES, BADGE_ORDER, DIGITAL_SERIES,
+  LANGUAGES, BADGE_ORDER, DIGITAL_SERIES, TMS_CACHE_TTL,
 } from '../config.js';
 import { mirrorTileId, mirrorLangs } from './mirror-model.js';
 import {
@@ -192,24 +192,32 @@ async function openTmsPopup(pokeName){
     // The hosted-image manifest never rejects; it is read at RENDER time (see
     // renderTmsPopupCards) so entries already in the persisted TMS cache pick it up too.
     const [cards]=await Promise.all([fetchTmsCardsForPoke(pokeName), loadImageIndex()]);
+    if(state._tmsOpenPoke!==pokeName) return;   // closed, or another Pokémon opened meanwhile
     state._tmsPopupAllCards=cards;
     renderTmsPopup(pokeName);
   }catch(e){
-    body.innerHTML=`<div style="padding:20px;color:#c62828;font-size:11px">Error: ${escapeHtml(e.message)}</div>`;
-    subEl.textContent='Error loading cards';
+    if(state._tmsOpenPoke!==pokeName) return;
+    console.warn('[tms] card list failed:',e.message);
+    subEl.textContent='Could not load the cards.';
+    body.textContent='';
+    const retry=document.createElement('button');
+    retry.className='banner-retry-btn'; retry.textContent='↺ Retry';
+    retry.onclick=()=>openTmsPopup(pokeName);
+    body.appendChild(retry);
   }
 }
 
 // ── TMS: Fetch card data for one Pokémon ─────────────────────────────────────
 async function fetchTmsCardsForPoke(pokeName){
-  // A cached list is rebuilt, once, when it predates any of three fixes:
+  // A cached list is read again after a while (new cards come out), and when a source
+  // failed the last time. It is also rebuilt, once, when it predates any of three fixes:
   //   • the stable JP ids (no `imgKey` on its JP cards) — it predates the catalogue,
   //     so refetch rather than show the old, shorter JP list;
   //   • the real CDN series (no `serie` on its other cards) — its image URLs were built
   //     from the id-slicing guess, which 404s for a large minority of sets;
   //   • the zh-tw image folder (a TW URL under /zh-Hant/, which is always a 404).
-  if(state.tmsPokeCache.has(pokeName)){
-    const cached=state.tmsPokeCache.get(pokeName);
+  const cached=state.tmsPokeCache.get(pokeName);
+  if(cached&&Date.now()-(state.tmsCacheTimes.get(pokeName)||0)<TMS_CACHE_TTL){
     const stale=c=>c&&(c.lang==='JP'?!c.imgKey:(!c.serie||DIGITAL_SERIES.has(c.serie)||isMisfiledCdnUrl(c.imgSrc)));
     if(!cached.some(stale)) return cached;
   }
@@ -218,9 +226,13 @@ async function fetchTmsCardsForPoke(pokeName){
   // Master Set (TCGdex format) and the popup gets the same failover path. JP through
   // api/jp-source.js (catalogue → Bulbapedia), exactly like the Master-Set JP injection.
   const [cardRes, jp]=await Promise.all([
-    router.getCards([pokeName]).catch(()=>({cards:[]})),
-    getJpCards([pokeName]).catch(()=>({rows:[],sets:new Map()}))
+    router.getCards([pokeName]).catch(e=>({error:e})),
+    getJpCards([pokeName]).catch(e=>({rows:[],sets:new Map(),error:e}))
   ]);
+  // The router answers from the overrides alone when everything else is down.
+  const failed=cardRes.error||cardRes.missing?.length;
+  if(failed&&cached) return cached;
+  if(failed) throw cardRes.error||new Error('card list unavailable');
   const tcgCards=cardRes.cards||[];
   const setIds=[...new Set(tcgCards.map(c=>(typeof c.id==='string'&&c.id.includes('-'))?c.id.slice(0,c.id.lastIndexOf('-')):null).filter(Boolean))];
   const meta=await router.getSetMeta({setIds}).catch(()=>({names:{},dates:{},symbols:{}}));
@@ -268,7 +280,13 @@ async function fetchTmsCardsForPoke(pokeName){
     cards.push({id:r.id,pokeName,setId:r.setKey,setName:m.name,releaseDate:m.date||'1999/01/01',localId,lang:'JP',langColor:'#4527a0',imgSrc,hiSrc:null,symSrc:m.sym||null,imgKey:jpImageKeyFor(r.setKey,r.numKey)});
   }
 
+  // A list never gets shorter under your ticks: a card you included stays.
+  const listed=new Set(cards.map(c=>c.id));
+  for(const c of cached||[]) if(state.tmsIncluded.has(c.id)&&!listed.has(c.id)) cards.push(c);
+
   state.tmsPokeCache.set(pokeName,cards);
+  // Without the Japanese catalogue the list may be short, so it is read again next time.
+  state.tmsCacheTimes.set(pokeName,jp.source==='catalogue'?Date.now():0);
   saveTmsCache();
   return cards;
 }
@@ -544,7 +562,7 @@ function resetTms(){
 // ── TMS: Clear card data cache (keep selections) ──────────────────────────────
 function clearTmsCache(){
   if(!confirm('Clear TMS card data cache? Selections are kept, but card images/data will need to reload.')) return;
-  state.tmsPokeCache.clear();
+  state.tmsPokeCache.clear(); state.tmsCacheTimes.clear();
   removeTmsCache();
   renderTMS();
 }

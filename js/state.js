@@ -61,6 +61,7 @@ export const state = {
   tmsIncluded:      new Set(persistedArray(TMSSTORE, [])),                        // Set<cardId>
   tmsActiveLangs:   new Set(tmsFilter),                                           // TMS sticky lang filter
   tmsPokeCache:     new Map(),  // pokeName → card[] (restored below)
+  tmsCacheTimes:    new Map(),  // pokeName → when that list was read; 0 or absent = read it again
 
   // — Single set, persisted —
   // NAMING: every key on this object becomes a reserved bare identifier across js/**
@@ -114,7 +115,7 @@ state.msPrints  = new Set(prunePrints(persistedArray(CHKPRINTSTORE, []), state.c
 state.ssPrints  = new Set(prunePrints(persistedArray(SETCHKPRINTSTORE, []), state.ssChecked));
 state.tmsPrints = new Set(prunePrints(persistedArray(TMSPRINTSTORE, []), state.tmsIncluded));
 
-// Restore the persisted TMS per-Pokémon card cache (array of [pokeName, card[]]),
+// Restore the persisted TMS per-Pokémon card cache (array of [pokeName, card[], readAt]),
 // rebuilding the reverse cardId → pokeName index as we go.
 (function restoreTmsCache() {
   const pc = storage.getJSON(TMSCACHESTORE, null);
@@ -124,10 +125,11 @@ state.tmsPrints = new Set(prunePrints(persistedArray(TMSPRINTSTORE, []), state.t
   // takes the whole app down before it can render. Skip malformed entries.
   for (const pair of pc) {
     if (!Array.isArray(pair)) continue;
-    const [k, v] = pair;
+    const [k, v, readAt] = pair;
     if (typeof k !== 'string' || !Array.isArray(v)) continue;
     const cards = v.filter(c => typeof c?.id === 'string');   // boot reads every id
     state.tmsPokeCache.set(k, cards);
+    state.tmsCacheTimes.set(k, Number(readAt) || 0);
     cards.forEach(c => state._tmsCardPokemon.set(c.id, k));
   }
 })();
@@ -168,7 +170,7 @@ const [saveChkInner, flushChk] = debouncedWrite(CHKSTORE, () => [...state.checke
 // popup, and saveTmsCache re-stringified the entire multi-Pokémon card cache — the
 // biggest blob the app writes — on every popup fetch.
 const [saveTmsInner, flushTms] = debouncedWrite(TMSSTORE, () => [...state.tmsIncluded]);
-const [saveTmsCacheInner, flushTmsCache, cancelTmsCache] = debouncedWrite(TMSCACHESTORE, () => [...state.tmsPokeCache.entries()]);
+const [saveTmsCacheInner, flushTmsCache, cancelTmsCache] = debouncedWrite(TMSCACHESTORE, () => [...state.tmsPokeCache].map(([k, v]) => [k, v, state.tmsCacheTimes.get(k) || 0]));
 // Same treatment as the other two checklists: one write per burst of ticks, not one per tick.
 const [saveSetChkInner, flushSetChk] = debouncedWrite(SETCHKSTORE, () => [...state.ssChecked]);
 // The print sets change on the same clicks as their card sets, so they are debounced the

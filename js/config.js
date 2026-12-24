@@ -103,6 +103,7 @@ export function isValidPriceCur(v) {
 }
 export const DEFAULT_POKEMON = ['Seedot', 'Nuzleaf', 'Shiftry']; // default list + pre-build target
 export const CACHE_TTL  = 24*60*60*1000; // 24h EN card-data cache TTL
+export const TMS_CACHE_TTL = 7*24*60*60*1000; // True master set: a Pokémon's list is read again after a week
 
 // Image-availability negative cache (js/api/img-cache.js).
 //

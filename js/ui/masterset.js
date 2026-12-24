@@ -155,21 +155,31 @@ function toggleSort(){
  */
 function rerenderMaster(){
   const cached = loadCache();
-  if(cached && cached.cards){
-    const container = document.getElementById('dyn');
-    container.innerHTML = '';
-    installCardDelegation(container);   // idempotent; guards against a sort before the first buildAll
-    // _meta is rebuilt by renderBySet, so it must be cleared alongside
-    // setBlockNamesMap — otherwise every sort toggle and Pokémon change leaves
-    // the previous render's ids behind. It grew without bound, and the stale ids
-    // leaked into the import validator and Print Selected.
-    state.setBlockNamesMap.clear(); state._meta.clear(); state.totalCards = 0;
-    setNavReset();   // renderBySet rebuilds it; the old rows point at removed blocks
-    resetCollapse(); // a re-render starts expanded, or the flag outlives the blocks
-    renderBySet(cached.cards, cached.setNamesAll||{}, container, cached.setMeta||{dates:{},symbols:{}});
-    fetchAndInjectJPCards(container).catch(e=>console.warn('JP sort re-inject failed:',e.message));
-    buildPills();
-  }
+  if(cached) paintMaster(cached);
+}
+
+// Every load and every paint takes a number. An answer that arrives when a newer one has
+// started is dropped: it would add its cards to a page that has moved on.
+let loadRun=0, paintRun=0;
+
+/** Empty the grid and everything that indexes it. The blocks' ids and flags go with them. */
+function clearGrid(){
+  const container=document.getElementById('dyn');
+  paintRun++;
+  container.innerHTML='';
+  state.setBlockNamesMap.clear(); state._meta.clear(); state.totalCards=0;
+  setNavReset();
+  resetCollapse();
+  installCardDelegation(container);
+  return container;
+}
+
+/** Draw a card list from scratch; the Japanese sets follow when they are in. */
+function paintMaster({cards,setNamesAll,setMeta}){
+  const container=clearGrid(), run=paintRun;
+  renderBySet(cards,setNamesAll||{},container,setMeta||{dates:{},symbols:{}});
+  fetchAndInjectJPCards(container,()=>run===paintRun).catch(e=>console.warn('JP fetch failed:',e.message));
+  buildPills();
 }
 
 // Card interaction is DELEGATED: click, dblclick and change on #dyn for the whole grid,
@@ -1159,13 +1169,14 @@ function updRefreshBtn(ts){
 //   (card-image-model.js, rule 4); JP from the Limitless
 //   CDN → hosted copy (img/) → placeholder.
 
-async function fetchAndInjectJPCards(container){
+async function fetchAndInjectJPCards(container,isCurrent){
   // 1. JP cards from api/jp-source.js: the PokéWallet catalogue (every set, every
   //    Pokémon), else Bulbapedia (snapshot → live). Rows carry the stable ids
   //    of api/jp-model.js. The hosted-image manifest loads alongside: it never rejects
   //    (a missing file is an empty index), and it must be in hand before the first JP
   //    tile picks its image.
   const [jp] = await Promise.all([getJpCards(state.pokemonList), loadImageIndex()]);
+  if(!isCurrent()) return;
 
   // 2. Group by set. jpSets: Map<setKey, {set meta, cards:[{enName,cardName,jpnum,numKey,id,setKey}]}>
   const jpSets=new Map();
@@ -1316,14 +1327,8 @@ async function fetchAndInjectJPCards(container){
   buildPills();
 }
 async function buildAll(forceRefresh){
-  const container=document.getElementById('dyn');
-  container.innerHTML=''; state.totalCards=0;
-  // _meta is repopulated by renderBySet below; clear it with setBlockNamesMap so
-  // ids from a previous Pokémon selection don't accumulate (see rerenderMaster).
-  state.setBlockNamesMap.clear(); state._meta.clear();
-  setNavReset();
-  resetCollapse();   // see rerenderMaster: the flag must not outlive the blocks it described
-  installCardDelegation(container);
+  const run=++loadRun, isCurrent=()=>run===loadRun;
+  const container=clearGrid();
 
   // The ONLY two in-flow banners are this one and the failure banner in the catch below
   // (see mkBanner). Everything else buildAll reports — loaded from cache, N new cards,
@@ -1350,11 +1355,13 @@ async function buildAll(forceRefresh){
     } else {
       loadBanner.querySelector('.banner-body').textContent='Fetching cards, set names and translations…';
       const cardRes=await router.getCards(state.pokemonList,{forceRefresh});
+      if(!isCurrent()) return;
       cards=cardRes.cards; source=cardRes.source;
       // TCGdex set ids from the fetched cards (e.g. "sv05") → lets getSetMeta fetch
       // accurate release dates for exactly the sets in play.
       const setIds=[...new Set(cards.map(c=>(c&&typeof c.id==='string'&&c.id.includes('-'))?c.id.slice(0,c.id.lastIndexOf('-')):null).filter(Boolean))];
       const metaRes=await router.getSetMeta({forceRefresh,setIds});
+      if(!isCurrent()) return;
       setNamesAll=metaRes.names;
       setMeta={dates:metaRes.dates||{},symbols:metaRes.symbols||{},
         setSeries:metaRes.setSeries||{},series:metaRes.series||{}};   // era headings
@@ -1381,17 +1388,12 @@ async function buildAll(forceRefresh){
 
     // The hosted scans must be known before a tile picks its image. Never rejects.
     await loadImageIndex();
-    // Clear any remaining loading banner before rendering
-    loadBanner?.remove?.();
-    renderBySet(cards,setNamesAll,container,setMeta);
-
-    // JP: fetch all JP cards, filter by name, inject as own sets with images
-    fetchAndInjectJPCards(container).catch(e=>console.warn('JP fetch failed:',e.message));
-
+    if(!isCurrent()) return;
+    paintMaster({cards,setNamesAll,setMeta});
     updRefreshBtn(loadCache()?.ts);
-    buildPills();
 
   }catch(err){
+    if(!isCurrent()) return;
     console.error('[masterset] buildAll failed:',err);
     // Do NOT reuse loadBanner here. It has already been .remove()'d by the time most
     // failures happen — the cache path drops it at the top, and everything after
