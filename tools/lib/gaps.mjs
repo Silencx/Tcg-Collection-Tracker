@@ -141,7 +141,7 @@ export function matchPtcgSets(theirs, sets, loose) {
   }
   const out = new Map();
   for (const s of theirs || []) {
-    let id = null;
+    let id;
     if (names[s.id] && loose(names[s.id]) === loose(s.name)) id = s.id;
     else {
       const n = byName.get(loose(s.name)) || [];

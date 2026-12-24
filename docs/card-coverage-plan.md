@@ -18,9 +18,9 @@ the cards of the few Pokémon in `data/prebuilt.json`. Written to be handed to C
 
 ## House rules (from the existing codebase, do not break)
 
-- No framework, no build step, no runtime dependencies. Plain ES modules in `js/`,
+- No framework, no build step, no runtime dependencies (ESLint is a development tool). Plain ES modules in `js/`,
   Node 24 in `tools/`.
-- Run `npm run check` and `npm test` before every commit. `node --check` misses ES module
+- Run `npm run check`, `npm run lint` and `npm test` before every commit. `node --check` misses ES module
   syntax errors, which is why `tools/check.mjs` exists; use it.
 - New logic gets a DOM-free `*-model.js` (or `tools/lib/*.mjs`) half with `node:test`
   tests in `tests/`.

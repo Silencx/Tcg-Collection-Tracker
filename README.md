@@ -152,7 +152,7 @@ for a whole collection.
 
 ## For developers
 
-No build step, no framework, no dependencies — plain ES modules served as static
+No build step, no framework, no runtime dependencies — plain ES modules served as static
 files. Runs from any static host (GitHub Pages) or a local web server.
 
 ### Run locally
@@ -171,6 +171,13 @@ npm run check        # syntax check + the `state.` prefix scan
 npm test             # node --test, tests/*.test.mjs
 ```
 
+The linter is a development tool, installed once:
+
+```bash
+npm install --ignore-scripts
+npm run lint         # ESLint, the rules are in eslint.config.js
+```
+
 ### How it fits together
 
 ```
@@ -186,7 +193,7 @@ data/                 the pre-built snapshot and catalogues (committed, refreshe
 tools/                build scripts, the checker, research probes; tools/lib/ helpers
 tests/                node:test suites — pure logic, plus source scans for invariants
 docs/                 design notes
-.github/workflows/    ci.yml (check + test), refresh-data.yml (data build: weekly, Japanese daily),
+.github/workflows/    ci.yml (check, lint and test), refresh-data.yml (data build: weekly, Japanese daily),
                       missing-card.yml (a "Missing card" report → a pull request)
 .github/ISSUE_TEMPLATE/  the "Missing card" form
 ```

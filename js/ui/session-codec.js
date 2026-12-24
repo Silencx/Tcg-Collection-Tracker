@@ -22,7 +22,7 @@
  * The value reaches a fetch path segment, so traversal is rejected separately from the
  * shape: the character class alone would allow '..'.
  */
-const SET_ID_RE = /^[A-Za-z0-9][A-Za-z0-9.\-]{0,23}$/;
+const SET_ID_RE = /^[A-Za-z0-9][A-Za-z0-9.-]{0,23}$/;
 export function safeSetId(v) {
   return typeof v === 'string' && SET_ID_RE.test(v) && !v.includes('..') && !v.includes('/');
 }

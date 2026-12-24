@@ -22,5 +22,12 @@ jobs:
       - name: Run checks
         run: npm run check
 
+      # Only the linter needs installed packages. Their install scripts are not run.
+      - name: Install the linter
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Run the linter
+        run: npm run lint
+
       - name: Run tests
         run: npm test
