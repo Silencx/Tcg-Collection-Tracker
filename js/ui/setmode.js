@@ -7,11 +7,8 @@
 // ("every printing of my Pokémon" vs "this whole expansion"), and the id formats are
 // identical (`EN_base1-4`), so merging them later is cheap. Un-merging would not be.
 //
-// TILES ARE BUILT HERE rather than by reusing renderBySet: that function is organised
-// around era → set → Pokémon grouping over a multi-set page, and a single set needs
-// none of it. The shared pieces that actually matter — the placeholder card, the
-// variant badges, the language colours — are imported from masterset.js, which is the
-// same arrangement tms.js already uses.
+// The grid is laid out here: Master set's is organised by era, set and Pokémon, and a
+// single set needs none of that. A tile itself is the same in every mode (tile.js).
 //
 // NO LANGUAGE FILTER. The language is chosen in the PICKER, before the set, so the open
 // set has exactly one and the grid renders one tile per card — not one per card per
@@ -24,12 +21,10 @@ import { LANGUAGES } from '../config.js';
 import { router } from '../api/router.js';
 import { hostedEnKey, listedImageBase, standInBase } from '../api/card-image-model.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
-import {
-  langColor, mkPlaceholderEl, variantBadgesHtml, openPreviewMeta, markCardToggle, markArt,
-} from './masterset.js';
+import { langColor, mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles } from './tile.js';
+import { openPreview } from './preview.js';
 import { expansionCard } from './dashboard.js';
-import { viableSources, markGood, markBad, imgMeta } from '../api/img-cache.js';
-import { escapeHtml } from './html.js';
+import { imgMeta } from '../api/img-cache.js';
 import { el, confirmUntick, labelSelectAll } from './dom.js';
 import {
   setProgress, percentComplete, buildSetList, matchesSetQuery, groupSetsBySeries,
@@ -37,10 +32,8 @@ import {
 } from './setmode-model.js';
 import { formatSetDate } from './dashboard-model.js';
 import {
-  printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, printTotals, readTicks, writeTicks,
-  printUnset, expandMeta, splitPrintId,
+  printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, printTotals, writeTicks, expandMeta,
 } from './prints-model.js';
-import { mkPrintChips, syncChips, markUnset, mkPrintTag } from './prints-ui.js';
 import { setTotalTarget, syncSetTotal } from './set-total.js';
 
 // Cards for the currently-open set, so a print-view change repaints without refetching.
@@ -329,142 +322,59 @@ function cardMeta(card, def) {
   };
 }
 
-/**
- * One tile per card, mirroring Master Set's checklist unit — or, in the tiles view of
- * per-print tracking, one tile per PRINT (`pr`), with the same data-card / data-print
- * shape Master Set uses (see the note above its togglePrint).
- */
-function cardTile(card, badge, color, code, pr = null) {
-  const cardId = `${badge}_${card.id}`;
-  const list = openPrints.get(cardId) || [];
-  const chips = !pr && state.printView === 'chips' && tracksPrints(list);
-  const id = pr ? printId(cardId, pr.key) : cardId;
-  const isDone = pr ? state.ssPrints.has(id) : state.ssChecked.has(id);
-  const tile = el('div', 'card' + (pr ? ' card-print' : '') + (isDone ? ' done' : ''));
-  tile.dataset.id = id;
-  tile.dataset.lang = badge;
-  if (pr) {
-    tile.dataset.card = cardId;
-    tile.dataset.print = pr.key;
-  }
-  // Owning a card is shown by the artwork being in full colour, which a screen reader
-  // cannot see and a keyboard cannot reach — so the tile carries the role the deleted
-  // checkbox used to. Shared with Master Set so both grids announce the same thing.
-  markCardToggle(tile, isDone);
-  if (pr) tile.setAttribute('aria-label', pr.label);
+const keysFor = cardId => (openPrints.get(cardId) || []).map(p => p.key);
 
-  const wrap = el('div', 'img-wrap');
-  const nat = (state.nativeNames[badge] || {})[card.species || card.name] || null;
-  // Placeholder first, image underneath — same ordering as mkImgWrap and the TMS popup,
-  // so a language with no artwork shows a card-shaped stand-in rather than an empty box.
-  const ph = mkPlaceholderEl(openSet?.symbol || null, badge, color, card.name, nat,
-    openSet?.name || state.ssTarget, card.localId);
-  wrap.appendChild(ph);
+/** This mode's ticks, for tile.js. */
+const book = {
+  get cards() { return state.ssChecked; },
+  get prints() { return state.ssPrints; },
+  keysOf: keysFor,
+  on: 'done',
+};
 
-  // Empty when there is nothing to show: the placeholder stays, no request.
-  // A listed scan that still fails is remembered (img-cache.js), so it is not asked
-  // for again on the next render.
-  const srcs = viableSources(sourcesFor(card, code).lo);
-  if (srcs.length) {
-    ph.classList.add('ph-over');
-    const img = el('img', 'card-img');
-    img.loading = 'lazy'; img.decoding = 'async'; img.fetchPriority = 'low';
-    img.alt = `${card.name} #${card.localId} ${badge}`;
-    let i = 0;
-    img.onload = () => { ph.remove(); markGood(srcs[i]); markArt(wrap, srcs[i], badge); };
-    img.onerror = () => {
-      markBad(srcs[i]);
-      if (++i < srcs.length) { img.src = srcs[i]; return; }
-      img.remove(); ph.classList.remove('ph-over');
-    };
-    img.src = srcs[0];
-    wrap.appendChild(img);
-  }
-
-  const footer = el('div', 'card-footer');
-  // innerHTML with escaped interpolation, matching mkCardFooter and the TMS popup.
-  // With prints tracked, the chips / the print tag say what the badges did.
-  footer.innerHTML = `<span class="card-num">#${escapeHtml(card.localId)}</span>`
-    + (chips || pr ? '' : variantBadgesHtml(card.variants))
-    + (card.via ? `<span class="card-via" title="${escapeHtml(openNote?.card || '')}">copy</span>` : '')
-    + `<span class="lang lang-${escapeHtml(badge)}" style="background:${escapeHtml(color)}">${escapeHtml(badge)}</span>`;
-  if (pr) footer.insertBefore(mkPrintTag(pr), footer.querySelector('.lang'));
-
-  tile.append(wrap);
-  if (chips) tile.append(mkPrintChips(list));
-  tile.append(footer);
-  syncSetTile(tile);
-  // Single click ticks; double click opens the preview and puts the card back as it was
-  // before the first click. Same contract as Master Set's delegated handler — see
-  // installCardDelegation — including why this is not done by delaying the single click:
-  // the core loop here is ticking a whole set.
-  let beforeClick = null;
-  tile.addEventListener('click', e => {
-    // A chip ticks its print, never the card under it; a double-tap on one is one toggle.
-    const chip = e.target.closest('.pchip');
-    if (chip) { if (e.detail <= 1) toggleSetPrint(tile, cardId, chip.dataset.key); return; }
-    if (e.detail > 1) return;                 // second click of a double-click
-    beforeClick = readTicks(state.ssChecked, state.ssPrints, cardId);
-    toggleSetTile(tile);
+/** One tile for a card, or in the tiles view for one `print` of it. */
+function cardTile(card, def, print = null) {
+  const cardId = `${def.badge}_${card.id}`;
+  const meta = cardMeta(card, def);
+  const shown = {
+    cardId, name: card.name, native: meta.name.native, setName: meta.setName, localId: card.localId,
+    badge: def.badge, color: def.color, symSrc: meta.symSrc,
+  };
+  const tile = mkTile({
+    ...shown,
+    art: mkArt(shown, meta.imgSources),
+    print,
+    chips: !print && state.printView === 'chips' ? openPrints.get(cardId) : null,
+    variants: card.variants,
+    note: card.via ? openNote?.card || 'Copied from another set' : null,
   });
-  tile.addEventListener('keydown', e => {
-    if (e.target !== tile || (e.key !== ' ' && e.key !== 'Enter')) return;
-    e.preventDefault();                       // or Space scrolls the page
-    toggleSetTile(tile);
-  });
-  tile.addEventListener('dblclick', e => {
-    if (e.target.closest('.pchip')) return;
-    if (beforeClick) {
-      writeTicks(state.ssChecked, state.ssPrints, cardId, beforeClick);
-      afterSetTick(tile, cardId);
-    }
-    openPreviewMeta(cardMeta(card, { badge, color, code }), { cardId, ownSet: true, print: pr?.key });
-  });
+  syncTile(tile, book);
   return tile;
 }
 
-/** One click on a tile: a print tile toggles its print, a card tile its card. */
-function toggleSetTile(tile) {
-  if (tile.dataset.print) { toggleSetPrint(tile, tile.dataset.card, tile.dataset.print); return; }
-  const id = tile.dataset.id;
-  applyCard(state.ssChecked, state.ssPrints, id, !state.ssChecked.has(id));
-  afterSetTick(tile, id);
-}
-
-/** Tick/untick one print (chip or print tile); prints-model.js has the rules. */
-function toggleSetPrint(tile, cardId, printKey) {
-  const keys = keysFor(cardId);
-  applyPrint(state.ssChecked, state.ssPrints, cardId, printKey,
-    !state.ssPrints.has(printId(cardId, printKey)), keys);
-  afterSetTick(tile, cardId);
-}
-
-/** Repaint, save and recount after one card's ticks changed. */
-function afterSetTick(tile, cardId) {
-  // In the tiles view one tick can change a sibling's "which print?" hint.
-  const tiles = tile.dataset.print
-    ? [...tile.parentNode.querySelectorAll(`.card[data-card="${CSS.escape(cardId)}"]`)]
-    : [tile];
-  tiles.forEach(syncSetTile);
+/** Change one card's ticks through `mutate`, then repaint, save and recount. */
+function changeCard(tile, mutate) {
+  mutate();
+  tilesOfCard(tile).forEach(t => syncTile(t, book));
   saveSsPrints(); saveSetChk();
   renderSetStats();
 }
 
-const keysFor = cardId => (openPrints.get(cardId) || []).map(p => p.key);
-
-/** Make one tile's classes match the two sets. */
-function syncSetTile(tile) {
-  if (tile.dataset.print) {
-    const on = state.ssPrints.has(tile.dataset.id);
-    tile.classList.toggle('done', on);
-    tile.setAttribute('aria-checked', on ? 'true' : 'false');
-    markUnset(tile, printUnset(state.ssChecked, state.ssPrints, tile.dataset.card, keysFor(tile.dataset.card)));
-    return;
-  }
-  const id = tile.dataset.id, on = state.ssChecked.has(id);
-  tile.classList.toggle('done', on);
-  tile.setAttribute('aria-checked', on ? 'true' : 'false');
-  syncChips(tile, state.ssPrints, id, keysFor(id), on);
+function installTiles(root) {
+  if (root.dataset.delegated) return;
+  root.dataset.delegated = '1';
+  onTiles(root, '.card[data-id]', {
+    book,
+    toggle: (tile, cardId, key) => changeCard(tile, () => (key
+      ? applyPrint(state.ssChecked, state.ssPrints, cardId, key, !state.ssPrints.has(printId(cardId, key)), keysFor(cardId))
+      : applyCard(state.ssChecked, state.ssPrints, cardId, !state.ssChecked.has(cardId)))),
+    restore: (tile, cardId, ticks) => changeCard(tile, () => writeTicks(state.ssChecked, state.ssPrints, cardId, ticks)),
+    preview(cardId, print) {
+      const def = openLanguage();
+      const card = openCards.find(c => `${def.badge}_${c.id}` === cardId);
+      if (card) openPreview(cardMeta(card, def), { cardId, ownSet: true, print });
+    },
+  });
 }
 
 /**
@@ -548,19 +458,8 @@ export function selectAllSet() {
   // .done is the tile's own unit — its card, or in the tiles view its print.
   const allDone = tiles.every(t => t.classList.contains('done'));
   if (allDone && !confirmUntick(tiles.length)) return;
-  const dropped = new Set();
-  for (const t of tiles) {
-    if (t.dataset.print) {
-      const { cardId, key: printKey } = splitPrintId(t.dataset.id);
-      if (state.ssPrints.has(t.dataset.id) === allDone) {
-        applyPrint(state.ssChecked, state.ssPrints, cardId, printKey, !allDone, keysFor(cardId));
-      }
-    } else if (allDone) { state.ssChecked.delete(t.dataset.id); dropped.add(t.dataset.id); }
-    else state.ssChecked.add(t.dataset.id);
-  }
-  // Unticked cards lose their prints, in one pass rather than one per card.
-  if (dropped.size) clearPrintsOf(state.ssPrints, dropped);
-  tiles.forEach(syncSetTile);
+  tickTiles(tiles, !allDone, book);
+  tiles.forEach(t => syncTile(t, book));
   saveSsPrints(); saveSetChk();
   renderSetStats();
 }
@@ -568,7 +467,7 @@ export function selectAllSet() {
 /** Repaint the open set's ticks after another tab changed them. */
 export function syncSetTicks() {
   if (!openCards.length) return;
-  app()?.querySelectorAll('.card[data-id]').forEach(syncSetTile);
+  app()?.querySelectorAll('.card[data-id]').forEach(t => syncTile(t, book));
   renderSetStats();
 }
 
@@ -581,7 +480,7 @@ export function resetSet() {
   for (const id of [...state.ssChecked]) if (mine(id)) state.ssChecked.delete(id);
   clearPrintsOf(state.ssPrints, mine);
   saveSsPrints(); saveSetChk();
-  app()?.querySelectorAll('.card[data-id]').forEach(syncSetTile);
+  app()?.querySelectorAll('.card[data-id]').forEach(t => syncTile(t, book));
   renderSetStats();
 }
 
@@ -754,6 +653,7 @@ export function setModeMetas() {
 /** Header + grid for whatever is in openSet/openCards. Pure DOM, no fetching. */
 function paintSet(root) {
   root.textContent = '';
+  installTiles(root);
   renderSetBar();
   showStatusBar();
   // ONE tile per card, in the set's own language. This used to be one tile per card per
@@ -773,9 +673,9 @@ function paintSet(root) {
     const list = openPrints.get(`${def.badge}_${card.id}`);
     // Tiles view: one tile per print, in place of the card's single tile.
     if (list && state.printView === 'tiles') {
-      for (const pr of list) grid.appendChild(cardTile(card, def.badge, def.color, def.code || null, pr));
+      for (const pr of list) grid.appendChild(cardTile(card, def, pr));
     } else {
-      grid.appendChild(cardTile(card, def.badge, def.color, def.code || null));
+      grid.appendChild(cardTile(card, def));
     }
   }
   root.appendChild(grid);

@@ -16,9 +16,10 @@ import * as storage from './storage.js';
 import { PALETTE_KEY, POKESTORE, DEFAULT_MODE, isValidMode } from './config.js';
 import {
   buildAll, renderPokeChips, updateSortBtn,
-  clearCache, closePreview, doRefresh, openPokemonPicker,
+  clearCache, doRefresh, openPokemonPicker,
   resetAll, selectAll, toggleSort, syncMasterTicks,
 } from './ui/masterset.js';
+import { closePreview } from './ui/preview.js';
 import {
   renderTMS, buildTmsPillsTms, updateTmsPrintSelBtn,
   resetTms, clearTmsCache, closeTmsPopup, syncTmsTicks,

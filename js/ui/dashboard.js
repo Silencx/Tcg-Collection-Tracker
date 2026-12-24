@@ -22,7 +22,7 @@
 import { state, saveSetTarget } from '../state.js';
 import { getSetMeta } from '../api/providers/snapshot.js';
 import { summarise, languageBars, plural, formatSetDate, expansionRows, trackedOfCatalog } from './dashboard-model.js';
-import { langColor } from './masterset.js';
+import { langColor } from './tile.js';
 import { el } from './dom.js';
 
 // Session-lifetime, and deliberately not invalidated: sets.json is a build artefact, so

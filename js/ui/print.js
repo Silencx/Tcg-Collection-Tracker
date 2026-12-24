@@ -26,11 +26,11 @@
 // =============================================================================
 
 import { state } from '../state.js';
-import { buildPlaceholderHTML } from './masterset.js';
-import { imgMeta, metaSources } from '../api/img-cache.js';
-import { loadImageIndex, localImage } from '../api/local-images.js';
-import { artLabel, savedCardSources } from '../api/card-image-model.js';
-import { tmsEnKey, tmsStandIn } from './tms.js';
+import { buildPlaceholderHTML } from './tile.js';
+import { metaSources } from '../api/img-cache.js';
+import { loadImageIndex } from '../api/local-images.js';
+import { artLabel } from '../api/card-image-model.js';
+import { tmsEnKey, tmsMeta } from './tms.js';
 import { setModeMetas, openSetName } from './setmode.js';
 import { escapeHtml, escapeUrl } from './html.js';
 import { expandMeta, printsOf } from './prints-model.js';
@@ -279,12 +279,7 @@ function tmsMetas() {
     const poke = state._tmsCardPokemon.get(id); if (!poke) return;
     const pc = state.tmsPokeCache.get(poke);    if (!pc) return;
     const c = pc.find(x => x.id === id);        if (!c) return;
-    const { lo, hi } = savedCardSources(c, localImage, tmsStandIn(c), tmsEnKey(c));
-    const m = {
-      name: { en: poke, native: (state.nativeNames[c.lang] || {})[poke] || null },
-      setName: c.setName, num: `#${c.localId}`, lang: c.lang, langColor: c.langColor,
-      symSrc: c.symSrc, ...imgMeta(lo, hi),
-    };
+    const m = tmsMeta(c, poke);
     if (printsOn()) metas.push(...expandMeta(m, id, printsOf(c.variants), state.tmsPrints));
     else metas.push(m);
   });
