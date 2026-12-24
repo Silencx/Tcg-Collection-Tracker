@@ -5,17 +5,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  setSlug, cardNumber, plainNumber, imagePath, lookupImage, emptyIndex, serializeIndex, sizesToFetch,
+  setSlug,
+  cardNumber,
+  plainNumber,
+  imagePath,
+  lookupImage,
+  emptyIndex,
+  serializeIndex,
+  sizesToFetch,
 } from '../js/api/local-images.js';
 import { jpImageKeyFor, jpNumKey } from '../js/api/jp-model.js';
 const jpImageKey = (jpset, jpnum) => jpImageKeyFor(setSlug(jpset), jpNumKey(jpnum));
 import {
-  setMatchKey, numberMatchKey, matchJpRows, createClient, extFor, imageSize, oversizeForLow,
-  LOW_MAX_PIXELS, SET_ALIASES,
+  setMatchKey,
+  numberMatchKey,
+  matchJpRows,
+  createClient,
+  extFor,
+  imageSize,
+  oversizeForLow,
+  LOW_MAX_PIXELS,
+  SET_ALIASES,
 } from '../tools/lib/pokewallet.mjs';
 
 // ── layout ────────────────────────────────────────────────────────────────────
-test('keys are built from OUR set names and numbers, not the source\'s ids', () => {
+test("keys are built from OUR set names and numbers, not the source's ids", () => {
   assert.equal(jpImageKey('Miracle of the Desert', '001/053'), 'jp/miracle-of-the-desert/1');
   assert.equal(jpImageKey('Deoxys Constructed Starter Deck', '003/015'), 'jp/deoxys-constructed-starter-deck/3');
   assert.equal(imagePath('jp/miracle-of-the-desert/1', 'high'), 'img/jp/miracle-of-the-desert/1-high.jpg');
@@ -46,10 +60,7 @@ test('a whole number written as a float is the whole number', () => {
 });
 
 test('lookup returns the asked size, falls back to the other, and misses cleanly', () => {
-  const idx = { images: {
-    'jp/a/1': { sizes: { low: 'jpg', high: 'jpg' } },
-    'jp/a/2': { sizes: { low: 'jpg' } },
-  } };
+  const idx = { images: { 'jp/a/1': { sizes: { low: 'jpg', high: 'jpg' } }, 'jp/a/2': { sizes: { low: 'jpg' } } } };
   assert.equal(lookupImage(idx, 'jp/a/1', 'high'), 'img/jp/a/1-high.jpg');
   assert.equal(lookupImage(idx, 'jp/a/2', 'high'), 'img/jp/a/2-low.jpg');
   assert.equal(lookupImage(idx, 'jp/a/3', 'low'), null);
@@ -57,11 +68,16 @@ test('lookup returns the asked size, falls back to the other, and misses cleanly
   assert.deepEqual(emptyIndex().images, {});
 });
 
-test('the published manifest is sorted, one entry per line, and never carries the source\'s card id', () => {
-  const text = serializeIndex({ images: {
-    'jp/b/2': { sizes: { low: 'jpg' }, source: 'pokewallet', ref: 'pk_secret_2', fetched: '2026-11-16' },
-    'jp/a/1': { sizes: { low: 'png' }, source: 'pokewallet', ref: 'pk_secret_1', fetched: '2026-11-16' },
-  } }, '2026-11-16T20:00:00.000Z');
+test("the published manifest is sorted, one entry per line, and never carries the source's card id", () => {
+  const text = serializeIndex(
+    {
+      images: {
+        'jp/b/2': { sizes: { low: 'jpg' }, source: 'pokewallet', ref: 'pk_secret_2', fetched: '2026-11-16' },
+        'jp/a/1': { sizes: { low: 'png' }, source: 'pokewallet', ref: 'pk_secret_1', fetched: '2026-11-16' },
+      },
+    },
+    '2026-11-16T20:00:00.000Z',
+  );
   const idx = JSON.parse(text);
   assert.deepEqual(Object.keys(idx.images), ['jp/a/1', 'jp/b/2']);
   assert.deepEqual(idx.images['jp/a/1'], { sizes: { low: 'png' }, source: 'pokewallet', fetched: '2026-11-16' });
@@ -72,10 +88,15 @@ test('the published manifest is sorted, one entry per line, and never carries th
 });
 
 test('a size the source has no scan for is published as unavailable, shows nothing, and is not fetched again', () => {
-  const text = serializeIndex({ images: {
-    'jp/a/1': { sizes: {}, source: 'pokewallet', fetched: '2026-11-16', unavailable: ['low'] },
-    'jp/a/2': { sizes: { low: 'jpg' }, source: 'pokewallet', fetched: '2026-11-16', unavailable: [] },
-  } }, null);
+  const text = serializeIndex(
+    {
+      images: {
+        'jp/a/1': { sizes: {}, source: 'pokewallet', fetched: '2026-11-16', unavailable: ['low'] },
+        'jp/a/2': { sizes: { low: 'jpg' }, source: 'pokewallet', fetched: '2026-11-16', unavailable: [] },
+      },
+    },
+    null,
+  );
   const idx = JSON.parse(text);
   assert.deepEqual(idx.images['jp/a/1'].unavailable, ['low']);
   assert.ok(!('unavailable' in idx.images['jp/a/2']));
@@ -85,13 +106,15 @@ test('a size the source has no scan for is published as unavailable, shows nothi
   assert.deepEqual(sizesToFetch(idx.images['jp/a/1'], ['low'], onDisk), []);
   assert.deepEqual(sizesToFetch(idx.images['jp/a/1'], ['low', 'high'], onDisk), ['high']);
   assert.deepEqual(sizesToFetch(idx.images['jp/a/2'], ['low'], onDisk), []);
-  assert.deepEqual(sizesToFetch(idx.images['jp/a/2'], ['low'], () => false), ['low']);   // file gone
+  assert.deepEqual(
+    sizesToFetch(idx.images['jp/a/2'], ['low'], () => false),
+    ['low'],
+  ); // file gone
   assert.deepEqual(sizesToFetch(undefined, ['low'], onDisk), ['low']);
 });
 
 // ── matching ──────────────────────────────────────────────────────────────────
-const pw = (name, set_name, card_number, id = `pk_${set_name}_${card_number}`) =>
-  ({ id, card_info: { name, set_name, card_number } });
+const pw = (name, set_name, card_number, id = `pk_${set_name}_${card_number}`) => ({ id, card_info: { name, set_name, card_number } });
 
 test('PokéWallet code prefixes are ignored when comparing set names', () => {
   assert.equal(setMatchKey('SV5M: Cyber Judge'), setMatchKey('Cyber Judge'));
@@ -108,7 +131,10 @@ test('rows match on set + number; World Champions Pack is reported missing', () 
   const cards = [pw('Seedot', 'Miracle of the Desert', '001/053'), pw('Seedot', 'Pt2: Bonds to the End of Time', '004/090')];
   const { matched, missing } = matchJpRows(rows, cards);
   assert.equal(matched.length, 2);
-  assert.deepEqual(missing.map(r => r.jpset), ['World Champions Pack']);
+  assert.deepEqual(
+    missing.map(r => r.jpset),
+    ['World Champions Pack'],
+  );
 });
 
 test('the Latios half deck is PokéWallet\'s "Gift Box (Latios)"', () => {
@@ -136,11 +162,19 @@ function fakeFetch(remainingHour, body = { results: [] }) {
     calls.push({ url, opts });
     left--;
     const headers = new Map([
-      ['x-ratelimit-remaining-hour', String(left)], ['x-ratelimit-limit-hour', '100'],
-      ['x-ratelimit-remaining-day', '900'], ['x-ratelimit-limit-day', '1000'],
+      ['x-ratelimit-remaining-hour', String(left)],
+      ['x-ratelimit-limit-hour', '100'],
+      ['x-ratelimit-remaining-day', '900'],
+      ['x-ratelimit-limit-day', '1000'],
       ['content-type', 'application/json'],
     ]);
-    return { status: 200, ok: true, headers: { get: n => headers.get(n.toLowerCase()) ?? null }, json: async () => body, text: async () => '' };
+    return {
+      status: 200,
+      ok: true,
+      headers: { get: n => headers.get(n.toLowerCase()) ?? null },
+      json: async () => body,
+      text: async () => '',
+    };
   };
   return { impl, calls };
 }
@@ -148,7 +182,9 @@ function fakeFetch(remainingHour, body = { results: [] }) {
 test('the client stops at the live hourly reserve, before the server says 429', async () => {
   const { impl, calls } = fakeFetch(13);
   const c = createClient('secret-test-key', { reserve: 10, fetchImpl: impl });
-  await c.call('/sets'); await c.call('/sets'); await c.call('/sets');   // 12, 11, 10 left
+  await c.call('/sets');
+  await c.call('/sets');
+  await c.call('/sets'); // 12, 11, 10 left
   await assert.rejects(c.call('/sets'), e => e.code === 'BUDGET');
   assert.equal(calls.length, 3);
   assert.equal(c.quota.hour, 10);
@@ -165,7 +201,8 @@ test('no log line or error holds a PokéWallet id: CI logs are public', async ()
 test('the client stops at its own request cap', async () => {
   const { impl } = fakeFetch(1000);
   const c = createClient('k', { maxRequests: 2, fetchImpl: impl });
-  await c.call('/a'); await c.call('/b');
+  await c.call('/a');
+  await c.call('/b');
   await assert.rejects(c.call('/c'), e => e.code === 'BUDGET');
 });
 
@@ -206,7 +243,10 @@ test('a dropped connection is retried, and the retry is one request against the 
 
 test('a connection that stays down stops the run as NETWORK, not a crash', async () => {
   let tries = 0;
-  const impl = async () => { tries++; throw new TypeError('fetch failed'); };
+  const impl = async () => {
+    tries++;
+    throw new TypeError('fetch failed');
+  };
   const c = createClient('k', { retryDelays: [0, 0], fetchImpl: impl });
   await assert.rejects(c.call('/sets'), e => e.code === 'NETWORK' && /3 tries/.test(e.message));
   assert.equal(tries, 3);
@@ -217,7 +257,10 @@ test('a connection that stays down stops the run as NETWORK, not a crash', async
 function pngHeader(w, h) {
   const b = Buffer.alloc(33);
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b);
-  b.writeUInt32BE(13, 8); b.write('IHDR', 12, 'ascii'); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20);
+  b.writeUInt32BE(13, 8);
+  b.write('IHDR', 12, 'ascii');
+  b.writeUInt32BE(w, 16);
+  b.writeUInt32BE(h, 20);
   return b;
 }
 function jpegHeader(w, h) {
@@ -230,7 +273,7 @@ test('image extensions follow the bytes, then the content type', () => {
   assert.equal(extFor('image/jpeg'), 'jpg');
   assert.equal(extFor('image/png'), 'png');
   assert.equal(extFor(null, Buffer.from('RIFF\0\0\0\0WEBPVP8 ')), 'webp');
-  assert.equal(extFor('image/jpeg', pngHeader(255, 361)), 'png');   // a PNG sent as image/jpeg
+  assert.equal(extFor('image/jpeg', pngHeader(255, 361)), 'png'); // a PNG sent as image/jpeg
   assert.equal(extFor('image/png', jpegHeader(200, 280)), 'jpg');
 });
 
@@ -244,7 +287,7 @@ test('the pixel size is read from PNG and JPEG headers', () => {
 test('only low-res images pass as `low`; an unreadable size is let through', () => {
   assert.equal(oversizeForLow(jpegHeader(200, 280)), null);
   assert.equal(oversizeForLow(pngHeader(255, 361)), null);
-  assert.equal(oversizeForLow(jpegHeader(200, 406)), null);         // a booster pack: tall, still small
+  assert.equal(oversizeForLow(jpegHeader(200, 406)), null); // a booster pack: tall, still small
   assert.equal(oversizeForLow(pngHeader(322, 450)), null);
   assert.equal(oversizeForLow(jpegHeader(LOW_MAX_PIXELS / 400, 400)), null);
   assert.deepEqual(oversizeForLow(jpegHeader(500, 700)), { width: 500, height: 700 });

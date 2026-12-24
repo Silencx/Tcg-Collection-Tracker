@@ -32,8 +32,12 @@ export const IMAGE_SIZES = ['low', 'high'];
 
 /** "Miracle of the Desert" → "miracle-of-the-desert"; accents folded, never empty. */
 export function setSlug(name) {
-  const s = String(name || '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
-    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const s = String(name || '')
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
   return s || 'set';
 }
 
@@ -80,8 +84,7 @@ export function lookupImage(index, key, size) {
  * @param {(size:string, ext:string) => boolean} fileExists
  */
 export function sizesToFetch(entry, sizes, fileExists) {
-  return sizes.filter(s => !entry?.unavailable?.includes(s)
-    && (!entry?.sizes?.[s] || !fileExists(s, entry.sizes[s])));
+  return sizes.filter(s => !entry?.unavailable?.includes(s) && (!entry?.sizes?.[s] || !fileExists(s, entry.sizes[s])));
 }
 
 /** An empty, valid manifest. */
@@ -98,11 +101,13 @@ export function emptyIndex() {
  * @param {string} builtAt
  */
 export function serializeIndex(index, builtAt) {
-  const lines = Object.keys(index?.images || {}).sort().map(k => {
-    const { sizes, source, fetched, unavailable } = index.images[k];
-    const entry = { sizes, source, fetched, ...(unavailable?.length && { unavailable }) };
-    return `${JSON.stringify(k)}:${JSON.stringify(entry)}`;
-  });
+  const lines = Object.keys(index?.images || {})
+    .sort()
+    .map(k => {
+      const { sizes, source, fetched, unavailable } = index.images[k];
+      const entry = { sizes, source, fetched, ...(unavailable?.length && { unavailable }) };
+      return `${JSON.stringify(k)}:${JSON.stringify(entry)}`;
+    });
   return `{"schemaVersion":1,"builtAt":${JSON.stringify(builtAt)},"images":{\n${lines.join(',\n')}\n}}\n`;
 }
 
@@ -121,7 +126,7 @@ export function loadImageIndex() {
     loading = fetch(new URL('data/img-index.json', SITE_ROOT), { cache: 'no-cache' })
       .then(r => (r.ok ? r.json() : emptyIndex()))
       .catch(() => emptyIndex())
-      .then(idx => (loaded = (idx && typeof idx.images === 'object') ? idx : emptyIndex()));
+      .then(idx => (loaded = idx && typeof idx.images === 'object' ? idx : emptyIndex()));
   }
   return loading;
 }

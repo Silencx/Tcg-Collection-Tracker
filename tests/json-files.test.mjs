@@ -4,7 +4,13 @@ import { jsonFiles } from '../js/api/json-files.js';
 
 const load = jsonFiles('http://x/data/');
 let calls = 0;
-const answer = fn => { calls = 0; globalThis.fetch = async () => { calls++; return fn(); }; };
+const answer = fn => {
+  calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return fn();
+  };
+};
 
 test('concurrent and later reads share one request', async () => {
   answer(() => ({ ok: true, json: async () => ({ a: 1 }) }));
@@ -21,7 +27,9 @@ test('a missing file is null and asked for once', async () => {
 });
 
 test('no connection is null for now, and asked again', async () => {
-  answer(() => { throw new Error('offline'); });
+  answer(() => {
+    throw new Error('offline');
+  });
   assert.equal(await load('c.json'), null);
   answer(() => ({ ok: true, json: async () => 5 }));
   assert.equal(await load('c.json'), 5);

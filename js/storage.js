@@ -17,14 +17,13 @@ import { TMSCACHESTORE, IMGFAILSTORE } from './config.js';
  */
 let onQuotaError = (key, err) => {
   console.error('[storage] write failed for key:', key, err);
-  showFallbackBanner(
-    `Storage is full — "${key}" could not be saved. ` +
-    `Use "Export data" to back up, then clear space.`
-  );
+  showFallbackBanner(`Storage is full — "${key}" could not be saved. ` + `Use "Export data" to back up, then clear space.`);
 };
 
 /** Replace the default quota/write-error handler (called by banners.js). */
-export function setQuotaErrorHandler(fn) { onQuotaError = fn; }
+export function setQuotaErrorHandler(fn) {
+  onQuotaError = fn;
+}
 
 /** Bare-bones fixed banner so write failures are visible even before banners.js loads. */
 function showFallbackBanner(msg) {
@@ -42,26 +41,40 @@ function showFallbackBanner(msg) {
 // ── RAW STRING ACCESS ─────────────────────────────────────────────────────────
 
 /** @returns {string|null} */
-export function get(key) { return localStorage.getItem(key); }
+export function get(key) {
+  return localStorage.getItem(key);
+}
 
 // Downloaded again when needed, so they make room for what cannot be.
 const isCache = key => key.startsWith('tcgData') || key === TMSCACHESTORE || key === IMGFAILSTORE;
 
 /** @returns {boolean} true on success, false if the write was rejected. */
 export function set(key, value) {
-  try { localStorage.setItem(key, value); return true; } catch { /* full: make room below */ }
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    /* full: make room below */
+  }
   keys('tcg').filter(isCache).forEach(remove);
-  try { localStorage.setItem(key, value); return true; }
-  catch (err) {
-    if (isCache(key)) console.warn('[storage] no room to cache', key);   // nothing of the user's is lost
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch (err) {
+    if (isCache(key))
+      console.warn('[storage] no room to cache', key); // nothing of the user's is lost
     else onQuotaError(key, err);
     return false;
   }
 }
 
-export function remove(key) { localStorage.removeItem(key); }
+export function remove(key) {
+  localStorage.removeItem(key);
+}
 
-export function has(key) { return localStorage.getItem(key) !== null; }
+export function has(key) {
+  return localStorage.getItem(key) !== null;
+}
 
 /** All keys, optionally filtered by prefix (e.g. 'tcg' for the export feature). */
 export function keys(prefix) {
@@ -76,8 +89,12 @@ export function getJSON(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
     return raw == null ? fallback : JSON.parse(raw);
-  } catch { return fallback; }
+  } catch {
+    return fallback;
+  }
 }
 
 /** @returns {boolean} true on success, false if the write was rejected. */
-export function setJSON(key, value) { return set(key, JSON.stringify(value)); }
+export function setJSON(key, value) {
+  return set(key, JSON.stringify(value));
+}

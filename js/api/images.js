@@ -8,28 +8,28 @@
 // =============================================================================
 
 // pokemontcg.io setId → TCGdex CDN setId (SV and ME series need zero-padding).
-export function ptcgioToTcgdexSetId(setId){
+export function ptcgioToTcgdexSetId(setId) {
   const svM = setId.match(/^sv(\d+)(.*)/);
-  if(svM) return `sv${svM[1].padStart(2,'0')}${svM[2]}`;
+  if (svM) return `sv${svM[1].padStart(2, '0')}${svM[2]}`;
   const meM = setId.match(/^me(\d+)(.*)/);
-  if(meM) return `me${meM[1].padStart(2,'0')}${meM[2]}`;
+  if (meM) return `me${meM[1].padStart(2, '0')}${meM[2]}`;
   return setId; // bw4, swsh11, xy9, etc. — already match
 }
 
 // pokemontcg.io card number → TCGdex localId: three digits from Brilliant Stars (swsh9)
 // on. Sword & Shield 1 to 8 are NOT padded ("swsh7-5"); ids an older version did pad
 // ("swsh7-005") are turned back here. Changes no id in data/cat (tests/migration.test.mjs).
-export function ptcgioToTcgdexLocalId(num, setId){
-  if(!/^\d+$/.test(num)) return num; // XY23, TG05 — use as-is
-  if(/^swsh[1-8]$/.test(setId)) return String(Number(num));
-  return /^(swsh|sv|me)\d/.test(setId) ? num.padStart(3,'0') : num;
+export function ptcgioToTcgdexLocalId(num, setId) {
+  if (!/^\d+$/.test(num)) return num; // XY23, TG05 — use as-is
+  if (/^swsh[1-8]$/.test(setId)) return String(Number(num));
+  return /^(swsh|sv|me)\d/.test(setId) ? num.padStart(3, '0') : num;
 }
 
 // JP scans via Limitless TPC CDN. URL form: /tpc/{CODE}/{CODE}_{num}_R_JP_SM.png
-export function limitlessJpUrl(code, jpnum){
-  if(!code||!jpnum) return null;
-  const num=parseInt(jpnum.split('/')[0],10);
-  if(isNaN(num)) return null;
+export function limitlessJpUrl(code, jpnum) {
+  if (!code || !jpnum) return null;
+  const num = parseInt(jpnum.split('/')[0], 10);
+  if (isNaN(num)) return null;
   return `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${code}/${code}_${num}_R_JP_SM.png`;
 }
 

@@ -58,26 +58,24 @@ test('an all-failed build leaves every shard untouched', () => {
 });
 
 test('results are matched by name, not by position', () => {
-  const plan = planJpSnapshot(
-    ['Seedot', 'Nuzleaf'],
-    [ok('Nuzleaf', [e('Nuzleaf', '002/101')]), failed('Seedot')],
-    { Seedot: [e('Seedot', '001/101')], Nuzleaf: null },
-  );
+  const plan = planJpSnapshot(['Seedot', 'Nuzleaf'], [ok('Nuzleaf', [e('Nuzleaf', '002/101')]), failed('Seedot')], {
+    Seedot: [e('Seedot', '001/101')],
+    Nuzleaf: null,
+  });
   assert.equal(plan.shards.Seedot.write, false);
-  assert.deepEqual(plan.shards.Nuzleaf.entries.map(x => x.jpnum), ['002/101']);
+  assert.deepEqual(
+    plan.shards.Nuzleaf.entries.map(x => x.jpnum),
+    ['002/101'],
+  );
 });
 
 // ── fetchJpRawByName: failure must be distinguishable from "no JP cards" ──
 
-const stubFetch = (byPage) => async (url) => {
+const stubFetch = byPage => async url => {
   const page = decodeURIComponent(new URL(url).searchParams.get('page'));
   const r = byPage[page];
   if (r instanceof Error) throw r;
-  return {
-    ok: r.status === 200,
-    status: r.status,
-    json: async () => (typeof r.body === 'string' ? JSON.parse(r.body) : r.body),
-  };
+  return { ok: r.status === 200, status: r.status, json: async () => (typeof r.body === 'string' ? JSON.parse(r.body) : r.body) };
 };
 
 test('fetchJpRawByName reports blocks, network errors and API errors as failures', async () => {
@@ -87,7 +85,10 @@ test('fetchJpRawByName reports blocks, network errors and API errors as failures
     'Shiftry_(TCG)': { status: 200, body: { error: { code: 'ratelimited' } } },
   });
   const rows = await fetchJpRawByName(['Seedot', 'Nuzleaf', 'Shiftry'], fetchImpl);
-  assert.deepEqual(rows.map(r => r.ok), [false, false, false]);
+  assert.deepEqual(
+    rows.map(r => r.ok),
+    [false, false, false],
+  );
   assert.match(rows[0].error, /HTTP 403/);
   assert.match(rows[1].error, /fetch failed/);
   assert.match(rows[2].error, /ratelimited/);
@@ -103,7 +104,13 @@ test('fetchJpRawByName treats a missing page or a page without JP cards as a rea
     'Shiftry_(TCG)': { status: 200, body: { error: { code: 'missingtitle' } } },
   });
   const rows = await fetchJpRawByName(['Seedot', 'Nuzleaf', 'Shiftry'], fetchImpl);
-  assert.deepEqual(rows.map(r => [r.name, r.ok, r.entries.length]),
-    [['Seedot', true, 1], ['Nuzleaf', true, 0], ['Shiftry', true, 0]]);
+  assert.deepEqual(
+    rows.map(r => [r.name, r.ok, r.entries.length]),
+    [
+      ['Seedot', true, 1],
+      ['Nuzleaf', true, 0],
+      ['Shiftry', true, 0],
+    ],
+  );
   assert.deepEqual(rows[0].entries[0], { jpset: 'Cyber Judge', jpnum: '001/101', pokemonName: 'Seedot' });
 });

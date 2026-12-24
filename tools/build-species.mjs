@@ -43,7 +43,9 @@ async function getJSON(url) {
       if (r.ok) return await r.json();
       last = new Error(`HTTP ${r.status} — ${url}`);
       if (r.status === 404) break;
-    } catch (e) { last = e; }
+    } catch (e) {
+      last = e;
+    }
   }
   throw last;
 }
@@ -55,7 +57,11 @@ const slim = raw => ({ id: raw?.id, generation: raw?.generation, names: raw?.nam
 async function loadSpecies(id) {
   const file = resolve(CACHE, `${id}.json`);
   if (!REFRESH && existsSync(file)) {
-    try { return JSON.parse(readFileSync(file, 'utf8')); } catch { /* refetch below */ }
+    try {
+      return JSON.parse(readFileSync(file, 'utf8'));
+    } catch {
+      /* refetch below */
+    }
   }
   const raw = slim(await getJSON(`${API}/pokemon-species/${id}/`));
   writeFileSync(file, JSON.stringify(raw));
@@ -72,22 +78,23 @@ async function main() {
   if (!ids.length) throw new Error('PokéAPI listed no species; nothing written');
   console.log(`[build-species] PokéAPI lists ${ids.length} species (count ${list.count})`);
 
-  const rows = [], failed = [];
+  const rows = [],
+    failed = [];
   let fetched = 0;
   await pooledForEach(ids, CONCURRENCY, async id => {
     const cached = !REFRESH && existsSync(resolve(CACHE, `${id}.json`));
     try {
       const row = speciesRow(await loadSpecies(id));
       if (!cached) fetched++;
-      if (row) rows.push(row); else failed.push(`${id} (no dex, generation or English name)`);
+      if (row) rows.push(row);
+      else failed.push(`${id} (no dex, generation or English name)`);
     } catch (e) {
       failed.push(`${id} (${e.message})`);
     }
   });
   console.log(`[build-species]   → ${rows.length} species read, ${fetched} fetched, ${ids.length - fetched} from the cache`);
   if (failed.length) {
-    throw new Error(`${failed.length} species failed, so data/species.json is left as it was: ` +
-      failed.slice(0, 8).join(', '));
+    throw new Error(`${failed.length} species failed, so data/species.json is left as it was: ` + failed.slice(0, 8).join(', '));
   }
 
   const body = speciesFile(rows);
@@ -96,16 +103,29 @@ async function main() {
   if (gaps.length) console.warn(`[build-species]   ! dex numbers are not 1..${dexes.length}: ${gaps.slice(0, 5).join(', ')}`);
   const perGen = {};
   for (const [, gen] of body.species) perGen[gen] = (perGen[gen] || 0) + 1;
-  console.log(`[build-species]   → per generation: ${Object.entries(perGen).map(([g, n]) => `${g}:${n}`).join(' ')}`);
-  console.log(`[build-species]   → native names: ${Object.keys(POKEAPI_LANGS)
-    .map(b => `${b}:${(body.native[b] || []).filter(Boolean).length}`).join(' ')}`);
+  console.log(
+    `[build-species]   → per generation: ${Object.entries(perGen)
+      .map(([g, n]) => `${g}:${n}`)
+      .join(' ')}`,
+  );
+  console.log(
+    `[build-species]   → native names: ${Object.keys(POKEAPI_LANGS)
+      .map(b => `${b}:${(body.native[b] || []).filter(Boolean).length}`)
+      .join(' ')}`,
+  );
 
   let prev = null;
-  try { prev = JSON.parse(readFileSync(OUT, 'utf8')); } catch { /* first run */ }
+  try {
+    prev = JSON.parse(readFileSync(OUT, 'utf8'));
+  } catch {
+    /* first run */
+  }
   const out = stampBuiltAt(body, prev, new Date().toISOString());
   writeFileSync(OUT, JSON.stringify(out));
-  console.log(`[build-species] ${out === prev ? 'unchanged' : 'wrote'} data/species.json ` +
-    `(${body.species.length} species, ${Math.round(Buffer.byteLength(JSON.stringify(out)) / 1024)} KB)`);
+  console.log(
+    `[build-species] ${out === prev ? 'unchanged' : 'wrote'} data/species.json ` +
+      `(${body.species.length} species, ${Math.round(Buffer.byteLength(JSON.stringify(out)) / 1024)} KB)`,
+  );
 }
 
 main().catch(err => {

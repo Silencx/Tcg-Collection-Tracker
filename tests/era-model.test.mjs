@@ -66,8 +66,18 @@ test('no English set gets a raw id or the catch-all heading', () => {
 });
 
 test('the main eras keep their series ids and curated names', () => {
-  for (const [setId, serie] of [['sv05', 'sv'], ['swsh7', 'swsh'], ['sm7', 'sm'], ['xy9', 'xy'],
-    ['bw4', 'bw'], ['hgss1', 'hgss'], ['pl2', 'pl'], ['dp1', 'dp'], ['ex16', 'ex'], ['base1', 'base']]) {
+  for (const [setId, serie] of [
+    ['sv05', 'sv'],
+    ['swsh7', 'swsh'],
+    ['sm7', 'sm'],
+    ['xy9', 'xy'],
+    ['bw4', 'bw'],
+    ['hgss1', 'hgss'],
+    ['pl2', 'pl'],
+    ['dp1', 'dp'],
+    ['ex16', 'ex'],
+    ['base1', 'base'],
+  ]) {
     const key = eraKey(setId, serie, sets.setSeries, NAMES);
     assert.equal(key, serie, setId);
     assert.equal(eraLabel(key, NAMES), ERA_MAP[serie]);

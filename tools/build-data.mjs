@@ -60,8 +60,12 @@ const POKEMON = resolvePokemon();
 
 const writeJSON = (file, obj) => writeFileSync(resolve(DATA_DIR, file), JSON.stringify(obj));
 // null for a missing or unparseable file: either way there is no committed copy to keep.
-const readJSON = (file) => {
-  try { return JSON.parse(readFileSync(resolve(DATA_DIR, file), 'utf8')); } catch { return null; }
+const readJSON = file => {
+  try {
+    return JSON.parse(readFileSync(resolve(DATA_DIR, file), 'utf8'));
+  } catch {
+    return null;
+  }
 };
 // An unchanged body is written back byte for byte, stamp included (tools/lib/built-at.mjs),
 // so a week that found nothing new gives the refresh job nothing to commit.
@@ -88,10 +92,18 @@ async function main() {
   // numbers for the coverage report at the end. A set whose request failed is absent.
   const setNumbers = {};
   const meta = await getSetMeta({
-    allEnSets: true, withSeries: true,
+    allEnSets: true,
+    withSeries: true,
     onDetail: (lang, id, s) => {
       if (!Array.isArray(s?.cards)) return;
-      (setNumbers[lang] ||= {})[id] = s.cards.map(c => String(c?.localId ?? String(c?.id ?? '').split('-').pop()));
+      (setNumbers[lang] ||= {})[id] = s.cards.map(c =>
+        String(
+          c?.localId ??
+            String(c?.id ?? '')
+              .split('-')
+              .pop(),
+        ),
+      );
     },
   });
   const langCount = Object.keys(meta.names || {}).length;
@@ -102,10 +114,13 @@ async function main() {
   const logoCount = Object.keys(meta.logos || {}).length;
   const serieCount = Object.keys(meta.setSeries || {}).length;
   const emptyByLang = Object.entries(meta.lang || {})
-    .map(([c, v]) => `${c}:${(v.noCards || []).length}`).filter(s => !s.endsWith(':0'));
-  console.log(`[build-data]   → ${langCount} languages, ${allIds.size} set ids ` +
-    `(${nameCount} EN), ${dateCount} dates, ${countCount} counts, ${logoCount} logos, ` +
-    `${serieCount} series-mapped`);
+    .map(([c, v]) => `${c}:${(v.noCards || []).length}`)
+    .filter(s => !s.endsWith(':0'));
+  console.log(
+    `[build-data]   → ${langCount} languages, ${allIds.size} set ids ` +
+      `(${nameCount} EN), ${dateCount} dates, ${countCount} counts, ${logoCount} logos, ` +
+      `${serieCount} series-mapped`,
+  );
   if (emptyByLang.length) console.log(`[build-data]   → sets with no card list: ${emptyByLang.join(' ')}`);
   // TCGdex's zh-cn list holds copies of the Traditional Chinese sets, and twins and a
   // repeat of its own, and four Asian lists hold Simplified Chinese sets;
@@ -114,10 +129,13 @@ async function main() {
     if (c.missing) {
       console.warn(`[build-data]   ! ${code}: no ${c.missing} set list to tell its copies apart, so no ${code} sets are written this week`);
     } else if (c.copies.length || c.twins.length || c.repeats.length) {
-      console.log(`[build-data]   → ${code}: left out ${c.copies.length} copies of other languages' sets (${c.copies.join(', ')}), ` +
-        `${c.twins.length} lowercase twins (${c.twins.join(', ')}), ${c.repeats.length} repeated ids (${c.repeats.join(', ')})`);
+      console.log(
+        `[build-data]   → ${code}: left out ${c.copies.length} copies of other languages' sets (${c.copies.join(', ')}), ` +
+          `${c.twins.length} lowercase twins (${c.twins.join(', ')}), ${c.repeats.length} repeated ids (${c.repeats.join(', ')})`,
+      );
     }
-    if (c.foreign.length) console.log(`[build-data]   → ${code}: left out ${c.foreign.length} Simplified Chinese sets (${c.foreign.join(', ')})`);
+    if (c.foreign.length)
+      console.log(`[build-data]   → ${code}: left out ${c.foreign.length} Simplified Chinese sets (${c.foreign.join(', ')})`);
   }
 
   // ── CANARIES ──
@@ -125,21 +143,26 @@ async function main() {
   // hits); a hit means TCGdex changed something and the flat maps have started lying.
   const unmapped = [...allIds].filter(id => !meta.setSeries?.[id]);
   if (unmapped.length) {
-    console.warn(`[build-data]   ! ${unmapped.length} set(s) have no series and will fall into ` +
-      `"Other sets": ${unmapped.slice(0, 8).join(', ')}`);
+    console.warn(
+      `[build-data]   ! ${unmapped.length} set(s) have no series and will fall into ` + `"Other sets": ${unmapped.slice(0, 8).join(', ')}`,
+    );
   }
   // A LATIN-script language disagreeing on a date would mean the flat `dates` map is no
   // longer safe to share, and per-language date overrides are needed for it too.
   for (const code of ['de', 'fr', 'es', 'it', 'pt']) {
     const over = Object.keys(meta.lang?.[code]?.dates || {});
     if (over.length) {
-      console.warn(`[build-data]   ! ${code} disagrees with EN on ${over.length} release date(s) ` +
-        `— the shared flat date map may no longer be safe: ${over.slice(0, 5).join(', ')}`);
+      console.warn(
+        `[build-data]   ! ${code} disagrees with EN on ${over.length} release date(s) ` +
+          `— the shared flat date map may no longer be safe: ${over.slice(0, 5).join(', ')}`,
+      );
     }
   }
   if (dateCount < nameCount) {
-    console.warn(`[build-data]   ! ${nameCount - dateCount} EN set(s) have no release date; ` +
-      'snapshot.getSetMeta will miss for anyone whose cards land in one of them');
+    console.warn(
+      `[build-data]   ! ${nameCount - dateCount} EN set(s) have no release date; ` +
+        'snapshot.getSetMeta will miss for anyone whose cards land in one of them',
+    );
   }
   // getSetMeta swallows every failed request, so a TCGdex outage comes back as empty
   // maps, not an error. Writing those would wipe data/sets.json for every visitor.
@@ -171,8 +194,10 @@ async function main() {
     } catch (e) {
       const prev = readJSON(`cards/${slugs[i]}.json`);
       const kept = prev?.builtAt && prev.pokemon === name && Array.isArray(prev.cards) ? prev.cards : null;
-      console.warn(`[build-data]   ! ${name}: card fetch failed (${e.message}); ` +
-        (kept ? `keeping the committed ${kept.length} cards` : 'no committed shard, so none is written'));
+      console.warn(
+        `[build-data]   ! ${name}: card fetch failed (${e.message}); ` +
+          (kept ? `keeping the committed ${kept.length} cards` : 'no committed shard, so none is written'),
+      );
       shards.push({ cards: null, kept });
     }
   }
@@ -182,18 +207,27 @@ async function main() {
   const fresh = [...new Map(shards.flatMap(s => s.cards || []).map(c => [c.id, c])).values()];
   const noVariants = fresh.filter(c => !c.variants);
   const inferred = fresh.filter(c => c.variants?.inferred).length;
-  console.log(`[build-data]   → ${fresh.length} cards; variants on ${fresh.length - noVariants.length}/${fresh.length} ` +
-    `(${inferred} BW/XY/SM reverse holo inferred)`);
+  console.log(
+    `[build-data]   → ${fresh.length} cards; variants on ${fresh.length - noVariants.length}/${fresh.length} ` +
+      `(${inferred} BW/XY/SM reverse holo inferred)`,
+  );
   if (noVariants.length) {
-    console.warn(`[build-data]   ! ${noVariants.length} card(s) have no variant data: ` +
-      noVariants.slice(0, 8).map(c => c.id).join(', '));
+    console.warn(
+      `[build-data]   ! ${noVariants.length} card(s) have no variant data: ` +
+        noVariants
+          .slice(0, 8)
+          .map(c => c.id)
+          .join(', '),
+    );
   }
 
   console.log('[build-data] fetching Japanese cards from Bulbapedia…');
   const jpResults = await fetchJpRawByName(POKEMON);
   const jpFailed = jpResults.filter(r => !r.ok).length;
-  console.log(`[build-data]   → ${jpResults.reduce((n, r) => n + r.entries.length, 0)} JP entries` +
-    (jpFailed ? ` (${jpFailed}/${POKEMON.length} fetch(es) FAILED)` : ''));
+  console.log(
+    `[build-data]   → ${jpResults.reduce((n, r) => n + r.entries.length, 0)} JP entries` +
+      (jpFailed ? ` (${jpFailed}/${POKEMON.length} fetch(es) FAILED)` : ''),
+  );
 
   // ── JP: NEVER TRADE COMMITTED DATA FOR A BAD FETCH ──
   // A blocked Bulbapedia used to come back as "no JP cards" and get committed as such
@@ -204,8 +238,7 @@ async function main() {
   const previousJp = {};
   POKEMON.forEach((name, i) => {
     const prev = readJSON(`jp/${slugs[i]}.json`);
-    previousJp[name] = prev?.builtAt && prev.pokemon === name && Array.isArray(prev.jpCardsData)
-      ? prev.jpCardsData : null;
+    previousJp[name] = prev?.builtAt && prev.pokemon === name && Array.isArray(prev.jpCardsData) ? prev.jpCardsData : null;
   });
   const jp = planJpSnapshot(POKEMON, jpResults, previousJp);
   POKEMON.forEach((name, i) => {
@@ -228,10 +261,16 @@ async function main() {
   // noCards is filled as parallel requests come back, so its order changes run to run.
   for (const l of Object.values(meta.lang || {})) l.noCards?.sort();
   writeData('sets.json', {
-    schemaVersion: SCHEMA_VERSION, builtAt,
-    names: meta.names, dates: meta.dates, symbols: meta.symbols,
-    logos: meta.logos, counts: meta.counts,
-    setSeries: meta.setSeries, series: meta.series, lang: meta.lang,
+    schemaVersion: SCHEMA_VERSION,
+    builtAt,
+    names: meta.names,
+    dates: meta.dates,
+    symbols: meta.symbols,
+    logos: meta.logos,
+    counts: meta.counts,
+    setSeries: meta.setSeries,
+    series: meta.series,
+    lang: meta.lang,
   });
 
   // ── PER-POKÉMON SHARDS ──
@@ -248,28 +287,37 @@ async function main() {
     // blocked run produces no data/jp* diff for the weekly job to commit.
     const jpShard = jp.shards[name];
     if (jpShard.write) {
-      writeData(`jp/${slug}.json`, {
-        schemaVersion: SCHEMA_VERSION, builtAt, pokemon: name, jpCardsData: jpShard.entries,
-      });
+      writeData(`jp/${slug}.json`, { schemaVersion: SCHEMA_VERSION, builtAt, pokemon: name, jpCardsData: jpShard.entries });
     }
-    console.log(`[build-data]   shard ${slug}: ` +
-      (own ? `${own.length} cards, ` : kept ? `${kept.length} cards (KEPT, not refreshed), ` : 'no card shard (fetch failed), ') +
-      (jpShard.write ? `${jpShard.entries.length} JP`
-        : jpShard.entries ? `${jpShard.entries.length} JP (KEPT, not refreshed)` : 'no JP shard (fetch failed)'));
+    console.log(
+      `[build-data]   shard ${slug}: ` +
+        (own ? `${own.length} cards, ` : kept ? `${kept.length} cards (KEPT, not refreshed), ` : 'no card shard (fetch failed), ') +
+        (jpShard.write
+          ? `${jpShard.entries.length} JP`
+          : jpShard.entries
+            ? `${jpShard.entries.length} JP (KEPT, not refreshed)`
+            : 'no JP shard (fetch failed)'),
+    );
   }
   writeData('index.json', index);
 
   const jpKept = POKEMON.filter(n => !jp.shards[n].write);
   const cardsWritten = shards.filter(s => s.cards).length;
-  console.log(`[build-data] wrote sets.json, index.json + ${cardsWritten} card shard(s), ` +
-    `${POKEMON.length - jpKept.length} JP shard(s) @ ${builtAt}`);
+  console.log(
+    `[build-data] wrote sets.json, index.json + ${cardsWritten} card shard(s), ` +
+      `${POKEMON.length - jpKept.length} JP shard(s) @ ${builtAt}`,
+  );
   if (cardsWritten < POKEMON.length) {
-    console.warn(`[build-data] ! EN cards NOT refreshed for ${POKEMON.length - cardsWritten}/${POKEMON.length} ` +
-      'Pokémon; see the card warnings above');
+    console.warn(
+      `[build-data] ! EN cards NOT refreshed for ${POKEMON.length - cardsWritten}/${POKEMON.length} ` +
+        'Pokémon; see the card warnings above',
+    );
   }
   if (jpKept.length) {
-    console.warn(`[build-data] ! JP data NOT refreshed for ${jpKept.length}/${POKEMON.length} ` +
-      `Pokémon (${jpKept.join(', ')}); committed copies kept — see the JP warnings above`);
+    console.warn(
+      `[build-data] ! JP data NOT refreshed for ${jpKept.length}/${POKEMON.length} ` +
+        `Pokémon (${jpKept.join(', ')}); committed copies kept — see the JP warnings above`,
+    );
   }
 
   reportCoverage(meta, setNumbers, builtAt);
@@ -308,7 +356,7 @@ function readJpCatalogue() {
   return { sets, rows };
 }
 
-main().catch((err) => {
+main().catch(err => {
   console.error('[build-data] FAILED:', err);
   process.exit(1);
 });

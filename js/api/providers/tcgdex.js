@@ -97,10 +97,11 @@ export async function pooledForEach(items, limit, worker) {
 const GQL = `${API}/graphql`;
 const GQL_PAGE = 1000;
 const GQL_MAX_PAGES = 5;
-const GQL_QUERY = 'query($f:CardsFilters,$p:Int!,$k:Int){ cards(filters:$f, pagination:{page:$p,itemsPerPage:$k}){ '
-  + 'id localId name suffix rarity category trainerType dexId set{id} '
-  + 'variants{normal reverse holo firstEdition wPromo} '
-  + 'variants_detailed{type subtype stamp size foil} } }';
+const GQL_QUERY =
+  'query($f:CardsFilters,$p:Int!,$k:Int){ cards(filters:$f, pagination:{page:$p,itemsPerPage:$k}){ ' +
+  'id localId name suffix rarity category trainerType dexId set{id} ' +
+  'variants{normal reverse holo firstEdition wPromo} ' +
+  'variants_detailed{type subtype stamp size foil} } }';
 
 // Variants are a footer badge; the card list is the page. Give the variant step its own
 // budget inside the caller's, so a slow GraphQL answer costs the badges, never the cards
@@ -147,7 +148,9 @@ async function attachVariants(cards, filters, signal, apiCode = 'en', dexOut = n
   if (!cards.length) return;
   const sig = budgetSignal(signal);
   const byId = new Map(cards.map(c => [c.id, c]));
-  const note = d => { if (dexOut && byId.has(d.id) && !dexOut.has(d.id)) dexOut.set(d.id, readDexIds(d.dexId)); };
+  const note = d => {
+    if (dexOut && byId.has(d.id) && !dexOut.has(d.id)) dexOut.set(d.id, readDexIds(d.dexId));
+  };
   const results = await Promise.allSettled(filters.map(f => gqlCards(f, sig)));
   for (const r of results) {
     if (r.status !== 'fulfilled') continue;
@@ -167,17 +170,20 @@ async function attachVariants(cards, filters, signal, apiCode = 'en', dexOut = n
       if (d?.id) note(d);
       const v = normalizeVariants(d);
       if (v) c.variants = v;
-    } catch { /* no variant data for this card — leave it absent */ }
+    } catch {
+      /* no variant data for this card — leave it absent */
+    }
   });
 }
 
 // GraphQL filters for one Pokémon: by name, and by Pokédex number when it is known. The
 // number finds the cards the name cannot ("Nidoran ♀", "Farfetch’d", Tag Teams); the name
 // finds the ones with no number (Trainers, the newest set).
-const pokemonFilters = (names, dexByName) => (names || []).flatMap(name => {
-  const dex = dexByName?.get(name);
-  return Number.isInteger(dex) ? [{ name }, { dexId: dex }] : [{ name }];
-});
+const pokemonFilters = (names, dexByName) =>
+  (names || []).flatMap(name => {
+    const dex = dexByName?.get(name);
+    return Number.isInteger(dex) ? [{ name }, { dexId: dex }] : [{ name }];
+  });
 
 /**
  * Print variants for cards that came from somewhere else (the catalogue, data/cat/),
@@ -188,7 +194,7 @@ export async function getVariants(cards, names, { signal, dexByName = null } = {
   await attachVariants(cards, pokemonFilters(names, dexByName), signal);
 }
 
-const asList = data => (Array.isArray(data) ? data : (data?.data || []));
+const asList = data => (Array.isArray(data) ? data : data?.data || []);
 
 /**
  * EN master card index for the given Pokémon names.
@@ -211,15 +217,17 @@ export async function getCards(names, { signal, withVariants = true, setSeries =
   // multi-Pokémon list take the SUM of its round trips: the name search, and the exact
   // number search when the number is known. A failed number search costs only what it
   // would have added; a failed name search fails the call, as it always has.
-  const found = await Promise.all(names.map(async name => {
-    const n = dexByName?.get(name);
-    const dex = Number.isInteger(n) ? n : undefined;
-    const [byName, byDex] = await Promise.all([
-      getJSON(`${API}/en/cards?name=${encodeURIComponent(name)}`, signal),
-      dex ? getJSON(`${API}/en/cards?dexId=eq:${dex}`, signal).catch(() => null) : null,
-    ]);
-    return { name, dex, byName: asList(byName), byDex: byDex ? asList(byDex) : [] };
-  }));
+  const found = await Promise.all(
+    names.map(async name => {
+      const n = dexByName?.get(name);
+      const dex = Number.isInteger(n) ? n : undefined;
+      const [byName, byDex] = await Promise.all([
+        getJSON(`${API}/en/cards?name=${encodeURIComponent(name)}`, signal),
+        dex ? getJSON(`${API}/en/cards?dexId=eq:${dex}`, signal).catch(() => null) : null,
+      ]);
+      return { name, dex, byName: asList(byName), byDex: byDex ? asList(byDex) : [] };
+    }),
+  );
 
   // Every candidate once, whichever search and Pokémon found it. `numbered`: the number
   // search found it, so its numbers include this Pokémon's.
@@ -242,14 +250,18 @@ export async function getCards(names, { signal, withVariants = true, setSeries =
     for (const c of f.byName) {
       // namesSpecies drops the contains-match false positives (Mewtwo for Mew).
       if (!c?.id || mine.has(c.id) || !namesSpecies(c.name, f.name)) continue;
-      keep(c); mine.add(c.id); f.ids.push(c.id);
+      keep(c);
+      mine.add(c.id);
+      f.ids.push(c.id);
     }
     f.numbered = new Set();
     for (const c of f.byDex) {
       if (!c?.id) continue;
       f.numbered.add(c.id);
       if (mine.has(c.id)) continue;
-      keep(c); mine.add(c.id); f.ids.push(c.id);
+      keep(c);
+      mine.add(c.id);
+      f.ids.push(c.id);
     }
   }
   if (!pool.size) throw new Error('TCGdex returned no cards');
@@ -326,11 +338,15 @@ export async function getCards(names, { signal, withVariants = true, setSeries =
  */
 export async function getSetMeta({ signal, setIds = [], allEnSets = false, withSeries = true, onDetail } = {}) {
   const eligible = LANGUAGES.filter(l => l.hasSetsApi && l.apiCode);
-  const results = await Promise.allSettled(
-    eligible.map(l => getJSON(`${API}/${l.apiCode}/sets`, signal).then(s => ({ l, s })))
-  );
-  const names = {}, dates = {}, symbols = {}, logos = {}, counts = {};
-  const setSeries = {}, series = {}, lang = {};
+  const results = await Promise.allSettled(eligible.map(l => getJSON(`${API}/${l.apiCode}/sets`, signal).then(s => ({ l, s }))));
+  const names = {},
+    dates = {},
+    symbols = {},
+    logos = {},
+    counts = {};
+  const setSeries = {},
+    series = {},
+    lang = {};
   // Each language's /sets answer by API code: cleaning zh-cn's list needs zh-tw's next
   // to it (api/set-list-model.js).
   const listOf = apiCode => {
@@ -339,14 +355,18 @@ export async function getSetMeta({ signal, setIds = [], allEnSets = false, withS
   };
   // What the cleaning left out, per language, for the build's log. A cleaned language is
   // also "closed": the series sweep adds none of its sets, or the copies would be back.
-  const cleaned = {}, closed = new Set();
+  const cleaned = {},
+    closed = new Set();
   results.forEach((r, i) => {
     const code = eligible[i].code;
     const isEn = eligible[i].apiCode === 'en';
     names[code] = {};
     if (r.status !== 'fulfilled') return;
     const { sets: arr, ...left } = setListFor(eligible[i].apiCode, listOf);
-    if (SET_LIST_QUIRKS[eligible[i].apiCode]) { closed.add(code); cleaned[code] = left; }
+    if (SET_LIST_QUIRKS[eligible[i].apiCode]) {
+      closed.add(code);
+      cleaned[code] = left;
+    }
     for (const set of arr) {
       if (!set?.id) continue;
       names[code][set.id] = set.name || set.id;
@@ -368,7 +388,10 @@ export async function getSetMeta({ signal, setIds = [], allEnSets = false, withS
       if (!c) continue;
       // EN sweeps first, so the flat map holds English's count for every set English
       // has, and the first listing language's for the rest (TW's, for most Asian ids).
-      if (!counts[set.id]) { counts[set.id] = c; continue; }
+      if (!counts[set.id]) {
+        counts[set.id] = c;
+        continue;
+      }
       // cardCount genuinely differs per language (A1 is 226/286 EN vs 226/226 DE; SV4M
       // is 66/66 TW vs 66/95 KR), so a language whose count disagrees with the flat
       // map's records an override. Compared with English's alone, TH, ID and KR showed
@@ -410,7 +433,11 @@ export async function getSetMeta({ signal, setIds = [], allEnSets = false, withS
       try {
         // Encoded: four Korean ids end in "+" (SM1+), which unencoded is a 404.
         const s = await getJSON(`${API}/${l.apiCode}/sets/${encodeURIComponent(id)}`, signal);
-        try { onDetail?.(l.code, id, s); } catch { /* a caller's hook never costs the meta */ }
+        try {
+          onDetail?.(l.code, id, s);
+        } catch {
+          /* a caller's hook never costs the meta */
+        }
         // First writer wins, and EN sweeps first, so the flat map holds EN's value for
         // every id English has. A later language that DISAGREES records an override
         // rather than overwriting — that is the whole invariant this shape rests on.
@@ -440,7 +467,9 @@ export async function getSetMeta({ signal, setIds = [], allEnSets = false, withS
         if (Array.isArray(s?.cards) && s.cards.length === 0) {
           ((lang[l.code] ||= {}).noCards ||= []).push(id);
         }
-      } catch { /* a missing date just falls back to the sort default, as before */ }
+      } catch {
+        /* a missing date just falls back to the sort default, as before */
+      }
     });
   }
   return { names, dates, symbols, logos, counts, setSeries, series, lang, cleaned };
@@ -466,9 +495,16 @@ function sameCount(a, b) {
 async function sweepSeries(eligible, signal, { names, symbols, logos, setSeries, series }, closed = new Set()) {
   for (const l of eligible) {
     let list;
-    try { list = await getJSON(`${API}/${l.apiCode}/series`, signal); }
-    catch { series[l.code] = []; continue; }
-    if (!Array.isArray(list)) { series[l.code] = []; continue; }
+    try {
+      list = await getJSON(`${API}/${l.apiCode}/series`, signal);
+    } catch {
+      series[l.code] = [];
+      continue;
+    }
+    if (!Array.isArray(list)) {
+      series[l.code] = [];
+      continue;
+    }
 
     const order = new Map(list.map((s, i) => [s.id, i]));
     const dated = [];
@@ -477,7 +513,7 @@ async function sweepSeries(eligible, signal, { names, symbols, logos, setSeries,
       try {
         const d = await getJSON(`${API}/${l.apiCode}/series/${encodeURIComponent(s.id)}`, signal);
         dated.push({ id: s.id, name: s.name || d?.name || s.id, date: d?.releaseDate || null });
-        for (const x of (Array.isArray(d?.sets) ? d.sets : [])) {
+        for (const x of Array.isArray(d?.sets) ? d.sets : []) {
           if (!x?.id) continue;
           // A cleaned language's sets are its cleaned /sets list (set-list-model.js).
           if (closed.has(l.code) && !names[l.code]?.[x.id]) continue;
@@ -488,7 +524,9 @@ async function sweepSeries(eligible, signal, { names, symbols, logos, setSeries,
           if (x.symbol && !symbols[x.id]) symbols[x.id] = assetUrl(x.symbol);
           if (x.logo && !logos[x.id]) logos[x.id] = assetUrl(x.logo);
         }
-      } catch { dated.push({ id: s.id, name: s.name || s.id, date: null }); }
+      } catch {
+        dated.push({ id: s.id, name: s.name || s.id, date: null });
+      }
     });
 
     // Newest first. Undated series sort last, tiebroken by the list's own order, which

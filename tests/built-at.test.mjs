@@ -12,7 +12,7 @@ test('an unchanged file keeps its committed builtAt, a changed one gets the new 
   // Byte-identical to the committed file, key order included: no diff to commit.
   assert.equal(JSON.stringify(stampBuiltAt(same, prev, 'NEW')), JSON.stringify(prev));
   assert.equal(stampBuiltAt(changed, prev, 'NEW').builtAt, 'NEW');
-  assert.equal(stampBuiltAt(same, null, 'NEW').builtAt, 'NEW', 'a new file gets this run\'s stamp');
+  assert.equal(stampBuiltAt(same, null, 'NEW').builtAt, 'NEW', "a new file gets this run's stamp");
   assert.equal(stampBuiltAt(same, { ...prev, builtAt: null }, 'NEW').builtAt, 'NEW');
 });
 

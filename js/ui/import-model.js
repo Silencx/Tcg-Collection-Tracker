@@ -9,9 +9,25 @@
 // =============================================================================
 
 import {
-  CHKSTORE, POKESTORE, FILTERSTORE, SORTSTORE, MODESTORE, TMSSTORE, TMSFILTERSTORE, TMSCACHESTORE,
-  SETTARGETSTORE, SETCHKSTORE, SETPICKERSTORE, PALETTE_KEY, SETNAVSTORE,
-  CHKPRINTSTORE, SETCHKPRINTSTORE, TMSPRINTSTORE, PRINTVIEWSTORE, STANDINSTORE, PRICECURSTORE,
+  CHKSTORE,
+  POKESTORE,
+  FILTERSTORE,
+  SORTSTORE,
+  MODESTORE,
+  TMSSTORE,
+  TMSFILTERSTORE,
+  TMSCACHESTORE,
+  SETTARGETSTORE,
+  SETCHKSTORE,
+  SETPICKERSTORE,
+  PALETTE_KEY,
+  SETNAVSTORE,
+  CHKPRINTSTORE,
+  SETCHKPRINTSTORE,
+  TMSPRINTSTORE,
+  PRINTVIEWSTORE,
+  STANDINSTORE,
+  PRICECURSTORE,
 } from '../config.js';
 import { migrateIdToken } from '../api/id-migration.js';
 import { migratePrintId, prunePrints } from './prints-model.js';
@@ -29,26 +45,37 @@ export const TICK_STORES = PRINT_STORES.flatMap(([prints, cards]) => [cards, pri
 
 const NAME_LISTS = [POKESTORE, FILTERSTORE, TMSFILTERSTORE];
 const PALETTE_RE = /^(palette-[\w-]{1,40})?$/;
-const PLAIN = [SORTSTORE, MODESTORE, SETTARGETSTORE, SETNAVSTORE,
-  PRINTVIEWSTORE, STANDINSTORE, PRICECURSTORE];
+const PLAIN = [SORTSTORE, MODESTORE, SETTARGETSTORE, SETNAVSTORE, PRINTVIEWSTORE, STANDINSTORE, PRICECURSTORE];
 
 const strings = list => list.filter(x => typeof x === 'string');
 
 /** @returns {any[]|null} the array in `raw`, or null when it holds anything else */
 function parseArray(raw) {
-  try { const v = JSON.parse(raw); return Array.isArray(v) ? v : null; } catch { return null; }
+  try {
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? v : null;
+  } catch {
+    return null;
+  }
 }
 
 function isJsonObject(raw) {
-  try { const v = JSON.parse(raw); return !!v && typeof v === 'object' && !Array.isArray(v); } catch { return false; }
+  try {
+    const v = JSON.parse(raw);
+    return !!v && typeof v === 'object' && !Array.isArray(v);
+  } catch {
+    return false;
+  }
 }
 
 /** The True master set card cache: [[pokeName, cards[], readAt], …], entries of another shape left out. */
 function readCardCache(raw) {
   const pairs = (parseArray(raw) || []).filter(p => Array.isArray(p) && typeof p[0] === 'string' && Array.isArray(p[1]));
-  return pairs.map(([name, cards, readAt]) => [name, cards
-    .filter(c => c && typeof c.id === 'string')
-    .map(c => ({ ...c, id: migrateIdToken(c.id) })), Number(readAt) || 0]);
+  return pairs.map(([name, cards, readAt]) => [
+    name,
+    cards.filter(c => c && typeof c.id === 'string').map(c => ({ ...c, id: migrateIdToken(c.id) })),
+    Number(readAt) || 0,
+  ]);
 }
 
 /**
@@ -59,7 +86,11 @@ function readCardCache(raw) {
  */
 export function readBackup(text) {
   let payload;
-  try { payload = JSON.parse(text); } catch { return { error: 'that file is not valid JSON.' }; }
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    return { error: 'that file is not valid JSON.' };
+  }
   if (!payload || payload.tool !== EXPORT_TOOL || !payload.keys || typeof payload.keys !== 'object') {
     return { error: 'this is not a Master Set export file.' };
   }

@@ -54,8 +54,7 @@ test('every .filter-pill query is scoped to a pill container id', () => {
   assert.equal(
     offenders.length,
     0,
-    `.filter-pill is shared by #filter-pills and #tms-popup-toolbar — ` +
-    `these queries must name one of them:\n${offenders.join('\n')}`,
+    `.filter-pill is shared by #filter-pills and #tms-popup-toolbar — ` + `these queries must name one of them:\n${offenders.join('\n')}`,
   );
 });
 

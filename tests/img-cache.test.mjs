@@ -12,10 +12,16 @@ function installLocalStorage(seed = {}) {
   const store = new Map(Object.entries(seed));
   globalThis.localStorage = {
     getItem: k => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => { store.set(k, String(v)); },
-    removeItem: k => { store.delete(k); },
+    setItem: (k, v) => {
+      store.set(k, String(v));
+    },
+    removeItem: k => {
+      store.delete(k);
+    },
     key: i => [...store.keys()][i] ?? null,
-    get length() { return store.size; },
+    get length() {
+      return store.size;
+    },
   };
   return store;
 }
@@ -40,9 +46,7 @@ async function freshModule(seed) {
 
 test('imgMeta drops falsy candidates and starts with no confirmed url', async () => {
   const { mod } = await freshModule();
-  assert.deepEqual(mod.imgMeta([LO, null], [HI]), {
-    imgSources: [LO], hiSources: [HI], imgOk: null,
-  });
+  assert.deepEqual(mod.imgMeta([LO, null], [HI]), { imgSources: [LO], hiSources: [HI], imgOk: null });
   // Placeholder-only languages (KR/SC) legitimately have no candidates at all.
   assert.deepEqual(mod.imgMeta([], []), { imgSources: [], hiSources: [], imgOk: null });
   assert.deepEqual(mod.imgMeta(undefined, undefined), { imgSources: [], hiSources: [], imgOk: null });
@@ -91,10 +95,9 @@ test('metaSources removes known-bad candidates, and recheck ignores the cache', 
 
 test('a meta with no viable candidates yields nothing to request', async () => {
   const { mod } = await freshModule();
-  const m = mod.imgMeta([A], [A]);   // one url, and it does not exist
+  const m = mod.imgMeta([A], [A]); // one url, and it does not exist
   mod.markBad(A);
-  assert.deepEqual(mod.metaSources(m), [],
-    'this is the case that makes print show the placeholder on the FIRST run');
+  assert.deepEqual(mod.metaSources(m), [], 'this is the case that makes print show the placeholder on the FIRST run');
   mod.flushImgCache();
 });
 

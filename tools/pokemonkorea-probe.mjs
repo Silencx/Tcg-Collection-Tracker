@@ -39,11 +39,16 @@ const BASE = 'https://pokemoncard.co.kr';
 const UA = 'CardCoverageProbe/0.1';
 const PAUSE_MS = 2000;
 const refresh = process.argv.includes('--refresh');
-const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
+const arg = name => {
+  const i = process.argv.indexOf(name);
+  return i > 0 ? process.argv[i + 1] : null;
+};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const lines = ['# Pokémon Korea probe', '', `Run ${new Date().toISOString()}, User-Agent "${UA}".`, ''];
-const say = (...l) => { lines.push(...l); };
+const say = (...l) => {
+  lines.push(...l);
+};
 let requests = 0;
 
 class Blocked extends Error {}
@@ -70,54 +75,105 @@ async function cached(key, path, form = null) {
   return text;
 }
 
-const decode = s => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, ' ');
-const textOf = html => decode(html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' '))
-  .split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+const decode = s =>
+  s
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&nbsp;/g, ' ');
+const textOf = html =>
+  decode(
+    html
+      .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<[^>]+>/g, ' '),
+  )
+    .split('\n')
+    .map(l => l.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
 
 try {
   // 1) The product list: <select name="GoodsName">, grouped by <optgroup>.
   const page = await cached('cards', '/cards');
   const select = page.match(/<select[^>]*name=["']GoodsName["'][\s\S]*?<\/select>/i)?.[0] || '';
-  const products = [], groups = new Map();
+  const products = [],
+    groups = new Map();
   let group = '(none)';
   for (const m of select.matchAll(/<optgroup[^>]*label=["']([^"']*)["']|<option[^>]*value=["']([^"']*)["'][^>]*>([^<]*)/gi)) {
-    if (m[1] != null) { group = decode(m[1]); continue; }
-    const value = decode(m[2]), label = decode(m[3]).trim();
-    if (/전체$/.test(value)) continue;               // "썬&문 전체": an era, not a product
+    if (m[1] != null) {
+      group = decode(m[1]);
+      continue;
+    }
+    const value = decode(m[2]),
+      label = decode(m[3]).trim();
+    if (/전체$/.test(value)) continue; // "썬&문 전체": an era, not a product
     products.push({ value, label, group });
     groups.set(group, (groups.get(group) || 0) + 1);
   }
-  say('## Products', '', `${products.length} products in ${groups.size} groups: ${[...groups].map(([g, n]) => `${g} (${n})`).join(', ')}.`, '');
+  say(
+    '## Products',
+    '',
+    `${products.length} products in ${groups.size} groups: ${[...groups].map(([g, n]) => `${g} (${n})`).join(', ')}.`,
+    '',
+  );
   if (!products.length) throw new Error('no product list found on /cards (the page changed?)');
 
   // 2) One product's first page of cards, as the page asks for it.
   const product = arg('--product') || products[0].value;
   const raw = await cached('product-page-1', '/v2/ajax2_dev2', {
-    action: 'get_more_cards', limit: '0', GoodsName: product,
-    CardTypeNum: '', CardType: '', CardMonType: '', Weakness: '', Resistance: '', TechErg: '',
-    ability_label1: '', hp: '', retreat: '', order: '', orderby: '',
+    action: 'get_more_cards',
+    limit: '0',
+    GoodsName: product,
+    CardTypeNum: '',
+    CardType: '',
+    CardMonType: '',
+    Weakness: '',
+    Resistance: '',
+    TechErg: '',
+    ability_label1: '',
+    hp: '',
+    retreat: '',
+    order: '',
+    orderby: '',
   });
   let obj = null;
-  try { obj = JSON.parse(raw); } catch { /* reported below */ }
+  try {
+    obj = JSON.parse(raw);
+  } catch {
+    /* reported below */
+  }
   if (!obj) throw new Error(`the card list answer is not JSON: ${raw.slice(0, 120)}`);
   const result = Array.isArray(obj.result) ? obj.result : [];
-  say('## One page of cards', '', `Product "${product}": count ${obj.count}, ${result.length} cards, next limit ${obj.limit}, msg "${obj.msg}".`,
-    `Fields per card: ${[...new Set(result.flatMap(r => Object.keys(r || {})))].join(', ')}.`, '',
-    ...result.slice(0, 5).map(r => `- \`${JSON.stringify({ ...r, content: String(r.content ?? '').slice(0, 60) }).slice(0, 220)}\``), '');
+  say(
+    '## One page of cards',
+    '',
+    `Product "${product}": count ${obj.count}, ${result.length} cards, next limit ${obj.limit}, msg "${obj.msg}".`,
+    `Fields per card: ${[...new Set(result.flatMap(r => Object.keys(r || {})))].join(', ')}.`,
+    '',
+    ...result.slice(0, 5).map(r => `- \`${JSON.stringify({ ...r, content: String(r.content ?? '').slice(0, 60) }).slice(0, 220)}\``),
+    '',
+  );
 
   // 3–4) Two cards' own pages: where are number, rarity, name and set?
   for (const [i, c] of result.slice(0, 2).entries()) {
     const html = await cached(`card-${i + 1}`, `/cards/detail/${encodeURIComponent(c.CardNum)}`);
     const text = textOf(html);
     const at = text.search(/\b\d{1,3}\/[A-Za-z0-9-]{1,10}\b/);
-    say(`## Card page ${c.CardNum}`, '', '```', (at >= 0 ? text.slice(Math.max(0, at - 40), at + 400) : text.slice(0, 400)), '```', '');
+    say(`## Card page ${c.CardNum}`, '', '```', at >= 0 ? text.slice(Math.max(0, at - 40), at + 400) : text.slice(0, 400), '```', '');
   }
 
   const pageSize = result.length || 1;
-  say('## Cost of a full list', '',
+  say(
+    '## Cost of a full list',
+    '',
     `At ${pageSize} cards a page, the product pages cost about ${products.length} requests plus one per further page;`,
-    'if the number and set are only on each card\'s page, every card costs one more request (Korean has roughly',
-    '8,000–15,000 cards, so a first full walk would be spread over weeks, like the Japanese list).', '');
+    "if the number and set are only on each card's page, every card costs one more request (Korean has roughly",
+    '8,000–15,000 cards, so a first full walk would be spread over weeks, like the Japanese list).',
+    '',
+  );
 } catch (err) {
   say('', `**Stopped:** ${err.message}`);
   console.error(`[pokemonkorea] ${err.message}`);

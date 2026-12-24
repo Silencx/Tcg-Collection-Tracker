@@ -20,12 +20,16 @@
 import { nextTcgdexSymbolUrl } from '../api/images.js';
 
 export function installSymbolFallback(root = document) {
-  root.addEventListener('error', e => {
-    const img = e.target;
-    if (!(img instanceof HTMLImageElement)) return;
-    const next = nextTcgdexSymbolUrl(img.src);
-    if (!next) return;   // not a symbol, or nothing left to try: the site's handler runs
-    e.stopImmediatePropagation();
-    img.src = next;
-  }, true);
+  root.addEventListener(
+    'error',
+    e => {
+      const img = e.target;
+      if (!(img instanceof HTMLImageElement)) return;
+      const next = nextTcgdexSymbolUrl(img.src);
+      if (!next) return; // not a symbol, or nothing left to try: the site's handler runs
+      e.stopImmediatePropagation();
+      img.src = next;
+    },
+    true,
+  );
 }

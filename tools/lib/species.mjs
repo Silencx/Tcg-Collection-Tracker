@@ -25,7 +25,10 @@ export const POKEAPI_LANGS = {
 /** PokéAPI spells "Farfetch’d" with a typographic apostrophe; the cards and TCGdex
  *  use a straight one, and the app's names have to match TCGdex's. */
 export function cleanName(s) {
-  return String(s ?? '').replace(/[‘’ʼ]/g, "'").replace(/\s+/g, ' ').trim();
+  return String(s ?? '')
+    .replace(/[‘’ʼ]/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 const ROMAN = { i: 1, v: 5, x: 10 };
@@ -36,7 +39,8 @@ export function genNumber(name) {
   const s = m[1].toLowerCase();
   let n = 0;
   for (let i = 0; i < s.length; i++) {
-    const v = ROMAN[s[i]], next = ROMAN[s[i + 1]] || 0;
+    const v = ROMAN[s[i]],
+      next = ROMAN[s[i + 1]] || 0;
     n += v < next ? -v : v;
   }
   return n || null;
@@ -82,9 +86,5 @@ export function speciesFile(rows, { builtAt = null, schemaVersion = 1 } = {}) {
     const col = sorted.map(r => r.native?.[badge] ?? null);
     if (col.some(Boolean)) native[badge] = col;
   }
-  return {
-    schemaVersion, builtAt, source: 'pokeapi',
-    species: sorted.map(r => [r.dex, r.gen, r.name]),
-    native,
-  };
+  return { schemaVersion, builtAt, source: 'pokeapi', species: sorted.map(r => [r.dex, r.gen, r.name]), native };
 }

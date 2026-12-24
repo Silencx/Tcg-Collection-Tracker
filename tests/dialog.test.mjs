@@ -3,15 +3,40 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 let onKey;
-globalThis.document = { activeElement: null, addEventListener: (type, fn) => { onKey = fn; } };
+globalThis.document = {
+  activeElement: null,
+  addEventListener: (type, fn) => {
+    onKey = fn;
+  },
+};
 const { enterDialog, leaveDialog } = await import('../js/ui/dialog.js');
 
-const button = name => ({ name, offsetParent: {}, isConnected: true, focus() { document.activeElement = this; } });
-const dialog = (...names) => { const list = names.map(button); return { list, querySelectorAll: () => list }; };
+const button = name => ({
+  name,
+  offsetParent: {},
+  isConnected: true,
+  focus() {
+    document.activeElement = this;
+  },
+});
+const dialog = (...names) => {
+  const list = names.map(button);
+  return { list, querySelectorAll: () => list };
+};
 const focused = () => document.activeElement?.name;
 function press(name, shiftKey = false) {
-  const e = { ['key']: name, shiftKey, stopped: false, prevented: false,
-    stopPropagation() { this.stopped = true; }, preventDefault() { this.prevented = true; } };
+  const e = {
+    ['key']: name,
+    shiftKey,
+    stopped: false,
+    prevented: false,
+    stopPropagation() {
+      this.stopped = true;
+    },
+    preventDefault() {
+      this.prevented = true;
+    },
+  };
   onKey(e);
   return e;
 }
@@ -35,9 +60,17 @@ test('focus goes in, wraps at both ends, and comes back', () => {
 
 test('Escape closes the dialog on top, one at a time', () => {
   button('opener').focus();
-  const closed = [], under = dialog('u'), over = dialog('o');
-  enterDialog(under, () => { closed.push('under'); leaveDialog(under); });
-  enterDialog(over, () => { closed.push('over'); leaveDialog(over); });
+  const closed = [],
+    under = dialog('u'),
+    over = dialog('o');
+  enterDialog(under, () => {
+    closed.push('under');
+    leaveDialog(under);
+  });
+  enterDialog(over, () => {
+    closed.push('over');
+    leaveDialog(over);
+  });
   assert.ok(press('Escape').stopped);
   assert.deepEqual(closed, ['over']);
   assert.equal(focused(), 'u');

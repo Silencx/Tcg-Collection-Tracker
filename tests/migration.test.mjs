@@ -30,7 +30,7 @@ test('migrateIdToken leaves ids without a badge prefix unchanged', () => {
 
 test('the number is padded only in the sets that pad it', () => {
   assert.equal(migrateCardId('swsh7-5'), 'swsh7-5');
-  assert.equal(migrateCardId('swsh7-005'), 'swsh7-5');     // padded by an older version
+  assert.equal(migrateCardId('swsh7-005'), 'swsh7-5'); // padded by an older version
   assert.equal(migrateCardId('swsh8-100'), 'swsh8-100');
   assert.equal(migrateCardId('swsh9-5'), 'swsh9-005');
   assert.equal(migrateCardId('me1-13'), 'me01-013');

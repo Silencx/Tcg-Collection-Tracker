@@ -13,7 +13,14 @@ const readJson = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url
 
 const SETS = {
   names: {
-    en: { base3: 'Fossil', base1: 'Base Set', basep: 'Wizards Black Star Promos', A1: 'Genetic Apex', rc: 'Radiant Collection', zz: 'Nowhere' },
+    en: {
+      base3: 'Fossil',
+      base1: 'Base Set',
+      basep: 'Wizards Black Star Promos',
+      A1: 'Genetic Apex',
+      rc: 'Radiant Collection',
+      zz: 'Nowhere',
+    },
     it: { base3: 'Fossil', base1: 'Set Base', basep: 'Promo', A1: 'Geni Supremi', rc: 'Collezione', zz: 'Nessuno' },
     ko: { SV5M: '사이버저지', 'S-P': '프로모' },
   },
@@ -22,22 +29,42 @@ const SETS = {
   setSeries: { A1: 'tcgp' },
 };
 const EN = [
-  ['base1', '4', 'Charizard', 'P', [6]], ['base3', '10', 'Moltres', 'P', [146]], ['base3', '2', 'Articuno', 'P', [144]],
-  ['base3', '2', 'Articuno', 'P', [144]], ['basep', '1', 'Pikachu', 'P', [25]], ['A1', '1', 'Bulbasaur', 'P', [1]], ['rc', 'RC1', 'Snivy', 'P', [495]],
+  ['base1', '4', 'Charizard', 'P', [6]],
+  ['base3', '10', 'Moltres', 'P', [146]],
+  ['base3', '2', 'Articuno', 'P', [144]],
+  ['base3', '2', 'Articuno', 'P', [144]],
+  ['basep', '1', 'Pikachu', 'P', [25]],
+  ['A1', '1', 'Bulbasaur', 'P', [1]],
+  ['rc', 'RC1', 'Snivy', 'P', [495]],
 ];
-const JA = [['SV5M', '001', 'タマタマ', null, 0], ['SV5M', '002', 'キョウのビードル', null], ['SV5M', '003', 'ピカチュウex', null], ['SV5M', 'P1', 'ピカチュウ', null], ['S-P', '001', 'ピカチュウ', null]];
+const JA = [
+  ['SV5M', '001', 'タマタマ', null, 0],
+  ['SV5M', '002', 'キョウのビードル', null],
+  ['SV5M', '003', 'ピカチュウex', null],
+  ['SV5M', 'P1', 'ピカチュウ', null],
+  ['S-P', '001', 'ピカチュウ', null],
+];
 
 test('an empty set gets the English list, sorted, once per card, marked and without a scan', () => {
   const { rows, sets, without } = copiedRows('it', ['base1'], EN, SETS);
-  assert.deepEqual(rows, [['base3', '2', 'Articuno', 'P', 0, 'en'], ['base3', '10', 'Moltres', 'P', 0, 'en']]);
+  assert.deepEqual(rows, [
+    ['base3', '2', 'Articuno', 'P', 0, 'en'],
+    ['base3', '10', 'Moltres', 'P', 0, 'en'],
+  ]);
   assert.deepEqual(sets, ['base3'], 'not a set with its own list, a promo, Pocket, or one filed elsewhere');
   assert.deepEqual(without, ['zz']);
   assert.ok(rows.every(r => rowVia(r) === 'en' && !rowHasScan(r)));
 });
 
-test('an Asian set gets only the main run, up to that language\'s own printed size', () => {
+test("an Asian set gets only the main run, up to that language's own printed size", () => {
   const { rows } = copiedRows('ko', [], JA, SETS);
-  assert.deepEqual(rows.map(r => [r[0], r[1], r[5]]), [['SV5M', '001', 'ja'], ['SV5M', '002', 'ja']]);
+  assert.deepEqual(
+    rows.map(r => [r[0], r[1], r[5]]),
+    [
+      ['SV5M', '001', 'ja'],
+      ['SV5M', '002', 'ja'],
+    ],
+  );
 });
 
 test('a language with no source, or whose own list has the set, copies nothing', () => {
@@ -47,17 +74,30 @@ test('a language with no source, or whose own list has the set, copies nothing',
 
 test('a name is translated only when the whole name is known', () => {
   const species = {
-    species: [[25, 1, 'Pikachu'], [59, 1, 'Arcanine'], [102, 1, 'Exeggcute'], [772, 7, 'Type: Null']],
-    native: { JP: ['ピカチュウ', 'ウインディ', 'タマタマ', 'タイプ：ヌル'], KR: ['피카츄', '윈디', '아라리', null], DE: [null, 'Arkani', 'Owei', 'Typ:Null'], IT: [null, null, null, 'Tipo Zero'] },
+    species: [
+      [25, 1, 'Pikachu'],
+      [59, 1, 'Arcanine'],
+      [102, 1, 'Exeggcute'],
+      [772, 7, 'Type: Null'],
+    ],
+    native: {
+      JP: ['ピカチュウ', 'ウインディ', 'タマタマ', 'タイプ：ヌル'],
+      KR: ['피카츄', '윈디', '아라리', null],
+      DE: [null, 'Arkani', 'Owei', 'Typ:Null'],
+      IT: [null, null, null, 'Tipo Zero'],
+    },
   };
-  const de = nameIn(species, 'de', 'DE'), it = nameIn(species, 'it', 'IT');
+  const de = nameIn(species, 'de', 'DE'),
+    it = nameIn(species, 'it', 'IT');
   assert.equal(de(['s', '1', 'Arcanine ex', 'P', [59]]), 'Arkani-ex');
   assert.equal(de(['s', '1', 'Arcanine GX', 'P', [59]]), 'Arkani GX');
   assert.equal(de(['s', '1', "Blaine's Arcanine", 'P', [59]]), "Blaine's Arcanine", 'never half a translation');
   assert.equal(de(['s', '1', 'Pikachu ex', 'P', [25]]), 'Pikachu ex', 'the same name keeps the source spelling');
   assert.equal(de(['s', '1', 'Potion', 'T']), 'Potion');
   assert.equal(it(['s', '1', 'Type: Null', 'P', [772]]), 'Tipo Zero');
-  const ko = nameIn(species, 'ko', 'KR'), id = nameIn(species, 'id', 'ID'), th = nameIn(species, 'th', 'TH');
+  const ko = nameIn(species, 'ko', 'KR'),
+    id = nameIn(species, 'id', 'ID'),
+    th = nameIn(species, 'th', 'TH');
   assert.equal(ko(['s', '1', 'ピカチュウex']), '피카츄 ex');
   assert.equal(ko(['s', '1', 'キョウのビードル']), 'キョウのビードル');
   assert.equal(ko(['s', '1', 'タイプ：ヌル']), 'タイプ：ヌル', 'no Korean name known');
@@ -65,10 +105,16 @@ test('a name is translated only when the whole name is known', () => {
   assert.equal(th(['s', '1', 'タマタマ']), 'タマタマ', 'no Thai names are known');
 });
 
-test('ids of copied cards are the language\'s own card ids, and the image is null', () => {
+test("ids of copied cards are the language's own card ids, and the image is null", () => {
   const { rows } = copiedRows('it', ['base1'], EN, SETS);
   const cards = catalogSetCards([rows], 'base3', { code: 'it' });
-  assert.deepEqual(cards.map(c => [c.id, c.image, c.via]), [['base3-2', null, 'en'], ['base3-10', null, 'en']]);
+  assert.deepEqual(
+    cards.map(c => [c.id, c.image, c.via]),
+    [
+      ['base3-2', null, 'en'],
+      ['base3-10', null, 'en'],
+    ],
+  );
 });
 
 test('the picker opens a copied set and still greys out an empty one', () => {
@@ -92,8 +138,14 @@ test('reports count a copied set apart, but only while the language has no list 
     { lang: 'it', set: 'base1', count: { official: 2 }, numbers: ['1'] },
   ];
   const result = findGaps(entries, { copied: { it: ['base3', 'base1'] } });
-  assert.deepEqual(result.copied.map(c => c.set), ['base3']);
-  assert.deepEqual(result.gaps.map(g => g.set), ['base1', 'wp']);
+  assert.deepEqual(
+    result.copied.map(c => c.set),
+    ['base3'],
+  );
+  assert.deepEqual(
+    result.gaps.map(g => g.set),
+    ['base1', 'wp'],
+  );
   assert.match(summaryLines(result).join('\n'), /1 more set\(s\) have no list of their own/);
   const [it] = languageSummary({ entries, result });
   assert.deepEqual([it.copied, it.noList, it.withList], [1, 1, 1]);
@@ -104,11 +156,21 @@ test('the committed copies are readable, marked, and only in sets with no own li
   for (const code of Object.keys(COPY_FROM)) {
     const file = `data/cat/${code}/copied.json`;
     const copied = idx.langs[code].copied;
-    if (!copied) { assert.equal(existsSync(new URL(`../${file}`, import.meta.url)), false, file); continue; }
+    if (!copied) {
+      assert.equal(existsSync(new URL(`../${file}`, import.meta.url)), false, file);
+      continue;
+    }
     const rows = readCatalogShard(readJson(file));
     assert.deepEqual([...rowsBySet(rows).keys()].sort(), [...copied].sort(), code);
-    assert.ok(rows.every(r => rowVia(r) === COPY_FROM[code]), code);
+    assert.ok(
+      rows.every(r => rowVia(r) === COPY_FROM[code]),
+      code,
+    );
     const own = new Set(idx.langs[code].shards.flatMap(l => readCatalogShard(readJson(`data/cat/${code}/cards-${l}.json`)).map(r => r[0])));
-    assert.deepEqual(copied.filter(id => own.has(id)), [], code);
+    assert.deepEqual(
+      copied.filter(id => own.has(id)),
+      [],
+      code,
+    );
   }
 });

@@ -38,12 +38,17 @@ export function bareName(name) {
     .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
     .replace(/\s+-\s*\S.*$/, '')
     .replace(/\b(?:oversized|jumbo)\b/gi, ' ')
-    .replace(/\s+/g, ' ').trim();
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /** A name for comparing: no accents, case, spaces or punctuation ("Charizard-EX" = "Charizard EX"). */
 export function looseName(s) {
-  return String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  return String(s ?? '')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
 }
 
 /**
@@ -52,7 +57,8 @@ export function looseName(s) {
  * set and TCG Pocket (not printed cards) are left out.
  */
 export function catalogueIndex(rows, { setSeries = {} } = {}) {
-  const index = new Map(), seen = new Set();
+  const index = new Map(),
+    seen = new Set();
   for (const r of rows || []) {
     if (!Array.isArray(r) || typeof r[0] !== 'string' || r[1] == null || typeof r[2] !== 'string') continue;
     const [set, number, name] = r;
@@ -99,7 +105,11 @@ export function nameConflict(near, productName) {
 
 // TCGplayer printings (TCGCSV prices, subTypeName) and TCGdex flags, most special first:
 // a Jumbo card printed holo is a holo Jumbo print.
-const PRINTINGS = [['Holofoil', 'holo'], ['Normal', 'normal'], ['Reverse Holofoil', 'reverse']];
+const PRINTINGS = [
+  ['Holofoil', 'holo'],
+  ['Normal', 'normal'],
+  ['Reverse Holofoil', 'reverse'],
+];
 
 /** The print type TCGplayer's printings name, or null. */
 export function printingType(subTypes) {
@@ -121,9 +131,14 @@ export function flagType(flags) {
  *   conflicts:object[]}}  `conflicts`: entries for tools/lib/conflicts.mjs
  */
 export function jumboPrintRows(products, index, { counts = {}, printings = new Map(), tcgdex = new Map(), source, issue } = {}) {
-  const facts = (products || []).map(productFacts)
+  const facts = (products || [])
+    .map(productFacts)
     .sort((a, b) => naturalCompare(a.number, b.number) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  const rows = [], left = [], conflicts = [], covered = new Set(), used = new Set();
+  const rows = [],
+    left = [],
+    conflicts = [],
+    covered = new Set(),
+    used = new Set();
   for (const f of facts) {
     const t = traceOriginal(f, index, { counts });
     if (!t.card) {
@@ -133,9 +148,18 @@ export function jumboPrintRows(products, index, { counts = {}, printings = new M
     }
     const card = `${t.card.set}-${t.card.number}`;
     const td = tcgdex.get(card);
-    if (!td) { left.push({ number: f.number, name: f.name, reason: `TCGdex did not answer for ${card}` }); continue; }
-    if (td.jumbo) { covered.add(card); continue; }
-    if (used.has(card)) { left.push({ number: f.number, name: f.name, reason: `a second Jumbo card of ${card}` }); continue; }
+    if (!td) {
+      left.push({ number: f.number, name: f.name, reason: `TCGdex did not answer for ${card}` });
+      continue;
+    }
+    if (td.jumbo) {
+      covered.add(card);
+      continue;
+    }
+    if (used.has(card)) {
+      left.push({ number: f.number, name: f.name, reason: `a second Jumbo card of ${card}` });
+      continue;
+    }
     used.add(card);
     const type = printingType(printings.get(f.id)) || flagType(td.flags) || 'holo';
     rows.push({ lang: 'en', card, type, size: 'jumbo', source, issue });

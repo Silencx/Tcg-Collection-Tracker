@@ -38,27 +38,26 @@ import { checklistRows, expandMeta, printsOf } from './prints-model.js';
 // Card-placeholder CSS injected into the image-print documents (mm-sized for A4).
 const PLACEHOLDER_PRINT_CSS = [
   '.custom-placeholder{width:100%;aspect-ratio:63.5/88.9;border-radius:6px;' +
-  'background:linear-gradient(160deg,#1a3a2a 0%,#2d5a3d 50%,#1a3a2a 100%);' +
-  'border:2.5px solid #c8a400;display:flex;flex-direction:column;' +
-  'align-items:center;justify-content:center;gap:3px;padding:8px 5px;' +
-  'text-align:center;position:relative;overflow:hidden;box-sizing:border-box;}',
+    'background:linear-gradient(160deg,#1a3a2a 0%,#2d5a3d 50%,#1a3a2a 100%);' +
+    'border:2.5px solid #c8a400;display:flex;flex-direction:column;' +
+    'align-items:center;justify-content:center;gap:3px;padding:8px 5px;' +
+    'text-align:center;position:relative;overflow:hidden;box-sizing:border-box;}',
   '.custom-placeholder::before{content:"";position:absolute;inset:3px;' +
-  'border-radius:4px;border:1px solid rgba(200,164,0,.35);pointer-events:none;}',
-  '.cp-symbol{width:24px;height:24px;object-fit:contain;opacity:.5;' +
-  'filter:brightness(0) invert(1);margin-bottom:2px;}',
+    'border-radius:4px;border:1px solid rgba(200,164,0,.35);pointer-events:none;}',
+  '.cp-symbol{width:24px;height:24px;object-fit:contain;opacity:.5;' + 'filter:brightness(0) invert(1);margin-bottom:2px;}',
   '.cp-lang{font-size:8px;font-weight:bold;color:white;padding:1px 5px;border-radius:2px;}',
   '.cp-name{font-size:11px;font-weight:bold;color:#ffd54f;line-height:1.2;' +
-  'word-break:break-word;text-shadow:0 1px 2px rgba(0,0,0,.5);}',
+    'word-break:break-word;text-shadow:0 1px 2px rgba(0,0,0,.5);}',
   '.cp-native{font-size:10px;font-weight:bold;color:#ffe082;line-height:1.2;}',
   '.cp-set{font-size:8px;color:#a5d6a7;line-height:1.2;}',
   '.cp-num{font-size:7px;color:#81c784;font-style:italic;}',
   '.pw .custom-placeholder{width:63.5mm!important;height:88.9mm!important;border-radius:3.5mm!important;}',
   // Which print a cell is for. Sits over the art too, which is the same for every print.
   '.ptag-print{position:absolute;top:2mm;right:2mm;z-index:2;font:bold 8pt Arial,sans-serif;' +
-  'background:#3a2f00;color:#ffd54f;border:.3mm solid #c8a400;border-radius:1mm;padding:.3mm 1.2mm;}',
+    'background:#3a2f00;color:#ffd54f;border:.3mm solid #c8a400;border-radius:1mm;padding:.3mm 1.2mm;}',
   // The art is another language's print of the card.
   '.art-print{position:absolute;bottom:2mm;left:2mm;font:bold 8pt Arial,sans-serif;' +
-  'background:#fff;color:#333;border:.3mm dashed #777;border-radius:1mm;padding:.3mm 1.2mm;}',
+    'background:#fff;color:#333;border:.3mm dashed #777;border-radius:1mm;padding:.3mm 1.2mm;}',
 ].join('');
 
 const CHECKLIST_CSS = [
@@ -67,11 +66,10 @@ const CHECKLIST_CSS = [
   'h1{font-size:8pt;margin-bottom:2mm;color:#333;}',
   'table{width:100%;border-collapse:collapse;}',
   '.set-row td{font-weight:bold;font-size:6.5pt;background:#ebebeb;padding:.8mm 1.5mm;' +
-  'border-top:.5px solid #bbb;color:#444;text-transform:uppercase;letter-spacing:.3px;}',
+    'border-top:.5px solid #bbb;color:#444;text-transform:uppercase;letter-spacing:.3px;}',
   '.name-col{max-width:60mm;}',
   '.print-col{color:#7a5c00;font-weight:bold;}',
-  'tr:not(.set-row) td{padding:.35mm 1.5mm;border-bottom:.15mm solid #f2f2f2;' +
-  'vertical-align:middle;line-height:1.3;}',
+  'tr:not(.set-row) td{padding:.35mm 1.5mm;border-bottom:.15mm solid #f2f2f2;' + 'vertical-align:middle;line-height:1.3;}',
   '.chk-col{width:4mm;text-align:center;}.sep{width:1.5mm;border-left:.2mm solid #ddd;}',
   '.lang-col{width:9mm;text-align:center;}',
   '.num-col{width:9mm;text-align:right;color:#666;}',
@@ -112,11 +110,11 @@ const CLOSE_SCRIPT = '</scr' + 'ipt>';
 // decode() rejects on a broken image, so the catch covers the error path too and every
 // image resolves exactly once.
 const PRINT_WHEN_IMAGES_SETTLE =
-  '<script>Promise.all([...document.querySelectorAll("img")].map(x=>'
-  + 'x.decode?x.decode().catch(()=>{}):new Promise(r=>{'
-  + 'if(x.complete)return r();x.addEventListener("load",r);x.addEventListener("error",r);})'
-  + ')).then(()=>window.print());'
-  + CLOSE_SCRIPT;
+  '<script>Promise.all([...document.querySelectorAll("img")].map(x=>' +
+  'x.decode?x.decode().catch(()=>{}):new Promise(r=>{' +
+  'if(x.complete)return r();x.addEventListener("load",r);x.addEventListener("error",r);})' +
+  ')).then(()=>window.print());' +
+  CLOSE_SCRIPT;
 
 const PRINT_IMMEDIATELY = '<script>window.print();' + CLOSE_SCRIPT;
 
@@ -130,13 +128,13 @@ function openTab(url) {
 /** Show an assembled document in a new tab, or in `tab` when one is already open. */
 function openPrintDoc(html, tab = null) {
   const blob = new Blob([html], { type: 'text/html' });
-  const url  = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(blob);
   if (tab) tab.location.replace(url);
   else openTab(url);
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-const enNameOf  = m => (typeof m.name === 'object' ? m.name.en     : m.name);
+const enNameOf = m => (typeof m.name === 'object' ? m.name.en : m.name);
 const natNameOf = m => (typeof m.name === 'object' ? m.name.native : null);
 
 function printPlaceholderCard(m) {
@@ -187,33 +185,39 @@ function buildChecklistDoc(metas, heading, title) {
   const cell = m => {
     if (!m) return '<td colspan="3"></td>';
     const nat = natNameOf(m) ? ` <span style="color:#666">${escapeHtml(natNameOf(m))}</span>` : '';
-    return `<td class="chk-col"><input type="checkbox" disabled${m.owned ? ' checked' : ''}></td>`
-         + `<td class="name-col">${escapeHtml(enNameOf(m))}${nat} `
-         + `<span class="badge" style="background:${escapeHtml(m.langColor)}">${escapeHtml(m.lang)}</span>`
-         + (m.print ? ` <span class="print-col">· ${escapeHtml(m.print.label)}</span>` : '')
-         + '</td>'
-         + `<td class="num-col">${escapeHtml(m.num)}</td>`;
+    return (
+      `<td class="chk-col"><input type="checkbox" disabled${m.owned ? ' checked' : ''}></td>` +
+      `<td class="name-col">${escapeHtml(enNameOf(m))}${nat} ` +
+      `<span class="badge" style="background:${escapeHtml(m.langColor)}">${escapeHtml(m.lang)}</span>` +
+      (m.print ? ` <span class="print-col">· ${escapeHtml(m.print.label)}</span>` : '') +
+      '</td>' +
+      `<td class="num-col">${escapeHtml(m.num)}</td>`
+    );
   };
 
-  const rows = [...groupBySet(metas).entries()].map(([setName, items]) => {
-    const symUrl = escapeUrl(items[0]?.symSrc);
-    const sym = symUrl
-      ? `<img src="${symUrl}" style="width:10px;height:10px;object-fit:contain;vertical-align:middle;`
-        + `margin-right:2px;filter:brightness(0);opacity:.5" onerror="this.style.display='none'">`
-      : '';
-    let setRows = '';
-    for (let i = 0; i < items.length; i += 2) {
-      setRows += `<tr>${cell(items[i])}${cell(items[i + 1] || null)}</tr>`;
-    }
-    return `<tr class="set-row"><td colspan="6">${sym}${escapeHtml(setName)}</td></tr>${setRows}`;
-  }).join('');
+  const rows = [...groupBySet(metas).entries()]
+    .map(([setName, items]) => {
+      const symUrl = escapeUrl(items[0]?.symSrc);
+      const sym = symUrl
+        ? `<img src="${symUrl}" style="width:10px;height:10px;object-fit:contain;vertical-align:middle;` +
+          `margin-right:2px;filter:brightness(0);opacity:.5" onerror="this.style.display='none'">`
+        : '';
+      let setRows = '';
+      for (let i = 0; i < items.length; i += 2) {
+        setRows += `<tr>${cell(items[i])}${cell(items[i + 1] || null)}</tr>`;
+      }
+      return `<tr class="set-row"><td colspan="6">${sym}${escapeHtml(setName)}</td></tr>${setRows}`;
+    })
+    .join('');
 
-  return '<!DOCTYPE html><html><head><meta charset="UTF-8">'
-    + `<title>${escapeHtml(title)}</title><style>${CHECKLIST_CSS}</style></head><body>`
-    + `<h1>${escapeHtml(heading)}</h1>`
-    + `<table><tbody>${rows}</tbody></table>`
-    + PRINT_IMMEDIATELY
-    + '</body></html>';
+  return (
+    '<!DOCTYPE html><html><head><meta charset="UTF-8">' +
+    `<title>${escapeHtml(title)}</title><style>${CHECKLIST_CSS}</style></head><body>` +
+    `<h1>${escapeHtml(heading)}</h1>` +
+    `<table><tbody>${rows}</tbody></table>` +
+    PRINT_IMMEDIATELY +
+    '</body></html>'
+  );
 }
 
 /**
@@ -225,27 +229,32 @@ function buildChecklistDoc(metas, heading, title) {
  *   3 × 88.9mm + 2 × 3mm gaps = 272.7mm tall ✓ → 9 cards per page
  */
 function buildCardSheetDoc(metas) {
-  const cells = metas.map(m => {
-    const urls = cardImageUrls(m);
-    const imgUrl = escapeUrl(urls.own), altUrl = escapeUrl(urls.standIn);
-    // The stand-in and its label lie under the card's own scan, which covers both if it
-    // loads. Each removes itself if it does not.
-    const alt = altUrl
-      ? `<span class="pi-ov" style="display:none"><img src="${altUrl}" class="pi" onload="this.parentNode.style.display='block'" onerror="this.parentNode.remove()">`
-        + `<span class="art-print">${escapeHtml(artLabel(urls.standIn, m.lang))}</span></span>`
-      : '';
-    const img = imgUrl
-      ? `<img src="${imgUrl}" class="pi pi-ov" style="display:none" onload="this.style.display='block'" onerror="this.remove()">`
-      : '';
-    const tag = m.print ? `<span class="ptag-print">${escapeHtml(m.print.short)}</span>` : '';
-    return `<div class="pw">${printPlaceholderCard(m)}${alt}${img}${tag}</div>`;
-  }).join('');
+  const cells = metas
+    .map(m => {
+      const urls = cardImageUrls(m);
+      const imgUrl = escapeUrl(urls.own),
+        altUrl = escapeUrl(urls.standIn);
+      // The stand-in and its label lie under the card's own scan, which covers both if it
+      // loads. Each removes itself if it does not.
+      const alt = altUrl
+        ? `<span class="pi-ov" style="display:none"><img src="${altUrl}" class="pi" onload="this.parentNode.style.display='block'" onerror="this.parentNode.remove()">` +
+          `<span class="art-print">${escapeHtml(artLabel(urls.standIn, m.lang))}</span></span>`
+        : '';
+      const img = imgUrl
+        ? `<img src="${imgUrl}" class="pi pi-ov" style="display:none" onload="this.style.display='block'" onerror="this.remove()">`
+        : '';
+      const tag = m.print ? `<span class="ptag-print">${escapeHtml(m.print.short)}</span>` : '';
+      return `<div class="pw">${printPlaceholderCard(m)}${alt}${img}${tag}</div>`;
+    })
+    .join('');
 
-  return '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Print</title>'
-    + `<style>${CARD_SHEET_CSS}</style></head><body>`
-    + `<div class="pg">${cells}</div>`
-    + PRINT_WHEN_IMAGES_SETTLE
-    + '</body></html>';
+  return (
+    '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Print</title>' +
+    `<style>${CARD_SHEET_CSS}</style></head><body>` +
+    `<div class="pg">${cells}</div>` +
+    PRINT_WHEN_IMAGES_SETTLE +
+    '</body></html>'
+  );
 }
 
 // ── COLLECTING METAS ──────────────────────────────────────────────────────────
@@ -260,7 +269,8 @@ const printsOn = () => state.printView !== 'off';
 function masterMetas() {
   const metas = [];
   for (const id of state.checked) {
-    const m = state._meta.get(id); if (!m) continue;
+    const m = state._meta.get(id);
+    if (!m) continue;
     if (printsOn()) metas.push(...expandMeta(m, id, m.printList || [], state.msPrints));
     else metas.push(m);
   }
@@ -269,15 +279,20 @@ function masterMetas() {
 
 /** Every card on the page as a checklist line, `owned` or not. */
 function masterChecklist() {
-  return [...state._meta].flatMap(([id, m]) =>
-    checklistRows(m, id, printsOn() ? m.printList : [], state.checked, state.msPrints));
+  return [...state._meta].flatMap(([id, m]) => checklistRows(m, id, printsOn() ? m.printList : [], state.checked, state.msPrints));
 }
 
 /** Print a checklist: every line with its box ticked or not, or only what is `missing`. */
 function openChecklist(rows, name, missing) {
-  if (!rows.length) { alert('No cards loaded yet.'); return; }
+  if (!rows.length) {
+    alert('No cards loaded yet.');
+    return;
+  }
   const left = rows.filter(r => !r.owned);
-  if (missing && !left.length) { alert('Nothing is missing.'); return; }
+  if (missing && !left.length) {
+    alert('Nothing is missing.');
+    return;
+  }
   const what = missing ? `${left.length} missing` : `${rows.length - left.length} of ${rows.length} collected`;
   openPrintDoc(buildChecklistDoc(missing ? left : rows, `${name} — ${what}`, missing ? 'Missing cards' : 'Card checklist'));
 }
@@ -308,10 +323,22 @@ function tmsCard(id) {
 /** What can be printed, or null when there is nothing or the user would rather not. */
 function tmsMetasOrAsk() {
   const all = state.tmsIncluded.size;
-  if (!all) { alert('No cards in your True master set yet.\nOpen some Pokémon and include cards first.'); return null; }
+  if (!all) {
+    alert('No cards in your True master set yet.\nOpen some Pokémon and include cards first.');
+    return null;
+  }
   const without = [...state.tmsIncluded].filter(id => !tmsCard(id).c).length;
-  if (without === all) { alert('The card data is not loaded yet.\nOpen each Pokémon first, then try again.'); return null; }
-  if (without && !confirm(`${without} of your ${all} cards cannot be printed yet: their card data is not loaded. Open those Pokémon first, or print the other ${all - without} now?`)) return null;
+  if (without === all) {
+    alert('The card data is not loaded yet.\nOpen each Pokémon first, then try again.');
+    return null;
+  }
+  if (
+    without &&
+    !confirm(
+      `${without} of your ${all} cards cannot be printed yet: their card data is not loaded. Open those Pokémon first, or print the other ${all - without} now?`,
+    )
+  )
+    return null;
   return tmsMetas();
 }
 
@@ -332,7 +359,10 @@ const MANIFEST_WAIT_MS = 5000;
 
 function printSelected() {
   const metas = masterMetas();
-  if (!metas.length) { alert('No cards ticked in the languages shown.'); return; }
+  if (!metas.length) {
+    alert('No cards ticked in the languages shown.');
+    return;
+  }
   openPrintDoc(buildCardSheetDoc(metas));
 }
 
@@ -343,7 +373,10 @@ function printChecklist(missing = false) {
 async function printTmsSelected() {
   const metas = tmsMetasOrAsk();
   if (!metas) return;
-  if (!tmsMayUseHosted()) { openPrintDoc(buildCardSheetDoc(metas)); return; }
+  if (!tmsMayUseHosted()) {
+    openPrintDoc(buildCardSheetDoc(metas));
+    return;
+  }
 
   // The manifest is not loaded yet when no popup has been opened since the page loaded.
   // The tab opens first, inside the click, and gets its document afterwards.
@@ -364,19 +397,24 @@ function printTmsChecklist() {
 // from is module-private there — the same arrangement as tmsMetas above, just on the
 // other side of the import. (setmode.js does not import this file, so no cycle.)
 function printSetSelected() {
-  if (!state.ssTarget) { alert('Pick a set first.'); return; }
+  if (!state.ssTarget) {
+    alert('Pick a set first.');
+    return;
+  }
   const metas = setModeMetas();
-  if (!metas.length) { alert('No cards ticked in this set yet.'); return; }
+  if (!metas.length) {
+    alert('No cards ticked in this set yet.');
+    return;
+  }
   openPrintDoc(buildCardSheetDoc(metas));
 }
 
 function printSetChecklist(missing = false) {
-  if (!state.ssTarget) { alert('Pick a set first.'); return; }
+  if (!state.ssTarget) {
+    alert('Pick a set first.');
+    return;
+  }
   openChecklist(setModeChecklist(), openSetName(), missing);
 }
 
-export {
-  printSelected, printChecklist,
-  printTmsSelected, printTmsChecklist,
-  printSetSelected, printSetChecklist,
-};
+export { printSelected, printChecklist, printTmsSelected, printTmsChecklist, printSetSelected, printSetChecklist };

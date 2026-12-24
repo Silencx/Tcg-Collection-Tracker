@@ -5,25 +5,61 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import {
-  FORM_FIELDS, FORM_LANGS, cleanText, quote, parseIssueForm, resolveLang, resolveSet, normaliseNumber,
-  resolveDex, checkProof, checkReport, rowJson, formatOverrides, upsertOverride, pruneOverrides,
-  numbersBySet, problemComment, prBody, prTitle, commitMessage, prunedComment, prunedComments,
+  FORM_FIELDS,
+  FORM_LANGS,
+  cleanText,
+  quote,
+  parseIssueForm,
+  resolveLang,
+  resolveSet,
+  normaliseNumber,
+  resolveDex,
+  checkProof,
+  checkReport,
+  rowJson,
+  formatOverrides,
+  upsertOverride,
+  pruneOverrides,
+  numbersBySet,
+  problemComment,
+  prBody,
+  prTitle,
+  commitMessage,
+  prunedComment,
+  prunedComments,
 } from '../tools/lib/overrides.mjs';
 import { readOverrides } from '../js/api/overrides-model.js';
 import { dexByNameFrom } from '../js/api/match-model.js';
 
 const DEX = dexByNameFrom([
-  { name: 'Pikachu', dex: 25 }, { name: 'Mew', dex: 151 }, { name: 'Mewtwo', dex: 150 },
-  { name: 'Zekrom', dex: 644 }, { name: 'Mr. Mime', dex: 122 }, { name: 'Ho-Oh', dex: 250 },
+  { name: 'Pikachu', dex: 25 },
+  { name: 'Mew', dex: 151 },
+  { name: 'Mewtwo', dex: 150 },
+  { name: 'Zekrom', dex: 644 },
+  { name: 'Mr. Mime', dex: 122 },
+  { name: 'Ho-Oh', dex: 250 },
 ]);
 const SETS = {
   names: {
-    en: { swshp: 'SWSH Black Star Promos', svp: 'SVP Black Star Promos', base1: 'Base Set', swsh9: 'Brilliant Stars', A1: 'Genetic Apex', bw1: 'Black & White', bw1b: 'Black & White' },
+    en: {
+      swshp: 'SWSH Black Star Promos',
+      svp: 'SVP Black Star Promos',
+      base1: 'Base Set',
+      swsh9: 'Brilliant Stars',
+      A1: 'Genetic Apex',
+      bw1: 'Black & White',
+      bw1b: 'Black & White',
+    },
     de: { svp: 'SVP Black Star Promos', swsh9: 'Strahlende Sterne' },
     ko: { SV4M: '퓨처 플래시', SV4K: '와일드 포스' },
     'zh-Hans': { CSV1C: '亘古开来', CBB2C: '宝石包Vol.2' },
   },
-  counts: { swshp: { official: 307, total: 307 }, svp: { official: 225, total: 226 }, base1: { official: 102, total: 102 }, swsh9: { official: 172, total: 216 } },
+  counts: {
+    swshp: { official: 307, total: 307 },
+    svp: { official: 225, total: 226 },
+    base1: { official: 102, total: 102 },
+    swsh9: { official: 172, total: 216 },
+  },
   setSeries: { A1: 'tcgp', swshp: 'swsh', svp: 'sv', base1: 'base', swsh9: 'swsh' },
   lang: { de: { counts: { svp: { official: 230, total: 230 } } } },
 };
@@ -54,7 +90,14 @@ const check = (v, o) => checkReport(parseIssueForm(body(v)).values, ctx(o));
 test('the form is read field by field, empty optional answers as empty', () => {
   const { values, problems } = parseIssueForm(body({ dex: '' }));
   assert.deepEqual(problems, []);
-  assert.deepEqual(values, { lang: 'English', set: 'swshp', number: '20', name: 'Pikachu', dex: '', proof: 'https://pkmncards.com/card/x' });
+  assert.deepEqual(values, {
+    lang: 'English',
+    set: 'swshp',
+    number: '20',
+    name: 'Pikachu',
+    dex: '',
+    proof: 'https://pkmncards.com/card/x',
+  });
   // Windows line endings, extra blank lines, a heading GitHub never writes.
   const crlf = `${body({}).replace(/\n/g, '\r\n')}\r\n### Something else\r\n\r\nignored`;
   assert.deepEqual(parseIssueForm(crlf).values, values);
@@ -143,13 +186,23 @@ test('implausible numbers are refused', () => {
 });
 
 test('proof links must be https pages on an allowed site', () => {
-  assert.equal(checkProof('https://bulbapedia.bulbagarden.net/wiki/Pikachu_(SWSH_Promo_20)').source,
-    'https://bulbapedia.bulbagarden.net/wiki/Pikachu_(SWSH_Promo_20)');
+  assert.equal(
+    checkProof('https://bulbapedia.bulbagarden.net/wiki/Pikachu_(SWSH_Promo_20)').source,
+    'https://bulbapedia.bulbagarden.net/wiki/Pikachu_(SWSH_Promo_20)',
+  );
   assert.ok(checkProof('https://www.pokemon-card.com/card-search/').source, 'a subdomain');
   for (const bad of [
-    'http://pkmncards.com/x', 'javascript:alert(1)', 'pkmncards.com/x', 'https://evil.example/pkmncards.com',
-    'https://pkmncards.com@evil.example/', 'https://user:pw@pkmncards.com/', 'https://pkmncards.com.evil.example/',
-    'https://notpkmncards.com/', 'https://pkmncards.com:8443/', 'https://xn--pkmncrds-5ya.com/', '',
+    'http://pkmncards.com/x',
+    'javascript:alert(1)',
+    'pkmncards.com/x',
+    'https://evil.example/pkmncards.com',
+    'https://pkmncards.com@evil.example/',
+    'https://user:pw@pkmncards.com/',
+    'https://pkmncards.com.evil.example/',
+    'https://notpkmncards.com/',
+    'https://pkmncards.com:8443/',
+    'https://xn--pkmncrds-5ya.com/',
+    '',
   ]) {
     assert.ok(checkProof(bad).problem, bad);
   }
@@ -167,7 +220,15 @@ test('Pokédex numbers from the name, plus any the report lists', () => {
 test('a good report becomes a row; a listed or already-reported card does not', () => {
   const ok = check({});
   assert.equal(ok.ok, true);
-  assert.deepEqual(ok.row, { lang: 'en', set: 'swshp', number: 'SWSH020', name: 'Pikachu', dexId: [25], source: 'https://pkmncards.com/card/x', issue: 9 });
+  assert.deepEqual(ok.row, {
+    lang: 'en',
+    set: 'swshp',
+    number: 'SWSH020',
+    name: 'Pikachu',
+    dexId: [25],
+    source: 'https://pkmncards.com/card/x',
+    issue: 9,
+  });
   assert.equal(ok.changed, true);
   assert.equal(ok.setName, 'SWSH Black Star Promos');
 
@@ -193,8 +254,18 @@ test('every problem is reported at once, with hostile values quoted', () => {
 });
 
 test('card names keep their punctuation and refuse markup', () => {
-  for (const good of ["Team Rocket's Mewtwo ex", 'Professor’s Research (Professor Oak)', 'Pikachu & Zekrom-GX',
-    'Nidoran ♀', 'Mewtwo ☆', 'Type: Null', 'Unown [A]', 'Flabébé', 'Mr. Mime', 'ピカチュウ']) {
+  for (const good of [
+    "Team Rocket's Mewtwo ex",
+    'Professor’s Research (Professor Oak)',
+    'Pikachu & Zekrom-GX',
+    'Nidoran ♀',
+    'Mewtwo ☆',
+    'Type: Null',
+    'Unown [A]',
+    'Flabébé',
+    'Mr. Mime',
+    'ピカチュウ',
+  ]) {
     const res = check({ name: good, number: '21' });
     assert.ok(!res.problems?.some(p => /characters a card name/.test(p)), good);
   }
@@ -211,8 +282,14 @@ test('the file is one sorted row per line, and an edit replaces its own row', ()
   const b = { lang: 'en', set: 'swshp', number: 'SWSH020', name: 'Pikachu', source: 'https://y', issue: 1 };
   const c = { lang: 'en', set: 'swshp', number: 'SWSH3', name: 'Mew', source: 'https://z', issue: 2 };
   const text = formatOverrides([a, b, c]);
-  assert.deepEqual(text.split('\n').slice(3, 6).map(l => JSON.parse(l.trim().replace(/,$/, '')).issue), [2, 1, 3],
-    'English before Japanese; SWSH3 before SWSH020');
+  assert.deepEqual(
+    text
+      .split('\n')
+      .slice(3, 6)
+      .map(l => JSON.parse(l.trim().replace(/,$/, '')).issue),
+    [2, 1, 3],
+    'English before Japanese; SWSH3 before SWSH020',
+  );
   assert.deepEqual(readOverrides(JSON.parse(text)).length, 3);
   assert.equal(rowJson({ issue: 1, name: 'x', lang: 'en', dexId: [] }), '{"lang":"en","name":"x","issue":1}');
   const edited = upsertOverride([a, b, c], { ...b, name: 'Pikachu V' });
@@ -229,8 +306,14 @@ test('a row leaves once its set lists the card; a language we cannot read keeps 
   ];
   const listed = { 'en|swshp': ['SWSH20'], 'de|svp': ['022'], 'ja|vstar-universe': ['263/172'] };
   const { keep, dropped } = pruneOverrides(rows, (lang, set) => (lang === 'th' ? null : listed[`${lang}|${set}`] || []));
-  assert.deepEqual(dropped.map(r => r.issue), [1, 3]);
-  assert.deepEqual(keep.map(r => r.issue), [2, 4]);
+  assert.deepEqual(
+    dropped.map(r => r.issue),
+    [1, 3],
+  );
+  assert.deepEqual(
+    keep.map(r => r.issue),
+    [2, 4],
+  );
   assert.deepEqual(numbersBySet([['a', '1'], ['a', '1'], ['a', '2'], ['b', null], 'x', ['c', '']]), new Map([['a', ['1', '2']]]));
 });
 
@@ -253,9 +336,15 @@ const read = p => readFileSync(new URL(p, root), 'utf8').replace(/\r\n/g, '\n');
 test('the issue form has exactly the fields and languages the parser reads', () => {
   const yml = read('.github/ISSUE_TEMPLATE/missing-card.yml');
   const labels = [...yml.matchAll(/^ {6}label: (.+)$/gm)].map(m => m[1]);
-  assert.deepEqual(labels, FORM_FIELDS.map(f => f.label));
+  assert.deepEqual(
+    labels,
+    FORM_FIELDS.map(f => f.label),
+  );
   const options = [...yml.matchAll(/^ {8}- (.+)$/gm)].map(m => m[1]);
-  assert.deepEqual(options, FORM_LANGS.map(l => l.label));
+  assert.deepEqual(
+    options,
+    FORM_LANGS.map(l => l.label),
+  );
   assert.match(yml, /^labels: \["missing-card"\]$/m);
   assert.match(yml, /^title: "\[Missing card\]: "$/m);
 });
@@ -267,7 +356,10 @@ function runBlocks(yml) {
   for (let i = 0; i < lines.length; i++) {
     const m = /^(\s*)(?:- )?run: ?(.*)$/.exec(lines[i]);
     if (!m) continue;
-    if (!/^[|>]/.test(m[2])) { out.push(m[2]); continue; }
+    if (!/^[|>]/.test(m[2])) {
+      out.push(m[2]);
+      continue;
+    }
     const indent = m[1].length;
     const block = [];
     for (i++; i < lines.length && (!lines[i].trim() || lines[i].search(/\S/) > indent); i++) block.push(lines[i]);
@@ -290,8 +382,14 @@ test('the report workflow starts with no permissions and pushes only its own bra
   const yml = read('.github/workflows/missing-card.yml');
   assert.match(yml, /^permissions: \{\}$/m);
   assert.match(yml, /ISSUE_BODY: \$\{\{ github\.event\.issue\.body \}\}/, 'the body arrives as an environment variable');
-  const pushes = runBlocks(yml).join('\n').split('\n').filter(l => /git push/.test(l));
-  assert.deepEqual(pushes.map(l => l.trim()), ['git push --force origin "HEAD:refs/heads/$branch"']);
+  const pushes = runBlocks(yml)
+    .join('\n')
+    .split('\n')
+    .filter(l => /git push/.test(l));
+  assert.deepEqual(
+    pushes.map(l => l.trim()),
+    ['git push --force origin "HEAD:refs/heads/$branch"'],
+  );
   assert.match(yml, /branch="missing-card\/issue-\$ISSUE_NUMBER"/);
   assert.doesNotMatch(yml, /pull_request_target|workflow_run/);
 });

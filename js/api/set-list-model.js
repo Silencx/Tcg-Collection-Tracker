@@ -31,7 +31,10 @@
 const MAINLAND = Object.freeze({ foreign: /^CS/ });
 export const SET_LIST_QUIRKS = Object.freeze({
   'zh-cn': Object.freeze({ copyOf: 'zh-tw', twins: true }),
-  'zh-tw': MAINLAND, th: MAINLAND, id: MAINLAND, ko: MAINLAND,
+  'zh-tw': MAINLAND,
+  th: MAINLAND,
+  id: MAINLAND,
+  ko: MAINLAND,
 });
 
 /** Right names for sets TCGdex lists under another set's: API code → set id → `wrong`, the
@@ -73,19 +76,33 @@ export function cleanSetList(sets, { copyOf = null, twins = false, foreign = nul
   const repeats = [];
   for (const s of list) {
     const had = byId.get(s.id);
-    if (!had) { byId.set(s.id, s); continue; }
+    if (!had) {
+      byId.set(s.id, s);
+      continue;
+    }
     repeats.push(s.id);
     if (total(s) > total(had)) byId.set(s.id, s);
   }
 
-  const other = new Map((Array.isArray(copyOf) ? copyOf : [])
-    .filter(s => s && typeof s.id === 'string').map(s => [s.id, nameOf(s)]));
+  const other = new Map((Array.isArray(copyOf) ? copyOf : []).filter(s => s && typeof s.id === 'string').map(s => [s.id, nameOf(s)]));
   const lower = new Set([...byId.keys()].map(id => id.toLowerCase()));
-  const copies = [], twinIds = [], foreignIds = [], kept = [];
+  const copies = [],
+    twinIds = [],
+    foreignIds = [],
+    kept = [];
   for (const s of byId.values()) {
-    if (foreign?.test(s.id)) { foreignIds.push(s.id); continue; }
-    if (other.has(s.id) && other.get(s.id) === nameOf(s)) { copies.push(s.id); continue; }
-    if (twins && s.id === s.id.toLowerCase() && lower.has(`${s.id}c`)) { twinIds.push(s.id); continue; }
+    if (foreign?.test(s.id)) {
+      foreignIds.push(s.id);
+      continue;
+    }
+    if (other.has(s.id) && other.get(s.id) === nameOf(s)) {
+      copies.push(s.id);
+      continue;
+    }
+    if (twins && s.id === s.id.toLowerCase() && lower.has(`${s.id}c`)) {
+      twinIds.push(s.id);
+      continue;
+    }
     kept.push(s);
   }
   return { sets: kept, copies, twins: twinIds, repeats, foreign: foreignIds };

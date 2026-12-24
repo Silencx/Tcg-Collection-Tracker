@@ -10,11 +10,16 @@ const SETS = {
   names: { en: { sv05: 'Temporal Forces' } },
   dates: { sv05: '2024-03-22' },
   setSeries: { sv05: 'sv', cel25: 'swsh', newset: 'sv' },
-  series: { en: [{ id: 'sv', name: 'Scarlet & Violet' }, { id: 'swsh', name: 'Sword & Shield' }] },
+  series: {
+    en: [
+      { id: 'sv', name: 'Scarlet & Violet' },
+      { id: 'swsh', name: 'Sword & Shield' },
+    ],
+  },
 };
 const files = {};
 
-globalThis.fetch = async (url) => {
+globalThis.fetch = async url => {
   const u = String(url);
   if (u.startsWith('file:')) {
     const key = Object.keys(files).find(k => u.endsWith(`/data/${k}`));
@@ -24,7 +29,10 @@ globalThis.fetch = async (url) => {
   const ok = body => ({ ok: true, status: 200, json: async () => body });
   // Every language's /sets list; cel25 is dated there, newset only on its detail page.
   if (/\/v2\/[^/]+\/sets$/.test(u)) {
-    return ok([{ id: 'cel25', name: 'Celebrations', releaseDate: '2021-10-08' }, { id: 'newset', name: 'New' }]);
+    return ok([
+      { id: 'cel25', name: 'Celebrations', releaseDate: '2021-10-08' },
+      { id: 'newset', name: 'New' },
+    ]);
   }
   if (u.endsWith('/v2/en/sets/newset')) return ok({ id: 'newset', releaseDate: '2026-11-01', serie: { id: 'me' } });
   return { ok: false, status: 404, json: async () => null };
@@ -50,7 +58,10 @@ test('a forced refresh still carries the series structure, from the snapshot', a
   assert.equal(meta.dates.cel25, '2021-10-08');
   assert.equal(meta.setSeries.cel25, 'swsh');
   assert.equal(meta.setSeries.sv05, 'sv');
-  assert.deepEqual(meta.series.en.map(s => s.name), ['Scarlet & Violet', 'Sword & Shield']);
+  assert.deepEqual(
+    meta.series.en.map(s => s.name),
+    ['Scarlet & Violet', 'Sword & Shield'],
+  );
 });
 
 test('a series TCGdex reported live wins over the snapshot', async () => {

@@ -10,7 +10,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  normalizeVariants, inferReverse, compactPrint, variantBadges, printLabel, printsSummary,
+  normalizeVariants,
+  inferReverse,
+  compactPrint,
+  variantBadges,
+  printLabel,
+  printsSummary,
   REVERSE_GAP,
 } from '../js/api/variants.js';
 
@@ -27,25 +32,32 @@ test('no flags means no variant data, not "normal only"', () => {
 });
 
 test('a plain modern card keeps the five flags and no prints array', () => {
-  const v = normalizeVariants(card('sv05-010', {
-    rarity: 'Common',
-    variants: flags({ normal: true, reverse: true }),
-    variants_detailed: [{ type: 'normal', size: 'standard' }, { type: 'reverse', size: 'standard' }],
-  }));
+  const v = normalizeVariants(
+    card('sv05-010', {
+      rarity: 'Common',
+      variants: flags({ normal: true, reverse: true }),
+      variants_detailed: [
+        { type: 'normal', size: 'standard' },
+        { type: 'reverse', size: 'standard' },
+      ],
+    }),
+  );
   assert.deepEqual(v, flags({ normal: true, reverse: true }));
 });
 
 test('Base Set Charizard keeps shadowless, 1st Edition and the copyright print', () => {
-  const v = normalizeVariants(card('base1-4', {
-    rarity: 'Rare',
-    variants: flags({ holo: true, firstEdition: true }),
-    variants_detailed: [
-      { type: 'holo', subtype: 'unlimited', size: 'standard', variantId: 'x', pricing: {}, thirdParty: {} },
-      { type: 'holo', subtype: 'shadowless', size: 'standard', stamp: ['1st-edition'] },
-      { type: 'holo', subtype: 'shadowless', size: 'standard' },
-      { type: 'holo', subtype: '1999-2000-copyright', size: 'standard' },
-    ],
-  }));
+  const v = normalizeVariants(
+    card('base1-4', {
+      rarity: 'Rare',
+      variants: flags({ holo: true, firstEdition: true }),
+      variants_detailed: [
+        { type: 'holo', subtype: 'unlimited', size: 'standard', variantId: 'x', pricing: {}, thirdParty: {} },
+        { type: 'holo', subtype: 'shadowless', size: 'standard', stamp: ['1st-edition'] },
+        { type: 'holo', subtype: 'shadowless', size: 'standard' },
+        { type: 'holo', subtype: '1999-2000-copyright', size: 'standard' },
+      ],
+    }),
+  );
   assert.deepEqual(v.prints, [
     { type: 'holo', subtype: 'unlimited' },
     { type: 'holo', subtype: 'shadowless', stamp: ['1st-edition'] },
@@ -56,51 +68,71 @@ test('Base Set Charizard keeps shadowless, 1st Edition and the copyright print',
 });
 
 test('compactPrint drops prices, ids, the default size and empty stamp lists', () => {
-  assert.deepEqual(
-    compactPrint({ type: 'reverse', foil: 'pokeball', size: 'standard', stamp: [], variantId: 'v', pricing: { a: 1 } }),
-    { type: 'reverse', foil: 'pokeball' },
-  );
+  assert.deepEqual(compactPrint({ type: 'reverse', foil: 'pokeball', size: 'standard', stamp: [], variantId: 'v', pricing: { a: 1 } }), {
+    type: 'reverse',
+    foil: 'pokeball',
+  });
   assert.deepEqual(compactPrint({ type: 'normal', size: 'jumbo' }), { type: 'normal', size: 'jumbo' });
   assert.equal(compactPrint({ size: 'standard' }), null);
 });
 
 // ── the EX-era stamped reverse ────────────────────────────────────────────────
 test('ex11–ex16 "normal + set-logo stamp" is the set\'s reverse holo', () => {
-  const v = normalizeVariants(card('ex12-61', {
-    rarity: 'Common',
-    variants: flags({ normal: true }),
-    variants_detailed: [{ type: 'normal', size: 'standard' }, { type: 'normal', size: 'standard', stamp: ['set-logo'] }],
-  }));
+  const v = normalizeVariants(
+    card('ex12-61', {
+      rarity: 'Common',
+      variants: flags({ normal: true }),
+      variants_detailed: [
+        { type: 'normal', size: 'standard' },
+        { type: 'normal', size: 'standard', stamp: ['set-logo'] },
+      ],
+    }),
+  );
   assert.deepEqual(v, flags({ normal: true, reverse: true }));
-  assert.deepEqual(variantBadges(v).map(b => b.text), ['RH']);
+  assert.deepEqual(
+    variantBadges(v).map(b => b.text),
+    ['RH'],
+  );
 });
 
 test('on an ex11–ex16 holo rare the stamped reverse is typed holo', () => {
-  const v = normalizeVariants(card('ex12-12', {
-    rarity: 'Rare',
-    variants: flags({ holo: true }),
-    variants_detailed: [{ type: 'holo' }, { type: 'holo', stamp: ['set-logo'] }],
-  }));
+  const v = normalizeVariants(
+    card('ex12-12', {
+      rarity: 'Rare',
+      variants: flags({ holo: true }),
+      variants_detailed: [{ type: 'holo' }, { type: 'holo', stamp: ['set-logo'] }],
+    }),
+  );
   assert.deepEqual(v, flags({ holo: true, reverse: true }));
-  assert.deepEqual(variantBadges(v).map(b => b.text), ['H', 'RH']);
+  assert.deepEqual(
+    variantBadges(v).map(b => b.text),
+    ['H', 'RH'],
+  );
 });
 
 test('ex7–ex10 already type it reverse; the stamp is not counted as an extra print', () => {
-  const v = normalizeVariants(card('ex8-71', {
-    rarity: 'Common',
-    variants: flags({ normal: true, reverse: true }),
-    variants_detailed: [{ type: 'normal' }, { type: 'reverse', stamp: ['set-logo'] }],
-  }));
+  const v = normalizeVariants(
+    card('ex8-71', {
+      rarity: 'Common',
+      variants: flags({ normal: true, reverse: true }),
+      variants_detailed: [{ type: 'normal' }, { type: 'reverse', stamp: ['set-logo'] }],
+    }),
+  );
   assert.deepEqual(v, flags({ normal: true, reverse: true }));
 });
 
 test('a set-logo stamp outside the EX era stays a special print', () => {
-  const v = normalizeVariants(card('sv03.5-001', {
-    rarity: 'Common',
-    variants: flags({ normal: true, reverse: true }),
-    variants_detailed: [{ type: 'normal' }, { type: 'reverse' }, { type: 'normal', stamp: ['set-logo'] }],
-  }));
-  assert.deepEqual(variantBadges(v).map(b => b.text), ['RH', '+1']);
+  const v = normalizeVariants(
+    card('sv03.5-001', {
+      rarity: 'Common',
+      variants: flags({ normal: true, reverse: true }),
+      variants_detailed: [{ type: 'normal' }, { type: 'reverse' }, { type: 'normal', stamp: ['set-logo'] }],
+    }),
+  );
+  assert.deepEqual(
+    variantBadges(v).map(b => b.text),
+    ['RH', '+1'],
+  );
 });
 
 // ── the BW/XY/SM reverse-holo rule ────────────────────────────────────────────
@@ -141,19 +173,19 @@ test('Radiant Collection and lettered alternates are not part of the reverse run
 
 test('ACE SPEC / Hyper Gear get none; Sun & Moon rare Items do', () => {
   const trainer = (id, trainerType) => card(id, { rarity: 'Rare', category: 'Trainer', trainerType });
-  assert.equal(inferReverse(trainer('bw7-137', 'Item')), false);   // Computer Search
-  assert.equal(inferReverse(trainer('bw9-107', 'Tool')), false);   // Life Dew
-  assert.equal(inferReverse(trainer('xy4-97', 'Tool')), false);    // Head Ringer (Hyper Gear)
-  assert.equal(inferReverse(trainer('sm2-124', 'Item')), true);    // Enhanced Hammer
+  assert.equal(inferReverse(trainer('bw7-137', 'Item')), false); // Computer Search
+  assert.equal(inferReverse(trainer('bw9-107', 'Tool')), false); // Life Dew
+  assert.equal(inferReverse(trainer('xy4-97', 'Tool')), false); // Head Ringer (Hyper Gear)
+  assert.equal(inferReverse(trainer('sm2-124', 'Item')), true); // Enhanced Hammer
   assert.equal(inferReverse(trainer('bw9-101', 'Supporter')), true); // Ghetsis
 });
 
 test('special Energy gets a reverse; basic Energy only in Generations and Evolutions', () => {
   const energy = (id, rarity) => card(id, { rarity, category: 'Energy' });
-  assert.equal(inferReverse(energy('xy1-130', 'Uncommon')), true);  // Double Colorless
-  assert.equal(inferReverse(energy('bw1-105', 'Common')), false);   // basic Grass
-  assert.equal(inferReverse(energy('xy12-91', 'Common')), true);    // Evolutions basic Grass
-  assert.equal(inferReverse(energy('g1-75', 'Common')), true);      // Generations basic Grass
+  assert.equal(inferReverse(energy('xy1-130', 'Uncommon')), true); // Double Colorless
+  assert.equal(inferReverse(energy('bw1-105', 'Common')), false); // basic Grass
+  assert.equal(inferReverse(energy('xy12-91', 'Common')), true); // Evolutions basic Grass
+  assert.equal(inferReverse(energy('g1-75', 'Common')), true); // Generations basic Grass
 });
 
 test('the rule reads localId from the id when a card omits it', () => {
@@ -199,9 +231,10 @@ test('shadowless gets its own badge; everything unusual folds into +N', () => {
 });
 
 test('foil patterns are extras, not reverse-holo duplicates', () => {
-  const v = { ...flags({ normal: true, reverse: true }), prints: [
-    { type: 'normal' }, { type: 'reverse' }, { type: 'reverse', foil: 'pokeball' }, { type: 'reverse', foil: 'masterball' },
-  ] };
+  const v = {
+    ...flags({ normal: true, reverse: true }),
+    prints: [{ type: 'normal' }, { type: 'reverse' }, { type: 'reverse', foil: 'pokeball' }, { type: 'reverse', foil: 'masterball' }],
+  };
   assert.deepEqual(texts(v), ['RH', '+2']);
 });
 

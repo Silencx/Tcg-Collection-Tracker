@@ -14,12 +14,15 @@
     "gap-report": "node tools/gap-report.mjs",
     "check": "node tools/check.mjs",
     "test": "node --test",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "format": "prettier --write \"{js,tools,tests}/**/*.{js,mjs}\" \"*.js\"",
+    "format:check": "prettier --check \"{js,tools,tests}/**/*.{js,mjs}\" \"*.js\""
   },
   "license": "MIT",
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "eslint": "10.17.0",
-    "globals": "17.15.1"
+    "globals": "17.15.1",
+    "prettier": "3.10.3"
   }
 }

@@ -93,19 +93,31 @@ async function cached(path) {
  */
 function ours(lang) {
   const dir = resolve(DATA, lang === 'ja' ? 'jp-cat' : 'cat/en');
-  const rows = readdirSync(dir).filter(f => /^cards-[a-z0]\.json$/.test(f)).flatMap(f => readJSON(resolve(dir, f)).rows || []);
-  if (lang === 'ja') return { mine: ourSets('ja', { jpSets: readJSON(resolve(DATA, 'jp-cat/sets.json')).sets || [], rows }), isStampedPrint: () => false };
+  const rows = readdirSync(dir)
+    .filter(f => /^cards-[a-z0]\.json$/.test(f))
+    .flatMap(f => readJSON(resolve(dir, f)).rows || []);
+  if (lang === 'ja')
+    return { mine: ourSets('ja', { jpSets: readJSON(resolve(DATA, 'jp-cat/sets.json')).sets || [], rows }), isStampedPrint: () => false };
   const sets = readJSON(resolve(DATA, 'sets.json'));
   const added = resolve(DATA, 'overrides.json');
-  const index = catalogueIndex([...rows, ...overrideRows(existsSync(added) ? readOverrides(readJSON(added)) : [])], { setSeries: sets.setSeries || {} });
-  const opts = { counts: sets.counts || {}, setNames: new Set(Object.values(sets.names?.en || {}).map(loose)), linePromos: promoSetsOf(sets.names?.en) };
+  const index = catalogueIndex([...rows, ...overrideRows(existsSync(added) ? readOverrides(readJSON(added)) : [])], {
+    setSeries: sets.setSeries || {},
+  });
+  const opts = {
+    counts: sets.counts || {},
+    setNames: new Set(Object.values(sets.names?.en || {}).map(loose)),
+    linePromos: promoSetsOf(sets.names?.en),
+  };
   return { mine: ourSets('en', { sets, rows }), isStampedPrint: (p, group) => !!stampedPrintOf(p, group, index, opts)?.card };
 }
 
 async function probeCategory(categoryId, lang, say) {
   const { mine, isStampedPrint } = ours(lang);
   const groups = (await cached(`tcgplayer/${categoryId}/groups`)).results || [];
-  let products = 0, sealed = 0, prints = 0, stamped = 0;
+  let products = 0,
+    sealed = 0,
+    prints = 0,
+    stamped = 0;
   const cardGroups = [];
   for (const g of groups) {
     const all = (await cached(`tcgplayer/${categoryId}/${g.groupId}/products`)).results || [];
@@ -113,25 +125,49 @@ async function probeCategory(categoryId, lang, say) {
     const list = all.filter(p => !isStampedPrint(p, g.name));
     stamped += all.length - list.length;
     const c = groupCards(list, lang);
-    sealed += c.sealed; prints += c.prints;
-    if (c.theirs.size) cardGroups.push({ name: g.name, publishedOn: g.publishedOn, cards: c.theirs.size, theirs: c.theirs, numbered: c.numbered });
+    sealed += c.sealed;
+    prints += c.prints;
+    if (c.theirs.size)
+      cardGroups.push({ name: g.name, publishedOn: g.publishedOn, cards: c.theirs.size, theirs: c.theirs, numbered: c.numbered });
   }
   const res = compareCatalogue(cardGroups, mine);
 
   const fmt = l => l.map(x => `${x.number} ${x.name}`.trim()).join('; ');
   say(`## Category ${categoryId} vs ${lang === 'ja' ? 'data/jp-cat/' : 'data/cat/en/'}`, '');
-  say(`${groups.length} groups, ${products} products: ${sealed} sealed or without a number, ${prints} extra prints of a number already counted, ${stamped} stamped prints of a card of ours filed under its number (tools/stamped-prints.mjs).`);
-  say(`Group matching: ${Object.entries(res.how).map(([k, v]) => `${k} ${v}`).join(', ')}.`);
+  say(
+    `${groups.length} groups, ${products} products: ${sealed} sealed or without a number, ${prints} extra prints of a number already counted, ${stamped} stamped prints of a card of ours filed under its number (tools/stamped-prints.mjs).`,
+  );
+  say(
+    `Group matching: ${Object.entries(res.how)
+      .map(([k, v]) => `${k} ${v}`)
+      .join(', ')}.`,
+  );
   if (res.byCards.length) say(`Sets found by their cards (${res.byCards.length}): ${res.byCards.join(', ')}.`);
   say(`Cards in both: ${res.inBoth}. Only TCGplayer: ${res.onlyTheirs}. Only ours (matched sets): ${res.onlyOurs}.`, '');
   say('| Set | TCGplayer group | Theirs | Ours | Only theirs | Only ours |', '|---|---|---|---|---|---|');
-  for (const d of [...res.diffs].sort((x, y) => (y.theirs.length + y.ours.length) - (x.theirs.length + x.ours.length))) {
+  for (const d of [...res.diffs].sort((x, y) => y.theirs.length + y.ours.length - (x.theirs.length + x.ours.length))) {
     say(`| ${d.id} | ${d.groups.join(' + ')} | ${d.theirsSize} | ${d.oursSize} | ${d.theirs.length} | ${d.ours.length} |`);
   }
-  say('', '### Only TCGplayer lists', '', ...res.diffs.filter(d => d.theirs.length).map(d => `- **${d.id}** (${d.theirs.length}): ${fmt(d.theirs)}`));
+  say(
+    '',
+    '### Only TCGplayer lists',
+    '',
+    ...res.diffs.filter(d => d.theirs.length).map(d => `- **${d.id}** (${d.theirs.length}): ${fmt(d.theirs)}`),
+  );
   say('', '### Only ours lists', '', ...res.diffs.filter(d => d.ours.length).map(d => `- **${d.id}** (${d.ours.length}): ${fmt(d.ours)}`));
-  say('', '### Groups that matched none of our sets', '', ...res.unmatched.map(u => `- ${u.name} (${u.date}, ${u.cards} cards): ${u.how}`), '');
-  say('### Our sets no group matched', '', res.lonely.map(id => `${id} "${mine.get(id).name}" (${mine.get(id).numbers.size})`).join(', ') || 'none', '');
+  say(
+    '',
+    '### Groups that matched none of our sets',
+    '',
+    ...res.unmatched.map(u => `- ${u.name} (${u.date}, ${u.cards} cards): ${u.how}`),
+    '',
+  );
+  say(
+    '### Our sets no group matched',
+    '',
+    res.lonely.map(id => `${id} "${mine.get(id).name}" (${mine.get(id).numbers.size})`).join(', ') || 'none',
+    '',
+  );
   return res;
 }
 
@@ -143,7 +179,11 @@ try {
     stamp = (existsSync(CACHE) ? readdirSync(CACHE).sort() : []).at(-1);
     if (!stamp) throw new Error('nothing cached in tools/.cache/tcgcsv/: run once without --offline');
   } else {
-    stamp = (await get('last-updated.txt', 'text')).trim().replace(/[^0-9A-Za-z-]/g, '_').slice(0, 40) || 'unknown';
+    stamp =
+      (await get('last-updated.txt', 'text'))
+        .trim()
+        .replace(/[^0-9A-Za-z-]/g, '_')
+        .slice(0, 40) || 'unknown';
   }
   say(`Run ${new Date().toISOString()}, TCGCSV build ${stamp}${offline ? ' (cached, --offline)' : ''}, User-Agent "${UA}".`, '');
   const cats = (await cached('tcgplayer/categories')).results || [];
@@ -159,7 +199,9 @@ try {
     // Only the build stamp changed: keep the file as it is.
     const changed = before.replace(/"build": "[^"]*"/, '') !== text.replace(/"build": "[^"]*"/, '');
     if (changed) writeFileSync(BASELINE, text);
-    console.log(`[tcgcsv] baseline ${!before ? 'written' : changed ? 'updated' : 'unchanged'}: tools/tcgcsv-baseline.json (${en.onlyTheirs} numbers only TCGplayer lists, ${en.onlyOurs} only we list)`);
+    console.log(
+      `[tcgcsv] baseline ${!before ? 'written' : changed ? 'updated' : 'unchanged'}: tools/tcgcsv-baseline.json (${en.onlyTheirs} numbers only TCGplayer lists, ${en.onlyOurs} only we list)`,
+    );
   } else {
     if (!base) console.log('[coverage] no tools/tcgcsv-baseline.json: every difference counts as new');
     for (const l of logLines(en, newSince(en, base || {}), { build: stamp })) console.log(l);

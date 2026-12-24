@@ -6,26 +6,49 @@ import { CHKSTORE, CHKPRINTSTORE, SETCHKSTORE, TMSSTORE, TMSCACHESTORE } from '.
 
 const store = new Map();
 let room = Infinity;
-globalThis.localStorage = new Proxy({
-  getItem: k => (store.has(k) ? store.get(k) : null),
-  setItem: (k, v) => {
-    const used = [...store].reduce((n, [key, val]) => n + (key === k ? 0 : val.length), 0);
-    if (used + v.length > room) throw new Error('quota');
-    store.set(k, String(v));
+globalThis.localStorage = new Proxy(
+  {
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => {
+      const used = [...store].reduce((n, [key, val]) => n + (key === k ? 0 : val.length), 0);
+      if (used + v.length > room) throw new Error('quota');
+      store.set(k, String(v));
+    },
+    removeItem: k => {
+      store.delete(k);
+    },
   },
-  removeItem: k => { store.delete(k); },
-}, { ownKeys: () => [...store.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) });
+  { ownKeys: () => [...store.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) },
+);
 
 const alerts = [];
 let reloads = 0;
 globalThis.alert = m => alerts.push(m);
 globalThis.confirm = () => true;
-globalThis.location = { hash: '', reload: () => { reloads++; } };
-globalThis.CustomEvent = class { constructor(type) { this.type = type; } };
+globalThis.location = {
+  hash: '',
+  reload: () => {
+    reloads++;
+  },
+};
+globalThis.CustomEvent = class {
+  constructor(type) {
+    this.type = type;
+  }
+};
 const el = () => ({ click() {}, remove() {}, style: {}, append() {}, appendChild() {} });
-globalThis.document = { createElement: el, getElementById: () => null, body: { appendChild() {}, className: '' }, dispatchEvent() {}, addEventListener() {} };
+globalThis.document = {
+  createElement: el,
+  getElementById: () => null,
+  body: { appendChild() {}, className: '' },
+  dispatchEvent() {},
+  addEventListener() {},
+};
 let exported = null;
-URL.createObjectURL = blob => { exported = blob; return 'blob:x'; };
+URL.createObjectURL = blob => {
+  exported = blob;
+  return 'blob:x';
+};
 URL.revokeObjectURL = () => {};
 
 const ids = ['EN_swsh7-5', 'EN_sv05-001', 'EN_base1-1', 'JP_cyber-judge_1'];
@@ -36,7 +59,7 @@ const ticks = () => Object.fromEntries(TICK_STORES.map(k => [k, store.get(k)]));
 const pick = blob => io.importData({ files: [blob], value: 'x' });
 
 test('export then import gives the same six lists, whatever Master set is showing', async () => {
-  state._meta.set('EN_xy1-1', {});   // a render with none of these cards
+  state._meta.set('EN_xy1-1', {}); // a render with none of these cards
   const before = ticks();
   io.exportData();
   store.clear();
@@ -69,18 +92,19 @@ test('a cache that does not fit is left out, the ticks still arrive', async () =
 });
 
 test('ids an older version padded are put right once at boot, in all lists', () => {
-  store.clear();   // what the import above wrote belongs to a page that has reloaded since
+  store.clear(); // what the import above wrote belongs to a page that has reloaded since
   state.checked = new Set(['EN_swsh7-005', 'EN_sv05-001']);
   state.msPrints = new Set(['EN_swsh7-005#holo']);
   state.ssChecked = new Set(['EN_swsh4-010']);
   state.tmsIncluded = new Set(['EN_swsh1-001', 'EN_swsh9-001']);
   io.migrateCheckedOnBoot();
-  io.exportData();   // lands the pending writes
+  io.exportData(); // lands the pending writes
   assert.equal(store.get(CHKSTORE), '["EN_swsh7-5","EN_sv05-001"]');
   assert.equal(store.get(CHKPRINTSTORE), '["EN_swsh7-5#holo"]');
   assert.equal(store.get(SETCHKSTORE), '["EN_swsh4-10"]');
   assert.equal(store.get(TMSSTORE), '["EN_swsh1-1","EN_swsh9-001"]');
-  state.checked.add('EN_swsh7-005'); saveChk();
+  state.checked.add('EN_swsh7-005');
+  saveChk();
   io.migrateCheckedOnBoot();
   assert.ok(state.checked.has('EN_swsh7-005'), 'runs once');
 });
@@ -90,8 +114,15 @@ test('a shared link is used once, and asks before it replaces a saved list', asy
   const link = { v: 1, pokes: ['Pikachu'], msf: ['EN'] };
   const asked = [];
   let answer = false;
-  globalThis.confirm = m => { asked.push(m); return answer; };
-  globalThis.history = { replaceState: () => { location.hash = ''; } };
+  globalThis.confirm = m => {
+    asked.push(m);
+    return answer;
+  };
+  globalThis.history = {
+    replaceState: () => {
+      location.hash = '';
+    },
+  };
   Object.assign(location, { pathname: '/', search: '', hash: `#s=${encodeSessionPayload(link)}` });
 
   const p = io.takeSessionFromUrl();
@@ -99,9 +130,9 @@ test('a shared link is used once, and asks before it replaces a saved list', asy
   assert.equal(io.takeSessionFromUrl(), null, 'gone from the address, so a reload does not apply it again');
 
   store.delete('tcgPokemon_v1');
-  assert.equal(io.acceptsSession(p), true);          // nothing of your own to lose
+  assert.equal(io.acceptsSession(p), true); // nothing of your own to lose
   store.set('tcgPokemon_v1', '["Pikachu"]');
-  assert.equal(io.acceptsSession(p), true);          // same list
+  assert.equal(io.acceptsSession(p), true); // same list
   assert.equal(asked.length, 0);
   store.set('tcgPokemon_v1', '["Mew"]');
   assert.equal(io.acceptsSession(p), false);

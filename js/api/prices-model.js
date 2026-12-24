@@ -76,7 +76,11 @@ export function priceRefs(cardId, { ownSet = false, jpCodes = null } = {}) {
   if (!api) return [];
   if (badge === 'EN') return [['en', id]];
   // English first: a copied list has cards TCGdex does not serve in that language.
-  if (WESTERN.has(badge)) return [['en', id], [api, id]];
+  if (WESTERN.has(badge))
+    return [
+      ['en', id],
+      [api, id],
+    ];
   return ownSet ? [[api, id]] : [];
 }
 
@@ -109,11 +113,7 @@ function eurFor(print, src, sharedWithOther) {
   return (sharedWithOther ? order.slice(0, 1) : order).find(([n]) => n !== null) || [null, null];
 }
 
-const FINISHES = {
-  reverse: ['reverse-holofoil'],
-  holo: ['holofoil', 'unlimited-holofoil'],
-  normal: ['normal', 'unlimited'],
-};
+const FINISHES = { reverse: ['reverse-holofoil'], holo: ['holofoil', 'unlimited-holofoil'], normal: ['normal', 'unlimited'] };
 const FIRST_FINISHES = { holo: ['1st-edition-holofoil'], normal: ['1st-edition'] };
 
 function usdFor(print, src, shared) {
@@ -129,10 +129,15 @@ function usdFor(print, src, shared) {
 
 /** Lines with the same figure from the same listing are one line: "Holo / Holo · 1st …". */
 function mergeRows(rows) {
-  const out = [], by = new Map();
+  const out = [],
+    by = new Map();
   for (const { source, ...r } of rows) {
     const same = source && by.get(source);
-    if (same) { same.keys.push(...r.keys); same.labels.push(r.label); continue; }
+    if (same) {
+      same.keys.push(...r.keys);
+      same.labels.push(r.label);
+      continue;
+    }
     const line = { keys: r.keys, labels: [r.label], price: r.price };
     if (source) by.set(source, line);
     out.push(line);
@@ -178,9 +183,14 @@ export function cardPrices(detail, currency) {
   const rows = entries.map(e => {
     if (!e.src) return { keys: [e.id], label: e.label, price: null, source: null };
     const mates = entries.filter(o => o !== e && o.src && o.src.product === e.src.product);
-    const [price, field] = currency === 'eur'
-      ? eurFor(e.print, e.src, mates.some(o => (o.print.type === 'reverse') !== (e.print.type === 'reverse')))
-      : usdFor(e.print, e.src, mates.length > 0 || e.src === base);
+    const [price, field] =
+      currency === 'eur'
+        ? eurFor(
+            e.print,
+            e.src,
+            mates.some(o => (o.print.type === 'reverse') !== (e.print.type === 'reverse')),
+          )
+        : usdFor(e.print, e.src, mates.length > 0 || e.src === base);
     return { keys: [e.id], label: e.label, price, source: price === null ? null : `${e.src.product}:${field}` };
   });
   const updated = detail.pricing?.[market.field]?.updated;
@@ -193,10 +203,12 @@ export function cardPrices(detail, currency) {
  */
 export function rowsForPrint(rows, id) {
   if (!id) return rows;
-  return rows.filter(r => r.keys.includes(id)).map(r => {
-    const i = r.keys.indexOf(id);
-    return { keys: [id], labels: [r.labels[i]], price: r.price, sharedWith: r.labels.filter((_, j) => j !== i) };
-  });
+  return rows
+    .filter(r => r.keys.includes(id))
+    .map(r => {
+      const i = r.keys.indexOf(id);
+      return { keys: [id], labels: [r.labels[i]], price: r.price, sharedWith: r.labels.filter((_, j) => j !== i) };
+    });
 }
 
 /** "€303.58", written the reader's way. */

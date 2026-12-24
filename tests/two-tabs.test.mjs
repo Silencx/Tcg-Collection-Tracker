@@ -7,33 +7,52 @@ import { mergeTicks } from '../js/ticks-model.js';
 
 const store = new Map();
 let room = Infinity;
-globalThis.localStorage = new Proxy({
-  getItem: k => store.get(k) ?? null,
-  setItem: (k, v) => {
-    const used = [...store].reduce((n, [key, val]) => n + (key === k ? 0 : val.length), 0);
-    if (used + v.length > room) throw new Error('quota');
-    store.set(k, String(v));
+globalThis.localStorage = new Proxy(
+  {
+    getItem: k => store.get(k) ?? null,
+    setItem: (k, v) => {
+      const used = [...store].reduce((n, [key, val]) => n + (key === k ? 0 : val.length), 0);
+      if (used + v.length > room) throw new Error('quota');
+      store.set(k, String(v));
+    },
+    removeItem: k => {
+      store.delete(k);
+    },
   },
-  removeItem: k => { store.delete(k); },
-}, { ownKeys: () => [...store.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) });
+  { ownKeys: () => [...store.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) },
+);
 const events = [];
 const heard = [];
-globalThis.window = { addEventListener: (type, fn) => { if (type === 'storage') heard.push(fn); } };
-globalThis.CustomEvent = class { constructor(type) { this.type = type; } };
+globalThis.window = {
+  addEventListener: (type, fn) => {
+    if (type === 'storage') heard.push(fn);
+  },
+};
+globalThis.CustomEvent = class {
+  constructor(type) {
+    this.type = type;
+  }
+};
 globalThis.document = { dispatchEvent: e => events.push(e.type), addEventListener() {}, getElementById: () => ({}) };
 
 let n = 0;
 const openTab = () => import(`../js/state.js?tab=${++n}`);
 const stored = (key = CHKSTORE) => JSON.parse(store.get(key)).sort();
-const tick = (tab, ...ids) => { ids.forEach(id => tab.state.checked.add(id)); tab.saveChk(); tab.flushAll(); };
+const tick = (tab, ...ids) => {
+  ids.forEach(id => tab.state.checked.add(id));
+  tab.saveChk();
+  tab.flushAll();
+};
 
 test('mergeTicks applies only what this tab added and removed', () => {
   assert.deepEqual([...mergeTicks(['a', 'b', 'x'], new Set(['a', 'b']), new Set(['b', 'c']))], ['b', 'x', 'c']);
 });
 
 test('a tick in an older tab keeps the ticks another tab made meanwhile', async () => {
-  store.clear(); store.set(CHKSTORE, '["a"]');
-  const one = await openTab(), two = await openTab();
+  store.clear();
+  store.set(CHKSTORE, '["a"]');
+  const one = await openTab(),
+    two = await openTab();
   tick(two, 'b', 'c');
   events.length = 0;
   tick(one, 'd');
@@ -43,27 +62,39 @@ test('a tick in an older tab keeps the ticks another tab made meanwhile', async 
 });
 
 test('an untick in one tab is not undone by the other', async () => {
-  store.clear(); store.set(CHKSTORE, '["a","b"]');
-  const one = await openTab(), two = await openTab();
-  two.state.checked.delete('a'); two.saveChk(); two.flushAll();
+  store.clear();
+  store.set(CHKSTORE, '["a","b"]');
+  const one = await openTab(),
+    two = await openTab();
+  two.state.checked.delete('a');
+  two.saveChk();
+  two.flushAll();
   tick(one, 'c');
   assert.deepEqual(stored(), ['b', 'c']);
 });
 
-test('a storage event brings the other tab\'s list in, and keeps an unsaved tick', async () => {
-  store.clear(); store.set(CHKSTORE, '["a","b"]');
+test("a storage event brings the other tab's list in, and keeps an unsaved tick", async () => {
+  store.clear();
+  store.set(CHKSTORE, '["a","b"]');
   heard.length = 0;
   const one = await openTab();
-  one.state.checked.add('mine'); one.saveChk();
+  one.state.checked.add('mine');
+  one.saveChk();
   store.set(CHKSTORE, '["b","c"]');
-  heard[0](Object.fromEntries([['key', CHKSTORE], ['newValue', '["b","c"]']]));
+  heard[0](
+    Object.fromEntries([
+      ['key', CHKSTORE],
+      ['newValue', '["b","c"]'],
+    ]),
+  );
   assert.deepEqual([...one.state.checked].sort(), ['b', 'c', 'mine']);
   one.flushAll();
   assert.deepEqual(stored(), ['b', 'c', 'mine']);
 });
 
 test('a list that vanished from storage is written back whole', async () => {
-  store.clear(); store.set(CHKSTORE, '["a"]');
+  store.clear();
+  store.set(CHKSTORE, '["a"]');
   const one = await openTab();
   store.clear();
   tick(one, 'b');
@@ -71,7 +102,8 @@ test('a list that vanished from storage is written back whole', async () => {
 });
 
 test('damaged text is kept beside the list, and reported', async () => {
-  store.clear(); store.set(CHKSTORE, '["a","b');
+  store.clear();
+  store.set(CHKSTORE, '["a","b');
   const one = await openTab();
   assert.ok(one.damagedLists.has(CHKSTORE));
   tick(one, 'c');
@@ -81,10 +113,12 @@ test('damaged text is kept beside the list, and reported', async () => {
 
 test('ticks push the caches out when space runs out', async () => {
   store.clear();
-  store.set('tcgData_v24', 'x'.repeat(400)); store.set(TMSCACHESTORE, 'x'.repeat(400));
+  store.set('tcgData_v24', 'x'.repeat(400));
+  store.set(TMSCACHESTORE, 'x'.repeat(400));
   const one = await openTab();
   room = 850;
-  one.state.msPrints.add('a#holo'); one.saveMsPrints();
+  one.state.msPrints.add('a#holo');
+  one.saveMsPrints();
   tick(one, 'a', 'y'.repeat(100));
   room = Infinity;
   assert.equal(stored().length, 2);

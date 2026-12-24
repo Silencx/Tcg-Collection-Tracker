@@ -25,9 +25,11 @@ export function readSpeciesFile(json) {
   }
   const native = {};
   for (const [badge, col] of Object.entries(json.native || {})) {
-    if (!Array.isArray(col) || col.length !== rows.length) continue;   // a misaligned column would name the wrong Pokémon
+    if (!Array.isArray(col) || col.length !== rows.length) continue; // a misaligned column would name the wrong Pokémon
     const map = {};
-    col.forEach((n, i) => { if (typeof n === 'string' && n) map[catalog[i].name] = n; });
+    col.forEach((n, i) => {
+      if (typeof n === 'string' && n) map[catalog[i].name] = n;
+    });
     native[badge] = map;
   }
   return { catalog, native };
@@ -45,7 +47,11 @@ export function mergeNativeNames(base = {}, extra = {}) {
 /** Case- and accent-blind form for search: "Flabébé" and "flabebe" match. Recomposed
  *  afterwards, so Hangul syllables and kana stay whole. */
 export function foldName(s) {
-  return String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC').toLowerCase();
+  return String(s ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .normalize('NFC')
+    .toLowerCase();
 }
 
 /**

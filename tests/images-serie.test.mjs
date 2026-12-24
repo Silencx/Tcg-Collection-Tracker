@@ -19,23 +19,23 @@ const sets = JSON.parse(readFileSync(resolve(ROOT, 'data/sets.json'), 'utf8'));
 // setId → the series it is REALLY served under. The old id-slicing rule gets every one
 // of these wrong; the comment is what it guessed.
 const KNOWN_BAD = {
-  A1: 'tcgp',            // guessed 'A'      — Pokémon TCG Pocket
-  'P-A': 'tcgp',         // guessed 'P-A'
-  B1: 'tcgp',            // guessed 'B'
-  swshp: 'swsh',         // guessed 'swshp'  — SWSH Black Star Promos
-  cel25: 'swsh',         // guessed 'cel'    — Celebrations
-  fut2020: 'swsh',       // guessed 'fut'
-  '2021swsh': 'mc',      // guessed ''  ← empty string, built a double-slash URL
-  '2011bw': 'mc',        // guessed ''
-  'tk-ex-latia': 'tk',   // guessed the whole id — Trainer Kits
+  A1: 'tcgp', // guessed 'A'      — Pokémon TCG Pocket
+  'P-A': 'tcgp', // guessed 'P-A'
+  B1: 'tcgp', // guessed 'B'
+  swshp: 'swsh', // guessed 'swshp'  — SWSH Black Star Promos
+  cel25: 'swsh', // guessed 'cel'    — Celebrations
+  fut2020: 'swsh', // guessed 'fut'
+  '2021swsh': 'mc', // guessed ''  ← empty string, built a double-slash URL
+  '2011bw': 'mc', // guessed ''
+  'tk-ex-latia': 'tk', // guessed the whole id — Trainer Kits
   'tk-xy-sy': 'tk',
-  dpp: 'dp',             // guessed 'dpp'
-  np: 'pop',             // guessed 'np'
-  si1: 'neo',            // guessed 'si'
-  bog: 'ecard',          // guessed 'bog'
-  ru1: 'pl',             // guessed 'ru'
-  sve: 'sv',             // guessed 'sve'
-  mep: 'me',             // guessed 'mep'
+  dpp: 'dp', // guessed 'dpp'
+  np: 'pop', // guessed 'np'
+  si1: 'neo', // guessed 'si'
+  bog: 'ecard', // guessed 'bog'
+  ru1: 'pl', // guessed 'ru'
+  sve: 'sv', // guessed 'sve'
+  mep: 'me', // guessed 'mep'
 };
 
 test('the shipped setSeries map agrees with the fixture', () => {
@@ -53,7 +53,12 @@ test('the map wins over the id-slicing guess for every known-bad set', () => {
 });
 
 test('the ordinary sets the guess got right still come out right', () => {
-  for (const [id, serie] of [['sv05', 'sv'], ['base1', 'base'], ['swsh11', 'swsh'], ['me01', 'me']]) {
+  for (const [id, serie] of [
+    ['sv05', 'sv'],
+    ['base1', 'base'],
+    ['swsh11', 'swsh'],
+    ['me01', 'me'],
+  ]) {
     assert.equal(tcgdexSerieSegment(id, sets.setSeries), serie);
     assert.equal(tcgdexSerieSegment(id, null), serie, 'and the fallback agrees for these');
   }
@@ -66,8 +71,7 @@ test('with no map, the fallback NEVER returns an empty string', () => {
   for (const id of ['2021swsh', '2011bw', '2024sv', '2016xy']) {
     const seg = tcgdexSerieSegment(id, null);
     assert.notEqual(seg, '', `${id} produced an empty segment`);
-    assert.equal(tcgdexAssetBase('en', seg, id, '1').includes('//', 8), false,
-      `${id} produced a double-slash URL`);
+    assert.equal(tcgdexAssetBase('en', seg, id, '1').includes('//', 8), false, `${id} produced a double-slash URL`);
   }
 });
 
@@ -92,13 +96,14 @@ test('no module slices a CDN series off a set id by hand', () => {
   // Allowed: images.js (the fallback inside tcgdexSerieSegment itself) and
   // id-migration.js (old pokemontcg.io ids, never a CDN path).
   const ALLOWED = new Set(['js/api/images.js', 'js/api/id-migration.js']);
-  const walk = d => readdirSync(d).flatMap(f => {
-    const p = resolve(d, f);
-    return statSync(p).isDirectory() ? walk(p) : (f.endsWith('.js') ? [p] : []);
-  });
+  const walk = d =>
+    readdirSync(d).flatMap(f => {
+      const p = resolve(d, f);
+      return statSync(p).isDirectory() ? walk(p) : f.endsWith('.js') ? [p] : [];
+    });
   const offenders = walk(resolve(ROOT, 'js'))
     .map(f => relative(ROOT, f).split(sep).join('/'))
-    .filter(rel => !ALLOWED.has(rel) && readFileSync(resolve(ROOT, rel), 'utf8').includes(".replace(/\\d.*$/"));
+    .filter(rel => !ALLOWED.has(rel) && readFileSync(resolve(ROOT, rel), 'utf8').includes('.replace(/\\d.*$/'));
   assert.deepEqual(offenders, [], 'derive the segment with tcgdexSerieSegment(setId, setSeries)');
 });
 

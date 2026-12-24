@@ -10,8 +10,12 @@ import { mirrorTileId, mirrorLangs, cardListShare, mirrorNotice } from '../js/ui
 import { pickerLanguages, buildSetList } from '../js/ui/setmode-model.js';
 
 test('Korean and Simplified Chinese are TCGdex languages, after Indonesian', () => {
-  assert.deepEqual(LANGUAGES.map(l => l.badge), ['EN', 'DE', 'FR', 'ES', 'IT', 'PT', 'TW', 'TH', 'ID', 'KR', 'SC']);
-  const kr = LANGUAGES.find(l => l.badge === 'KR'), sc = LANGUAGES.find(l => l.badge === 'SC');
+  assert.deepEqual(
+    LANGUAGES.map(l => l.badge),
+    ['EN', 'DE', 'FR', 'ES', 'IT', 'PT', 'TW', 'TH', 'ID', 'KR', 'SC'],
+  );
+  const kr = LANGUAGES.find(l => l.badge === 'KR'),
+    sc = LANGUAGES.find(l => l.badge === 'SC');
   assert.deepEqual([kr.code, kr.apiCode, kr.mirror], ['ko', 'ko', 'placeholder']);
   assert.deepEqual([sc.code, sc.apiCode, sc.mirror], ['zh-Hans', 'zh-cn', 'placeholder']);
   // Every badge still has its place in the pill order.
@@ -20,16 +24,31 @@ test('Korean and Simplified Chinese are TCGdex languages, after Indonesian', () 
 
 test('on an English card, KR and SC tiles are placeholders and the rest get art', () => {
   const { art, placeholder } = mirrorLangs();
-  assert.deepEqual(placeholder.map(l => l.badge), ['KR', 'SC']);
-  assert.deepEqual(art.map(l => l.badge), ['EN', 'DE', 'FR', 'ES', 'IT', 'PT', 'TW', 'TH', 'ID']);
+  assert.deepEqual(
+    placeholder.map(l => l.badge),
+    ['KR', 'SC'],
+  );
+  assert.deepEqual(
+    art.map(l => l.badge),
+    ['EN', 'DE', 'FR', 'ES', 'IT', 'PT', 'TW', 'TH', 'ID'],
+  );
   assert.deepEqual([...art, ...placeholder], LANGUAGES);
 });
 
 test('every tile id on an English card is what it was before', () => {
   const ids = LANGUAGES.map(l => mirrorTileId(l, 'sv04-001'));
   assert.deepEqual(ids, [
-    'EN_sv04-001', 'DE_sv04-001', 'FR_sv04-001', 'ES_sv04-001', 'IT_sv04-001', 'PT_sv04-001',
-    'TW_sv04-001', 'TH_sv04-001', 'ID_sv04-001', 'KR_sv04-001', 'SC_sv04-001',
+    'EN_sv04-001',
+    'DE_sv04-001',
+    'FR_sv04-001',
+    'ES_sv04-001',
+    'IT_sv04-001',
+    'PT_sv04-001',
+    'TW_sv04-001',
+    'TH_sv04-001',
+    'ID_sv04-001',
+    'KR_sv04-001',
+    'SC_sv04-001',
   ]);
 });
 
@@ -62,15 +81,21 @@ test('the bell note says what TCGdex has, and works without data/sets.json', () 
   assert.match(bare, /Single set shows the Korean sets TCGdex lists\./);
   assert.doesNotMatch(bare, /undefined|null/);
   // The label's bracket stays in the heading, not in the sentence.
-  const sc = mirrorNotice(LANGUAGES.find(l => l.badge === 'SC'), { sets: 41, withCards: 1 });
+  const sc = mirrorNotice(
+    LANGUAGES.find(l => l.badge === 'SC'),
+    { sets: 41, withCards: 1 },
+  );
   assert.match(sc, /^<strong>Simplified Chinese \(CN\) \(SC\)<\/strong>: TCGdex has card lists for 1 of 41 Simplified Chinese sets/);
   assert.match(sc, /no Simplified Chinese card is also/);
 });
 
 test('Set mode offers Korean and Simplified Chinese with their own sets', () => {
   const langs = pickerLanguages(META);
-  assert.deepEqual(langs.map(l => l.badge), ['EN', 'KR', 'SC']);
-  assert.equal(langs.find(l => l.badge === 'KR').count, 3);   // TCG Pocket left out
+  assert.deepEqual(
+    langs.map(l => l.badge),
+    ['EN', 'KR', 'SC'],
+  );
+  assert.equal(langs.find(l => l.badge === 'KR').count, 3); // TCG Pocket left out
   const rows = buildSetList(META, { lang: 'ko' });
   const byId = Object.fromEntries(rows.map(r => [r.id, r]));
   assert.equal(byId.SV4M.empty, false);

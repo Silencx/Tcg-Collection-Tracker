@@ -32,10 +32,16 @@ function main() {
   if (at >= 0 && !reportDir) throw new Error('--report needs a directory');
 
   const { rows, malformed, exists } = readOverridesFile(FILE);
-  if (!exists) { console.log('[overrides] no data/overrides.json; nothing to prune'); return; }
+  if (!exists) {
+    console.log('[overrides] no data/overrides.json; nothing to prune');
+    return;
+  }
   // Rewriting the file would drop a malformed row unseen, so nothing is pruned until a
   // person fixes it.
-  if (malformed) { console.warn(`[overrides] ${malformed} malformed row(s) the app skips; not pruning until they are fixed`); return; }
+  if (malformed) {
+    console.warn(`[overrides] ${malformed} malformed row(s) the app skips; not pruning until they are fixed`);
+    return;
+  }
 
   const { keep, dropped } = pruneOverrides(rows, listedNumbers(DATA));
   console.log(`[overrides] ${rows.length} override(s); ${dropped.length} now listed upstream`);

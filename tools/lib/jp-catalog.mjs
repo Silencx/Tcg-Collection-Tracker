@@ -25,15 +25,33 @@ export function canonicalSetName(pwName, knownNames = []) {
   for (const [bulba, pw] of Object.entries(SET_ALIASES)) byKey.set(setMatchKey(pw), bulba);
   const hit = byKey.get(setMatchKey(pwName));
   if (hit) return hit;
-  return String(pwName || '').replace(/^[^:]{1,12}:\s*/, '').trim() || String(pwName || '');
+  return (
+    String(pwName || '')
+      .replace(/^[^:]{1,12}:\s*/, '')
+      .trim() || String(pwName || '')
+  );
 }
 
-const MONTHS = { january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7,
-  august: 8, september: 9, october: 10, november: 11, december: 12 };
+const MONTHS = {
+  january: 1,
+  february: 2,
+  march: 3,
+  april: 4,
+  may: 5,
+  june: 6,
+  july: 7,
+  august: 8,
+  september: 9,
+  october: 10,
+  november: 11,
+  december: 12,
+};
 
 /** "3rd August, 2007" → "2007-08-03"; anything unreadable → null. Never guesses. */
 export function parseReleaseDate(text) {
-  const m = String(text || '').trim().match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+),?\s+(\d{4})$/);
+  const m = String(text || '')
+    .trim()
+    .match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+),?\s+(\d{4})$/);
   if (!m) return null;
   const month = MONTHS[m[2].toLowerCase()];
   const day = Number(m[1]);
@@ -98,7 +116,12 @@ export function isJapaneseSet(pwName) {
 export function japaneseOnly(sets, cards) {
   const remap = new Map();
   const keptSets = [];
-  sets.forEach((s, i) => { if (isJapaneseSet(s.pwName || s.name)) { remap.set(i, keptSets.length); keptSets.push(s); } });
+  sets.forEach((s, i) => {
+    if (isJapaneseSet(s.pwName || s.name)) {
+      remap.set(i, keptSets.length);
+      keptSets.push(s);
+    }
+  });
   const keptCards = [];
   for (const c of cards) if (remap.has(c[0])) keptCards.push([remap.get(c[0]), ...c.slice(1)]);
   return { sets: keptSets, cards: keptCards };
@@ -109,8 +132,17 @@ export const TWIN_SHARE = 0.7;
 /** …and it has at least this many cards to compare (smaller sets are left alone). */
 export const TWIN_MIN_CARDS = 5;
 
-const twinName = s => String(s ?? '').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
-const twinNumber = n => String(n ?? '').split('/')[0].trim().toLowerCase().replace(/^0+(?=.)/, '');
+const twinName = s =>
+  String(s ?? '')
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+const twinNumber = n =>
+  String(n ?? '')
+    .split('/')[0]
+    .trim()
+    .toLowerCase()
+    .replace(/^0+(?=.)/, '');
 
 /**
  * PokéWallet lists some sets twice, under another name or code: "xsv2a" repeats Pokémon
@@ -136,11 +168,16 @@ export function dropTwinSets(sets, cards, prior = []) {
     size[c[0]]++;
     if (!c[3]) sigs[c[0]].add(`${twinNumber(c[1]) || '-'}|${twinName(c[2])}`);
   }
-  const holders = new Map();                     // card signature → set indices
+  const holders = new Map(); // card signature → set indices
   sigs.forEach((ss, i) => ss.forEach(g => (holders.get(g) || holders.set(g, []).get(g)).push(i)));
   // Published first, then on Limitless, then bigger, then listed first: a total order.
   const rank = i => [isNew[i] ? 0 : 1, sets[i].limitless ? 1 : 0, size[i], -i];
-  const cmp = (a, b) => { const x = rank(a), y = rank(b); for (let k = 0; k < x.length; k++) if (x[k] !== y[k]) return y[k] - x[k]; return 0; };
+  const cmp = (a, b) => {
+    const x = rank(a),
+      y = rank(b);
+    for (let k = 0; k < x.length; k++) if (x[k] !== y[k]) return y[k] - x[k];
+    return 0;
+  };
   // Strongest first, so every set a candidate could repeat is already settled — a new set
   // that repeats another new set which itself repeats a published one ends up dropped too.
   const twinOf = new Map();
@@ -150,14 +187,24 @@ export function dropTwinSets(sets, cards, prior = []) {
     for (const g of sigs[b]) {
       for (const a of holders.get(g)) if (a !== b && !twinOf.has(a) && cmp(a, b) < 0) hits.set(a, (hits.get(a) || 0) + 1);
     }
-    let best = -1, n = 0;
-    for (const [a, k] of hits) if (k > n) { best = a; n = k; }
+    let best = -1,
+      n = 0;
+    for (const [a, k] of hits)
+      if (k > n) {
+        best = a;
+        n = k;
+      }
     if (best >= 0 && n >= TWIN_SHARE * sigs[b].size) twinOf.set(b, best);
   }
   if (!twinOf.size) return { sets, cards, dropped: [] };
   const remap = new Map();
   const keptSets = [];
-  sets.forEach((s, i) => { if (!twinOf.has(i)) { remap.set(i, keptSets.length); keptSets.push(s); } });
+  sets.forEach((s, i) => {
+    if (!twinOf.has(i)) {
+      remap.set(i, keptSets.length);
+      keptSets.push(s);
+    }
+  });
   const keptCards = [];
   for (const c of cards) if (remap.has(c[0])) keptCards.push([remap.get(c[0]), ...c.slice(1)]);
   const dropped = [...twinOf].map(([b, a]) => ({ set: sets[b], twinOf: sets[a] }));
@@ -199,15 +246,19 @@ export function publishCheck({ incomplete = 0, sets = 0, committedSets = 0 } = {
  */
 export function planFetch(jpSets, cachedOf, { refresh = false, rotate = 0 } = {}) {
   if (refresh) return jpSets.map(set => ({ set, why: 'refresh' }));
-  const fresh = [], changed = [], rest = [];
+  const fresh = [],
+    changed = [],
+    rest = [];
   for (const set of jpSets) {
     const c = cachedOf(String(set.set_id));
     if (!c) fresh.push({ set, why: 'new' });
     else if (c.count != null && Number(set.card_count) !== c.count) changed.push({ set, why: 'changed' });
     else rest.push({ set, fetched: c.fetched || 0 });
   }
-  const stale = rest.sort((a, b) => a.fetched - b.fetched)        // stable: ties keep /sets order
-    .slice(0, Math.max(0, rotate)).map(({ set }) => ({ set, why: 'stale' }));
+  const stale = rest
+    .sort((a, b) => a.fetched - b.fetched) // stable: ties keep /sets order
+    .slice(0, Math.max(0, rotate))
+    .map(({ set }) => ({ set, why: 'stale' }));
   return [...fresh, ...changed, ...stale];
 }
 

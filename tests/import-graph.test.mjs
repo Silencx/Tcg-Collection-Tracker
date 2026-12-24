@@ -28,7 +28,10 @@ function walk(dir) {
 }
 
 /** The .mjs files directly in `dir` (tools/ holds caches and reports deeper down). */
-const mjsIn = dir => readdirSync(dir).filter(f => f.endsWith('.mjs')).map(f => resolve(dir, f));
+const mjsIn = dir =>
+  readdirSync(dir)
+    .filter(f => f.endsWith('.mjs'))
+    .map(f => resolve(dir, f));
 
 const files = walk(JS_DIR).sort();
 const toolFiles = [...mjsIn(TOOLS_DIR), ...mjsIn(resolve(TOOLS_DIR, 'lib'))].sort();
@@ -48,10 +51,14 @@ const EXPORT_GROUP_RE = /^export\s*\{([^}]*)\}/gm;
 
 // "a" → {local:'a', exposed:'a'}; "a as b" → {local:'a', exposed:'b'}.
 function parseSpecifiers(raw) {
-  return raw.split(',').map(s => s.trim()).filter(Boolean).map(tok => {
-    const m = tok.match(/^([A-Za-z_$][\w$]*)\s+as\s+([A-Za-z_$][\w$]*)$/);
-    return m ? { local: m[1], exposed: m[2] } : { local: tok, exposed: tok };
-  });
+  return raw
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
+    .map(tok => {
+      const m = tok.match(/^([A-Za-z_$][\w$]*)\s+as\s+([A-Za-z_$][\w$]*)$/);
+      return m ? { local: m[1], exposed: m[2] } : { local: tok, exposed: tok };
+    });
 }
 
 function exportedNames(file) {

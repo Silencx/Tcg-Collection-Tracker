@@ -43,15 +43,19 @@ function track(el) {
   // when the row is already at the end the gesture pushes toward, and then the event is
   // left alone so the PAGE scrolls — otherwise moving the pointer across the toolbar
   // would silently eat every wheel tick.
-  el.addEventListener('wheel', e => {
-    // A trackpad or tilt-wheel already sends deltaX, and Shift+wheel is the platform's
-    // own horizontal gesture. Both are real horizontal input; don't second-guess them.
-    if (e.deltaX !== 0 || e.shiftKey) return;
-    const next = wheelTarget(el.scrollLeft, el.scrollWidth, el.clientWidth, e.deltaY);
-    if (next === null) return;
-    e.preventDefault();
-    el.scrollLeft = next;
-  }, { passive: false });
+  el.addEventListener(
+    'wheel',
+    e => {
+      // A trackpad or tilt-wheel already sends deltaX, and Shift+wheel is the platform's
+      // own horizontal gesture. Both are real horizontal input; don't second-guess them.
+      if (e.deltaX !== 0 || e.shiftKey) return;
+      const next = wheelTarget(el.scrollLeft, el.scrollWidth, el.clientWidth, e.deltaY);
+      if (next === null) return;
+      e.preventDefault();
+      el.scrollLeft = next;
+    },
+    { passive: false },
+  );
 
   // The row's own box changing (viewport resize, header re-wrap).
   if (typeof ResizeObserver !== 'undefined') {

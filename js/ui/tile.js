@@ -59,13 +59,19 @@ function mkPlaceholder({ symSrc, badge, color, name, native, setName, localId })
     phTemplate = holder.firstElementChild;
   }
   const ph = phTemplate.cloneNode(true);
-  const sym = ph.querySelector('.cp-symbol'), symUrl = escapeUrl(symSrc);
-  if (symUrl) { sym.src = symUrl; sym.removeAttribute('style'); } else sym.remove();
+  const sym = ph.querySelector('.cp-symbol'),
+    symUrl = escapeUrl(symSrc);
+  if (symUrl) {
+    sym.src = symUrl;
+    sym.removeAttribute('style');
+  } else sym.remove();
   const lang = ph.querySelector('.cp-lang');
-  lang.style.background = color; lang.textContent = badge;
+  lang.style.background = color;
+  lang.textContent = badge;
   ph.querySelector('.cp-name').textContent = name;
   const nat = ph.querySelector('.cp-native');
-  if (native) nat.textContent = native; else nat.remove();
+  if (native) nat.textContent = native;
+  else nat.remove();
   ph.querySelector('.cp-set').textContent = setName;
   ph.querySelector('.cp-num').textContent = `#${localId}`;
   return ph;
@@ -94,19 +100,31 @@ export function mkArt(card, sources, onGood) {
     const ph = mkPlaceholder(card);
     wrap.replaceChildren(ph);
     const tries = recheck ? all : viableSources(all);
-    if (tries.length) tryNext(tries, ph); else if (all.length) addRetry(ph);
+    if (tries.length) tryNext(tries, ph);
+    else if (all.length) addRetry(ph);
   }
 
   function tryNext([src, ...rest], ph) {
     ph.classList.add('ph-over');
     const img = el('img', 'card-img');
     // Hundreds of tiles must not compete with the page's own requests.
-    img.loading = 'lazy'; img.decoding = 'async'; img.fetchPriority = 'low';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.fetchPriority = 'low';
     img.alt = `${card.name} #${card.localId} ${card.badge}`;
-    img.onload = () => { ph.remove(); markGood(src); markArt(wrap, src, card.badge); onGood?.(src); };
+    img.onload = () => {
+      ph.remove();
+      markGood(src);
+      markArt(wrap, src, card.badge);
+      onGood?.(src);
+    };
     img.onerror = () => {
-      img.remove(); markBad(src);
-      if (rest.length) { tryNext(rest, ph); return; }
+      img.remove();
+      markBad(src);
+      if (rest.length) {
+        tryNext(rest, ph);
+        return;
+      }
       ph.classList.remove('ph-over');
       addRetry(ph);
     };
@@ -117,7 +135,10 @@ export function mkArt(card, sources, onGood) {
   function addRetry(ph) {
     const btn = el('button', 'img-retry-btn', '↺ retry');
     btn.type = 'button';
-    btn.addEventListener('click', e => { e.stopPropagation(); load(true); });
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      load(true);
+    });
     ph.appendChild(btn);
   }
 
@@ -141,24 +162,34 @@ function variantBadgesHtml(v) {
   const b = variantBadges(v);
   if (!b.length) return '';
   const all = printsSummary(v);
-  return `<span class="vbadges"${all ? ` title="${escapeHtml(all)}"` : ''}>`
-    + b.map(x => `<span class="vbadge${x.inferred ? ' vbadge-inferred' : ''}" title="${escapeHtml(x.title)}">${escapeHtml(x.text)}</span>`).join('')
-    + '</span>';
+  return (
+    `<span class="vbadges"${all ? ` title="${escapeHtml(all)}"` : ''}>` +
+    b
+      .map(x => `<span class="vbadge${x.inferred ? ' vbadge-inferred' : ''}" title="${escapeHtml(x.title)}">${escapeHtml(x.text)}</span>`)
+      .join('') +
+    '</span>'
+  );
 }
 
-let footerTemplate = null;   // cloned per tile, like the placeholder
+let footerTemplate = null; // cloned per tile, like the placeholder
 function mkFooter({ localId, badge, color, variants, print, note }) {
   if (!footerTemplate) {
     footerTemplate = el('div', 'card-footer');
-    footerTemplate.innerHTML = '<span class="card-num"></span><span class="lang"></span>'
-      + '<button type="button" class="preview-btn" title="Preview (or double-click the card)" aria-label="Preview">🔍</button>';
+    footerTemplate.innerHTML =
+      '<span class="card-num"></span><span class="lang"></span>' +
+      '<button type="button" class="preview-btn" title="Preview (or double-click the card)" aria-label="Preview">🔍</button>';
   }
   const f = footerTemplate.cloneNode(true);
   f.querySelector('.card-num').textContent = `#${localId}`;
   const lang = f.querySelector('.lang');
-  lang.textContent = badge; lang.style.background = color;
+  lang.textContent = badge;
+  lang.style.background = color;
   if (variants) lang.insertAdjacentHTML('beforebegin', variantBadgesHtml(variants));
-  if (note) { const n = el('span', 'card-via', 'copy'); n.title = note; lang.before(n); }
+  if (note) {
+    const n = el('span', 'card-via', 'copy');
+    n.title = note;
+    lang.before(n);
+  }
   if (print) lang.before(mkPrintTag(print));
   return f;
 }
@@ -180,14 +211,21 @@ export function mkTile({ cardId, name, localId, badge, color, art, variants, pri
   const tile = el('div', cls + (print ? ' card-print' : ''));
   tile.dataset.id = print ? printId(cardId, print.key) : cardId;
   tile.dataset.lang = badge;
-  if (print) { tile.dataset.card = cardId; tile.dataset.print = print.key; }
+  if (print) {
+    tile.dataset.card = cardId;
+    tile.dataset.print = print.key;
+  }
   // A tick is shown by the art being in colour, which a screen reader cannot see and a
   // keyboard cannot reach: so the tile is a checkbox to both.
   tile.setAttribute('role', 'checkbox');
   tile.tabIndex = 0;
   tile.setAttribute('aria-label', `${name} #${localId} ${badge}${print ? `, ${print.label}` : ''}`);
   tile.append(art);
-  if (label) { const line = el('div', 'card-name', label); line.title = labelTitle || label; tile.append(line); }
+  if (label) {
+    const line = el('div', 'card-name', label);
+    line.title = labelTitle || label;
+    tile.append(line);
+  }
   if (chips) tile.append(mkPrintChips(chips));
   // With prints tracked, the chips or the print tag say what the badges did.
   tile.append(mkFooter({ localId, badge, color, print, note, variants: print || chips ? null : variants }));
@@ -198,7 +236,9 @@ export const cardIdOf = tile => tile.dataset.card || tile.dataset.id;
 
 /** Make one tile show what the book says. */
 export function syncTile(tile, { cards, prints, keysOf, on }) {
-  const id = tile.dataset.id, cardId = cardIdOf(tile), isPrint = !!tile.dataset.print;
+  const id = tile.dataset.id,
+    cardId = cardIdOf(tile),
+    isPrint = !!tile.dataset.print;
   const ticked = (isPrint ? prints : cards).has(id);
   tile.classList.toggle(on, ticked);
   tile.setAttribute('aria-checked', String(ticked));
@@ -215,12 +255,17 @@ export function tilesOfCard(tile) {
 /** Tick or untick many tiles. Unticked cards lose their prints in one pass at the end. */
 export function tickTiles(tiles, on, { cards, prints, keysOf }) {
   const dropped = new Set();
-  for (const { dataset: { id, print } } of tiles) {
+  for (const {
+    dataset: { id, print },
+  } of tiles) {
     if (print) {
       const { cardId, key } = splitPrintId(id);
       if (prints.has(id) !== on) applyPrint(cards, prints, cardId, key, on, keysOf(cardId));
     } else if (on) cards.add(id);
-    else { cards.delete(id); dropped.add(id); }
+    else {
+      cards.delete(id);
+      dropped.add(id);
+    }
   }
   if (dropped.size) clearPrintsOf(prints, dropped);
 }
@@ -253,10 +298,16 @@ export function onTiles(container, selector, { book, toggle, restore, preview })
     const tile = tileAt(e);
     if (!tile) return;
     const cardId = cardIdOf(tile);
-    if (e.target.closest('.preview-btn')) { preview(cardId, tile.dataset.print); return; }
-    if (e.detail > 1) return;   // the second click of a double click
+    if (e.target.closest('.preview-btn')) {
+      preview(cardId, tile.dataset.print);
+      return;
+    }
+    if (e.detail > 1) return; // the second click of a double click
     const chip = e.target.closest('.pchip');
-    if (chip) { toggle(tile, cardId, chip.dataset.key); return; }
+    if (chip) {
+      toggle(tile, cardId, chip.dataset.key);
+      return;
+    }
     before = { cardId, ticks: readTicks(book.cards, book.prints, cardId) };
     toggleTile(tile);
   });
@@ -272,7 +323,7 @@ export function onTiles(container, selector, { book, toggle, restore, preview })
   container.addEventListener('keydown', e => {
     // The tile itself only: a chip or the 🔍 on it is a button, with its own click.
     if ((e.key !== ' ' && e.key !== 'Enter') || !e.target.matches?.(selector)) return;
-    e.preventDefault();   // or Space scrolls the page
+    e.preventDefault(); // or Space scrolls the page
     toggleTile(e.target);
   });
 }

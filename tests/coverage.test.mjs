@@ -4,8 +4,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  runNumber, printedSetSize, compareSet, hasGap, findGaps, tcgdexEntries, jpEntries,
-  numberRanges, summaryLines, reportMarkdown,
+  runNumber,
+  printedSetSize,
+  compareSet,
+  hasGap,
+  findGaps,
+  tcgdexEntries,
+  jpEntries,
+  numberRanges,
+  summaryLines,
+  reportMarkdown,
 } from '../tools/lib/coverage.mjs';
 
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
@@ -97,10 +105,13 @@ test('gaps come back by language in first-seen order, then by set id', () => {
   ]);
   assert.deepEqual(r.langs, ['en', 'de']);
   assert.equal(r.checked, 4);
-  assert.deepEqual(r.gaps.map(g => `${g.lang}/${g.set}`), ['en/a', 'en/b', 'de/a']);
+  assert.deepEqual(
+    r.gaps.map(g => `${g.lang}/${g.set}`),
+    ['en/a', 'en/b', 'de/a'],
+  );
 });
 
-test('TCGdex: a set\'s total is the most cards any language lists for it', () => {
+test("TCGdex: a set's total is the most cards any language lists for it", () => {
   // Measured shape: TCGdex's total is what it holds in that language, so English 5,
   // German 4, Spanish 3 for one set whose printed size is 3. data/sets.json keeps a
   // language's count only where it differs from English.
@@ -109,16 +120,18 @@ test('TCGdex: a set\'s total is the most cards any language lists for it', () =>
     counts: { lt: { official: 3, total: 5 }, tp: { official: 1, total: 1 } },
     lang: { de: { counts: { lt: { official: 3, total: 4 } } }, es: { counts: { lt: { official: 3, total: 3 } } } },
   };
-  const numbers = {
-    en: { lt: ['1', '2', '3', 'RC1', 'RC2'], tp: [] },
-    de: { lt: ['1', '2', '3', 'RC1'] },
-    es: { lt: ['1', '2', '3'] },
-  };
+  const numbers = { en: { lt: ['1', '2', '3', 'RC1', 'RC2'], tp: [] }, de: { lt: ['1', '2', '3', 'RC1'] }, es: { lt: ['1', '2', '3'] } };
   const entries = tcgdexEntries(meta, numbers, { skip: id => id === 'tp' });
-  assert.deepEqual(entries.map(e => `${e.lang}/${e.set}`), ['en/lt', 'de/lt', 'es/lt']);
+  assert.deepEqual(
+    entries.map(e => `${e.lang}/${e.set}`),
+    ['en/lt', 'de/lt', 'es/lt'],
+  );
   assert.ok(entries.every(e => e.count.total === 5 && e.count.official === 3));
   const r = findGaps(entries);
-  assert.deepEqual(r.gaps.map(g => `${g.lang}/${g.set} short ${g.short}`), ['de/lt short 1', 'es/lt short 2']);
+  assert.deepEqual(
+    r.gaps.map(g => `${g.lang}/${g.set} short ${g.short}`),
+    ['de/lt short 1', 'es/lt short 2'],
+  );
 });
 
 test('TCGdex: a list longer than any count raises the total, and a failed read stays unchecked', () => {
@@ -138,13 +151,17 @@ test('a printed number gives the set size only with a numeric denominator', () =
 });
 
 test('Japanese: the set size is the denominator most of its cards print', () => {
-  const sets = [{ key: 'cyber-judge', name: 'Cyber Judge' }, { key: 'promo', name: 'SV-P Promos' },
-    { key: 'neo', name: 'Neo Genesis' }, { key: 'mixed', name: 'Deck Kit' }];
+  const sets = [
+    { key: 'cyber-judge', name: 'Cyber Judge' },
+    { key: 'promo', name: 'SV-P Promos' },
+    { key: 'neo', name: 'Neo Genesis' },
+    { key: 'mixed', name: 'Deck Kit' },
+  ];
   const rows = [
     ['cyber-judge', '001/004', 'A', null, '1'],
     ['cyber-judge', '002/004', 'B', 'Mirror Holofoil', '2--mirror-holofoil'], // only listed as a print
     ['cyber-judge', '004/004', 'D', null, '4'],
-    ['cyber-judge', '005/004', 'E', null, '5'],            // secret rare
+    ['cyber-judge', '005/004', 'E', null, '5'], // secret rare
     ['cyber-judge', '', 'Booster Box', null, 'n-booster-box'],
     ['promo', '001/SV-P', 'P', null, '1'],
     ['neo', '', 'Pikachu', null, 'n-pikachu'],
@@ -159,7 +176,10 @@ test('Japanese: the set size is the denominator most of its cards print', () => 
   assert.equal(by.neo.count, null);
   assert.equal(by.mixed.count, null, 'two denominators with no majority');
   const r = findGaps(entries);
-  assert.deepEqual(r.gaps.map(g => [g.lang, g.set, g.missingNumbers]), [['ja', 'cyber-judge', [3]]]);
+  assert.deepEqual(
+    r.gaps.map(g => [g.lang, g.set, g.missingNumbers]),
+    [['ja', 'cyber-judge', [3]]],
+  );
   assert.equal(r.unchecked.length, 3);
 });
 
@@ -195,7 +215,7 @@ test('the report is a table per language, with pipes escaped', () => {
 
 test('the TCGdex set sweep hands every detail answer to onDetail', async () => {
   const realFetch = globalThis.fetch;
-  globalThis.fetch = async (url) => {
+  globalThis.fetch = async url => {
     const u = String(url);
     const ok = body => ({ ok: true, status: 200, json: async () => body });
     if (/\/v2\/[^/]+\/sets$/.test(u)) return ok([{ id: 's1', name: 'One', cardCount: { official: 2, total: 2 } }]);
@@ -207,7 +227,8 @@ test('the TCGdex set sweep hands every detail answer to onDetail', async () => {
     const { getSetMeta } = await import('../js/api/providers/tcgdex.js');
     const seen = {};
     const meta = await getSetMeta({
-      allEnSets: true, withSeries: false,
+      allEnSets: true,
+      withSeries: false,
       onDetail: (lang, id, s) => {
         seen[lang] = s.cards.map(c => c.localId);
         if (lang === 'de') throw new Error('a broken hook');

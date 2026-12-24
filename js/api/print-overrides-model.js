@@ -51,7 +51,11 @@ export function readPrintOverrides(json) {
     if (!PRINT_TYPES.includes(r.type)) continue;
     if (r.size !== undefined && !SIZES.has(r.size)) continue;
     if (r.foil !== undefined && !(typeof r.foil === 'string' && SLUG_RE.test(r.foil))) continue;
-    if (r.stamp !== undefined && !(Array.isArray(r.stamp) && r.stamp.length && r.stamp.every(s => typeof s === 'string' && SLUG_RE.test(s)))) continue;
+    if (
+      r.stamp !== undefined &&
+      !(Array.isArray(r.stamp) && r.stamp.length && r.stamp.every(s => typeof s === 'string' && SLUG_RE.test(s)))
+    )
+      continue;
     if (r.absent !== undefined && !(r.absent === true && r.foil === undefined && r.size === undefined && r.stamp === undefined)) continue;
     if (!Number.isInteger(r.issue) || r.issue < 1) continue;
     const row = { lang: r.lang, card: r.card, type: r.type };
@@ -114,8 +118,7 @@ export function addPrints(v, extra) {
 export function dropPrints(v, gone) {
   if (!v?.inferred?.length || !gone?.length) return v;
   const own = Array.isArray(v.prints) ? v.prints : [];
-  const drop = v.inferred.filter(type => gone.some(p => p.type === type)
-    && !own.some(p => p?.type === type && !printKind(p)));
+  const drop = v.inferred.filter(type => gone.some(p => p.type === type) && !own.some(p => p?.type === type && !printKind(p)));
   if (!drop.length) return v;
   const out = { ...v };
   for (const type of drop) out[type] = false;

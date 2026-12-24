@@ -8,9 +8,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanName, genNumber, speciesRow, speciesFile } from '../tools/lib/species.mjs';
-import {
-  readSpeciesFile, mergeNativeNames, foldName, searchSpecies, catalogGens,
-} from '../js/api/species-model.js';
+import { readSpeciesFile, mergeNativeNames, foldName, searchSpecies, catalogGens } from '../js/api/species-model.js';
 import { trackedOfCatalog } from '../js/ui/dashboard-model.js';
 import { POKEMON_CATALOG, NATIVE_NAMES } from '../js/config.js';
 
@@ -18,12 +16,22 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 // The shape of a real /pokemon-species/{id} answer, cut to what the build reads.
 const raw = (id, gen, names) => ({
-  id, generation: { name: `generation-${gen}` },
+  id,
+  generation: { name: `generation-${gen}` },
   names: Object.entries(names).map(([language, name]) => ({ language: { name: language }, name })),
 });
 const FARFETCHD = raw(83, 'i', {
-  'ja-hrkt': 'カモネギ', 'ja-roma': 'Kamonegi', ko: '파오리', 'zh-hant': '大蔥鴨', fr: 'Canarticho',
-  de: 'Porenta', es: 'Farfetch’d', it: 'Farfetch’d', en: 'Farfetch’d', ja: 'カモネギ', 'zh-hans': '大葱鸭',
+  'ja-hrkt': 'カモネギ',
+  'ja-roma': 'Kamonegi',
+  ko: '파오리',
+  'zh-hant': '大蔥鴨',
+  fr: 'Canarticho',
+  de: 'Porenta',
+  es: 'Farfetch’d',
+  it: 'Farfetch’d',
+  en: 'Farfetch’d',
+  ja: 'カモネギ',
+  'zh-hans': '大葱鸭',
 });
 
 test('PokéAPI names get the apostrophe TCGdex uses', () => {
@@ -39,7 +47,9 @@ test('generation names read as numbers', () => {
 test('a species row keeps native names that differ from English', () => {
   const r = speciesRow(FARFETCHD);
   assert.deepEqual(r, {
-    dex: 83, gen: 1, name: "Farfetch'd",
+    dex: 83,
+    gen: 1,
+    name: "Farfetch'd",
     native: { JP: 'カモネギ', KR: '파오리', TW: '大蔥鴨', SC: '大葱鸭', DE: 'Porenta', FR: 'Canarticho' },
   });
 });
@@ -62,14 +72,20 @@ test('the file is sorted by dex, with parallel native columns', () => {
     null,
   ];
   const f = speciesFile(rows);
-  assert.deepEqual(f.species, [[1, 1, 'Bulbasaur'], [2, 1, 'Ivysaur']]);
+  assert.deepEqual(f.species, [
+    [1, 1, 'Bulbasaur'],
+    [2, 1, 'Ivysaur'],
+  ]);
   assert.deepEqual(f.native, { DE: ['Bisasam', 'Bisaknosp'] }, 'a column with no names is left out');
   assert.equal(f.source, 'pokeapi');
 });
 
 test('the app reads the file into a catalogue and name maps', () => {
   const sp = readSpeciesFile({ ...speciesFile([speciesRow(FARFETCHD), speciesRow(raw(1, 'i', { en: 'Bulbasaur' }))]), builtAt: 'x' });
-  assert.deepEqual(sp.catalog, [{ name: 'Bulbasaur', dex: 1, gen: 1 }, { name: "Farfetch'd", dex: 83, gen: 1 }]);
+  assert.deepEqual(sp.catalog, [
+    { name: 'Bulbasaur', dex: 1, gen: 1 },
+    { name: "Farfetch'd", dex: 83, gen: 1 },
+  ]);
   assert.deepEqual(sp.native.JP, { "Farfetch'd": 'カモネギ' });
 });
 
@@ -79,20 +95,35 @@ test('anything not shaped like a built file is refused, so the built-in lists st
   assert.equal(readSpeciesFile(null), null);
   assert.equal(readSpeciesFile({ ...good, builtAt: null }), null);
   assert.equal(readSpeciesFile({ ...good, species: [] }), null);
-  assert.equal(readSpeciesFile({ ...good, species: [[1, 1, 'Bulbasaur'], ['2', 1, 'Ivysaur']] }), null);
+  assert.equal(
+    readSpeciesFile({
+      ...good,
+      species: [
+        [1, 1, 'Bulbasaur'],
+        ['2', 1, 'Ivysaur'],
+      ],
+    }),
+    null,
+  );
   // A column of the wrong length would name the wrong Pokémon: it is dropped, not used.
   assert.deepEqual(readSpeciesFile({ ...good, native: { JP: ['フシギダネ', 'extra'] } }).native, {});
 });
 
 test('native names from the file win over the built-in ones, badge by badge', () => {
-  const merged = mergeNativeNames({ JP: { Seedot: 'old' }, KR: { Seedot: '도토링' } }, { JP: { Seedot: 'タネボー', Pikachu: 'ピカチュウ' } });
+  const merged = mergeNativeNames(
+    { JP: { Seedot: 'old' }, KR: { Seedot: '도토링' } },
+    { JP: { Seedot: 'タネボー', Pikachu: 'ピカチュウ' } },
+  );
   assert.deepEqual(merged, { JP: { Seedot: 'タネボー', Pikachu: 'ピカチュウ' }, KR: { Seedot: '도토링' } });
 });
 
 const CATALOG = [
-  { name: 'Pikachu', dex: 25, gen: 1 }, { name: 'Raichu', dex: 26, gen: 1 },
-  { name: 'Mew', dex: 151, gen: 1 }, { name: 'Mewtwo', dex: 150, gen: 1 },
-  { name: 'Pichu', dex: 172, gen: 2 }, { name: 'Flabébé', dex: 669, gen: 6 },
+  { name: 'Pikachu', dex: 25, gen: 1 },
+  { name: 'Raichu', dex: 26, gen: 1 },
+  { name: 'Mew', dex: 151, gen: 1 },
+  { name: 'Mewtwo', dex: 150, gen: 1 },
+  { name: 'Pichu', dex: 172, gen: 2 },
+  { name: 'Flabébé', dex: 669, gen: 6 },
 ];
 const NATIVE = { JP: { Pikachu: 'ピカチュウ' }, DE: { Flabébé: 'Flabébé' }, FR: { Raichu: 'Raichu' } };
 const names = list => list.map(p => p.name);
@@ -129,7 +160,11 @@ test('the committed file is the whole National Dex and keeps every built-in name
   const sp = readSpeciesFile(json);
   assert.ok(sp, 'data/species.json must read');
   assert.ok(sp.catalog.length >= 1025);
-  assert.deepEqual(sp.catalog.map(p => p.dex), sp.catalog.map((_, i) => i + 1), 'dex numbers 1..N');
+  assert.deepEqual(
+    sp.catalog.map(p => p.dex),
+    sp.catalog.map((_, i) => i + 1),
+    'dex numbers 1..N',
+  );
   // A tracked Pokémon is stored by name: a built-in name the file spelled differently
   // would drop out of everyone's picker and Master set.
   const byName = new Map(sp.catalog.map(p => [p.name, p]));
@@ -152,9 +187,17 @@ test('loading: a missing or broken file resolves to null, never throws', async (
   try {
     globalThis.fetch = async () => ({ ok: false, status: 404, json: async () => null });
     assert.equal(await loadSpecies(), null);
-    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('bad json'); } });
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new SyntaxError('bad json');
+      },
+    });
     assert.equal(await loadSpecies(), null);
-    globalThis.fetch = async () => { throw new TypeError('offline'); };
+    globalThis.fetch = async () => {
+      throw new TypeError('offline');
+    };
     assert.equal(await loadSpecies(), null);
     globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ builtAt: 'x', species: [[1, 1, 'Bulbasaur']] }) });
     assert.deepEqual((await loadSpecies()).catalog, [{ name: 'Bulbasaur', dex: 1, gen: 1 }]);
@@ -169,8 +212,15 @@ test('the app starts from the built-in lists and only boot swaps in the file', (
   const stateSrc = readFileSync(resolve(ROOT, 'js/state.js'), 'utf8');
   assert.match(stateSrc, /speciesCatalog:\s+POKEMON_CATALOG,/);
   assert.match(stateSrc, /nativeNames:\s+NATIVE_NAMES,/);
-  for (const rel of ['js/ui/pickers.js', 'js/ui/onboarding.js', 'js/ui/tms.js', 'js/ui/dashboard.js',
-    'js/ui/masterset.js', 'js/ui/setmode.js', 'js/ui/print.js']) {
+  for (const rel of [
+    'js/ui/pickers.js',
+    'js/ui/onboarding.js',
+    'js/ui/tms.js',
+    'js/ui/dashboard.js',
+    'js/ui/masterset.js',
+    'js/ui/setmode.js',
+    'js/ui/print.js',
+  ]) {
     const src = readFileSync(resolve(ROOT, rel), 'utf8');
     assert.doesNotMatch(src, /\b(POKEMON_CATALOG|NATIVE_NAMES)\b/, `${rel} reads the catalogue from state`);
   }

@@ -35,8 +35,17 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { stampBuiltAt } from './lib/built-at.mjs';
 import {
-  CATALOG_LANGS, categoryCode, catalogRows, rowLetters, rowShardLetters, dexLetters, shardRows, shardFile,
-  langSummary, indexFile, acceptCount,
+  CATALOG_LANGS,
+  categoryCode,
+  catalogRows,
+  rowLetters,
+  rowShardLetters,
+  dexLetters,
+  shardRows,
+  shardFile,
+  langSummary,
+  indexFile,
+  acceptCount,
 } from './lib/catalog.mjs';
 import { COPY_FROM, copiedRows, nameIn, rowsBySet } from './lib/copied.mjs';
 import { LANGUAGES } from '../js/config.js';
@@ -60,27 +69,39 @@ async function getJSON(url, init = {}) {
   for (const wait of [0, 2000, 10000]) {
     if (wait) await sleep(wait);
     try {
-      const r = await fetch(url, {
-        ...init, headers: { accept: 'application/json', ...init.headers }, signal: AbortSignal.timeout(60000),
-      });
+      const r = await fetch(url, { ...init, headers: { accept: 'application/json', ...init.headers }, signal: AbortSignal.timeout(60000) });
       if (r.ok) return await r.json();
       last = new Error(`HTTP ${r.status} — ${url}`);
       if (r.status === 404) break;
-    } catch (e) { last = e; }
+    } catch (e) {
+      last = e;
+    }
   }
   throw last;
 }
 
 function readJson(file) {
-  try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; }
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
 }
 
 /** Write `body` stamped with `builtAt`, unless the file already says the same. → bytes, changed */
 function writeStamped(file, body, builtAt) {
   let prevText = null;
-  try { prevText = readFileSync(file, 'utf8'); } catch { /* new file */ }
+  try {
+    prevText = readFileSync(file, 'utf8');
+  } catch {
+    /* new file */
+  }
   let prev = null;
-  try { prev = prevText ? JSON.parse(prevText) : null; } catch { /* rewritten below */ }
+  try {
+    prev = prevText ? JSON.parse(prevText) : null;
+  } catch {
+    /* rewritten below */
+  }
   const text = JSON.stringify(stampBuiltAt(body, prev, builtAt));
   if (text !== prevText) writeFileSync(file, text);
   return { bytes: Buffer.byteLength(text), changed: text !== prevText };
@@ -93,7 +114,10 @@ async function categories(apiCode, log) {
   if (!Array.isArray(words) || !words.length) throw new Error('no categories');
   for (const word of words) {
     const code = categoryCode(word);
-    if (!code) { log(`! unknown category "${word}": its cards get none`); continue; }
+    if (!code) {
+      log(`! unknown category "${word}": its cards get none`);
+      continue;
+    }
     const list = await getJSON(`${API}/${apiCode}/cards?category=${encodeURIComponent(word)}`);
     for (const c of Array.isArray(list) ? list : []) if (c?.id) byId.set(c.id, code);
   }
@@ -134,8 +158,11 @@ async function buildLang({ code, apiCode }, prevSummary, builtAt, knownSets, byD
   if (!Array.isArray(list) || !list.length) throw new Error('TCGdex listed no cards');
 
   let catById = new Map();
-  try { catById = await categories(apiCode, log); }
-  catch (e) { log(`! categories unavailable (${e.message}); rows carry none`); }
+  try {
+    catById = await categories(apiCode, log);
+  } catch (e) {
+    log(`! categories unavailable (${e.message}); rows carry none`);
+  }
 
   // Matching by Pokédex number needs every English card's numbers, so a failed or thin
   // answer keeps the committed English files rather than writing rows without them.
@@ -155,8 +182,10 @@ async function buildLang({ code, apiCode }, prevSummary, builtAt, knownSets, byD
     const keep = new Set(clean.sets.map(s => s.id));
     rows = listed.filter(r => keep.has(r[0]));
     const gone = [...new Set(listed.filter(r => !keep.has(r[0])).map(r => r[0]))];
-    log(`${listed.length - rows.length} card(s) left out, in set(s) that are not ${code}'s: ${gone.join(', ') || 'none'}` +
-      ` (set list: ${clean.copies.length} copies of ${quirk.copyOf} sets, ${clean.twins.length} twins, ${clean.repeats.length} repeated ids)`);
+    log(
+      `${listed.length - rows.length} card(s) left out, in set(s) that are not ${code}'s: ${gone.join(', ') || 'none'}` +
+        ` (set list: ${clean.copies.length} copies of ${quirk.copyOf} sets, ${clean.twins.length} twins, ${clean.repeats.length} repeated ids)`,
+    );
   }
   if (apiCode === 'en') {
     const pokemon = rows.filter(r => r[3] === 'P');
@@ -164,11 +193,15 @@ async function buildLang({ code, apiCode }, prevSummary, builtAt, knownSets, byD
     const share = pokemon.length ? 1 - noDex.length / pokemon.length : 0;
     const noDexSets = [...new Set(noDex.map(r => r[0]))];
     const extra = rows.filter(r => rowShardLetters(r, byDexLetter).length > rowLetters(r[2]).length).length;
-    log(`${rows.filter(r => rowDexIds(r).length).length} cards with Pokédex numbers; ${noDex.length} Pokémon cards without` +
-      `${noDexSets.length ? ` (${noDexSets.slice(0, 8).join(', ')}${noDexSets.length > 8 ? ', …' : ''})` : ''}; ` +
-      `${extra} filed under another Pokémon's shard for its numbers`);
+    log(
+      `${rows.filter(r => rowDexIds(r).length).length} cards with Pokédex numbers; ${noDex.length} Pokémon cards without` +
+        `${noDexSets.length ? ` (${noDexSets.slice(0, 8).join(', ')}${noDexSets.length > 8 ? ', …' : ''})` : ''}; ` +
+        `${extra} filed under another Pokémon's shard for its numbers`,
+    );
     if (share < MIN_DEX_SHARE && !FORCE) {
-      throw new Error(`only ${(share * 100).toFixed(1)}% of Pokémon cards have Pokédex numbers; kept the committed files (rerun with --force to accept)`);
+      throw new Error(
+        `only ${(share * 100).toFixed(1)}% of Pokémon cards have Pokédex numbers; kept the committed files (rerun with --force to accept)`,
+      );
     }
   }
   if (skipped.length) log(`! ${skipped.length} card(s) skipped (no name, or id is not set-number): ${skipped.slice(0, 5).join(', ')}`);
@@ -176,17 +209,23 @@ async function buildLang({ code, apiCode }, prevSummary, builtAt, knownSets, byD
   if (noCat) log(`! ${noCat} card(s) with no category`);
   const unknownSets = [...new Set(rows.map(r => r[0]))].filter(s => !knownSets.has(s));
   if (unknownSets.length) {
-    log(`! ${unknownSets.length} set(s) not in data/sets.json, so their image addresses are guessed: ${unknownSets.slice(0, 8).join(', ')}`);
+    log(
+      `! ${unknownSets.length} set(s) not in data/sets.json, so their image addresses are guessed: ${unknownSets.slice(0, 8).join(', ')}`,
+    );
   }
 
   if (!acceptCount(rows.length, prevSummary?.cards, { force: FORCE })) {
-    throw new Error(`${rows.length} cards against ${prevSummary.cards} last time; kept the committed files (rerun with --force if TCGdex really dropped them)`);
+    throw new Error(
+      `${rows.length} cards against ${prevSummary.cards} last time; kept the committed files (rerun with --force if TCGdex really dropped them)`,
+    );
   }
 
   const shards = shardRows(rows, byDexLetter);
   const dir = resolve(OUT, code);
   mkdirSync(dir, { recursive: true });
-  let total = 0, changed = 0, biggest = ['', 0];
+  let total = 0,
+    changed = 0,
+    biggest = ['', 0];
   for (const [letter, shardRowsList] of Object.entries(shards)) {
     const w = writeStamped(resolve(dir, `cards-${letter}.json`), shardFile(code, shardRowsList), builtAt);
     total += w.bytes;
@@ -201,9 +240,11 @@ async function buildLang({ code, apiCode }, prevSummary, builtAt, knownSets, byD
   const summary = langSummary(rows, shards);
   const cats = Object.fromEntries(['P', 'T', 'E'].map(k => [k, rows.filter(r => r[3] === k).length]));
   const noScan = rows.filter(r => !rowHasScan(r)).length;
-  log(`${summary.cards} cards in ${summary.sets} sets (P ${cats.P}, T ${cats.T}, E ${cats.E}; ${noScan} with no scan); ` +
-    `${summary.shards.length} shards, ${kb(total)}, largest cards-${biggest[0]}.json ${kb(biggest[1])}; ` +
-    `${changed} written, ${summary.shards.length - changed} unchanged${stale.length ? `, ${stale.length} removed` : ''}`);
+  log(
+    `${summary.cards} cards in ${summary.sets} sets (P ${cats.P}, T ${cats.T}, E ${cats.E}; ${noScan} with no scan); ` +
+      `${summary.shards.length} shards, ${kb(total)}, largest cards-${biggest[0]}.json ${kb(biggest[1])}; ` +
+      `${changed} written, ${summary.shards.length - changed} unchanged${stale.length ? `, ${stale.length} removed` : ''}`,
+  );
   return summary;
 }
 
@@ -242,7 +283,9 @@ async function copyLang(code, summary, enShards, prev, { sets, species, builtAt 
   // reason means the source's answer was short, so the committed copies stay.
   const lost = (prev?.sets || []).filter(id => !filled.includes(id) && !own.has(id));
   if (lost.length > (prev?.sets.length || 0) / 10 && !FORCE) {
-    throw new Error(`the source no longer lists ${lost.length} copied set(s) (${lost.slice(0, 5).join(', ')}); kept the committed copies (rerun with --force to accept)`);
+    throw new Error(
+      `the source no longer lists ${lost.length} copied set(s) (${lost.slice(0, 5).join(', ')}); kept the committed copies (rerun with --force to accept)`,
+    );
   }
   const switched = (prev?.sets || []).filter(id => own.has(id));
   if (switched.length) log(`TCGdex now lists ${switched.length} set(s) itself, no longer copied: ${switched.join(', ')}`);
@@ -253,8 +296,10 @@ async function copyLang(code, summary, enShards, prev, { sets, species, builtAt 
     return null;
   }
   const w = writeStamped(file, shardFile(code, rows), builtAt);
-  log(`${rows.length} cards copied from ${COPY_FROM[code]} into ${filled.length} empty sets (${kb(w.bytes)}, ` +
-    `${w.changed ? 'written' : 'unchanged'}); no source for ${without.length}${without.length ? `: ${without.join(', ')}` : ''}`);
+  log(
+    `${rows.length} cards copied from ${COPY_FROM[code]} into ${filled.length} empty sets (${kb(w.bytes)}, ` +
+      `${w.changed ? 'written' : 'unchanged'}); no source for ${without.length}${without.length ? `: ${without.join(', ')}` : ''}`,
+  );
   return { cards: rows.length, sets: filled };
 }
 
@@ -311,8 +356,9 @@ async function main() {
   if (!Object.keys(out).length) throw new Error('no language has a catalogue; nothing written');
   const w = writeStamped(indexPath, indexFile(out), builtAt);
   const cards = Object.values(out).reduce((n, s) => n + s.cards, 0);
-  console.log(`[build-catalog] ${w.changed ? 'wrote' : 'unchanged'} data/cat/index.json ` +
-    `(${Object.keys(out).length} languages, ${cards} cards)`);
+  console.log(
+    `[build-catalog] ${w.changed ? 'wrote' : 'unchanged'} data/cat/index.json ` + `(${Object.keys(out).length} languages, ${cards} cards)`,
+  );
   if (failed.length) {
     console.error(`[build-catalog] ${failed.length} step(s) failed: ${failed.join(', ')}`);
     process.exitCode = 1;

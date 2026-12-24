@@ -68,7 +68,10 @@ export function readOverrides(json) {
  */
 export function numberKey(lang, number) {
   if (lang === 'ja') return jpNumKey(number);
-  return String(number ?? '').trim().toUpperCase().replace(/\d+/g, d => String(Number(d)));
+  return String(number ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/\d+/g, d => String(Number(d)));
 }
 
 /** One card's identity across sources: language, set and number key. */
@@ -89,7 +92,8 @@ export function overrideId(row) {
  */
 export function overrideCards(rows, names, { setSeries = null, dexByName = null } = {}) {
   const en = (rows || []).filter(r => r.lang === 'en');
-  const cards = [], seen = new Set();
+  const cards = [],
+    seen = new Set();
   for (const name of names || []) {
     for (const r of en) {
       if (!cardIsSpecies({ name: r.name, dexIds: r.dexId }, name, dexByName)) continue;
@@ -123,7 +127,8 @@ export function mergeSetCards(cards, extra) {
   const have = new Set(out.flatMap(c => [c.id, numberKey('en', c.localId)]));
   for (const c of extra || []) {
     if (have.has(c.id) || have.has(numberKey('en', c.localId))) continue;
-    have.add(c.id); have.add(numberKey('en', c.localId));
+    have.add(c.id);
+    have.add(numberKey('en', c.localId));
     const at = out.findIndex(o => naturalCompare(numberKey('en', o.localId), numberKey('en', c.localId)) > 0);
     out.splice(at < 0 ? out.length : at, 0, c);
   }

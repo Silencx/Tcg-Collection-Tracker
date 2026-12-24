@@ -52,14 +52,22 @@ async function main() {
   const json = before ? JSON.parse(before) : { prints: [] };
   const existing = readPrintOverrides(json);
   if (existing.length !== (json.prints || []).length) throw new Error('data/print-overrides.json has rows the app skips: fix them first');
-  if (existing.some(r => r.issue === issue && r.size === 'jumbo' && !r.stamp)) throw new Error(`issue #${issue} holds the Jumbo import: give the stamped prints their own issue`);
+  if (existing.some(r => r.issue === issue && r.size === 'jumbo' && !r.stamp))
+    throw new Error(`issue #${issue} holds the Jumbo import: give the stamped prints their own issue`);
   const sets = readJSON(resolve(DATA, 'sets.json'));
   const catRows = [];
   for (const f of readdirSync(resolve(DATA, 'cat/en')).filter(f => /^cards-[a-z0]\.json$/.test(f))) {
     catRows.push(...(readJSON(resolve(DATA, 'cat/en', f)).rows || []));
   }
-  const index = catalogueIndex([...catRows, ...overrideRows(readOverrides(readJSON(resolve(DATA, 'overrides.json'))))], { setSeries: sets.setSeries || {} });
-  const opts = { counts: sets.counts || {}, setNames: new Set(Object.values(sets.names?.en || {}).map(loose)), promoSets: promoSetsOf(sets.names?.en), issue };
+  const index = catalogueIndex([...catRows, ...overrideRows(readOverrides(readJSON(resolve(DATA, 'overrides.json'))))], {
+    setSeries: sets.setSeries || {},
+  });
+  const opts = {
+    counts: sets.counts || {},
+    setNames: new Set(Object.values(sets.names?.en || {}).map(loose)),
+    promoSets: promoSetsOf(sets.names?.en),
+    issue,
+  };
 
   const tp = cachedTcgplayer(ROOT);
   const td = await tcgdexEnglishPrints();
@@ -70,8 +78,15 @@ async function main() {
   // Printings only for the groups that get rows, and for theme decks, where they decide.
   const first = stampedPrintRows(tp.groups, index, { ...opts, tcgdex: tdPrints });
   const need = new Set(first.rows.map(r => r.source));
-  const pr = await printingsOf(tp.dir, tp.groups.filter(g => need.has(priceGuide(g.name)) || productLine(g.name)?.deck));
-  const { rows, covered, left, conflicts, lines } = stampedPrintRows(tp.groups, index, { ...opts, tcgdex: tdPrints, printings: pr.printings });
+  const pr = await printingsOf(
+    tp.dir,
+    tp.groups.filter(g => need.has(priceGuide(g.name)) || productLine(g.name)?.deck),
+  );
+  const { rows, covered, left, conflicts, lines } = stampedPrintRows(tp.groups, index, {
+    ...opts,
+    tcgdex: tdPrints,
+    printings: pr.printings,
+  });
 
   const next = formatPrintOverrides(withImport(existing, rows, issue));
   const changed = next !== before;
@@ -82,21 +97,55 @@ async function main() {
   const reasons = {};
   for (const l of left) reasons[reason(l)] = (reasons[reason(l)] || 0) + 1;
   const stamps = {};
-  for (const r of rows) { const k = [r.foil, r.size, ...(r.stamp || [])].filter(Boolean).join('+') || 'no holo foil'; stamps[k] = (stamps[k] || 0) + 1; }
-  writeFileSync(REPORT, [
-    '# Stamped prints', '',
-    `TCGCSV build ${tp.build}. Stamped prints filed under a card of ours (its original number or a promo's own): ${covered.length} TCGdex lists, ${rows.length} it does not (rows for #${issue}: ${Object.entries(stamps).map(([k, v]) => `${k} ${v}`).join(', ')}), ${outside.length} left out, and ${left.length - outside.length} more in the product lines below.`, '',
-    '## Product lines', '', '| Line | Products TCGdex lists | Added | Left out | What is left |', '|---|---:|---:|---:|---|',
-    ...[...lines].sort().map(([name, l]) => `| ${name} | ${l.listed} | ${l.added} | ${l.left} | ${l.left ? productLine(name).why : ''} |`), '',
-    ...Object.entries(reasons).map(([k, v]) => `- ${k}: ${v}`), '',
-    '## Rows', '', '| Card | Type | Stamps | Group |', '|---|---|---|---|',
-    ...rows.map(r => `| ${r.card} | ${r.type} | ${[r.foil, r.size, ...(r.stamp || [])].filter(Boolean).join(', ')} | ${r.source.slice(r.source.lastIndexOf('/') + 1)} |`), '',
-    '## Left out', '', '| Group | Number | TCGplayer name | Why |', '|---|---|---|---|',
-    ...left.map(l => `| ${l.group} | ${l.number} | ${l.name.replace(/\|/g, '/')} | ${l.reason.replace(/\|/g, '/')} |`), '',
-  ].join('\n'));
+  for (const r of rows) {
+    const k = [r.foil, r.size, ...(r.stamp || [])].filter(Boolean).join('+') || 'no holo foil';
+    stamps[k] = (stamps[k] || 0) + 1;
+  }
+  writeFileSync(
+    REPORT,
+    [
+      '# Stamped prints',
+      '',
+      `TCGCSV build ${tp.build}. Stamped prints filed under a card of ours (its original number or a promo's own): ${covered.length} TCGdex lists, ${rows.length} it does not (rows for #${issue}: ${Object.entries(
+        stamps,
+      )
+        .map(([k, v]) => `${k} ${v}`)
+        .join(', ')}), ${outside.length} left out, and ${left.length - outside.length} more in the product lines below.`,
+      '',
+      '## Product lines',
+      '',
+      '| Line | Products TCGdex lists | Added | Left out | What is left |',
+      '|---|---:|---:|---:|---|',
+      ...[...lines]
+        .sort()
+        .map(([name, l]) => `| ${name} | ${l.listed} | ${l.added} | ${l.left} | ${l.left ? productLine(name).why : ''} |`),
+      '',
+      ...Object.entries(reasons).map(([k, v]) => `- ${k}: ${v}`),
+      '',
+      '## Rows',
+      '',
+      '| Card | Type | Stamps | Group |',
+      '|---|---|---|---|',
+      ...rows.map(
+        r =>
+          `| ${r.card} | ${r.type} | ${[r.foil, r.size, ...(r.stamp || [])].filter(Boolean).join(', ')} | ${r.source.slice(r.source.lastIndexOf('/') + 1)} |`,
+      ),
+      '',
+      '## Left out',
+      '',
+      '| Group | Number | TCGplayer name | Why |',
+      '|---|---|---|---|',
+      ...left.map(l => `| ${l.group} | ${l.number} | ${l.name.replace(/\|/g, '/')} | ${l.reason.replace(/\|/g, '/')} |`),
+      '',
+    ].join('\n'),
+  );
 
-  console.log(`[stamped] ${covered.length} stamped print(s) TCGdex lists, ${rows.length} row(s) for #${issue}, ${left.length} left out (tools/stamped-prints-report.md)`);
-  console.log(`[stamped] requests: TCGCSV ${pr.requests}, TCGdex ${td.requests}; data/print-overrides.json ${changed ? (dryRun ? 'would change (dry run)' : 'written') : 'unchanged'}`);
+  console.log(
+    `[stamped] ${covered.length} stamped print(s) TCGdex lists, ${rows.length} row(s) for #${issue}, ${left.length} left out (tools/stamped-prints-report.md)`,
+  );
+  console.log(
+    `[stamped] requests: TCGCSV ${pr.requests}, TCGdex ${td.requests}; data/print-overrides.json ${changed ? (dryRun ? 'would change (dry run)' : 'written') : 'unchanged'}`,
+  );
   writeConflicts(CONFLICTS, 'stamped-prints', conflicts);
   for (const line of conflictLines(conflicts, '[stamped]')) console.log(line);
 }

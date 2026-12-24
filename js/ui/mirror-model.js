@@ -27,10 +27,7 @@ export const mirrorTileId = (lang, enCardId) => `${lang.badge}_${enCardId}`;
  * @param {Array<{mirror?:string}>} [languages] LANGUAGES, injectable for tests
  */
 export function mirrorLangs(languages = LANGUAGES) {
-  return {
-    art: languages.filter(l => l.mirror !== 'placeholder'),
-    placeholder: languages.filter(l => l.mirror === 'placeholder'),
-  };
+  return { art: languages.filter(l => l.mirror !== 'placeholder'), placeholder: languages.filter(l => l.mirror === 'placeholder') };
 }
 
 /**
@@ -65,7 +62,9 @@ export function mirrorNotice(lang, share) {
   const lists = share
     ? `TCGdex has card lists for ${share.withCards} of ${share.sets} ${name} sets so far; Single set shows them.`
     : `Single set shows the ${name} sets TCGdex lists.`;
-  return `<strong>${lang.label} (${lang.badge})</strong>: ${lists} ` +
+  return (
+    `<strong>${lang.label} (${lang.badge})</strong>: ${lists} ` +
     `The ${lang.badge} tiles here stay placeholders, since no ${name} card is also an English card.` +
-    (links ? ` Fuller card lists: ${links}` : '');
+    (links ? ` Fuller card lists: ${links}` : '')
+  );
 }

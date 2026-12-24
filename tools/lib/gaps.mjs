@@ -98,25 +98,60 @@ export function languageSummary({ entries, result }, { filedElsewhere = FILED_EL
   const copies = new Set((result.copied || []).map(c => `${c.lang}|${c.set}`));
   const out = new Map();
   for (const e of entries) {
-    if (!out.has(e.lang)) out.set(e.lang, { lang: e.lang, sets: 0, withList: 0, noList: 0, noListCards: 0, elsewhere: 0, copied: 0, listed: 0, holes: 0, short: 0, holeSets: 0, unchecked: 0 });
+    if (!out.has(e.lang))
+      out.set(e.lang, {
+        lang: e.lang,
+        sets: 0,
+        withList: 0,
+        noList: 0,
+        noListCards: 0,
+        elsewhere: 0,
+        copied: 0,
+        listed: 0,
+        holes: 0,
+        short: 0,
+        holeSets: 0,
+        unchecked: 0,
+      });
     const s = out.get(e.lang);
     s.sets++;
     const listed = Array.isArray(e.numbers) ? new Set(e.numbers.map(n => numberKey(e.lang, n))).size : 0;
     s.listed += listed;
-    if (copies.has(`${e.lang}|${e.set}`)) { s.copied++; continue; }
-    if (!Array.isArray(e.numbers) || !e.count?.official) { s.unchecked++; if (listed) s.withList++; continue; }
-    if (!listed && filedElsewhere[e.set]) { s.elsewhere++; continue; }
-    if (!listed) { s.noList++; s.noListCards += Math.max(e.count.official, e.count.total || 0); continue; }
+    if (copies.has(`${e.lang}|${e.set}`)) {
+      s.copied++;
+      continue;
+    }
+    if (!Array.isArray(e.numbers) || !e.count?.official) {
+      s.unchecked++;
+      if (listed) s.withList++;
+      continue;
+    }
+    if (!listed && filedElsewhere[e.set]) {
+      s.elsewhere++;
+      continue;
+    }
+    if (!listed) {
+      s.noList++;
+      s.noListCards += Math.max(e.count.official, e.count.total || 0);
+      continue;
+    }
     s.withList++;
     const g = gapOf.get(`${e.lang}|${e.set}`);
-    if (g && (g.missing || g.short)) { s.holeSets++; s.holes += g.missing; s.short += g.short; }
+    if (g && (g.missing || g.short)) {
+      s.holeSets++;
+      s.holes += g.missing;
+      s.short += g.short;
+    }
   }
   return [...out.values()];
 }
 
 // ── A second count: pokemon-tcg-data ──────────────────────────────────────────
 
-const day = d => String(d || '').replace(/\//g, '-').slice(0, 10);
+const day = d =>
+  String(d || '')
+    .replace(/\//g, '-')
+    .slice(0, 10);
 
 /**
  * pokemon-tcg-data's sets → our set ids, the way tools/ptcg-data-probe.mjs matches them:
@@ -130,14 +165,18 @@ const day = d => String(d || '').replace(/\//g, '-').slice(0, 10);
  */
 export function matchPtcgSets(theirs, sets, loose) {
   const names = sets?.names?.en || {};
-  const byName = new Map(), byDate = new Map();
+  const byName = new Map(),
+    byDate = new Map();
   for (const [id, name] of Object.entries(names)) {
     if (sets.setSeries?.[id] === 'tcgp') continue;
     const k = loose(name);
     if (!byName.has(k)) byName.set(k, []);
     byName.get(k).push(id);
     const d = sets.dates?.[id];
-    if (d) { if (!byDate.has(d)) byDate.set(d, []); byDate.get(d).push(id); }
+    if (d) {
+      if (!byDate.has(d)) byDate.set(d, []);
+      byDate.get(d).push(id);
+    }
   }
   const out = new Map();
   for (const s of theirs || []) {
@@ -210,10 +249,18 @@ export function englishSetRows(entries, gapsBySet, ours, { ptcg = new Map(), tcg
     const holes = g?.missingNumbers || [];
     const filled = p ? holes.filter(n => p.numbers.has(String(n))).length : 0;
     rows.push({
-      set: e.set, name: e.name, listed: mine.size,
-      printed: e.count?.official ?? null, total: e.count?.total ?? null,
-      missing: g?.missing ?? 0, missingNumbers: holes, short: g?.short ?? 0,
-      ptcgPrinted: p?.printed ?? null, ptcgTotal: p?.total ?? null, ptcgOnly, holesFilledByPtcg: filled,
+      set: e.set,
+      name: e.name,
+      listed: mine.size,
+      printed: e.count?.official ?? null,
+      total: e.count?.total ?? null,
+      missing: g?.missing ?? 0,
+      missingNumbers: holes,
+      short: g?.short ?? 0,
+      ptcgPrinted: p?.printed ?? null,
+      ptcgTotal: p?.total ?? null,
+      ptcgOnly,
+      holesFilledByPtcg: filled,
       tcgplayerOnly: tcgplayerOnly.get(e.set) || [],
     });
   }
@@ -228,10 +275,13 @@ export function englishSetRows(entries, gapsBySet, ours, { ptcg = new Map(), tcg
  */
 export function scanGaps(catalogue, hosted = () => false) {
   const sets = [];
-  let cards = 0, noScan = 0;
+  let cards = 0,
+    noScan = 0;
   for (const [set, numbers] of catalogue) {
-    const n = numbers.size, without = [...numbers.values()].filter(c => !c.scan && !hosted(set, c.number)).length;
-    cards += n; noScan += without;
+    const n = numbers.size,
+      without = [...numbers.values()].filter(c => !c.scan && !hosted(set, c.number)).length;
+    cards += n;
+    noScan += without;
     if (without) sets.push({ set, cards: n, noScan: without });
   }
   sets.sort((a, b) => b.noScan - a.noScan || (a.set < b.set ? -1 : 1));
@@ -248,8 +298,12 @@ export function scanGaps(catalogue, hosted = () => false) {
  */
 export function jpImageGaps(jpSets, jpRows, hosted) {
   const limitless = new Set((jpSets || []).filter(s => s.limitless).map(s => s.key));
-  const seen = new Set(), bySet = new Map();
-  let cards = 0, local = 0, viaLimitless = 0, none = 0;
+  const seen = new Set(),
+    bySet = new Map();
+  let cards = 0,
+    local = 0,
+    viaLimitless = 0,
+    none = 0;
   for (const r of jpCardRows(jpRows)) {
     const key = jpImageKeyFor(r[0], r[4]);
     if (seen.has(key)) continue;
@@ -257,7 +311,10 @@ export function jpImageGaps(jpSets, jpRows, hosted) {
     cards++;
     if (hosted.has(key)) local++;
     else if (limitless.has(r[0])) viaLimitless++;
-    else { none++; bySet.set(r[0], (bySet.get(r[0]) || 0) + 1); }
+    else {
+      none++;
+      bySet.set(r[0], (bySet.get(r[0]) || 0) + 1);
+    }
   }
   const sets = [...bySet].map(([set, n]) => ({ set, noScan: n })).sort((a, b) => b.noScan - a.noScan || (a.set < b.set ? -1 : 1));
   return { cards, local, viaLimitless, none, sets };
@@ -282,9 +339,15 @@ export function printGaps(catalogue, gqlById, { confirmed = new Set() } = {}) {
       const id = `${set}-${c.number}`;
       out.cards++;
       const d = gqlById.get(id);
-      if (!d) { out.unread.push(id); continue; }
+      if (!d) {
+        out.unread.push(id);
+        continue;
+      }
       const f = d.variants || {};
-      if (!(f.normal || f.reverse || f.holo || f.firstEdition || f.wPromo)) { out.none.push(id); continue; }
+      if (!(f.normal || f.reverse || f.holo || f.firstEdition || f.wPromo)) {
+        out.none.push(id);
+        continue;
+      }
       const v = normalizeVariants(d);
       if (v.prints) out.special++;
       if (v.inferred?.includes('reverse') && !confirmed.has(id)) out.inferred.set(set, (out.inferred.get(set) || 0) + 1);
@@ -334,7 +397,10 @@ export function patternPrintGaps(groups, setOf, ours, gqlById) {
       const num = kind && numberOf(p);
       if (!num) continue;
       const card = ours.get(set).get(numberKey('en', head(num)));
-      if (!card || looseCard(card.name) !== looseCard(p.name)) { untraced++; continue; }
+      if (!card || looseCard(card.name) !== looseCard(p.name)) {
+        untraced++;
+        continue;
+      }
       const id = `${set}-${card.number}`;
       const k = `${set}|${kind.kind}`;
       if (!acc.has(k)) acc.set(k, { set, kind: kind.kind, label: kind.label, tcgplayer: 0, tcgdex: 0, missing: [] });
@@ -344,7 +410,9 @@ export function patternPrintGaps(groups, setOf, ours, gqlById) {
       else a.missing.push(id);
     }
   }
-  const bySet = [...acc.values()].sort((a, b) => b.missing.length - a.missing.length || (a.set < b.set ? -1 : a.set > b.set ? 1 : a.kind < b.kind ? -1 : 1));
+  const bySet = [...acc.values()].sort(
+    (a, b) => b.missing.length - a.missing.length || (a.set < b.set ? -1 : a.set > b.set ? 1 : a.kind < b.kind ? -1 : 1),
+  );
   return { bySet, untraced };
 }
 
@@ -355,13 +423,20 @@ export function patternPrintGaps(groups, setOf, ours, gqlById) {
  * count of 0 are dropped; ties keep the order given.
  */
 export function rankGaps(items) {
-  return (items || []).filter(i => i && i.count > 0)
-    .map((i, at) => ({ i, at })).sort((a, b) => b.i.count - a.i.count || a.at - b.at).map(x => x.i);
+  return (items || [])
+    .filter(i => i && i.count > 0)
+    .map((i, at) => ({ i, at }))
+    .sort((a, b) => b.i.count - a.i.count || a.at - b.at)
+    .map(x => x.i);
 }
 
 // ── Markdown ──────────────────────────────────────────────────────────────────
 
-export const cell = s => String(s ?? '').replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
+export const cell = s =>
+  String(s ?? '')
+    .replace(/\|/g, '\\|')
+    .replace(/\s+/g, ' ')
+    .trim();
 export const table = (head, rows) => [
   `| ${head.map(h => h.replace(/^[<>]/, '')).join(' | ')} |`,
   `|${head.map(h => (h.startsWith('>') ? '---:' : '---')).join('|')}|`,

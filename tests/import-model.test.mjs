@@ -14,10 +14,12 @@ test('ticks of cards this device has never shown are kept', () => {
 });
 
 test('old and wrongly padded ids move to the current ones, prints with their card', () => {
-  const r = readBackup(backup({
-    [config.SETCHKSTORE]: JSON.stringify(['EN_sv5-3', 'EN_swsh7-005', 'EN_swsh7-5']),
-    [config.SETCHKPRINTSTORE]: JSON.stringify(['EN_sv5-3#reverse', 'EN_swsh7-005#holo', 'EN_base1-1#holo']),
-  }));
+  const r = readBackup(
+    backup({
+      [config.SETCHKSTORE]: JSON.stringify(['EN_sv5-3', 'EN_swsh7-005', 'EN_swsh7-5']),
+      [config.SETCHKPRINTSTORE]: JSON.stringify(['EN_sv5-3#reverse', 'EN_swsh7-005#holo', 'EN_base1-1#holo']),
+    }),
+  );
   assert.deepEqual(written(r, config.SETCHKSTORE), ['EN_sv05-003', 'EN_swsh7-5']);
   // The Base Set print goes: its card is not ticked.
   assert.deepEqual(written(r, config.SETCHKPRINTSTORE), ['EN_sv05-003#reverse', 'EN_swsh7-5#holo']);
@@ -30,7 +32,11 @@ test('a tick store the backup lacks is cleared, not left mixed in', () => {
 
 test('a damaged file is refused as a whole', () => {
   const bad = [
-    '{', 'null', '[]', '{"tool":"other","keys":{}}', `{"tool":"${EXPORT_TOOL}"}`,
+    '{',
+    'null',
+    '[]',
+    '{"tool":"other","keys":{}}',
+    `{"tool":"${EXPORT_TOOL}"}`,
     backup({ [config.CHKSTORE]: '["EN_sv05-001","EN_sv' }),
     backup({ [config.CHKSTORE]: '{"a":1}' }),
     backup({ [config.CHKSTORE]: ['EN_sv05-001'] }),
@@ -39,22 +45,34 @@ test('a damaged file is refused as a whole', () => {
 });
 
 test('unknown keys, wrong types and the big card cache are not written', () => {
-  const r = readBackup(backup({
-    other: 'x', tcgNope_v1: 'x', [config.CACHESTORE]: '{}', [config.SORTSTORE]: { a: 1 },
-    [config.PALETTE_KEY]: 'palette-dark evil', [config.CHKSTORE]: '["EN_sv05-001",5,null]',
-    [config.TMSCACHESTORE]: '[["Pikachu",[null,{"id":"EN_sv5-1"}]],["x"],7]',
-  }));
-  assert.deepEqual(r.writes.map(([k]) => k), [config.CHKSTORE, config.TMSCACHESTORE]);
+  const r = readBackup(
+    backup({
+      other: 'x',
+      tcgNope_v1: 'x',
+      [config.CACHESTORE]: '{}',
+      [config.SORTSTORE]: { a: 1 },
+      [config.PALETTE_KEY]: 'palette-dark evil',
+      [config.CHKSTORE]: '["EN_sv05-001",5,null]',
+      [config.TMSCACHESTORE]: '[["Pikachu",[null,{"id":"EN_sv5-1"}]],["x"],7]',
+    }),
+  );
+  assert.deepEqual(
+    r.writes.map(([k]) => k),
+    [config.CHKSTORE, config.TMSCACHESTORE],
+  );
   assert.deepEqual(written(r, config.CHKSTORE), ['EN_sv05-001']);
   assert.deepEqual(written(r, config.TMSCACHESTORE), [['Pikachu', [{ id: 'EN_sv05-001' }], 0]]);
 });
 
 test('every stored key in config.js is one an import knows', () => {
-  const skipped = [config.CACHESTORE, config.IMGFAILSTORE];   // caches, rebuilt by themselves
+  const skipped = [config.CACHESTORE, config.IMGFAILSTORE]; // caches, rebuilt by themselves
   const keys = Object.values(config).filter(v => typeof v === 'string' && /^tcg[A-Z]/.test(v) && !skipped.includes(v));
   assert.ok(keys.length > 15);
   for (const key of keys) {
     const value = key === config.PALETTE_KEY ? 'palette-dark' : key === config.SETPICKERSTORE ? '{}' : '[]';
-    assert.ok(readBackup(backup({ [key]: value })).writes.some(([k]) => k === key), `${key} is lost on import`);
+    assert.ok(
+      readBackup(backup({ [key]: value })).writes.some(([k]) => k === key),
+      `${key} is lost on import`,
+    );
   }
 });

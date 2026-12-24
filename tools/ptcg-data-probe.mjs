@@ -50,18 +50,26 @@ async function cached(path) {
 async function pool(items, n, fn) {
   const out = new Array(items.length);
   let next = 0;
-  await Promise.all(Array.from({ length: n }, async () => {
-    while (next < items.length) { const i = next++; out[i] = await fn(items[i], i); }
-  }));
+  await Promise.all(
+    Array.from({ length: n }, async () => {
+      while (next < items.length) {
+        const i = next++;
+        out[i] = await fn(items[i], i);
+      }
+    }),
+  );
   return out;
 }
 
-const day = s => String(s || '').replace(/\//g, '-').slice(0, 10);
+const day = s =>
+  String(s || '')
+    .replace(/\//g, '-')
+    .slice(0, 10);
 
 // ── Our side: the English catalogue and set table ─────────────────────────────
 const sets = readJSON(resolve(DATA, 'sets.json'));
 const enNames = sets.names.en;
-const ours = new Map();                      // TCGdex set id → Map numberKey → [number, name]
+const ours = new Map(); // TCGdex set id → Map numberKey → [number, name]
 for (const f of readdirSync(resolve(DATA, 'cat/en')).filter(f => /^cards-[a-z0]\.json$/.test(f))) {
   for (const r of readJSON(resolve(DATA, 'cat/en', f)).rows) {
     if (!ours.has(r[0])) ours.set(r[0], new Map());
@@ -72,49 +80,78 @@ for (const f of readdirSync(resolve(DATA, 'cat/en')).filter(f => /^cards-[a-z0]\
 // ── Their side ────────────────────────────────────────────────────────────────
 const t0 = Date.now();
 const ptSets = await cached('sets/en.json');
-const ptCards = await pool(ptSets, 8, s => cached(`cards/en/${s.id}.json`).catch(e => { console.warn(`  ${e.message}`); return null; }));
+const ptCards = await pool(ptSets, 8, s =>
+  cached(`cards/en/${s.id}.json`).catch(e => {
+    console.warn(`  ${e.message}`);
+    return null;
+  }),
+);
 
 // Their set → our set id. Trainer and galarian galleries ("swsh9tg") are sets of their
 // own on both sides.
 const match = matchPtcgSets(ptSets, sets, loose);
-const theirs = new Map();                    // our set id → Map numberKey → [number, name, their set]
+const theirs = new Map(); // our set id → Map numberKey → [number, name, their set]
 const unmatched = [];
 ptSets.forEach((s, i) => {
   const id = match.get(s.id);
-  if (!id) { unmatched.push(`${s.id} "${s.name}" (${day(s.releaseDate)}, ${s.total} cards)`); return; }
+  if (!id) {
+    unmatched.push(`${s.id} "${s.name}" (${day(s.releaseDate)}, ${s.total} cards)`);
+    return;
+  }
   if (!theirs.has(id)) theirs.set(id, new Map());
   for (const c of ptCards[i] || []) theirs.get(id).set(numberKey('en', c.number), [c.number, c.name, s.id]);
 });
 
 // ── Diff ──────────────────────────────────────────────────────────────────────
 const rows = [];
-let onlyTheirs = 0, onlyOurs = 0, both = 0;
+let onlyTheirs = 0,
+  onlyOurs = 0,
+  both = 0;
 for (const [id, cards] of theirs) {
   const mine = ours.get(id) || new Map();
   const a = [...cards].filter(([k]) => !mine.has(k)).map(([, v]) => v);
   const b = [...mine].filter(([k]) => !cards.has(k)).map(([, v]) => v);
   both += cards.size - a.length;
-  onlyTheirs += a.length; onlyOurs += b.length;
+  onlyTheirs += a.length;
+  onlyOurs += b.length;
   if (a.length || b.length) rows.push({ id, name: enNames[id], theirs: cards.size, ours: mine.size, a, b });
 }
 const notInTheirs = [...ours.keys()].filter(id => !theirs.has(id) && sets.setSeries?.[id] !== 'tcgp');
 
-const fmt = list => list.sort((x, y) => naturalCompare(x[0], y[0])).map(([n, name]) => `${n} ${name}`).join('; ');
+const fmt = list =>
+  list
+    .sort((x, y) => naturalCompare(x[0], y[0]))
+    .map(([n, name]) => `${n} ${name}`)
+    .join('; ');
 const lines = [
-  '# pokemon-tcg-data probe', '',
-  `Run ${new Date().toISOString()}: ${ptSets.length} sets, ${requests} request(s), ${((Date.now() - t0) / 1000).toFixed(1)} s.`, '',
+  '# pokemon-tcg-data probe',
+  '',
+  `Run ${new Date().toISOString()}: ${ptSets.length} sets, ${requests} request(s), ${((Date.now() - t0) / 1000).toFixed(1)} s.`,
+  '',
   `Sets matched: ${ptSets.length - unmatched.length} of ${ptSets.length}.`,
   `Cards in both: ${both}. Only in pokemon-tcg-data: ${onlyTheirs}. Only in our catalogue (matched sets): ${onlyOurs}.`,
-  `Our English sets with no pokemon-tcg-data match: ${notInTheirs.length} (${notInTheirs.join(', ')}).`, '',
-  '## Sets that differ', '',
-  '| Set | Name | Theirs | Ours | Only theirs | Only ours |', '|---|---|---|---|---|---|',
-  ...rows.sort((x, y) => (y.a.length + y.b.length) - (x.a.length + x.b.length))
+  `Our English sets with no pokemon-tcg-data match: ${notInTheirs.length} (${notInTheirs.join(', ')}).`,
+  '',
+  '## Sets that differ',
+  '',
+  '| Set | Name | Theirs | Ours | Only theirs | Only ours |',
+  '|---|---|---|---|---|---|',
+  ...rows
+    .sort((x, y) => y.a.length + y.b.length - (x.a.length + x.b.length))
     .map(r => `| ${r.id} | ${r.name} | ${r.theirs} | ${r.ours} | ${r.a.length} | ${r.b.length} |`),
-  '', '## Cards only pokemon-tcg-data lists', '',
+  '',
+  '## Cards only pokemon-tcg-data lists',
+  '',
   ...rows.filter(r => r.a.length).map(r => `- **${r.id}** (${r.a.length}): ${fmt(r.a)}`),
-  '', '## Cards only our catalogue lists', '',
+  '',
+  '## Cards only our catalogue lists',
+  '',
   ...rows.filter(r => r.b.length).map(r => `- **${r.id}** (${r.b.length}): ${fmt(r.b)}`),
-  '', '## Their sets that matched none of ours', '', ...unmatched.map(u => `- ${u}`), '',
+  '',
+  '## Their sets that matched none of ours',
+  '',
+  ...unmatched.map(u => `- ${u}`),
+  '',
 ];
 writeFileSync(REPORT, lines.join('\n'));
 console.log(lines.slice(2, 7).join('\n'));

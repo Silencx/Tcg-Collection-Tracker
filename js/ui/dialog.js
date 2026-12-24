@@ -17,7 +17,7 @@ const open = [];
  * @param {Element} [first] what to focus, when that is not the first button
  */
 export function enterDialog(box, close, first) {
-  if (open.some(d => d.box === box)) return;   // shown again while open (a retry)
+  if (open.some(d => d.box === box)) return; // shown again while open (a retry)
   open.push({ box, close, back: document.activeElement });
   (first || focusables(box)[0])?.focus({ preventScroll: true });
 }
@@ -35,14 +35,23 @@ function focusables(box) {
 }
 
 // Caught on the way down, so an Escape closes the top dialog and nothing under it.
-document.addEventListener('keydown', e => {
-  const top = open.at(-1);
-  if (!top) return;
-  if (e.key === 'Escape') { e.stopPropagation(); top.close(); return; }
-  if (e.key !== 'Tab') return;
-  const list = focusables(top.box), at = list.indexOf(document.activeElement);
-  const leaving = at < 0 || at === (e.shiftKey ? 0 : list.length - 1);
-  if (!leaving) return;
-  e.preventDefault();
-  list.at(e.shiftKey ? -1 : 0)?.focus();
-}, true);
+document.addEventListener(
+  'keydown',
+  e => {
+    const top = open.at(-1);
+    if (!top) return;
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      top.close();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const list = focusables(top.box),
+      at = list.indexOf(document.activeElement);
+    const leaving = at < 0 || at === (e.shiftKey ? 0 : list.length - 1);
+    if (!leaving) return;
+    e.preventDefault();
+    list.at(e.shiftKey ? -1 : 0)?.focus();
+  },
+  true,
+);

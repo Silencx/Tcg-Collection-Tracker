@@ -43,7 +43,7 @@ import { tcgdexAssetBase } from './images.js';
  */
 export function tcgdexCdnLang(code, languages = LANGUAGES) {
   const def = languages.find(l => l.code === code);
-  return def ? (def.apiCode || def.code) : null;
+  return def ? def.apiCode || def.code : null;
 }
 
 /**
@@ -56,10 +56,7 @@ export function tcgdexCardBase(code, series, setId, localId) {
   return folder ? tcgdexAssetBase(folder, series, setId, localId) : null;
 }
 
-const STAND_IN = {
-  de: 'en', fr: 'en', es: 'en', it: 'en', pt: 'en',
-  'zh-Hant': 'ja', th: 'ja', id: 'ja', ko: 'ja', 'zh-Hans': 'ja',
-};
+const STAND_IN = { de: 'en', fr: 'en', es: 'en', it: 'en', pt: 'en', 'zh-Hant': 'ja', th: 'ja', id: 'ja', ko: 'ja', 'zh-Hans': 'ja' };
 
 /**
  * Asset base of the same card's scan in the language that stands in for `code` (rule 3),
@@ -80,7 +77,11 @@ export function standInBase(code, series, setId, localId, { enId = false } = {})
 /** Manifest entry name of an English card's hosted scan (rule 4), safe as a file name: "?" is "_3f". */
 export function enImageKey(setId, localId) {
   let n = String(localId);
-  try { n = decodeURIComponent(n); } catch { /* a bare "%" stays as it is */ }
+  try {
+    n = decodeURIComponent(n);
+  } catch {
+    /* a bare "%" stays as it is */
+  }
   return `en/${setId}/${n.replace(/[^A-Za-z0-9.-]/g, c => `_${c.codePointAt(0).toString(16)}`)}`;
 }
 

@@ -30,13 +30,19 @@ export const SET_ALIASES = {
  * ("SV5M: Cyber Judge", "XY11-Bb: Fever-Burst Fighter"); Bulbapedia never does.
  */
 export function setMatchKey(name) {
-  return String(name || '').replace(/^[^:]{1,12}:\s*/, '').normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '').toLowerCase().replace(/pokemon|card game|[^a-z0-9]/g, '');
+  return String(name || '')
+    .replace(/^[^:]{1,12}:\s*/, '')
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/pokemon|card game|[^a-z0-9]/g, '');
 }
 
 /** "001/053" → "1"; non-numeric heads kept, upper-cased. */
 export function numberMatchKey(n) {
-  const head = String(n ?? '').split('/')[0].trim();
+  const head = String(n ?? '')
+    .split('/')[0]
+    .trim();
   return /^\d+$/.test(head) ? String(parseInt(head, 10)) : head.toUpperCase();
 }
 
@@ -66,11 +72,13 @@ export function matchJpRows(rows, pwCards) {
     const k = `${setMatchKey(info(c).set_name)}#${numberMatchKey(info(c).card_number)}`;
     if (!byKey.has(k)) byKey.set(k, c);
   }
-  const matched = [], missing = [];
+  const matched = [],
+    missing = [];
   for (const row of rows) {
     const setName = SET_ALIASES[row.jpset] || row.jpset;
     const card = byKey.get(`${setMatchKey(setName)}#${numberMatchKey(row.jpnum)}`);
-    if (card) matched.push({ row, card }); else missing.push(row);
+    if (card) matched.push({ row, card });
+    else missing.push(row);
   }
   return { matched, missing };
 }
@@ -88,25 +96,31 @@ export function matchJpRows(rows, pwCards) {
  * @param {string} key
  * @param {{maxRequests?:number, reserve?:number, retryDelays?:number[], fetchImpl?:Function, log?:Function}} [opts]
  */
-export function createClient(key, { maxRequests = 300, reserve = 10, retryDelays = [2000, 10000, 30000], fetchImpl = fetch, log = () => {} } = {}) {
+export function createClient(
+  key,
+  { maxRequests = 300, reserve = 10, retryDelays = [2000, 10000, 30000], fetchImpl = fetch, log = () => {} } = {},
+) {
   let spent = 0;
   const quota = { hour: null, day: null, limitHour: null, limitDay: null, resets: {} };
-  const stopped = () => spent >= maxRequests
-    || (quota.hour != null && quota.hour <= reserve)
-    || (quota.day != null && quota.day <= reserve);
+  const stopped = () =>
+    spent >= maxRequests || (quota.hour != null && quota.hour <= reserve) || (quota.day != null && quota.day <= reserve);
 
   // The daily quota resets at a fixed time (03:00 the account owner's local time, per the
   // PokéWallet dashboard, 2026-10-30). Any X-RateLimit-Reset* or Retry-After header the
   // server sends is kept and named in the stop message, so a stopped run says when to resume.
   const resetHint = () => {
-    const r = Object.entries(quota.resets).map(([k, v]) => `${k}: ${v}`).join(', ');
+    const r = Object.entries(quota.resets)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join(', ');
     return r ? ` — server says ${r}` : ' — the daily quota resets at 03:00 local time';
   };
 
   async function call(path, { binary = false } = {}) {
     if (stopped()) {
-      const why = spent >= maxRequests ? `request cap ${maxRequests}`
-        : `quota at reserve (${reserve})${quota.day != null && quota.day <= reserve ? resetHint() : ''}`;
+      const why =
+        spent >= maxRequests
+          ? `request cap ${maxRequests}`
+          : `quota at reserve (${reserve})${quota.day != null && quota.day <= reserve ? resetHint() : ''}`;
       throw Object.assign(new Error(`stopped: ${why}`), { code: 'BUDGET' });
     }
     spent++;
@@ -123,10 +137,15 @@ export function createClient(key, { maxRequests = 300, reserve = 10, retryDelays
         await new Promise(r => setTimeout(r, retryDelays[attempt]));
       }
     }
-    const num = n => { const v = res.headers.get(n); return v == null ? null : Number(v); };
+    const num = n => {
+      const v = res.headers.get(n);
+      return v == null ? null : Number(v);
+    };
     if (num('x-ratelimit-remaining-hour') != null) {
-      quota.hour = num('x-ratelimit-remaining-hour'); quota.day = num('x-ratelimit-remaining-day');
-      quota.limitHour = num('x-ratelimit-limit-hour'); quota.limitDay = num('x-ratelimit-limit-day');
+      quota.hour = num('x-ratelimit-remaining-hour');
+      quota.day = num('x-ratelimit-remaining-day');
+      quota.limitHour = num('x-ratelimit-limit-hour');
+      quota.limitDay = num('x-ratelimit-limit-day');
     }
     for (const n of ['x-ratelimit-reset', 'x-ratelimit-reset-hour', 'x-ratelimit-reset-day', 'retry-after']) {
       const v = res.headers.get(n);
@@ -145,8 +164,12 @@ export function createClient(key, { maxRequests = 300, reserve = 10, retryDelays
 
   return {
     call,
-    get spent() { return spent; },
-    get quota() { return { ...quota, resets: { ...quota.resets } }; },
+    get spent() {
+      return spent;
+    },
+    get quota() {
+      return { ...quota, resets: { ...quota.resets } };
+    },
     stopped,
   };
 }
@@ -182,10 +205,19 @@ export function imageSize(buf) {
   if (buf[0] !== 0xff || buf[1] !== 0xd8) return null;
   // JPEG: walk the segments to the first start-of-frame (SOF0–SOF15, bar DHT/JPG/DAC).
   for (let i = 2; i + 9 < buf.length;) {
-    if (buf[i] !== 0xff) { i++; continue; }
+    if (buf[i] !== 0xff) {
+      i++;
+      continue;
+    }
     const m = buf[i + 1];
-    if (m === 0xff) { i++; continue; }                                         // fill byte
-    if (m === 0x01 || (m >= 0xd0 && m <= 0xd9)) { i += 2; continue; }          // no length
+    if (m === 0xff) {
+      i++;
+      continue;
+    } // fill byte
+    if (m === 0x01 || (m >= 0xd0 && m <= 0xd9)) {
+      i += 2;
+      continue;
+    } // no length
     if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
       return { width: buf.readUInt16BE(i + 7), height: buf.readUInt16BE(i + 5) };
     }

@@ -19,18 +19,24 @@ export function rowJson(r) {
 }
 
 // A card id's set and number, for sorting: the number is what follows the last '-'.
-const split = id => { const i = id.lastIndexOf('-'); return [id.slice(0, i), id.slice(i + 1)]; };
+const split = id => {
+  const i = id.lastIndexOf('-');
+  return [id.slice(0, i), id.slice(i + 1)];
+};
 
 /** Rows by language (the app's order), set, number, print kind, issue. */
 export function sortPrintRows(rows) {
   const li = l => LANG_ORDER.indexOf(l);
   return [...rows].sort((a, b) => {
-    const [as, an] = split(a.card), [bs, bn] = split(b.card);
-    return li(a.lang) - li(b.lang)
-      || (as < bs ? -1 : as > bs ? 1 : 0)
-      || naturalCompare(an, bn)
-      || (printKind(a) < printKind(b) ? -1 : printKind(a) > printKind(b) ? 1 : 0)
-      || a.issue - b.issue;
+    const [as, an] = split(a.card),
+      [bs, bn] = split(b.card);
+    return (
+      li(a.lang) - li(b.lang) ||
+      (as < bs ? -1 : as > bs ? 1 : 0) ||
+      naturalCompare(an, bn) ||
+      (printKind(a) < printKind(b) ? -1 : printKind(a) > printKind(b) ? 1 : 0) ||
+      a.issue - b.issue
+    );
   });
 }
 

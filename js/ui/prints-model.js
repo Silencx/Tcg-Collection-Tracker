@@ -48,11 +48,24 @@ export function printKey(p) {
 // Short chip / tile text. The full printLabel always rides along as title/aria-label.
 const TYPE_SHORT = { normal: 'N', holo: 'H', reverse: 'RH', lenticular: 'LEN', metal: 'MTL' };
 const MOD_SHORT = {
-  unlimited: 'UNL', shadowless: 'SL', 'shadowless-red-cheek': 'SL red',
-  '1999-2000-copyright': '©99-00', '1999-copyright': '©99',
-  '1st-edition': '1ED', 'pre-release': 'PRE', 'set-logo': 'LOGO', 'w-promo': 'W',
-  pokeball: 'PB', masterball: 'MB', duskball: 'DB', loveball: 'LB', friendball: 'FB',
-  quickball: 'QB', 'cracked-ice': 'CI', 'team-rocket': 'TR', 'pokemon-center': 'PC',
+  unlimited: 'UNL',
+  shadowless: 'SL',
+  'shadowless-red-cheek': 'SL red',
+  '1999-2000-copyright': '©99-00',
+  '1999-copyright': '©99',
+  '1st-edition': '1ED',
+  'pre-release': 'PRE',
+  'set-logo': 'LOGO',
+  'w-promo': 'W',
+  pokeball: 'PB',
+  masterball: 'MB',
+  duskball: 'DB',
+  loveball: 'LB',
+  friendball: 'FB',
+  quickball: 'QB',
+  'cracked-ice': 'CI',
+  'team-rocket': 'TR',
+  'pokemon-center': 'PC',
   jumbo: 'J',
 };
 const modShort = m => MOD_SHORT[m] || '★';
@@ -98,7 +111,7 @@ export function printsOf(v) {
   const seen = new Set();
   // Stable sort: the plain prints first, in a fixed type order; every special print
   // (stamped, patterned, jumbo, a WotC subtype…) after them, in TCGdex's own order.
-  const rank = p => (printKey(p) === p.type ? TYPE_RANK[p.type] ?? 3 : 3);
+  const rank = p => (printKey(p) === p.type ? (TYPE_RANK[p.type] ?? 3) : 3);
   const ordered = list
     .map((p, i) => ({ p, i }))
     .sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i)
@@ -107,14 +120,13 @@ export function printsOf(v) {
     const key = printKey(p);
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({
-      key,
-      short: shortFor(p, multiType),
-      label: printLabel(p),
-      inferred: key === p.type && inferred.has(p.type),
-    });
+    out.push({ key, short: shortFor(p, multiType), label: printLabel(p), inferred: key === p.type && inferred.has(p.type) });
   }
-  for (const e of extra) if (!seen.has(e.key)) { seen.add(e.key); out.push({ ...e, inferred: false }); }
+  for (const e of extra)
+    if (!seen.has(e.key)) {
+      seen.add(e.key);
+      out.push({ ...e, inferred: false });
+    }
   return out;
 }
 
@@ -150,7 +162,10 @@ export function applyPrint(cards, prints, cardId, key, on, keys) {
 
 /** Tick or untick a whole card. Unticking clears its prints. */
 export function applyCard(cards, prints, cardId, on) {
-  if (on) { cards.add(cardId); return; }
+  if (on) {
+    cards.add(cardId);
+    return;
+  }
   cards.delete(cardId);
   clearPrintsOf(prints, new Set([cardId]));
 }
@@ -251,7 +266,5 @@ export function prunePrints(ids, cards) {
 export function checklistRows(meta, cardId, list, cards, prints) {
   const owned = cards.has(cardId);
   if (!tracksPrints(list) || (owned && !list.some(p => prints.has(printId(cardId, p.key))))) return [{ ...meta, owned }];
-  return list.map(p => ({
-    ...meta, print: { key: p.key, label: p.label, short: p.short }, owned: prints.has(printId(cardId, p.key)),
-  }));
+  return list.map(p => ({ ...meta, print: { key: p.key, label: p.label, short: p.short }, owned: prints.has(printId(cardId, p.key)) }));
 }

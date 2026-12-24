@@ -60,9 +60,15 @@ const KEY_NAME = 'POKEWALLET_IO_PROD_KEY';
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const all = args.includes('--all');
-const argOf = flag => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : null; };
+const argOf = flag => {
+  const i = args.indexOf(flag);
+  return i >= 0 ? args[i + 1] : null;
+};
 const maxRequests = Math.max(1, parseInt(argOf('--max'), 10) || 400);
-const SIZES = (argOf('--sizes') || 'low').split(',').map(s => s.trim()).filter(Boolean);
+const SIZES = (argOf('--sizes') || 'low')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
 const say = msg => console.log(`[build-images] ${msg}`);
 const readJSON = f => JSON.parse(readFileSync(f, 'utf8'));
 
@@ -88,7 +94,11 @@ function missingSizes(idx, key) {
 
 function pokemonList() {
   const explicit = argOf('--pokemon');
-  if (explicit) return explicit.split(',').map(s => s.trim()).filter(Boolean);
+  if (explicit)
+    return explicit
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
   const index = resolve(ROOT, 'data/index.json');
   return existsSync(index) ? Object.keys(readJSON(index).pokemon || {}) : [];
 }
@@ -99,9 +109,12 @@ function planFromCatalogue(names) {
   // files (build-jp-catalog writeAppFiles), so the keys — and therefore the file names —
   // come out identical, and a set left out as a twin gets no images either.
   let prior = [];
-  try { prior = readJSON(resolve(ROOT, 'data/jp-cat/sets.json')).sets || []; } catch { /* none published yet */ }
-  const jp = japaneseOnly(readJSON(resolve(CAT_DIR, 'sets.json')).sets,
-    readJSON(resolve(CAT_DIR, 'cards.json')).cards.map(cleanTuple));
+  try {
+    prior = readJSON(resolve(ROOT, 'data/jp-cat/sets.json')).sets || [];
+  } catch {
+    /* none published yet */
+  }
+  const jp = japaneseOnly(readJSON(resolve(CAT_DIR, 'sets.json')).sets, readJSON(resolve(CAT_DIR, 'cards.json')).cards.map(cleanTuple));
   prior = withExtraKeys(prior, jp.sets, readExtra(resolve(ROOT, 'data')).sets);
   const { sets, cards } = dropTwinSets(jp.sets, jp.cards, prior);
   const { setKeys, numKeys } = assignJpKeys(sets, cards, prior);
@@ -118,7 +131,7 @@ function planFromCatalogue(names) {
   const out = [];
   for (const [setKey, number, name, , numKey] of jpCardRows(cards.map((c, i) => [setKeys[c[0]], c[1], c[2], c[3], numKeys[i]]))) {
     const set = setOf.get(setKey);
-    if (set.limitless) continue;                               // Limitless has the set
+    if (set.limitless) continue; // Limitless has the set
     if (!all && !names.some(n => namesSpecies(name, n))) continue;
     out.push({ key: jpImageKeyFor(setKey, numKey), ref: refOf.get(`${setKey}|${numKey}`), label: `${set.name} ${number || name}` });
   }
@@ -136,22 +149,41 @@ async function main() {
   // A manifest written before serializeIndex still holds PokéWallet's card ids: rewrite
   // it even when this run fetches nothing, so they never reach a commit.
   const stale = Object.values(idx.images).some(e => 'ref' in e);
-  if (stale && !dryRun) { writeIndex(idx); say('rewrote data/img-index.json without source card ids.'); }
+  if (stale && !dryRun) {
+    writeIndex(idx);
+    say('rewrote data/img-index.json without source card ids.');
+  }
   const names = pokemonList();
   const gap = planFromCatalogue(names);
   const todo = gap.filter(g => missingSizes(idx, g.key).length);
   const scope = all ? 'every Pokémon' : names.join(', ') || '(no Pokémon)';
   say(`scope: ${scope}.`);
-  say(`${gap.length} gap card(s) with no other image source, ${todo.length} still need files `
-    + `(≈${todo.reduce((n, g) => n + missingSizes(idx, g.key).length, 0)} image requests).`);
-  if (!todo.length) { say('nothing to fetch.'); return; }
-  if (dryRun) { say('dry run: nothing downloaded.'); return; }
+  say(
+    `${gap.length} gap card(s) with no other image source, ${todo.length} still need files ` +
+      `(≈${todo.reduce((n, g) => n + missingSizes(idx, g.key).length, 0)} image requests).`,
+  );
+  if (!todo.length) {
+    say('nothing to fetch.');
+    return;
+  }
+  if (dryRun) {
+    say('dry run: nothing downloaded.');
+    return;
+  }
 
   const key = loadEnvKey(KEY_NAME);
-  if (!key) { say(`no ${KEY_NAME} configured — skipping (set it in .env.local).`); return; }
+  if (!key) {
+    say(`no ${KEY_NAME} configured — skipping (set it in .env.local).`);
+    return;
+  }
 
   const client = createClient(key, { maxRequests, log: m => say(`  ${m}`) });
-  let files = 0, bytes = 0, noScan = 0, tooBig = 0, stoppedWhy = null, changed = false;
+  let files = 0,
+    bytes = 0,
+    noScan = 0,
+    tooBig = 0,
+    stoppedWhy = null,
+    changed = false;
   try {
     for (const g of todo) {
       if (!g.ref) continue;
@@ -171,7 +203,11 @@ async function main() {
             const ext = extFor(contentType, buf);
             const file = resolve(ROOT, imagePath(g.key, size, ext));
             mkdirSync(dirname(file), { recursive: true });
-            if (!existsSync(file)) { writeFileSync(file, buf); files++; bytes += buf.length; }
+            if (!existsSync(file)) {
+              writeFileSync(file, buf);
+              files++;
+              bytes += buf.length;
+            }
             entry.sizes = { ...entry.sizes, [size]: ext };
           }
         } catch (e) {
@@ -192,10 +228,13 @@ async function main() {
   } finally {
     if (!dryRun && changed) writeIndex(idx);
     const q = client.quota;
-    say(`${files} file(s), ${Math.round(bytes / 1024)} KB, ${client.spent} request(s)`
-      + (noScan ? `, ${noScan} with no scan at PokéWallet (skipped from now on)` : '')
-      + (tooBig ? `, ${tooBig} larger than low-res (not published)` : '') + '.'
-      + (q.hour != null ? ` Quota left: ${q.hour}/${q.limitHour} this hour, ${q.day}/${q.limitDay} today.` : ''));
+    say(
+      `${files} file(s), ${Math.round(bytes / 1024)} KB, ${client.spent} request(s)` +
+        (noScan ? `, ${noScan} with no scan at PokéWallet (skipped from now on)` : '') +
+        (tooBig ? `, ${tooBig} larger than low-res (not published)` : '') +
+        '.' +
+        (q.hour != null ? ` Quota left: ${q.hour}/${q.limitHour} this hour, ${q.day}/${q.limitDay} today.` : ''),
+    );
     if (stoppedWhy) say(`stopped early (${stoppedWhy}) — run again later to continue.`);
   }
 }

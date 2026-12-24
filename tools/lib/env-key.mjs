@@ -37,7 +37,10 @@ export function parseEnvValue(text, name) {
     if (eq === -1) continue;
     if (line.slice(0, eq).trim() !== name) continue;
     // Strip one layer of matching quotes, which people add out of habit.
-    const value = line.slice(eq + 1).trim().replace(/^(['"])(.*)\1$/, '$2');
+    const value = line
+      .slice(eq + 1)
+      .trim()
+      .replace(/^(['"])(.*)\1$/, '$2');
     return value || null;
   }
   return null;
@@ -48,7 +51,7 @@ function fromEnvFile(name) {
   try {
     return parseEnvValue(readFileSync(ENV_FILE, 'utf8'), name);
   } catch {
-    return null;   // unreadable is the same as absent — never surface the file's contents
+    return null; // unreadable is the same as absent — never surface the file's contents
   }
 }
 

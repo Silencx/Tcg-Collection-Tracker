@@ -28,7 +28,10 @@ export function safeSetId(v) {
 }
 
 export function b64urlEncode(s) {
-  return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(unescape(encodeURIComponent(s)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 }
 
 export function b64urlDecode(b) {
@@ -43,5 +46,9 @@ export function encodeSessionPayload(payload) {
 }
 
 export function decodeSession(hash) {
-  try { return JSON.parse(b64urlDecode(hash)); } catch { return null; }
+  try {
+    return JSON.parse(b64urlDecode(hash));
+  } catch {
+    return null;
+  }
 }

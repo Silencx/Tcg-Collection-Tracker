@@ -9,9 +9,24 @@ import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  printsOf, printKey, printId, splitPrintId, tracksPrints, ticked,
-  applyPrint, applyCard, clearPrintsOf, printTotals, printUnset, slotCount, expandMeta, checklistRows, readTicks, writeTicks,
-  migratePrintId, prunePrints,
+  printsOf,
+  printKey,
+  printId,
+  splitPrintId,
+  tracksPrints,
+  ticked,
+  applyPrint,
+  applyCard,
+  clearPrintsOf,
+  printTotals,
+  printUnset,
+  slotCount,
+  expandMeta,
+  checklistRows,
+  readTicks,
+  writeTicks,
+  migratePrintId,
+  prunePrints,
 } from '../js/ui/prints-model.js';
 import { normalizeVariants } from '../js/api/variants.js';
 import { PRINT_VIEWS, DEFAULT_PRINT_VIEW, isValidPrintView } from '../js/config.js';
@@ -25,8 +40,14 @@ const flags = (o = {}) => ({ normal: false, reverse: false, holo: false, firstEd
 test('a modern normal + reverse card has two prints, keyed by their bare type', () => {
   const list = printsOf(flags({ normal: true, reverse: true }));
   assert.deepEqual(keys(list), ['normal', 'reverse']);
-  assert.deepEqual(list.map(p => p.short), ['N', 'RH']);
-  assert.deepEqual(list.map(p => p.label), ['Normal', 'Reverse holo']);
+  assert.deepEqual(
+    list.map(p => p.short),
+    ['N', 'RH'],
+  );
+  assert.deepEqual(
+    list.map(p => p.label),
+    ['Normal', 'Reverse holo'],
+  );
   assert.ok(tracksPrints(list));
 });
 
@@ -38,45 +59,60 @@ test('a single-print card is not tracked per print', () => {
 });
 
 test('detailed WotC prints key on every distinguishing field, in a stable order', () => {
-  const list = printsOf(flags({
-    holo: true, firstEdition: true,
-    prints: [
-      { type: 'holo', subtype: 'unlimited' },
-      { type: 'holo', subtype: 'shadowless', stamp: ['1st-edition'] },
-      { type: 'holo', subtype: 'shadowless' },
-      { type: 'holo', subtype: '1999-2000-copyright' },
-    ],
-  }));
-  assert.deepEqual(keys(list), [
-    'holo.unlimited', 'holo.shadowless.1st-edition', 'holo.shadowless', 'holo.1999-2000-copyright',
-  ]);
+  const list = printsOf(
+    flags({
+      holo: true,
+      firstEdition: true,
+      prints: [
+        { type: 'holo', subtype: 'unlimited' },
+        { type: 'holo', subtype: 'shadowless', stamp: ['1st-edition'] },
+        { type: 'holo', subtype: 'shadowless' },
+        { type: 'holo', subtype: '1999-2000-copyright' },
+      ],
+    }),
+  );
+  assert.deepEqual(keys(list), ['holo.unlimited', 'holo.shadowless.1st-edition', 'holo.shadowless', 'holo.1999-2000-copyright']);
   // One type on the card, so the chips name only what differs.
-  assert.deepEqual(list.map(p => p.short), ['UNL', 'SL 1ED', 'SL', '©99-00']);
+  assert.deepEqual(
+    list.map(p => p.short),
+    ['UNL', 'SL 1ED', 'SL', '©99-00'],
+  );
   assert.equal(list[1].label, 'Holo · Shadowless · 1st Edition stamp');
 });
 
 test('with mixed types the type is kept in the short label, so two foils cannot collide', () => {
-  const list = printsOf(flags({
-    normal: true, reverse: true,
-    prints: [{ type: 'normal' }, { type: 'reverse' }, { type: 'reverse', foil: 'pokeball' }, { type: 'reverse', foil: 'masterball' }],
-  }));
+  const list = printsOf(
+    flags({
+      normal: true,
+      reverse: true,
+      prints: [{ type: 'normal' }, { type: 'reverse' }, { type: 'reverse', foil: 'pokeball' }, { type: 'reverse', foil: 'masterball' }],
+    }),
+  );
   assert.deepEqual(keys(list), ['normal', 'reverse', 'reverse.pokeball', 'reverse.masterball']);
-  assert.deepEqual(list.map(p => p.short), ['N', 'RH', 'RH PB', 'RH MB']);
+  assert.deepEqual(
+    list.map(p => p.short),
+    ['N', 'RH', 'RH PB', 'RH MB'],
+  );
 });
 
 test('a plain print keys the same with or without the detailed list', () => {
   // A tick made today must survive TCGdex adding detail to the card later.
   const before = keys(printsOf(flags({ normal: true, reverse: true })));
-  const after = keys(printsOf(flags({
-    normal: true, reverse: true,
-    prints: [{ type: 'normal' }, { type: 'reverse' }, { type: 'normal', stamp: ['pre-release'] }],
-  })));
+  const after = keys(
+    printsOf(
+      flags({ normal: true, reverse: true, prints: [{ type: 'normal' }, { type: 'reverse' }, { type: 'normal', stamp: ['pre-release'] }] }),
+    ),
+  );
   for (const k of before) assert.ok(after.includes(k), `${k} lost when detail was added`);
 });
 
 test('a flag the detailed list does not cover is topped up — the inferred BW/XY/SM reverse', () => {
   const v = normalizeVariants({
-    set: { id: 'xy1' }, localId: '3', rarity: 'Common', category: 'Pokemon', name: 'Seedot',
+    set: { id: 'xy1' },
+    localId: '3',
+    rarity: 'Common',
+    category: 'Pokemon',
+    name: 'Seedot',
     variants: { normal: true, reverse: false, holo: false, firstEdition: false, wPromo: false },
     variants_detailed: [{ type: 'normal' }, { type: 'normal', stamp: ['pre-release'] }],
   });
@@ -87,10 +123,14 @@ test('a flag the detailed list does not cover is topped up — the inferred BW/X
 });
 
 test('order is normal, holo, reverse, then the rest as TCGdex lists them', () => {
-  const list = printsOf(flags({
-    normal: true, holo: true, reverse: true,
-    prints: [{ type: 'reverse' }, { type: 'normal', size: 'jumbo' }, { type: 'holo' }, { type: 'normal' }],
-  }));
+  const list = printsOf(
+    flags({
+      normal: true,
+      holo: true,
+      reverse: true,
+      prints: [{ type: 'reverse' }, { type: 'normal', size: 'jumbo' }, { type: 'holo' }, { type: 'normal' }],
+    }),
+  );
   assert.deepEqual(keys(list), ['normal', 'holo', 'reverse', 'normal.jumbo']);
 });
 
@@ -123,14 +163,16 @@ const K = ['normal', 'reverse'];
 const C = 'EN_sv05-010';
 
 test('ticking a print ticks its card', () => {
-  const cards = new Set(), prints = new Set();
+  const cards = new Set(),
+    prints = new Set();
   assert.equal(applyPrint(cards, prints, C, 'reverse', true, K), true);
   assert.ok(cards.has(C));
   assert.deepEqual([...prints], ['EN_sv05-010#reverse']);
 });
 
 test('unticking the last print unticks the card; unticking one of two does not', () => {
-  const cards = new Set(), prints = new Set();
+  const cards = new Set(),
+    prints = new Set();
   applyPrint(cards, prints, C, 'normal', true, K);
   applyPrint(cards, prints, C, 'reverse', true, K);
   assert.equal(applyPrint(cards, prints, C, 'normal', false, K), true);
@@ -149,7 +191,8 @@ test('unticking a card clears its prints, and only its prints', () => {
 });
 
 test('ticking a card records no print — "owned, print not specified"', () => {
-  const cards = new Set(), prints = new Set();
+  const cards = new Set(),
+    prints = new Set();
   applyCard(cards, prints, C, true);
   assert.ok(cards.has(C));
   assert.equal(prints.size, 0);
@@ -159,7 +202,8 @@ test('ticking a card records no print — "owned, print not specified"', () => {
 });
 
 test('an old checklist id is untouched: a ticked card with no prints stays ticked', () => {
-  const cards = new Set(['EN_sv05-163']), prints = new Set();
+  const cards = new Set(['EN_sv05-163']),
+    prints = new Set();
   assert.deepEqual(printTotals(cards, prints, 'EN_sv05-163', K), [2, 0]);
   assert.ok(cards.has('EN_sv05-163'));
 });
@@ -184,7 +228,7 @@ test('printTotals: tracked cards count their prints, others count as one', () =>
 
 test('slotCount: one per ticked print, one per ticked card with none recorded', () => {
   const cards = new Set(['A', 'B', 'C']);
-  const prints = new Set(['A#normal', 'A#reverse', 'B#holo', 'Z#normal']);   // Z is not ticked
+  const prints = new Set(['A#normal', 'A#reverse', 'B#holo', 'Z#normal']); // Z is not ticked
   assert.equal(slotCount(cards, prints), 2 + 1 + 1);
   assert.equal(slotCount(new Set(), prints), 0);
 });
@@ -194,7 +238,10 @@ test('expandMeta: one print-sheet entry per ticked print, else the card itself',
   const meta = { name: 'Seedot', num: '#010' };
   assert.deepEqual(expandMeta(meta, C, list, new Set()), [meta]);
   const two = expandMeta(meta, C, list, new Set([`${C}#normal`, `${C}#reverse`]));
-  assert.deepEqual(two.map(m => m.print.short), ['N', 'RH']);
+  assert.deepEqual(
+    two.map(m => m.print.short),
+    ['N', 'RH'],
+  );
   assert.equal(two[1].print.label, 'Reverse holo');
   assert.equal(two[0].num, '#010');
   assert.equal(meta.print, undefined, 'the input meta is not mutated');
@@ -205,8 +252,14 @@ test('checklistRows: a line per print with its own box, or one line for the card
   const list = printsOf(flags({ normal: true, reverse: true }));
   const lines = (cards, prints, l = list) =>
     checklistRows({ num: '#010' }, C, l, new Set(cards), new Set(prints)).map(r => [r.print?.short ?? null, r.owned]);
-  assert.deepEqual(lines([], []), [['N', false], ['RH', false]]);
-  assert.deepEqual(lines([C], [`${C}#reverse`]), [['N', false], ['RH', true]]);
+  assert.deepEqual(lines([], []), [
+    ['N', false],
+    ['RH', false],
+  ]);
+  assert.deepEqual(lines([C], [`${C}#reverse`]), [
+    ['N', false],
+    ['RH', true],
+  ]);
   assert.deepEqual(lines([C], []), [[null, true]], 'owned, print unknown: nothing is called missing');
   assert.deepEqual(lines([C], [], []), [[null, true]]);
   assert.deepEqual(lines([], [], undefined).length, 2);
@@ -221,9 +274,7 @@ test('migratePrintId migrates the card part and keeps the print key', () => {
 
 test('prunePrints drops prints whose card is not ticked, keyless ids and junk', () => {
   const cards = new Set(['EN_a-1']);
-  assert.deepEqual(
-    prunePrints(['EN_a-1#normal', 'EN_a-1#normal', 'EN_a-2#normal', 'EN_a-1', 7, null], cards),
-    ['EN_a-1#normal']);
+  assert.deepEqual(prunePrints(['EN_a-1#normal', 'EN_a-1#normal', 'EN_a-2#normal', 'EN_a-1', 7, null], cards), ['EN_a-1#normal']);
   assert.deepEqual(prunePrints(null, cards), []);
   assert.deepEqual(prunePrints({ not: 'an array' }, cards), []);
 });
@@ -259,7 +310,8 @@ test('a double-click puts a card back with its prints: readTicks, change, writeT
     [['EN_sv05-010'], [other]],
     [[], [other]],
   ]) {
-    const c = new Set(cards), p = new Set(prints);
+    const c = new Set(cards),
+      p = new Set(prints);
     const ticks = readTicks(c, p, 'EN_sv05-010');
     applyCard(c, p, 'EN_sv05-010', !c.has('EN_sv05-010'));
     writeTicks(c, p, 'EN_sv05-010', ticks);

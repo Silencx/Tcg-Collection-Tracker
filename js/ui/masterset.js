@@ -8,10 +8,7 @@
 // comes through api/router.js.
 // =============================================================================
 
-import {
-  state, saveChk, saveMsPrints, savePoke, saveFilter, saveSort,
-  loadCache, saveCache, clearCardCache,
-} from '../state.js';
+import { state, saveChk, saveMsPrints, savePoke, saveFilter, saveSort, loadCache, saveCache, clearCardCache } from '../state.js';
 import { LANGUAGES, BADGE_ORDER, CACHE_TTL } from '../config.js';
 import { limitlessJpUrl, tcgdexSymbolUrl } from '../api/images.js';
 import { tcgdexCardBase, standInBase, hostedEnKey } from '../api/card-image-model.js';
@@ -19,9 +16,7 @@ import { router } from '../api/router.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
 import { getJpCards } from '../api/jp-source.js';
 import { jpImageKeyFor } from '../api/jp-model.js';
-import {
-  printsOf, tracksPrints, printId, applyPrint, applyCard, writeTicks, printTotals, slotCount,
-} from './prints-model.js';
+import { printsOf, tracksPrints, printId, applyPrint, applyCard, writeTicks, printTotals, slotCount } from './prints-model.js';
 import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles, cardIdOf, JP_LANG } from './tile.js';
 import { openPreview } from './preview.js';
 import { clearImgFailures, imgMeta } from '../api/img-cache.js';
@@ -35,79 +30,89 @@ import { cacheAge } from './notify-model.js';
 import { record as recordNotice } from './notify.js';
 import { mirrorTileId, mirrorLangs, cardListShare, mirrorNotice } from './mirror-model.js';
 import { getSetMeta as snapshotSetMeta } from '../api/providers/snapshot.js';
-import {
-  openPokemonPicker as openPokemonPickerModal, openLanguagePicker, renderLangSummary,
-} from './pickers.js';
+import { openPokemonPicker as openPokemonPickerModal, openLanguagePicker, renderLangSummary } from './pickers.js';
 
 // Running totals behind the "N / M collected" badge: countTicks walks the tiles once per
 // render or bulk change, and a single tick adjusts them by a delta.
-let statVisible = 0, statChecked = 0;
+let statVisible = 0,
+  statChecked = 0;
 // The "P / Q prints" figure, kept the same way.
 // Only shown while per-print tracking is on (state.printView !== 'off').
-let statPrints = 0, statPrintsDone = 0;
+let statPrints = 0,
+  statPrintsDone = 0;
 
 // Per-set tallies from the last countTicks: block → {vis, done}, for the side panel.
 // A WeakMap: every render throws its set blocks away, and a Map would keep them all.
 const blockTallies = new WeakMap();
 
 /** Adjust the running totals for one card whose checked state just changed. */
-function bumpStats(delta){
+function bumpStats(delta) {
   statChecked += delta;
   renderStats();
 }
 
 /** Adjust one block's tally alongside the global one, and tell the sidebar. */
-function bumpBlock(block,delta){
-  if(!block) return;
-  const t=blockTallies.get(block);
-  if(t){ t.done+=delta; setNavSync(block,t.vis,t.done); }
+function bumpBlock(block, delta) {
+  if (!block) return;
+  const t = blockTallies.get(block);
+  if (t) {
+    t.done += delta;
+    setNavSync(block, t.vis, t.done);
+  }
 }
 
 // EXPLICIT ownership, not "not TMS". #stats is shared by every mode — TMS writes
 // 'N cards included' from _updateTmsStats, the dashboard doesn't use it at all — and
 // the old `appMode==='tms'` guard meant any mode that wasn't TMS got Master's numbers
 // stamped over whatever the mode actually owned.
-function renderStats(){
-  if(state.appMode!=='master') return;
-  const el=document.getElementById('stats');
-  if(el){
+function renderStats() {
+  if (state.appMode !== 'master') return;
+  const el = document.getElementById('stats');
+  if (el) {
     // "collected" is in its own element so the phone layout can drop it — at 390px the
     // identity row is within ~10px of wrapping, and this word is the difference.
-    el.textContent=`${statChecked} / ${statVisible}`;
-    const word=document.createElement('span');
-    word.className='stats-word'; word.textContent=' collected';
+    el.textContent = `${statChecked} / ${statVisible}`;
+    const word = document.createElement('span');
+    word.className = 'stats-word';
+    word.textContent = ' collected';
     el.appendChild(word);
-    if(state.printView!=='off'){
+    if (state.printView !== 'off') {
       // Its own element for the same reason as "collected": the phone layout drops it.
-      const pr=document.createElement('span');
-      pr.className='stats-prints'; pr.textContent=` · ${statPrintsDone} / ${statPrints} prints`;
+      const pr = document.createElement('span');
+      pr.className = 'stats-prints';
+      pr.textContent = ` · ${statPrintsDone} / ${statPrints} prints`;
       el.appendChild(pr);
     }
   }
   // With prints on, Print selected prints one sheet cell per ticked print (print.js).
-  const shown=new Set([...state.checked].filter(id=>state._meta.has(id)));   // the languages on the page
-  const n=state.printView!=='off'?slotCount(shown,state.msPrints):shown.size;
-  const b=document.getElementById('btn-print-sel'); if(b) b.textContent=`Print selected (${n})`;
+  const shown = new Set([...state.checked].filter(id => state._meta.has(id))); // the languages on the page
+  const n = state.printView !== 'off' ? slotCount(shown, state.msPrints) : shown.size;
+  const b = document.getElementById('btn-print-sel');
+  if (b) b.textContent = `Print selected (${n})`;
   // What selectAll would do: in the tiles view it ticks prints, otherwise cards.
-  labelSelectAll('btn-select-all',state.printView==='tiles'
-    ?statPrints>0&&statPrintsDone===statPrints
-    :statVisible>0&&statChecked===statVisible);
+  labelSelectAll(
+    'btn-select-all',
+    state.printView === 'tiles' ? statPrints > 0 && statPrintsDone === statPrints : statVisible > 0 && statChecked === statVisible,
+  );
 }
 
-function resetAll(){
-  if(!confirm('Clear every Master set tick?')) return;
-  state.checked.clear(); saveChk();
-  state.msPrints.clear(); saveMsPrints();
+function resetAll() {
+  if (!confirm('Clear every Master set tick?')) return;
+  state.checked.clear();
+  saveChk();
+  state.msPrints.clear();
+  saveMsPrints();
   syncMasterTicks();
 }
 
 // ── SORT ORDER ────────────────────────────────────────────────────────────────
-function updateSortBtn(){
-  const btn=document.getElementById('btn-sort'); if(!btn) return;
+function updateSortBtn() {
+  const btn = document.getElementById('btn-sort');
+  if (!btn) return;
   btn.textContent = state.sortDesc ? '↓ Newest first' : '↑ Oldest first';
   btn.title = state.sortDesc ? 'Currently: newest sets first. Click to reverse.' : 'Currently: oldest sets first. Click to reverse.';
 }
-function toggleSort(){
+function toggleSort() {
   state.sortDesc = !state.sortDesc;
   saveSort();
   updateSortBtn();
@@ -118,25 +123,30 @@ function toggleSort(){
  * Draw the cards that are already loaded again: another sort order, print view or choice
  * of languages. A no-op before the first load, which draws them that way itself.
  */
-function rerenderMaster(){
-  if(!painted){ renderLanguages(); return; }
-  const y=window.scrollY, japanese=paintMaster(painted);
-  window.scrollTo(0,y);
+function rerenderMaster() {
+  if (!painted) {
+    renderLanguages();
+    return;
+  }
+  const y = window.scrollY,
+    japanese = paintMaster(painted);
+  window.scrollTo(0, y);
   // Too short without the Japanese sets: try again when they are in.
-  if(window.scrollY<y) japanese?.then(()=>window.scrollTo(0,y));
+  if (window.scrollY < y) japanese?.then(() => window.scrollTo(0, y));
 }
-let painted=null;      // what paintMaster drew last; null while a list is loading
-let jpPending=false;   // the Japanese sets are still on their way
+let painted = null; // what paintMaster drew last; null while a list is loading
+let jpPending = false; // the Japanese sets are still on their way
 
 // Every load and every paint takes a number. An answer that arrives when a newer one has
 // started is dropped: it would add its cards to a page that has moved on.
-let loadRun=0, paintRun=0;
+let loadRun = 0,
+  paintRun = 0;
 
 /** Empty the grid and everything that indexes it. The blocks' ids and flags go with them. */
-function clearGrid(){
-  const container=document.getElementById('dyn');
+function clearGrid() {
+  const container = document.getElementById('dyn');
   paintRun++;
-  container.innerHTML='';
+  container.innerHTML = '';
   state._meta.clear();
   setNavReset();
   installCardDelegation(container);
@@ -144,25 +154,31 @@ function clearGrid(){
 }
 
 /** Draw a card list from scratch. Returns a promise for the Japanese sets when they are shown. */
-function paintMaster(data){
-  painted=data;
-  const container=clearGrid(), run=paintRun;
+function paintMaster(data) {
+  painted = data;
+  const container = clearGrid(),
+    run = paintRun;
   // Saved languages this mode does not know would show an empty page for no reason.
-  if(state.activeLangs.size&&!MASTER_LANGS.some(b=>state.activeLangs.has(b))) state.activeLangs=new Set(['EN']);
-  renderBySet(data.cards,data.setNamesAll||{},container,data.setMeta||{dates:{},symbols:{}});
-  jpPending=state.activeLangs.has(JP_LANG.badge);
+  if (state.activeLangs.size && !MASTER_LANGS.some(b => state.activeLangs.has(b))) state.activeLangs = new Set(['EN']);
+  renderBySet(data.cards, data.setNamesAll || {}, container, data.setMeta || { dates: {}, symbols: {} });
+  jpPending = state.activeLangs.has(JP_LANG.badge);
   renderLanguages();
   gridChanged(container);
-  if(!jpPending) return null;
-  return fetchAndInjectJPCards(container,()=>run===paintRun)
-    .catch(e=>console.warn('JP fetch failed:',e.message))
-    .then(()=>{ if(run===paintRun){ jpPending=false; syncEmptyNotice(container); } });
+  if (!jpPending) return null;
+  return fetchAndInjectJPCards(container, () => run === paintRun)
+    .catch(e => console.warn('JP fetch failed:', e.message))
+    .then(() => {
+      if (run === paintRun) {
+        jpPending = false;
+        syncEmptyNotice(container);
+      }
+    });
 }
 
 /** The blocks on the page changed: the side panel, the collapse state and the totals follow. */
-function gridChanged(container){
+function gridChanged(container) {
   applyCollapseState(container);
-  setNavRebuild(container);   // from the page: the Japanese sets land in between the others
+  setNavRebuild(container); // from the page: the Japanese sets land in between the others
   countTicks();
 }
 
@@ -176,95 +192,116 @@ function gridChanged(container){
  * Change one card's ticks through `mutate`, then bring its tiles, the header totals and
  * the set's sidebar tally in line by delta. Every single-card tick goes through here.
  */
-function changeCard(el,cardId,mutate){
-  const tiles=tilesOfCard(el);
-  const prints=()=>tiles.reduce((n,t)=>n+tilePrints(t)[1],0);
-  const wasCard=state.checked.has(cardId), before=prints();
+function changeCard(el, cardId, mutate) {
+  const tiles = tilesOfCard(el);
+  const prints = () => tiles.reduce((n, t) => n + tilePrints(t)[1], 0);
+  const wasCard = state.checked.has(cardId),
+    before = prints();
   mutate();
-  tiles.forEach(t=>syncTile(t,book));
-  const delta=(state.checked.has(cardId)?1:0)-(wasCard?1:0);
-  statPrintsDone+=prints()-before;
+  tiles.forEach(t => syncTile(t, book));
+  const delta = (state.checked.has(cardId) ? 1 : 0) - (wasCard ? 1 : 0);
+  statPrintsDone += prints() - before;
   bumpStats(delta);
-  if(delta) bumpBlock(el.closest('.set-block'),delta);
-  saveChk(); saveMsPrints();
+  if (delta) bumpBlock(el.closest('.set-block'), delta);
+  saveChk();
+  saveMsPrints();
 }
 
 /** This mode's ticks, for tile.js. A card's prints ride on its _meta entry. */
-const book={
-  get cards(){ return state.checked; },
-  get prints(){ return state.msPrints; },
-  keysOf:cardId=>state._meta.get(cardId)?.printKeys||[],
-  on:'done',
+const book = {
+  get cards() {
+    return state.checked;
+  },
+  get prints() {
+    return state.msPrints;
+  },
+  keysOf: cardId => state._meta.get(cardId)?.printKeys || [],
+  on: 'done',
 };
 
 /** [total, done] prints for one tile — see printTotals. */
-function tilePrints(el){
-  if(el.dataset.print) return [1,state.msPrints.has(el.dataset.id)?1:0];
-  const id=el.dataset.id;
-  return state.printView==='chips'?printTotals(state.checked,state.msPrints,id,book.keysOf(id)):[1,state.checked.has(id)?1:0];
+function tilePrints(el) {
+  if (el.dataset.print) return [1, state.msPrints.has(el.dataset.id) ? 1 : 0];
+  const id = el.dataset.id;
+  return state.printView === 'chips' ? printTotals(state.checked, state.msPrints, id, book.keysOf(id)) : [1, state.checked.has(id) ? 1 : 0];
 }
 
 /**
  * Delegated on #dyn once, for every render and for the Japanese sets that come in later:
  * a popular Pokémon has tens of thousands of tiles.
  */
-function installCardDelegation(container){
-  if(container.dataset.delegated) return;
-  container.dataset.delegated='1';
-  container.addEventListener('click',e=>{
-    const head=e.target.closest?.('.set-head');
-    if(!head) return;
-    const block=head.closest('.set-block');
-    if(e.target.closest('.set-select-btn')) selectSet(block);
+function installCardDelegation(container) {
+  if (container.dataset.delegated) return;
+  container.dataset.delegated = '1';
+  container.addEventListener('click', e => {
+    const head = e.target.closest?.('.set-head');
+    if (!head) return;
+    const block = head.closest('.set-block');
+    if (e.target.closest('.set-select-btn')) selectSet(block);
     else toggleBlockCollapsed(block);
   });
-  onTiles(container,'.card[data-id]',{
+  onTiles(container, '.card[data-id]', {
     book,
-    toggle(tile,cardId,key){
-      changeCard(tile,cardId,()=>key
-        ?applyPrint(state.checked,state.msPrints,cardId,key,!state.msPrints.has(printId(cardId,key)),book.keysOf(cardId))
-        :applyCard(state.checked,state.msPrints,cardId,!state.checked.has(cardId)));
+    toggle(tile, cardId, key) {
+      changeCard(tile, cardId, () =>
+        key
+          ? applyPrint(state.checked, state.msPrints, cardId, key, !state.msPrints.has(printId(cardId, key)), book.keysOf(cardId))
+          : applyCard(state.checked, state.msPrints, cardId, !state.checked.has(cardId)),
+      );
     },
-    restore:(tile,cardId,ticks)=>changeCard(tile,cardId,()=>writeTicks(state.checked,state.msPrints,cardId,ticks)),
-    preview:(cardId,print)=>openPreview(state._meta.get(cardId),{cardId,print}),
+    restore: (tile, cardId, ticks) => changeCard(tile, cardId, () => writeTicks(state.checked, state.msPrints, cardId, ticks)),
+    preview: (cardId, print) => openPreview(state._meta.get(cardId), { cardId, print }),
   });
 }
 
 // ── SELECT ALL / SET ──────────────────────────────────────────────────────────
 /** Tick all `tiles`, or untick them when all are ticked. */
-function toggleTiles(nodes){
-  const tiles=[...nodes], on=tiles.some(t=>!t.classList.contains('done'));
-  if(!on&&!confirmUntick(tiles.length)) return;
-  tickTiles(tiles,on,book);
-  tiles.forEach(t=>syncTile(t,book));
-  saveChk(); saveMsPrints(); countTicks();
+function toggleTiles(nodes) {
+  const tiles = [...nodes],
+    on = tiles.some(t => !t.classList.contains('done'));
+  if (!on && !confirmUntick(tiles.length)) return;
+  tickTiles(tiles, on, book);
+  tiles.forEach(t => syncTile(t, book));
+  saveChk();
+  saveMsPrints();
+  countTicks();
 }
-function selectSet(block){ toggleTiles(block.querySelectorAll('.card[data-id]')); }
+function selectSet(block) {
+  toggleTiles(block.querySelectorAll('.card[data-id]'));
+}
 // #dyn: Single set's tiles are .card too, and stay in the page (tests/pill-scope.test.mjs).
-function selectAll(){ toggleTiles(document.querySelectorAll('#dyn .card[data-id]')); }
+function selectAll() {
+  toggleTiles(document.querySelectorAll('#dyn .card[data-id]'));
+}
 
 /** Repaint every tick after another tab changed them. */
-export function syncMasterTicks(){
-  document.querySelectorAll('#dyn .card[data-id]').forEach(t=>syncTile(t,book));
+export function syncMasterTicks() {
+  document.querySelectorAll('#dyn .card[data-id]').forEach(t => syncTile(t, book));
   countTicks();
 }
 
 // ── POKÉMON SELECTOR UI ───────────────────────────────────────────────────────
 // Master Set's chips ONLY. The h1 and the document title belong to main.js's
 // applyModeTitle (one table for every mode); this returns early anywhere but Master.
-function renderPokeChips(){
-  if(state.appMode!=='master') return;
-  const c=document.getElementById('poke-chips'); if(!c) return; c.innerHTML='';
+function renderPokeChips() {
+  if (state.appMode !== 'master') return;
+  const c = document.getElementById('poke-chips');
+  if (!c) return;
+  c.innerHTML = '';
   // Built as nodes, not markup: pokemonList can come from a shared "#s=" link,
   // which is attacker-controlled. Interpolating it into innerHTML here made a
   // crafted share link run script in the victim's page — with access to their
   // whole localStorage.
-  state.pokemonList.forEach(name=>{
-    const chip=document.createElement('span'); chip.className='poke-chip';
+  state.pokemonList.forEach(name => {
+    const chip = document.createElement('span');
+    chip.className = 'poke-chip';
     chip.appendChild(document.createTextNode(name));
-    const rm=document.createElement('button');
-    rm.className='poke-chip-remove'; rm.title=`Remove ${name}`; rm.setAttribute('aria-label',rm.title); rm.textContent='×';
-    rm.addEventListener('click',()=>removePoke(name));
+    const rm = document.createElement('button');
+    rm.className = 'poke-chip-remove';
+    rm.title = `Remove ${name}`;
+    rm.setAttribute('aria-label', rm.title);
+    rm.textContent = '×';
+    rm.addEventListener('click', () => removePoke(name));
     chip.appendChild(rm);
     c.appendChild(chip);
   });
@@ -278,7 +315,7 @@ function renderPokeChips(){
  * it. The picker modal owns the list itself (it writes state.pokemonList and calls
  * savePoke); this is the render half, which is Master Set's business, not the modal's.
  */
-export function onPokemonListChanged(){
+export function onPokemonListChanged() {
   renderPokeChips();
   // Pokémon list changed → drop cached cards so we refetch.
   clearCardCache();
@@ -286,13 +323,17 @@ export function onPokemonListChanged(){
 }
 
 /** Inline-onclick target: open the add/remove modal. */
-export function openPokemonPicker(){
+export function openPokemonPicker() {
   openPokemonPickerModal(onPokemonListChanged);
 }
 
-function removePoke(name){
-  if(state.pokemonList.length<=1){ alert('You need at least one Pokémon.'); return; }
-  state.pokemonList=state.pokemonList.filter(p=>p!==name); savePoke();
+function removePoke(name) {
+  if (state.pokemonList.length <= 1) {
+    alert('You need at least one Pokémon.');
+    return;
+  }
+  state.pokemonList = state.pokemonList.filter(p => p !== name);
+  savePoke();
   onPokemonListChanged();
 }
 
@@ -312,12 +353,14 @@ const shownLangs = langs => langs.filter(l => state.activeLangs.has(l.badge));
  * TCGdex has a card list for. data/sets.json is memoized, so after the first read this
  * costs no request; without the file the note says less. Once per session.
  */
-function noteMirrorLangs(){
-  snapshotSetMeta([]).catch(()=>null).then(meta=>{
-    for(const pl of shownLangs(TILE_LANGS.placeholder)){
-      recordNotice(mirrorNotice(pl,meta&&cardListShare(meta,pl.code)),'banner-amber',{once:`plang-${pl.badge}`});
-    }
-  });
+function noteMirrorLangs() {
+  snapshotSetMeta([])
+    .catch(() => null)
+    .then(meta => {
+      for (const pl of shownLangs(TILE_LANGS.placeholder)) {
+        recordNotice(mirrorNotice(pl, meta && cardListShare(meta, pl.code)), 'banner-amber', { once: `plang-${pl.badge}` });
+      }
+    });
 }
 
 // ── GRID HEIGHT HINT (content-visibility) ─────────────────────────────────────
@@ -326,45 +369,52 @@ function noteMirrorLangs(){
 // Measured, not restated from the CSS, where every size depends on the screen: one real
 // tile in one real grid is laid out, read and thrown away again before anything is drawn.
 // Once per render, because the grids themselves are built outside the page.
-function gridMetrics(container){
-  const FALLBACK={cols:7,tilePx:280,gapPx:10,padPx:16};
-  if(!container) return FALLBACK;
+function gridMetrics(container) {
+  const FALLBACK = { cols: 7, tilePx: 280, gapPx: 10, padPx: 16 };
+  if (!container) return FALLBACK;
 
-  const probe=document.createElement('div');
-  probe.className='cards-grid';
+  const probe = document.createElement('div');
+  probe.className = 'cards-grid';
   // .cards-grid carries content-visibility:auto, which would let the browser SKIP
   // laying this out and hand back zeros. Force it to render.
-  probe.style.cssText='content-visibility:visible;contain-intrinsic-block-size:auto none;';
+  probe.style.cssText = 'content-visibility:visible;contain-intrinsic-block-size:auto none;';
 
-  const wrap=document.createElement('div'); wrap.className='img-wrap';
+  const wrap = document.createElement('div');
+  wrap.className = 'img-wrap';
   // A div, not an <img>: .card-img is width:100% + aspect-ratio, so it resolves its own
   // height with no source, and this costs no network request.
-  const img=document.createElement('div'); img.className='card-img';
+  const img = document.createElement('div');
+  img.className = 'card-img';
   wrap.appendChild(img);
-  const card=mkTile({cardId:'probe',name:'',localId:'1',badge:'EN',color:'#000',art:wrap,label:'M'});
+  const card = mkTile({ cardId: 'probe', name: '', localId: '1', badge: 'EN', color: '#000', art: wrap, label: 'M' });
   probe.append(card);
   container.appendChild(probe);
 
-  let m=FALLBACK;
-  try{
-    const cs=getComputedStyle(probe);
+  let m = FALLBACK;
+  try {
+    const cs = getComputedStyle(probe);
     // On a laid-out grid this resolves auto-fill to a real track list, e.g.
     // "200px 200px 200px …" — column count and cell width for free.
-    const tracks=cs.gridTemplateColumns.split(/\s+/).filter(Boolean);
-    m={
-      cols:Math.max(1,tracks.length),
-      tilePx:Math.round(card.getBoundingClientRect().height)||FALLBACK.tilePx,
-      gapPx:Math.round(parseFloat(cs.rowGap)||0),
-      padPx:Math.round((parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0)),
+    const tracks = cs.gridTemplateColumns.split(/\s+/).filter(Boolean);
+    m = {
+      cols: Math.max(1, tracks.length),
+      tilePx: Math.round(card.getBoundingClientRect().height) || FALLBACK.tilePx,
+      gapPx: Math.round(parseFloat(cs.rowGap) || 0),
+      padPx: Math.round((parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)),
     };
-  }catch{ /* keep the fallback — a bad hint only costs scroll accuracy */ }
+  } catch {
+    /* keep the fallback — a bad hint only costs scroll accuracy */
+  }
   probe.remove();
   return m;
 }
-function mkEra(parent,text,series){
-  const e=document.createElement('div'); e.className='era-label'; e.textContent=text;
-  if(series) e.dataset.series=series;
-  parent.appendChild(e); return e;
+function mkEra(parent, text, series) {
+  const e = document.createElement('div');
+  e.className = 'era-label';
+  e.textContent = text;
+  if (series) e.dataset.series = series;
+  parent.appendChild(e);
+  return e;
 }
 
 // An in-flow banner at the top of #dyn. Only two exist — buildAll's "Loading…" and its
@@ -375,9 +425,12 @@ function mkEra(parent,text,series){
 //
 // NOT recorded to the bell: "Loading…" is not news, and logging it put one more unread
 // row in the bell on every Master render. The failure path records its own message.
-function mkBanner(parent,html,cls){
-  const e=document.createElement('div'); e.className=`banner ${cls}`;
-  const body=document.createElement('div'); body.className='banner-body'; body.innerHTML=html;
+function mkBanner(parent, html, cls) {
+  const e = document.createElement('div');
+  e.className = `banner ${cls}`;
+  const body = document.createElement('div');
+  body.className = 'banner-body';
+  body.innerHTML = html;
   e.appendChild(body);
   parent.appendChild(e);
   return e;
@@ -388,24 +441,32 @@ function mkBanner(parent,html,cls){
 // so they go in as a text node and a property: interpolated into innerHTML, a quote
 // in either would break out of the markup (symSrc landed inside a src="…" attribute
 // right next to an inline onerror handler).
-function mkSetBlock(name,nameText,symSrc,headClass){
-  const block=document.createElement('div'); block.className='set-block';
-  block.dataset.name=name;   // what the side panel calls it, whatever languages are shown
+function mkSetBlock(name, nameText, symSrc, headClass) {
+  const block = document.createElement('div');
+  block.className = 'set-block';
+  block.dataset.name = name; // what the side panel calls it, whatever languages are shown
   // .set-chevron is a real <button> rather than role=button on the head itself: the
   // head already contains .set-select-btn, and nesting one interactive element inside
   // another is invalid ARIA. A native button also gets Enter and Space for free, and
   // its click bubbles to the head's delegated handler, so there is no keydown code.
-  block.innerHTML=`<div class="set-head ${headClass}"><div class="set-head-left"><div class="set-name-block"><span class="set-name-en"></span></div></div><div class="set-head-right"><button class="set-chevron" type="button" aria-expanded="true" aria-label="Collapse this set" title="Collapse this set">▾</button><span class="set-count"></span><button class="set-select-btn">☑ Set</button></div></div><div class="cards-grid"></div>`;
-  block.querySelector('.set-name-en').textContent=nameText;
-  if(symSrc){
-    const sym=document.createElement('img');
-    sym.className='set-symbol'; sym.alt=''; sym.src=symSrc;
-    sym.addEventListener('error',()=>{ sym.style.display='none'; });
+  block.innerHTML = `<div class="set-head ${headClass}"><div class="set-head-left"><div class="set-name-block"><span class="set-name-en"></span></div></div><div class="set-head-right"><button class="set-chevron" type="button" aria-expanded="true" aria-label="Collapse this set" title="Collapse this set">▾</button><span class="set-count"></span><button class="set-select-btn">☑ Set</button></div></div><div class="cards-grid"></div>`;
+  block.querySelector('.set-name-en').textContent = nameText;
+  if (symSrc) {
+    const sym = document.createElement('img');
+    sym.className = 'set-symbol';
+    sym.alt = '';
+    sym.src = symSrc;
+    sym.addEventListener('error', () => {
+      sym.style.display = 'none';
+    });
     block.querySelector('.set-head-left').prepend(sym);
   }
   return block;
 }
-function updCount(block,n){ const e=block.querySelector('.set-count'); if(e) e.textContent=`${n} ${n===1?'card':'cards'}`; }
+function updCount(block, n) {
+  const e = block.querySelector('.set-count');
+  if (e) e.textContent = `${n} ${n === 1 ? 'card' : 'cards'}`;
+}
 
 // ── BUILD SETS MAP ────────────────────────────────────────────────────────────
 // Cards are TCGdex-shaped (providers/tcgdex.js getCards): { id, name, species, image,
@@ -413,49 +474,57 @@ function updCount(block,n){ const e=block.querySelector('.set-count'); if(e) e.t
 // "https://assets.tcgdex.net/en/{series}/{setId}/{localId}". Series and set id are read
 // from that URL rather than sliced from the id: it is the path TCGdex actually serves,
 // and the id-slicing guess is wrong for a large minority of sets (tcgdexSerieSegment).
-function buildSetsMap(enCards, setNamesAll, setMeta = { dates: {}, symbols: {} }){
+function buildSetsMap(enCards, setNamesAll, setMeta = { dates: {}, symbols: {} }) {
   const map = new Map();
-  for(const card of enCards){
-    if(!card.image) continue;
-    const parts = card.image.replace(/^https?:\/\/assets\.tcgdex\.net\/[^/]+\//, '').split('/').filter(Boolean);
-    if(parts.length < 2) continue;
+  for (const card of enCards) {
+    if (!card.image) continue;
+    const parts = card.image
+      .replace(/^https?:\/\/assets\.tcgdex\.net\/[^/]+\//, '')
+      .split('/')
+      .filter(Boolean);
+    if (parts.length < 2) continue;
     const [series, setId, localId = ''] = parts;
 
-    if(!map.has(setId)){
-      const enName = (setNamesAll['en']||{})[setId] || setId;
+    if (!map.has(setId)) {
+      const enName = (setNamesAll['en'] || {})[setId] || setId;
       const namesByBadge = {};
-      for(const lang of LANGUAGES){
-        namesByBadge[lang.badge] = (setNamesAll[lang.code]||{})[setId] || enName;
+      for (const lang of LANGUAGES) {
+        namesByBadge[lang.badge] = (setNamesAll[lang.code] || {})[setId] || enName;
       }
-      for(const pl of TILE_LANGS.placeholder) namesByBadge[pl.badge] = enName;
+      for (const pl of TILE_LANGS.placeholder) namesByBadge[pl.badge] = enName;
       namesByBadge['JP'] = enName;
-      map.set(setId,{
-        setId, series, enName,
+      map.set(setId, {
+        setId,
+        series,
+        enName,
         releaseDate: setMeta.dates[setId] || '1999/01/01',
         namesByBadge,
         symSrc: setMeta.symbols[setId] || tcgdexSymbolUrl(series, setId),
-        cards:[]
+        cards: [],
       });
     }
     map.get(setId).cards.push({
-      localId, series, setId,
+      localId,
+      series,
+      setId,
       // name = the card's real printed name (shown, and grouped on);
       // species = the Pokémon it was matched for (keys state.nativeNames). Providers
       // that don't distinguish the two fall back to name.
-      name:card.name, species:card.species||card.name,
+      name: card.name,
+      species: card.species || card.name,
       // Checklist id, TCGdex format ("sv05-163").
-      id:`${setId}-${localId}`,
-      variants: card.variants||null,   // api/variants.js shape: five flags (+ prints, inferred)
+      id: `${setId}-${localId}`,
+      variants: card.variants || null, // api/variants.js shape: five flags (+ prints, inferred)
     });
   }
   return map;
 }
 
 /** Fill a set's grid. `addCard(grid, card)` adds the card's tiles and says how many. */
-function fillSet(block,cards,gm,addCard){
-  const grid=block.querySelector('.cards-grid');
-  const count=cards.reduce((n,c)=>n+addCard(grid,c),0);
-  grid.style.setProperty('--cv-h',estimateGridHeight({cards:count,...gm})+'px');
+function fillSet(block, cards, gm, addCard) {
+  const grid = block.querySelector('.cards-grid');
+  const count = cards.reduce((n, c) => n + addCard(grid, c), 0);
+  grid.style.setProperty('--cv-h', estimateGridHeight({ cards: count, ...gm }) + 'px');
   return count;
 }
 
@@ -466,74 +535,95 @@ function fillSet(block,cards,gm,addCard){
  * @param {{variants?:object, list?:object[]}} [prints] the card's prints, when they are known
  * @returns {number} tiles added
  */
-function addTiles(grid,c,art,{variants=null,list=[]}={}){
-  const tracks=tracksPrints(list);
-  state._meta.set(c.cardId,{
-    name:{en:c.name,native:c.native}, setName:c.setName, num:`#${c.localId}`,
-    lang:c.badge, langColor:c.color, symSrc:c.symSrc, ...imgMeta(art.lo,art.hi),
-    ...(tracks?{printList:list,printKeys:list.map(p=>p.key)}:{}),
+function addTiles(grid, c, art, { variants = null, list = [] } = {}) {
+  const tracks = tracksPrints(list);
+  state._meta.set(c.cardId, {
+    name: { en: c.name, native: c.native },
+    setName: c.setName,
+    num: `#${c.localId}`,
+    lang: c.badge,
+    langColor: c.color,
+    symSrc: c.symSrc,
+    ...imgMeta(art.lo, art.hi),
+    ...(tracks ? { printList: list, printKeys: list.map(p => p.key) } : {}),
   });
-  const add=extra=>{
+  const add = extra => {
     // Preview and print read imgOk: the URL a tile has already seen working.
-    const pic=mkArt(c,art.lo,src=>{ const m=state._meta.get(c.cardId); if(m) m.imgOk=src; });
-    const tile=mkTile({...c,art:pic,variants,label:c.name,labelTitle:c.names,...extra});
-    syncTile(tile,book);
+    const pic = mkArt(c, art.lo, src => {
+      const m = state._meta.get(c.cardId);
+      if (m) m.imgOk = src;
+    });
+    const tile = mkTile({ ...c, art: pic, variants, label: c.name, labelTitle: c.names, ...extra });
+    syncTile(tile, book);
     grid.appendChild(tile);
     return tile;
   };
-  if(!tracks||state.printView==='off'){ add(); return 1; }
-  if(state.printView==='chips'){ add({chips:list}); return 1; }
-  const tiles=list.map(print=>add({print}));
-  tiles[0].dataset.pc='1';   // stands for the card in the card totals (countTicks)
+  if (!tracks || state.printView === 'off') {
+    add();
+    return 1;
+  }
+  if (state.printView === 'chips') {
+    add({ chips: list });
+    return 1;
+  }
+  const tiles = list.map(print => add({ print }));
+  tiles[0].dataset.pc = '1'; // stands for the card in the card totals (countTicks)
   return tiles.length;
 }
 
 /** The tiles of one English-numbered card: one for each shown language that shares its number. */
-function addMirrorTiles(grid,card,si){
+function addMirrorTiles(grid, card, si) {
   // Names in other languages go by species, not by the printed name ("Seedot & Nuzleaf-GX").
-  const species=card.species||card.name;
-  const prints={variants:card.variants,list:printsOf(card.variants)};
-  const names=[...new Set([card.name,...['JP','TW','KR'].map(b=>state.nativeNames[b]?.[species]).filter(Boolean)])].join(' · ');
-  const tileOf=lang=>({
-    cardId:mirrorTileId(lang,card.id), name:card.name, names, native:state.nativeNames[lang.badge]?.[species]||null,
-    setName:si.enName, localId:card.localId, badge:lang.badge, color:lang.color, symSrc:si.symSrc,
+  const species = card.species || card.name;
+  const prints = { variants: card.variants, list: printsOf(card.variants) };
+  const names = [...new Set([card.name, ...['JP', 'TW', 'KR'].map(b => state.nativeNames[b]?.[species]).filter(Boolean)])].join(' · ');
+  const tileOf = lang => ({
+    cardId: mirrorTileId(lang, card.id),
+    name: card.name,
+    names,
+    native: state.nativeNames[lang.badge]?.[species] || null,
+    setName: si.enName,
+    localId: card.localId,
+    badge: lang.badge,
+    color: lang.color,
+    symSrc: si.symSrc,
   });
-  let n=0;
-  for(const lang of shownLangs(TILE_LANGS.art)) n+=addTiles(grid,tileOf(lang),mirrorArt(lang,card),prints);
+  let n = 0;
+  for (const lang of shownLangs(TILE_LANGS.art)) n += addTiles(grid, tileOf(lang), mirrorArt(lang, card), prints);
   // KR and SC: no scans to ask for, and no print data (mirror-model.js)
-  for(const lang of shownLangs(TILE_LANGS.placeholder)) n+=addTiles(grid,tileOf(lang),{lo:[],hi:[]});
+  for (const lang of shownLangs(TILE_LANGS.placeholder)) n += addTiles(grid, tileOf(lang), { lo: [], hi: [] });
   return n;
 }
 
 /** A card's scans in one language: TCGdex's own, the stand-in language's, then our copy. */
-function mirrorArt(lang,card){
-  const own=tcgdexCardBase(lang.code,card.series,card.setId,card.localId);
-  const standIn=state.standInArt?standInBase(lang.code,card.series,card.setId,card.localId,{enId:true}):null;
-  const enKey=hostedEnKey(lang.code,card.setId,card.localId,state.standInArt);
-  const at=size=>[`${own}/${size}.webp`,standIn&&`${standIn}/${size}.webp`,enKey&&localImage(enKey,size)];
-  return {lo:at('low'),hi:at('high')};
+function mirrorArt(lang, card) {
+  const own = tcgdexCardBase(lang.code, card.series, card.setId, card.localId);
+  const standIn = state.standInArt ? standInBase(lang.code, card.series, card.setId, card.localId, { enId: true }) : null;
+  const enKey = hostedEnKey(lang.code, card.setId, card.localId, state.standInArt);
+  const at = size => [`${own}/${size}.webp`, standIn && `${standIn}/${size}.webp`, enKey && localImage(enKey, size)];
+  return { lo: at('low'), hi: at('high') };
 }
 
 /** One set of English-numbered cards, not yet in the page; null without a shown language. */
-function mkMirrorSet(si,date,gm){
-  const names=[...new Set(BADGE_ORDER.filter(b=>state.activeLangs.has(b)&&si.namesByBadge[b]).map(b=>si.namesByBadge[b]))];
-  const block=mkSetBlock(si.enName,names.join(' | '),si.symSrc,'c-green');
-  block.dataset.releaseDate=date;   // where the Japanese sets go in between
-  return fillSet(block,si.cards,gm,(grid,c)=>addMirrorTiles(grid,c,si))?block:null;
+function mkMirrorSet(si, date, gm) {
+  const names = [...new Set(BADGE_ORDER.filter(b => state.activeLangs.has(b) && si.namesByBadge[b]).map(b => si.namesByBadge[b]))];
+  const block = mkSetBlock(si.enName, names.join(' | '), si.symSrc, 'c-green');
+  block.dataset.releaseDate = date; // where the Japanese sets go in between
+  return fillSet(block, si.cards, gm, (grid, c) => addMirrorTiles(grid, c, si)) ? block : null;
 }
 
-function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, symbols: {} }){
-  if(!enCards.length) return;
+function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, symbols: {} }) {
+  if (!enCards.length) return;
 
-  const setsMap=buildSetsMap(enCards,setNamesAll,setMeta);
-  const gm=gridMetrics(container);
+  const setsMap = buildSetsMap(enCards, setNamesAll, setMeta);
+  const gm = gridMetrics(container);
   // Group by ERA for display: the set's TCGdex series from sets.json, not the CDN
   // segment, which is a guess for cards listed without art (see era-model.js eraKey).
-  const names=seriesNames(setMeta.series);
-  const bySeries=new Map();
-  setsMap.forEach(si=>{
-    const key=eraKey(si.setId,si.series,setMeta.setSeries,names);
-    if(!bySeries.has(key)) bySeries.set(key,[]);
+  const names = seriesNames(setMeta.series);
+  const bySeries = new Map();
+  setsMap.forEach(si => {
+    const key = eraKey(si.setId, si.series, setMeta.setSeries, names);
+    if (!bySeries.has(key)) bySeries.set(key, []);
     bySeries.get(key).push(si);
   });
 
@@ -547,26 +637,31 @@ function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, sym
   noteMirrorLangs();
 
   // Sort eras and sets by release date (data/sets.json, or TCGdex live)
-  function relDate(si){ return new Date(si.releaseDate||'1999/01/01').getTime(); }
+  function relDate(si) {
+    return new Date(si.releaseDate || '1999/01/01').getTime();
+  }
 
-  const eraEntries = [...bySeries.entries()].sort((a,b)=>{
+  const eraEntries = [...bySeries.entries()].sort((a, b) => {
     const aDate = Math.min(...a[1].map(relDate));
     const bDate = Math.min(...b[1].map(relDate));
     return state.sortDesc ? bDate - aDate : aDate - bDate;
   });
 
-  eraEntries.forEach(([series, sets])=>{
-    const sortedSets = [...sets].sort((a,b)=>{
+  eraEntries.forEach(([series, sets]) => {
+    const sortedSets = [...sets].sort((a, b) => {
       const diff = relDate(a) - relDate(b);
       return state.sortDesc ? -diff : diff;
     });
 
     // Build the whole era detached, then attach it in one go (flushed below).
-    const frag=document.createDocumentFragment();
-    mkEra(frag,eraLabel(series,names),series);
-    sortedSets.forEach(si=>{
-      try{ frag.append(...[mkMirrorSet(si,relDate(si),gm)].filter(Boolean)); }
-      catch(setErr){ console.error('Error rendering set',si.setId,':',setErr); }
+    const frag = document.createDocumentFragment();
+    mkEra(frag, eraLabel(series, names), series);
+    sortedSets.forEach(si => {
+      try {
+        frag.append(...[mkMirrorSet(si, relDate(si), gm)].filter(Boolean));
+      } catch (setErr) {
+        console.error('Error rendering set', si.setId, ':', setErr);
+      }
     });
     // One flush per era, not one append per card. mkSetBlock no longer attaches
     // the block itself, so the visible blocks are laid out once instead of being
@@ -578,18 +673,23 @@ function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, sym
 // ── LANGUAGES ─────────────────────────────────────────────────────────────────
 // One summary button, not twelve pills: those were cut off on anything narrower than a
 // laptop, and 'TW' vs 'TH' vs 'SC' says little. The dialog has room for flags and names.
-function renderLanguages(){
-  const c=document.getElementById('filter-pills'); if(!c) return;
-  c.innerHTML='';
-  renderLangSummary(c,{
-    available:MASTER_LANGS,
-    active:state.activeLangs,
-    onOpen:()=>openLanguagePicker({
-      available:MASTER_LANGS,
-      active:state.activeLangs,
-      // Only the languages shown are built, so another choice draws the page again.
-      onChange:()=>{ saveFilter(); rerenderMaster(); },
-    }),
+function renderLanguages() {
+  const c = document.getElementById('filter-pills');
+  if (!c) return;
+  c.innerHTML = '';
+  renderLangSummary(c, {
+    available: MASTER_LANGS,
+    active: state.activeLangs,
+    onOpen: () =>
+      openLanguagePicker({
+        available: MASTER_LANGS,
+        active: state.activeLangs,
+        // Only the languages shown are built, so another choice draws the page again.
+        onChange: () => {
+          saveFilter();
+          rerenderMaster();
+        },
+      }),
   });
 }
 
@@ -598,27 +698,39 @@ function renderLanguages(){
 // repaint from Master's state makes those lie (tests/pill-scope.test.mjs).
 
 /** Recount every tile: the header totals, each set's own count and its side-panel row. */
-function countTicks(){
-  const container=document.getElementById('dyn');
-  statVisible=0; statChecked=0; statPrints=0; statPrintsDone=0;
-  let era=null, eraSets=0;
-  const closeEra=()=>era?.classList.toggle('era-hidden',!eraSets);   // a heading over nothing
-  for(const node of container.children){
-    if(node.classList.contains('era-label')){ closeEra(); era=node; eraSets=0; continue; }
-    if(!node.classList.contains('set-block')) continue;   // banners
-    eraSets++;
-    let vis=0, done=0;
-    for(const tile of node.querySelectorAll('.card')){
-      const [prints,printsDone]=tilePrints(tile);
-      statPrints+=prints; statPrintsDone+=printsDone;
-      if(tile.dataset.print&&!tile.dataset.pc) continue;   // the card's other prints
-      vis++;
-      if(state.checked.has(cardIdOf(tile))) done++;
+function countTicks() {
+  const container = document.getElementById('dyn');
+  statVisible = 0;
+  statChecked = 0;
+  statPrints = 0;
+  statPrintsDone = 0;
+  let era = null,
+    eraSets = 0;
+  const closeEra = () => era?.classList.toggle('era-hidden', !eraSets); // a heading over nothing
+  for (const node of container.children) {
+    if (node.classList.contains('era-label')) {
+      closeEra();
+      era = node;
+      eraSets = 0;
+      continue;
     }
-    statVisible+=vis; statChecked+=done;
-    blockTallies.set(node,{vis,done});
-    updCount(node,vis);
-    setNavSync(node,vis,done);
+    if (!node.classList.contains('set-block')) continue; // banners
+    eraSets++;
+    let vis = 0,
+      done = 0;
+    for (const tile of node.querySelectorAll('.card')) {
+      const [prints, printsDone] = tilePrints(tile);
+      statPrints += prints;
+      statPrintsDone += printsDone;
+      if (tile.dataset.print && !tile.dataset.pc) continue; // the card's other prints
+      vis++;
+      if (state.checked.has(cardIdOf(tile))) done++;
+    }
+    statVisible += vis;
+    statChecked += done;
+    blockTallies.set(node, { vis, done });
+    updCount(node, vis);
+    setNavSync(node, vis, done);
   }
   closeEra();
   syncEmptyNotice(container);
@@ -627,15 +739,15 @@ function countTicks(){
 
 // No language chosen, or none with a card, is a blank page: say why. Inside #dyn, so it
 // goes with the grid.
-function syncEmptyNotice(container){
+function syncEmptyNotice(container) {
   document.getElementById('ms-empty')?.remove();
-  if(!painted||jpPending||statVisible) return;
-  const note=document.createElement('div');
-  note.id='ms-empty';
-  note.className='empty-note';
-  note.textContent=state.activeLangs.size
-    ?'No cards in the languages you chose. Add one from the Language bar above.'
-    :'No languages selected. Add one from the Language bar above to see your cards.';
+  if (!painted || jpPending || statVisible) return;
+  const note = document.createElement('div');
+  note.id = 'ms-empty';
+  note.className = 'empty-note';
+  note.textContent = state.activeLangs.size
+    ? 'No cards in the languages you chose. Add one from the Language bar above.'
+    : 'No languages selected. Add one from the Language bar above to see your cards.';
   container.appendChild(note);
 }
 
@@ -644,13 +756,13 @@ function syncEmptyNotice(container){
 // relative time there would be pinned on screen all session and go stale ("5m ago"
 // hours later). The bell's "Loaded from cache" entry carries the age; the tooltip
 // carries the exact timestamp.
-function updRefreshBtn(ts){
-  const btn=document.getElementById('btn-refresh'); if(!btn) return;
-  btn.disabled=false;
-  btn.textContent='↺ Refresh';
-  btn.title=ts?`Cached ${new Date(ts).toLocaleString()} — click to re-fetch`:'Fetch data from TCGdex';
+function updRefreshBtn(ts) {
+  const btn = document.getElementById('btn-refresh');
+  if (!btn) return;
+  btn.disabled = false;
+  btn.textContent = '↺ Refresh';
+  btn.title = ts ? `Cached ${new Date(ts).toLocaleString()} — click to re-fetch` : 'Fetch data from TCGdex';
 }
-
 
 // ── FETCH ─────────────────────────────────────────────────────────────────────
 //
@@ -662,176 +774,213 @@ function updRefreshBtn(ts){
 //   (card-image-model.js, rule 4); JP from the Limitless
 //   CDN → hosted copy (img/) → placeholder.
 
-function addJpTile(grid,{enName,cardName,jpnum,numKey,id,setKey},si){
+function addJpTile(grid, { enName, cardName, jpnum, numKey, id, setKey }, si) {
   // Limitless first; then our own copy, which exists only where Limitless has no scan
   // (api/local-images.js). Limitless has one size, so both lists start with it.
-  const limitless=jpnum?limitlessJpUrl(si.code,jpnum):null;
-  const imgKey=jpImageKeyFor(setKey,numKey), native=state.nativeNames.JP?.[enName]||null;
-  return addTiles(grid,{
-    cardId:id, name:cardName||enName, native, names:[cardName||enName,native].filter(Boolean).join(' · '), setName:si.bulbaName,
-    localId:jpnum?jpnum.split('/')[0]:'—',   // WotC and early DP cards print no number at all
-    badge:JP_LANG.badge, color:JP_LANG.color, symSrc:si.sym,
-  },{lo:[limitless,localImage(imgKey,'low')],hi:[limitless,localImage(imgKey,'high')]});
+  const limitless = jpnum ? limitlessJpUrl(si.code, jpnum) : null;
+  const imgKey = jpImageKeyFor(setKey, numKey),
+    native = state.nativeNames.JP?.[enName] || null;
+  return addTiles(
+    grid,
+    {
+      cardId: id,
+      name: cardName || enName,
+      native,
+      names: [cardName || enName, native].filter(Boolean).join(' · '),
+      setName: si.bulbaName,
+      localId: jpnum ? jpnum.split('/')[0] : '—', // WotC and early DP cards print no number at all
+      badge: JP_LANG.badge,
+      color: JP_LANG.color,
+      symSrc: si.sym,
+    },
+    { lo: [limitless, localImage(imgKey, 'low')], hi: [limitless, localImage(imgKey, 'high')] },
+  );
 }
 
 /** The element a Japanese set goes in front of: by date within its era; null = at the end. */
-function placeInEra(container,si){
-  const date=new Date(si.date).getTime();
-  let at=container.querySelector(`.era-label[data-series="${si.era}"]`)?.nextElementSibling||null;
-  while(at&&!at.classList.contains('era-label')){
-    const other=parseInt(at.dataset.releaseDate||'0',10);
-    if(at.classList.contains('set-block')&&(state.sortDesc?other<date:other>date)) return at;
-    at=at.nextElementSibling;
+function placeInEra(container, si) {
+  const date = new Date(si.date).getTime();
+  let at = container.querySelector(`.era-label[data-series="${si.era}"]`)?.nextElementSibling || null;
+  while (at && !at.classList.contains('era-label')) {
+    const other = parseInt(at.dataset.releaseDate || '0', 10);
+    if (at.classList.contains('set-block') && (state.sortDesc ? other < date : other > date)) return at;
+    at = at.nextElementSibling;
   }
   return at;
 }
 
 /** The Japanese cards by set, in the page's sort order: [{bulbaName, code, era, date, sym, cards}]. */
-function jpSetsInOrder(jp){
-  const bySet=new Map();
-  for(const r of jp.rows){
-    const meta=jp.sets.get(r.setKey); if(!meta) continue;
-    if(!bySet.has(r.setKey)) bySet.set(r.setKey,{bulbaName:meta.name, code:meta.limitless, era:meta.era, date:meta.date, sym:meta.sym, cards:[]});
-    bySet.get(r.setKey).cards.push({enName:r.pokemonName, cardName:r.cardName, jpnum:r.number||'', numKey:r.numKey, id:r.id, setKey:r.setKey});
+function jpSetsInOrder(jp) {
+  const bySet = new Map();
+  for (const r of jp.rows) {
+    const meta = jp.sets.get(r.setKey);
+    if (!meta) continue;
+    if (!bySet.has(r.setKey))
+      bySet.set(r.setKey, { bulbaName: meta.name, code: meta.limitless, era: meta.era, date: meta.date, sym: meta.sym, cards: [] });
+    bySet
+      .get(r.setKey)
+      .cards.push({ enName: r.pokemonName, cardName: r.cardName, jpnum: r.number || '', numKey: r.numKey, id: r.id, setKey: r.setKey });
   }
   // A set with no known date (many of the oldest) goes last either way, by name.
-  const when=d=>d?new Date(d).getTime():NaN;
-  return [...bySet.values()].sort((a,b)=>{
-    const x=when(a.date), y=when(b.date);
-    if(Number.isNaN(x)||Number.isNaN(y)) return Number.isNaN(x)-Number.isNaN(y)||a.bulbaName.localeCompare(b.bulbaName);
-    return state.sortDesc?y-x:x-y;
+  const when = d => (d ? new Date(d).getTime() : NaN);
+  return [...bySet.values()].sort((a, b) => {
+    const x = when(a.date),
+      y = when(b.date);
+    if (Number.isNaN(x) || Number.isNaN(y)) return Number.isNaN(x) - Number.isNaN(y) || a.bulbaName.localeCompare(b.bulbaName);
+    return state.sortDesc ? y - x : x - y;
   });
 }
 
-async function fetchAndInjectJPCards(container,isCurrent){
+async function fetchAndInjectJPCards(container, isCurrent) {
   // The PokéWallet catalogue, else Bulbapedia; the ids are api/jp-model.js's stable ones.
   // The list of hosted scans must be in hand before a tile picks its image. It never
   // rejects: a missing file is an empty list.
   const [jp] = await Promise.all([getJpCards(state.pokemonList), loadImageIndex()]);
-  if(!isCurrent()) return;
+  if (!isCurrent()) return;
 
-  const sets=jpSetsInOrder(jp);
-  if(!sets.length) return;
+  const sets = jpSetsInOrder(jp);
+  if (!sets.length) return;
 
   // Filled first and attached last, so the page is laid out once.
-  const gm=gridMetrics(container);
-  for(const si of sets){
-    const block=mkSetBlock(si.bulbaName,si.bulbaName,escapeUrl(si.sym),'c-orange');
-    fillSet(block,si.cards,gm,(grid,c)=>addJpTile(grid,c,si));
-    container.insertBefore(block,placeInEra(container,si));
+  const gm = gridMetrics(container);
+  for (const si of sets) {
+    const block = mkSetBlock(si.bulbaName, si.bulbaName, escapeUrl(si.sym), 'c-orange');
+    fillSet(block, si.cards, gm, (grid, c) => addJpTile(grid, c, si));
+    container.insertBefore(block, placeInEra(container, si));
   }
 
   gridChanged(container);
 }
 /** The tracked Pokémon's cards and their sets, or null when a newer load has started. */
-async function fetchMasterData(forceRefresh,isCurrent){
-  const res=await router.getCards(state.pokemonList,{forceRefresh});
-  if(!isCurrent()) return null;
+async function fetchMasterData(forceRefresh, isCurrent) {
+  const res = await router.getCards(state.pokemonList, { forceRefresh });
+  if (!isCurrent()) return null;
   // The set ids of the fetched cards ("sv05"), so getSetMeta can look up exactly their dates.
-  const setIds=[...new Set(res.cards.map(c=>(c&&typeof c.id==='string'&&c.id.includes('-'))?c.id.slice(0,c.id.lastIndexOf('-')):null).filter(Boolean))];
-  const meta=await router.getSetMeta({forceRefresh,setIds});
-  if(!isCurrent()) return null;
+  const setIds = [
+    ...new Set(
+      res.cards
+        .map(c => (c && typeof c.id === 'string' && c.id.includes('-') ? c.id.slice(0, c.id.lastIndexOf('-')) : null))
+        .filter(Boolean),
+    ),
+  ];
+  const meta = await router.getSetMeta({ forceRefresh, setIds });
+  if (!isCurrent()) return null;
   return {
-    cards:res.cards, source:res.source, missing:res.missing||[], setNamesAll:meta.names,
-    setMeta:{dates:meta.dates||{},symbols:meta.symbols||{},setSeries:meta.setSeries||{},series:meta.series||{}},
+    cards: res.cards,
+    source: res.source,
+    missing: res.missing || [],
+    setNamesAll: meta.names,
+    setMeta: { dates: meta.dates || {}, symbols: meta.symbols || {}, setSeries: meta.setSeries || {}, series: meta.series || {} },
   };
 }
 
 /** Tell the bell what a fetch brought. @param {object|null} before the list it replaces, after a Refresh */
-function noteFetched({cards,missing},before){
-  if(before){
-    const added=detectNew(before.cards,cards), names=[...new Set(added.map(c=>c.name))];
-    if(added.length) recordNotice(`🆕 <strong>${added.length} new card(s) found</strong>: ${names.map(escapeHtml).join(', ')}`,'banner-new');
-    else recordNotice('No new cards since last check.','banner-green');
+function noteFetched({ cards, missing }, before) {
+  if (before) {
+    const added = detectNew(before.cards, cards),
+      names = [...new Set(added.map(c => c.name))];
+    if (added.length)
+      recordNotice(`🆕 <strong>${added.length} new card(s) found</strong>: ${names.map(escapeHtml).join(', ')}`, 'banner-new');
+    else recordNotice('No new cards since last check.', 'banner-green');
   }
-  if(missing.length) recordNotice(`Couldn't load ${escapeHtml(missing.join(', '))} (TCGdex unavailable). Click Refresh to retry.`,'banner-amber',{once:'src-partial'});
+  if (missing.length)
+    recordNotice(`Couldn't load ${escapeHtml(missing.join(', '))} (TCGdex unavailable). Click Refresh to retry.`, 'banner-amber', {
+      once: 'src-partial',
+    });
 }
 
-function showLoadError(container,err){
-  const msg=`Failed: ${err.message} `;
-  const body=mkBanner(container,'','banner-error').querySelector('.banner-body');
-  body.textContent=msg;   // text: the message is not ours to trust as HTML
-  recordNotice(msg,'banner-error');   // mkBanner itself records nothing
-  const retry=document.createElement('button');
-  retry.id='retry-btn'; retry.className='banner-retry-btn'; retry.textContent='↺ Retry';
-  retry.addEventListener('click',()=>doRefresh());
+function showLoadError(container, err) {
+  const msg = `Failed: ${err.message} `;
+  const body = mkBanner(container, '', 'banner-error').querySelector('.banner-body');
+  body.textContent = msg; // text: the message is not ours to trust as HTML
+  recordNotice(msg, 'banner-error'); // mkBanner itself records nothing
+  const retry = document.createElement('button');
+  retry.id = 'retry-btn';
+  retry.className = 'banner-retry-btn';
+  retry.textContent = '↺ Retry';
+  retry.addEventListener('click', () => doRefresh());
   body.appendChild(retry);
 }
 
-async function buildAll(forceRefresh){
-  const run=++loadRun, isCurrent=()=>run===loadRun;
-  const container=clearGrid();
-  painted=null; jpPending=false;
-  resetCollapse();   // a new list starts open; the same list drawn again keeps its state
+async function buildAll(forceRefresh) {
+  const run = ++loadRun,
+    isCurrent = () => run === loadRun;
+  const container = clearGrid();
+  painted = null;
+  jpPending = false;
+  resetCollapse(); // a new list starts open; the same list drawn again keeps its state
 
   // The ONLY two in-flow banners are this one and the failure banner in the catch below
   // (see mkBanner). Everything else buildAll reports — loaded from cache, N new cards,
   // partial results, the placeholder-language notes — is status, so it goes to the bell
   // rather than pushing the grid down.
-  const loadBanner=mkBanner(container,'Loading…','banner-load');
-  const btn=document.getElementById('btn-refresh');
-  if(btn){btn.disabled=true;btn.textContent='Loading…';}
+  const loadBanner = mkBanner(container, 'Loading…', 'banner-load');
+  const btn = document.getElementById('btn-refresh');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Loading…';
+  }
 
-  loadImageIndex();   // alongside the cards; awaited before they render
-  try{
-    const cached=loadCache();
+  loadImageIndex(); // alongside the cards; awaited before they render
+  try {
+    const cached = loadCache();
     // A cache saved before setMeta carried setSeries would put its sets back under the
     // guessed CDN segments (raw "cel", "2024sv" headings), so it is refetched instead.
-    const fresh=forceRefresh||!cached||(Date.now()-cached.ts)>CACHE_TTL||!cached.setMeta?.setSeries;
-    let data=cached;
-    if(!fresh){
+    const fresh = forceRefresh || !cached || Date.now() - cached.ts > CACHE_TTL || !cached.setMeta?.setSeries;
+    let data = cached;
+    if (!fresh) {
       loadBanner.remove();
       // BELL, not a banner — see the note above buildAll's loadBanner.
-      recordNotice(`Loaded from cache (${cacheAge(cached.ts)}). Click Refresh to check for new cards.`,'banner-blue');
+      recordNotice(`Loaded from cache (${cacheAge(cached.ts)}). Click Refresh to check for new cards.`, 'banner-blue');
     } else {
-      loadBanner.querySelector('.banner-body').textContent='Fetching cards, set names and translations…';
-      data=await fetchMasterData(forceRefresh,isCurrent);
-      if(!data) return;
+      loadBanner.querySelector('.banner-body').textContent = 'Fetching cards, set names and translations…';
+      data = await fetchMasterData(forceRefresh, isCurrent);
+      if (!data) return;
       loadBanner.remove();
-      noteFetched(data,forceRefresh&&cached);
+      noteFetched(data, forceRefresh && cached);
       // A list with Pokémon missing is not cached: a day's cache would hide them long
       // after TCGdex is back.
-      if(!data.missing.length) saveCache({cards:data.cards,setNamesAll:data.setNamesAll,setMeta:data.setMeta,source:data.source});
+      if (!data.missing.length) saveCache({ cards: data.cards, setNamesAll: data.setNamesAll, setMeta: data.setMeta, source: data.source });
     }
 
     // The hosted scans must be known before a tile picks its image. Never rejects.
     await loadImageIndex();
-    if(!isCurrent()) return;
+    if (!isCurrent()) return;
     paintMaster(data);
     updRefreshBtn(loadCache()?.ts);
-
-  }catch(err){
-    if(!isCurrent()) return;
-    console.error('[masterset] buildAll failed:',err);
+  } catch (err) {
+    if (!isCurrent()) return;
+    console.error('[masterset] buildAll failed:', err);
     // Do NOT reuse loadBanner here. It has already been .remove()'d by the time most
     // failures happen — the cache path drops it at the top, and everything after
     // renderBySet runs with it detached — so writing the error into it would leave the
     // failure, and its Retry button, invisible.
     loadBanner?.remove();
-    showLoadError(container,err);
-    if(btn){btn.disabled=false;btn.textContent='↺ Refresh';}
+    showLoadError(container, err);
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '↺ Refresh';
+    }
   }
 }
 
 /** Cards in `newCards` whose id was not in `oldCards` — the Refresh notice's "N new". */
-function detectNew(oldCards,newCards){
-  const old=new Set((oldCards||[]).map(c=>c.id));
-  return newCards.filter(c=>!old.has(c.id));
+function detectNew(oldCards, newCards) {
+  const old = new Set((oldCards || []).map(c => c.id));
+  return newCards.filter(c => !old.has(c.id));
 }
 
-function doRefresh(){buildAll(true);}
-function clearCache(){
-  if(!confirm('Clear all cached card data and reload?')) return;
-  clearCardCache();          // removes all tcgData* keys
-  clearImgFailures();        // forget which image URLs 404'd, so all are retried
+function doRefresh() {
+  buildAll(true);
+}
+function clearCache() {
+  if (!confirm('Clear all cached card data and reload?')) return;
+  clearCardCache(); // removes all tcgData* keys
+  clearImgFailures(); // forget which image URLs 404'd, so all are retried
   location.reload();
 }
 
 // ── PUBLIC API ────────────────────────────────────────────────────────────────
 // main.js calls the renders directly and publishes the inline-onclick handlers on
 // window (see main.js GLOBAL HANDLERS).
-export {
-  buildAll, renderPokeChips, updateSortBtn, renderStats, rerenderMaster,
-  clearCache, doRefresh,
-  resetAll, selectAll, toggleSort,
-};
+export { buildAll, renderPokeChips, updateSortBtn, renderStats, rerenderMaster, clearCache, doRefresh, resetAll, selectAll, toggleSort };

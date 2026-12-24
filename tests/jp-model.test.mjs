@@ -7,8 +7,22 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  jpCardRows, jpNumKey, jpCardId, jpImageKeyFor, isStableJpId, assignJpKeys, jpEra, readJpExtra, withExtraKeys,
-  parseOldMasterId, parseOldTmsId, isOldJpId, replayOldMasterOrder, migrateJpId, plainJpId, currentJpCard,
+  jpCardRows,
+  jpNumKey,
+  jpCardId,
+  jpImageKeyFor,
+  isStableJpId,
+  assignJpKeys,
+  jpEra,
+  readJpExtra,
+  withExtraKeys,
+  parseOldMasterId,
+  parseOldTmsId,
+  isOldJpId,
+  replayOldMasterOrder,
+  migrateJpId,
+  plainJpId,
+  currentJpCard,
 } from '../js/api/jp-model.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -37,8 +51,11 @@ test('shared set names get their code; repeats and prints never collide', () => 
     { name: 'Unnumbered Promotional cards', code: 'P', id: '3' },
   ];
   const cards = [
-    [0, '001/074', 'Pikachu', null], [1, '001/098', 'Pikachu', null],
-    [2, '', 'Pikachu', null], [2, '', 'Pikachu', null], [2, '', 'Pikachu', 'Mirror Holofoil'],
+    [0, '001/074', 'Pikachu', null],
+    [1, '001/098', 'Pikachu', null],
+    [2, '', 'Pikachu', null],
+    [2, '', 'Pikachu', null],
+    [2, '', 'Pikachu', 'Mirror Holofoil'],
   ];
   const { setKeys, numKeys } = assignJpKeys(sets, cards);
   assert.deepEqual(setKeys, ['battle-academy-svi', 'battle-academy-sviba', 'unnumbered-promotional-cards']);
@@ -48,15 +65,21 @@ test('shared set names get their code; repeats and prints never collide', () => 
 
 test('a card listed only as a print is a card; a print of a listed card is not', () => {
   const rows = [
-    ['a', '001/9', 'Weedle', null, '1'], ['a', '001/9', 'Weedle', 'Mirror Holofoil', '1--mirror-holofoil'],
-    ['a', '002/9', 'Fearow', 'Delta Species', '2--delta-species'], ['a', '002/9', 'Fearow', 'Mirror', '2--mirror'],
+    ['a', '001/9', 'Weedle', null, '1'],
+    ['a', '001/9', 'Weedle', 'Mirror Holofoil', '1--mirror-holofoil'],
+    ['a', '002/9', 'Fearow', 'Delta Species', '2--delta-species'],
+    ['a', '002/9', 'Fearow', 'Mirror', '2--mirror'],
     ['b', '002/9', 'Zubat', 'Mirror', '2--mirror-2'],
-    ['b', '', 'Kadabra', 'Miki Tanaka', 'n-kadabra--miki-tanaka'], ['b', '', 'Kadabra', 'Shin-ichi Yoshida', 'n-kadabra--shin-ichi-yoshida'],
-    ['b', '', 'Mew', null, 'n-mew'], ['b', '', 'Mew', 'Jumbo', 'n-mew--jumbo'],
+    ['b', '', 'Kadabra', 'Miki Tanaka', 'n-kadabra--miki-tanaka'],
+    ['b', '', 'Kadabra', 'Shin-ichi Yoshida', 'n-kadabra--shin-ichi-yoshida'],
+    ['b', '', 'Mew', null, 'n-mew'],
+    ['b', '', 'Mew', 'Jumbo', 'n-mew--jumbo'],
   ];
   assert.deepEqual(jpCardRows(rows), [
-    rows[0], ['a', '002/9', 'Fearow', null, '2'],
-    ['b', '', 'Kadabra (Miki Tanaka)', null, 'n-kadabra--miki-tanaka'], ['b', '', 'Kadabra (Shin-ichi Yoshida)', null, 'n-kadabra--shin-ichi-yoshida'],
+    rows[0],
+    ['a', '002/9', 'Fearow', null, '2'],
+    ['b', '', 'Kadabra (Miki Tanaka)', null, 'n-kadabra--miki-tanaka'],
+    ['b', '', 'Kadabra (Shin-ichi Yoshida)', null, 'n-kadabra--shin-ichi-yoshida'],
     rows[7],
   ]);
   assert.deepEqual(jpCardRows(undefined), []);
@@ -64,7 +87,8 @@ test('a card listed only as a print is a card; a print of a listed card is not',
 
 test('in data/jp-cat, one name shard tells what is a card as well as all of them', () => {
   const dir = resolve(ROOT, 'data/jp-cat');
-  const all = new Map(), byShard = new Set();
+  const all = new Map(),
+    byShard = new Set();
   for (const f of readdirSync(dir).filter(f => /^cards-[a-z0]\.json$/.test(f))) {
     const { rows } = JSON.parse(readFileSync(resolve(dir, f), 'utf8'));
     for (const r of jpCardRows(rows)) byShard.add(jpCardId(r[0], r[4]));
@@ -72,7 +96,10 @@ test('in data/jp-cat, one name shard tells what is a card as well as all of them
   }
   const ids = jpCardRows([...all.values()]).map(r => jpCardId(r[0], r[4]));
   assert.equal(new Set(ids).size, ids.length, 'no two cards share an id');
-  assert.deepEqual([...byShard].filter(id => !ids.includes(id)), []);
+  assert.deepEqual(
+    [...byShard].filter(id => !ids.includes(id)),
+    [],
+  );
   assert.equal(byShard.size, ids.length);
   assert.ok(ids.every(isStableJpId));
 });
@@ -92,7 +119,8 @@ test('a published set keeps its key when a set with the same name appears', () =
 
 test('the published keys are a fixed point: rebuilding against them changes nothing', () => {
   const sets = [
-    { name: 'Battle Academy', code: 'svI', id: '1' }, { name: 'Battle Academy', code: 'svIba', id: '2' },
+    { name: 'Battle Academy', code: 'svI', id: '1' },
+    { name: 'Battle Academy', code: 'svIba', id: '2' },
     { name: 'Expansion Pack', code: null, id: '3' },
   ];
   const first = assignJpKeys(sets, []).setKeys;
@@ -103,15 +131,16 @@ test('the published keys are a fixed point: rebuilding against them changes noth
 test('a new set never takes a key another set holds or held', () => {
   // Two names that slug alike ("Intro Pack Neo (Chikorita)" and "Intro Pack Neo Chikorita")
   // used to share one key, mixing both sets' cards under one id.
-  const prior = [{ key: 'intro-pack-neo-chikorita', name: 'Intro Pack Neo (Chikorita)', code: '24160' },
-    { key: 'gone-set', name: 'Gone Set', code: 'G' }];
+  const prior = [
+    { key: 'intro-pack-neo-chikorita', name: 'Intro Pack Neo (Chikorita)', code: '24160' },
+    { key: 'gone-set', name: 'Gone Set', code: 'G' },
+  ];
   const sets = [
     { name: 'Intro Pack Neo (Chikorita)', code: '24160', id: '1' },
     { name: 'Intro Pack Neo Chikorita', code: 'IPNC', id: '2' },
     { name: 'Gone Set', code: 'G2', id: '3' },
   ];
-  assert.deepEqual(assignJpKeys(sets, [], prior).setKeys,
-    ['intro-pack-neo-chikorita', 'intro-pack-neo-chikorita-ipnc', 'gone-set-g2']);
+  assert.deepEqual(assignJpKeys(sets, [], prior).setKeys, ['intro-pack-neo-chikorita', 'intro-pack-neo-chikorita-ipnc', 'gone-set-g2']);
 });
 
 // ── eras ──────────────────────────────────────────────────────────────────────
@@ -134,8 +163,11 @@ test('an undated set falls back to its code, and to null when that says nothing'
 
 // ── migration ─────────────────────────────────────────────────────────────────
 test('both old formats are recognised; new ids are not', () => {
-  assert.deepEqual(parseOldMasterId('JP_jp_Seedot_Miracle of the Desert_0'),
-    { pokemonName: 'Seedot', jpset: 'Miracle of the Desert', index: 0 });
+  assert.deepEqual(parseOldMasterId('JP_jp_Seedot_Miracle of the Desert_0'), {
+    pokemonName: 'Seedot',
+    jpset: 'Miracle of the Desert',
+    index: 0,
+  });
   assert.deepEqual(parseOldTmsId('JP_SV5M_003'), { setRef: 'SV5M', localId: '003' });
   assert.deepEqual(parseOldTmsId('JP_Miracle of the Desert_001'), { setRef: 'Miracle of the Desert', localId: '001' });
   assert.ok(!isOldJpId('JP_miracle-of-the-desert_1'));
@@ -204,13 +236,25 @@ test('a number that is not slug-safe is slugged, and its old ticks move', () => 
 // Every published id must already be in the stable format: the boot migration treats
 // anything else as an old id, and a card id may never change once published.
 test('a cached card follows its id: image key and number', () => {
-  const card = { id: 'JP_intro-pack-bulbasaur_1', lang: 'JP', setName: 'Intro Pack (Bulbasaur)', localId: '1.0', imgSrc: null, imgKey: 'jp/intro-pack-bulbasaur/1.0' };
+  const card = {
+    id: 'JP_intro-pack-bulbasaur_1',
+    lang: 'JP',
+    setName: 'Intro Pack (Bulbasaur)',
+    localId: '1.0',
+    imgSrc: null,
+    imgKey: 'jp/intro-pack-bulbasaur/1.0',
+  };
   const now = currentJpCard(card);
   assert.deepEqual(now, { ...card, localId: '1', imgKey: 'jp/intro-pack-bulbasaur/1' });
   assert.equal(card.imgKey, 'jp/intro-pack-bulbasaur/1.0', 'the input is left alone');
   assert.equal(currentJpCard(now), null, 'repaired once');
   // A rule card's key moved; its number never did.
-  const rule = currentJpCard({ id: 'JP_vending-machine-cards-series-3-green_recommended-rules-no-4', lang: 'JP', localId: 'Recommended Rules No. 4', imgKey: 'jp/vending-machine-cards-series-3-green/recommended rules no. 4' });
+  const rule = currentJpCard({
+    id: 'JP_vending-machine-cards-series-3-green_recommended-rules-no-4',
+    lang: 'JP',
+    localId: 'Recommended Rules No. 4',
+    imgKey: 'jp/vending-machine-cards-series-3-green/recommended rules no. 4',
+  });
   assert.equal(rule.imgKey, 'jp/vending-machine-cards-series-3-green/recommended-rules-no-4');
   assert.equal(rule.localId, 'Recommended Rules No. 4');
   // Not ours to judge: already right, no image key, an id still in an old format, another
@@ -227,7 +271,12 @@ test('no freshly built card counts as outdated', () => {
   for (const f of readdirSync(dir).filter(f => /^cards-[a-z0]\.json$/.test(f))) {
     for (const [set, number, , , numKey] of JSON.parse(readFileSync(resolve(dir, f), 'utf8')).rows) {
       // As ui/tms.js builds it.
-      const built = { id: jpCardId(set, numKey), lang: 'JP', localId: number ? number.split('/')[0] : '—', imgKey: jpImageKeyFor(set, numKey) };
+      const built = {
+        id: jpCardId(set, numKey),
+        lang: 'JP',
+        localId: number ? number.split('/')[0] : '—',
+        imgKey: jpImageKeyFor(set, numKey),
+      };
       assert.equal(currentJpCard(built), null, built.id);
     }
   }
@@ -277,12 +326,22 @@ test('an extra set keeps its key when PokéWallet lists it under another name', 
   assert.deepEqual(keys([old, { name: 'Start Deck 100 Battle', code: 'mC' }]), ['old', 'battle-collection']);
   assert.deepEqual(keys([old]), ['old'], 'not listed: nothing changes');
   const published = [...prior, { key: 'battle-collection', name: 'Start Deck 100 Battle', code: 'mC' }];
-  assert.equal(withExtraKeys(published, [{ name: 'Start Deck 100 Battle', code: 'mC' }], extra).length, 2, 'once published it is not added again');
+  assert.equal(
+    withExtraKeys(published, [{ name: 'Start Deck 100 Battle', code: 'mC' }], extra).length,
+    2,
+    'once published it is not added again',
+  );
 });
 
 test('data/jp-extra.json: missing or malformed parts are skipped', () => {
   assert.deepEqual(readJpExtra(null), { sets: [], rows: [] });
-  const set = { key: 'a-set', name: 'A Set' }, row = ['a-set', '001/742', 'Mew', null, '1'];
-  assert.deepEqual(readJpExtra({ sets: [set, { key: 'Bad Key', name: 'x' }, null],
-    rows: [row, ['other', '1', 'Mew', null, '1'], ['a-set', '002/742', 'Mew', null, '9'], 'x'] }), { sets: [set], rows: [row] });
+  const set = { key: 'a-set', name: 'A Set' },
+    row = ['a-set', '001/742', 'Mew', null, '1'];
+  assert.deepEqual(
+    readJpExtra({
+      sets: [set, { key: 'Bad Key', name: 'x' }, null],
+      rows: [row, ['other', '1', 'Mew', null, '1'], ['a-set', '002/742', 'Mew', null, '9'], 'x'],
+    }),
+    { sets: [set], rows: [row] },
+  );
 });

@@ -21,16 +21,14 @@ import { fileURLToPath } from 'node:url';
 import { APP_MODES } from '../js/config.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const read = (p) => readFileSync(resolve(ROOT, p), 'utf8');
+const read = p => readFileSync(resolve(ROOT, p), 'utf8');
 
 const css = read('css/style.css');
 const html = read('index.html');
 const mainJs = read('js/main.js');
 
 // `body.palette-ocean{` / `body.palette-dark {`
-const cssPalettes = new Set(
-  [...css.matchAll(/^body\.(palette-[\w-]+)\s*\{/gm)].map((m) => m[1]),
-);
+const cssPalettes = new Set([...css.matchAll(/^body\.(palette-[\w-]+)\s*\{/gm)].map(m => m[1]));
 
 // The picker is the .theme-grid inside the settings panel. '' is the Forest default,
 // which is a real option but deliberately has no CSS class of its own.
@@ -39,16 +37,17 @@ const cssPalettes = new Set(
 // whichever row is inactive — and this file asserted they stayed identical. The settings
 // panel sits at .header level and survives both modes, so a single copy is now correct
 // and duplication is the thing to guard against.
-const pickerBlocks = [...html.matchAll(/<div class="theme-grid">([\s\S]*?)<\/div>/g)]
-  .map((m) => new Set([...m[1].matchAll(/data-palette="([^"]*)"/g)].map((d) => d[1])));
+const pickerBlocks = [...html.matchAll(/<div class="theme-grid">([\s\S]*?)<\/div>/g)].map(
+  m => new Set([...m[1].matchAll(/data-palette="([^"]*)"/g)].map(d => d[1])),
+);
 
 const jsPalettes = (() => {
   const m = mainJs.match(/const PALETTES\s*=\s*\[([^\]]*)\]/);
   assert.ok(m, 'could not find the PALETTES array literal in js/main.js');
-  return new Set([...m[1].matchAll(/'([^']+)'/g)].map((s) => s[1]));
+  return new Set([...m[1].matchAll(/'([^']+)'/g)].map(s => s[1]));
 })();
 
-const sorted = (s) => [...s].sort();
+const sorted = s => [...s].sort();
 
 test('the CSS declares at least the five original palettes', () => {
   for (const name of ['palette-ocean', 'palette-dusk', 'palette-fire', 'palette-mono']) {
@@ -85,12 +84,10 @@ test('every control row opens with Print selected, then Print checklist', () => 
     const open = html.indexOf(`id="${id}"`);
     assert.ok(open > -1, `#${id} not found`);
     const row = html.slice(open, html.indexOf('</div>', open));
-    const handlers = [...row.matchAll(/onclick="(\w+)\(\)"/g)].map((m) => m[1]);
+    const handlers = [...row.matchAll(/onclick="(\w+)\(\)"/g)].map(m => m[1]);
     assert.equal(handlers.length > 1, true, `#${id} has fewer than two buttons`);
-    assert.match(handlers[0], /^print\w*Selected$/,
-      `#${id}'s first button is ${handlers[0]}, expected a Print selected handler`);
-    assert.match(handlers[1], /^print\w*Checklist$/,
-      `#${id}'s second button is ${handlers[1]}, expected a Print checklist handler`);
+    assert.match(handlers[0], /^print\w*Selected$/, `#${id}'s first button is ${handlers[0]}, expected a Print selected handler`);
+    assert.match(handlers[1], /^print\w*Checklist$/, `#${id}'s second button is ${handlers[1]}, expected a Print checklist handler`);
   }
 });
 
@@ -105,8 +102,11 @@ test('every mode has a switch button, and every button names a real mode', () =>
   // Derived from APP_MODES, not a literal: config.js is the single source of truth for
   // how many modes exist, and a test that restates the list is just a fourth place to
   // forget to update.
-  assert.deepEqual([...byId.values()].sort(), [...APP_MODES].sort(),
-    'index.html must offer exactly the modes config.js declares in APP_MODES');
+  assert.deepEqual(
+    [...byId.values()].sort(),
+    [...APP_MODES].sort(),
+    'index.html must offer exactly the modes config.js declares in APP_MODES',
+  );
 });
 
 test('main.js PALETTES matches the palettes declared in the CSS', () => {
@@ -114,7 +114,7 @@ test('main.js PALETTES matches the palettes declared in the CSS', () => {
     sorted(jsPalettes),
     sorted(cssPalettes),
     'PALETTES in js/main.js must list every body.palette-* rule — setPalette uses it to ' +
-    'REMOVE the previous theme, so an omission makes that palette impossible to leave',
+      'REMOVE the previous theme, so an omission makes that palette impossible to leave',
   );
 });
 

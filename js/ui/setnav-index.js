@@ -37,7 +37,10 @@ export function buildSetNavIndex(descriptors) {
       continue;
     }
     if (d.kind !== 'set') continue;
-    if (!current) { current = { era: null, sets: [] }; sections.push(current); }
+    if (!current) {
+      current = { era: null, sets: [] };
+      sections.push(current);
+    }
     const name = d.name || '';
     current.sets.push({ name, isJp: !!d.isJp, navId: navIdFor(name, taken), index: setIndex++ });
   }
@@ -70,8 +73,16 @@ export function navIdFor(name, taken = new Set()) {
  * whitespace-only query matches everything.
  */
 export function matchesNavQuery(setName, eraLabel, q) {
-  const needle = String(q || '').trim().toLowerCase();
+  const needle = String(q || '')
+    .trim()
+    .toLowerCase();
   if (!needle) return true;
-  return String(setName || '').toLowerCase().includes(needle)
-      || String(eraLabel || '').toLowerCase().includes(needle);
+  return (
+    String(setName || '')
+      .toLowerCase()
+      .includes(needle) ||
+    String(eraLabel || '')
+      .toLowerCase()
+      .includes(needle)
+  );
 }

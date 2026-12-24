@@ -13,7 +13,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { naturalCompare } from '../../js/api/catalog-model.js';
 
 const KEYS = ['tool', 'lang', 'set', 'number', 'what', 'ours', 'theirs'];
-const MAX_SETS = 25, MAX_NUMBERS = 40;
+const MAX_SETS = 25,
+  MAX_NUMBERS = 40;
 
 const text = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -26,8 +27,10 @@ export function withConflicts(existing, tool, found) {
     byLine.set(JSON.stringify(o), o);
   }
   return [...byLine]
-    .sort(([x, a], [y, b]) => text(a.tool, b.tool) || text(a.lang, b.lang) || naturalCompare(a.set, b.set)
-      || naturalCompare(a.number, b.number) || text(x, y))
+    .sort(
+      ([x, a], [y, b]) =>
+        text(a.tool, b.tool) || text(a.lang, b.lang) || naturalCompare(a.set, b.set) || naturalCompare(a.number, b.number) || text(x, y),
+    )
     .map(([, o]) => o);
 }
 
@@ -64,6 +67,8 @@ export function writeConflicts(path, tool, found) {
   try {
     const list = JSON.parse(readFileSync(path, 'utf8')).conflicts;
     if (Array.isArray(list)) existing = list;
-  } catch { /* no file yet */ }
+  } catch {
+    /* no file yet */
+  }
   writeFileSync(path, formatConflicts(withConflicts(existing, tool, found)));
 }

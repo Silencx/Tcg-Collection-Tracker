@@ -10,7 +10,7 @@ const CARDS = {
   'sv03.5-029': { name: 'Nidoran♀', dexId: [29] },
   'lc-82': { name: 'Nidoran ♀', dexId: [29] },
   'base1-6': { name: 'Gyarados', dexId: [130] },
-  'mfb-22': { name: 'Electrode', dexId: [130] },   // TCGdex's number, wrong
+  'mfb-22': { name: 'Electrode', dexId: [130] }, // TCGdex's number, wrong
   'base1-21': { name: 'Electrode', dexId: [101] },
   'svp-500': { name: 'Terapagos & Friends', dexId: [25, 906, 909, 912, 1024] },
   'base1-58': { name: 'Pikachu', dexId: [25] },
@@ -40,8 +40,11 @@ globalThis.fetch = async (url, init) => {
 
 const { getCards } = await import('../js/api/providers/tcgdex.js');
 const DEX = dexByNameFrom([
-  { name: 'Pikachu', dex: 25 }, { name: 'Nidoran♀', dex: 29 }, { name: 'Electrode', dex: 101 },
-  { name: 'Gyarados', dex: 130 }, { name: 'Terapagos', dex: 1024 },
+  { name: 'Pikachu', dex: 25 },
+  { name: 'Nidoran♀', dex: 29 },
+  { name: 'Electrode', dex: 101 },
+  { name: 'Gyarados', dex: 130 },
+  { name: 'Terapagos', dex: 1024 },
 ]);
 const ids = cards => cards.map(c => c.id).sort();
 

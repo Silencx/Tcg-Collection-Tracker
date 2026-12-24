@@ -33,7 +33,8 @@ const DATA = resolve(ROOT, 'data');
 const CACHE = resolve(ROOT, 'tools/.cache/ptcg-data');
 const INDEX_FILE = resolve(DATA, 'img-index.json');
 const SOURCE = 'pokemon-tcg-data';
-const AT_ONCE = 6, BATCH = 120;
+const AT_ONCE = 6,
+  BATCH = 120;
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
@@ -73,7 +74,8 @@ function cardsWithoutScan(sets) {
 }
 
 async function main() {
-  if (!existsSync(resolve(CACHE, 'sets__en.json'))) throw new Error('pokemon-tcg-data is not cached: run node tools/ptcg-data-probe.mjs first');
+  if (!existsSync(resolve(CACHE, 'sets__en.json')))
+    throw new Error('pokemon-tcg-data is not cached: run node tools/ptcg-data-probe.mjs first');
   const sets = readJSON(resolve(DATA, 'sets.json'));
   const theirSets = readJSON(resolve(CACHE, 'sets__en.json'));
   const theirCards = new Map(theirSets.map(s => [s.id, readJSON(resolve(CACHE, `cards__en__${s.id}.json`))]));
@@ -88,21 +90,33 @@ async function main() {
   const why = {};
   for (const l of left) (why[l.why] ??= []).push(l.id);
   say(`${cards.length} English cards without a scan: a picture for ${plan.length}, none for ${left.length}; ${todo.length} to fetch`);
-  for (const [k, ids] of Object.entries(why)) say(`  ${k}: ${ids.length} (${[...new Set(ids.map(i => i.slice(0, i.lastIndexOf('-'))))].join(', ')})`);
+  for (const [k, ids] of Object.entries(why))
+    say(`  ${k}: ${ids.length} (${[...new Set(ids.map(i => i.slice(0, i.lastIndexOf('-'))))].join(', ')})`);
   if (dryRun || !todo.length) return;
 
   const today = new Date().toISOString().slice(0, 10);
-  const seen = new Map();   // picture → the card it came for
-  let files = 0, bytes = 0, missing = 0, skipped = 0;
-  const skip = (p, reason) => { say(`  ${p.id} left out: ${reason}`); skipped++; };
+  const seen = new Map(); // picture → the card it came for
+  let files = 0,
+    bytes = 0,
+    missing = 0,
+    skipped = 0;
+  const skip = (p, reason) => {
+    say(`  ${p.id} left out: ${reason}`);
+    skipped++;
+  };
   try {
     for (let at = 0; at < todo.length; at += BATCH) {
       const batch = todo.slice(at, at + BATCH);
       const png = new Array(batch.length);
       let next = 0;
-      await Promise.all(Array.from({ length: AT_ONCE }, async () => {
-        while (next < batch.length) { const i = next++; png[i] = await download(batch[i].url); }
-      }));
+      await Promise.all(
+        Array.from({ length: AT_ONCE }, async () => {
+          while (next < batch.length) {
+            const i = next++;
+            png[i] = await download(batch[i].url);
+          }
+        }),
+      );
       const good = [];
       batch.forEach((p, i) => {
         if (!png[i]) {
@@ -121,12 +135,16 @@ async function main() {
       });
       const webp = await toWebp(good.map(p => p.png));
       good.forEach((p, i) => {
-        if (!webp[i]) { skip(p, 'could not be read'); return; }
+        if (!webp[i]) {
+          skip(p, 'could not be read');
+          return;
+        }
         const file = resolve(ROOT, imagePath(p.key, 'low', 'webp'));
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, webp[i]);
         idx.images[p.key] = { sizes: { low: 'webp' }, source: SOURCE, fetched: today };
-        files++; bytes += webp[i].length;
+        files++;
+        bytes += webp[i].length;
       });
     }
   } finally {
@@ -135,4 +153,7 @@ async function main() {
   }
 }
 
-main().catch(err => { console.error(`[en-images] ${err.message}`); process.exit(1); });
+main().catch(err => {
+  console.error(`[en-images] ${err.message}`);
+  process.exit(1);
+});

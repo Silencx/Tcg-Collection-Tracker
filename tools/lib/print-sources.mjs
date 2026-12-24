@@ -11,9 +11,10 @@ import { dirname, resolve } from 'node:path';
 const USER_AGENT = process.env.TCGCSV_USER_AGENT || 'CardCoverageProbe/0.1';
 const PAUSE_MS = 150;
 const GQL = 'https://api.tcgdex.net/v2/graphql';
-const GQL_QUERY = 'query($f:CardsFilters,$p:Int!,$k:Int){ cards(filters:$f, pagination:{page:$p,itemsPerPage:$k}){ '
-  + 'id localId name suffix rarity category trainerType set{id} '
-  + 'variants{normal reverse holo firstEdition wPromo} variants_detailed{type subtype stamp size foil} } }';
+const GQL_QUERY =
+  'query($f:CardsFilters,$p:Int!,$k:Int){ cards(filters:$f, pagination:{page:$p,itemsPerPage:$k}){ ' +
+  'id localId name suffix rarity category trainerType set{id} ' +
+  'variants{normal reverse holo firstEdition wPromo} variants_detailed{type subtype stamp size foil} } }';
 const GQL_PAGE = 5000;
 
 const readJSON = p => JSON.parse(readFileSync(p, 'utf8'));
@@ -71,7 +72,8 @@ export async function tcgdexEnglishPrints({ cache = null, refresh = false } = {}
       if (page > 20) throw new Error(`GraphQL ${category}: still paging at ${GQL_PAGE * 20} cards`);
       requests++;
       const r = await fetch(GQL, {
-        method: 'POST', headers: { 'content-type': 'application/json' },
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ query: GQL_QUERY, variables: { f: { category }, p: page, k: GQL_PAGE } }),
       });
       if (!r.ok) throw new Error(`TCGdex GraphQL: HTTP ${r.status}`);
@@ -83,6 +85,9 @@ export async function tcgdexEnglishPrints({ cache = null, refresh = false } = {}
   }
   if (cards.length < 10000) throw new Error(`TCGdex GraphQL answered for only ${cards.length} cards`);
   const body = { fetchedAt: new Date().toISOString(), cards };
-  if (cache) { mkdirSync(dirname(cache), { recursive: true }); writeFileSync(cache, JSON.stringify(body)); }
+  if (cache) {
+    mkdirSync(dirname(cache), { recursive: true });
+    writeFileSync(cache, JSON.stringify(body));
+  }
   return { ...body, requests };
 }

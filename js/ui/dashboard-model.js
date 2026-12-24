@@ -41,7 +41,7 @@ export function parseCardId(id) {
   const badge = id.slice(0, us);
   const rest = id.slice(us + 1);
   if (!rest) return { badge, setId: null };
-  if (badge === 'JP') return { badge, setId: null };   // see above — never parseable
+  if (badge === 'JP') return { badge, setId: null }; // see above — never parseable
   const dash = rest.lastIndexOf('-');
   return { badge, setId: dash > 0 ? rest.slice(0, dash) : null };
 }
@@ -71,16 +71,22 @@ function ranked(map) {
  */
 export function summarise({ msIds = [], tmsIds = [], setIds = [], pokemon = [], setDates = {} } = {}) {
   const byLang = new Map();
-  const bySet = new Map();      // setId → { printings, cards:Set<tcgdexCardId> }
-  let unplaced = 0;             // JP printings, which belong to no resolvable set
+  const bySet = new Map(); // setId → { printings, cards:Set<tcgdexCardId> }
+  let unplaced = 0; // JP printings, which belong to no resolvable set
 
   for (const id of msIds) {
     const { badge, setId } = parseCardId(id);
-    if (!badge) continue;                                   // malformed — ignore entirely
+    if (!badge) continue; // malformed — ignore entirely
     byLang.set(badge, (byLang.get(badge) || 0) + 1);
-    if (!setId) { unplaced++; continue; }
+    if (!setId) {
+      unplaced++;
+      continue;
+    }
     let rec = bySet.get(setId);
-    if (!rec) { rec = { printings: 0, cards: new Set() }; bySet.set(setId, rec); }
+    if (!rec) {
+      rec = { printings: 0, cards: new Set() };
+      bySet.set(setId, rec);
+    }
     rec.printings++;
     // DISTINCT CARDS as well as printings, because they answer different questions and
     // only one of them has a denominator. A set's official card count is a count of
@@ -92,12 +98,12 @@ export function summarise({ msIds = [], tmsIds = [], setIds = [], pokemon = [], 
   const languages = ranked(byLang);
   const sets = [...bySet.entries()]
     .map(([key, r]) => ({ key, count: r.printings, cards: r.cards.size }))
-    .sort((a, b) => b.cards - a.cards || b.count - a.count
-      || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    .sort((a, b) => b.cards - a.cards || b.count - a.count || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   // Newest set first, matching the app's own default sort. Sets with no date in
   // sets.json sort last rather than pretending to be from 1970.
   const setsByDate = [...sets].sort((a, b) => {
-    const da = setDates[a.key] || '', db = setDates[b.key] || '';
+    const da = setDates[a.key] || '',
+      db = setDates[b.key] || '';
     if (!da && !db) return a.key < b.key ? -1 : 1;
     if (!da) return 1;
     if (!db) return -1;
@@ -109,10 +115,10 @@ export function summarise({ msIds = [], tmsIds = [], setIds = [], pokemon = [], 
     // Distinct TCGdex sets. Excludes JP by construction — see parseCardId.
     setsTouched: bySet.size,
     unplaced,
-    languages,                       // [{key:'EN', count:65}, …] most-collected first
+    languages, // [{key:'EN', count:65}, …] most-collected first
     topLanguage: languages[0] || null,
-    sets,                            // most-collected first
-    setsByDate,                      // newest first
+    sets, // most-collected first
+    setsByDate, // newest first
     tmsCards: tmsIds.length,
     setCards: setIds.length,
     pokemon: pokemon.length,
@@ -147,11 +153,7 @@ export function languageBars(languages) {
   const max = languages.reduce((m, l) => Math.max(m, l.count), 0);
   const total = languages.reduce((n, l) => n + l.count, 0);
   if (!max) return [];
-  return languages.map(l => ({
-    ...l,
-    pct: Math.round((l.count / max) * 100),
-    share: total ? Math.round((l.count / total) * 100) : 0,
-  }));
+  return languages.map(l => ({ ...l, pct: Math.round((l.count / max) * 100), share: total ? Math.round((l.count / total) * 100) : 0 }));
 }
 
 // No locale lookup: toLocaleDateString would render differently per visitor and is

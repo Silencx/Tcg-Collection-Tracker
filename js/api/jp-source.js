@@ -44,7 +44,8 @@ export async function catalogueSets() {
 /** Every Japanese set we have cards for, PokéWallet's and ours: [{key, code, …}]. */
 export async function jpSetList() {
   const [cat, extra] = await Promise.all([catalogueSets(), loadCat('../jp-extra.json')]);
-  const sets = cat || [], known = new Set(sets.map(s => s.key));
+  const sets = cat || [],
+    known = new Set(sets.map(s => s.key));
   return [...sets, ...readJpExtra(extra).sets.filter(s => !known.has(s.key))];
 }
 
@@ -53,7 +54,7 @@ function addCatalogueRows(from, name, rows, seen) {
   for (const r of from) {
     if (!namesSpecies(r[2], name)) continue;
     const id = jpCardId(r[0], r[4]);
-    if (seen.has(id)) continue;                  // a shared card goes to the first-listed Pokémon
+    if (seen.has(id)) continue; // a shared card goes to the first-listed Pokémon
     seen.add(id);
     rows.push({ id, setKey: r[0], number: r[1], numKey: r[4], cardName: r[2], pokemonName: name });
   }
@@ -69,14 +70,23 @@ async function addExtraRows(names, rows, sets, seen) {
 /** A JP set's metadata from the hand-made Bulbapedia table, in catalogue shape. */
 function bulbaSet(jpset) {
   const m = JP_BULBA_SET_MAP[jpset];
-  return m ? { key: setSlug(jpset), name: jpset, code: m.code, date: m.date || null, era: m.era || null,
-    limitless: m.code || null, sym: m.sym || null } : null;
+  return m
+    ? {
+        key: setSlug(jpset),
+        name: jpset,
+        code: m.code,
+        date: m.date || null,
+        era: m.era || null,
+        limitless: m.code || null,
+        sym: m.sym || null,
+      }
+    : null;
 }
 
 function addBulbaRows(raw, rows, sets, seen) {
   for (const r of raw || []) {
     const meta = sets.get(setSlug(r.jpset)) || bulbaSet(r.jpset);
-    if (!meta) continue;                         // unknown set — same rule as before
+    if (!meta) continue; // unknown set — same rule as before
     const numKey = jpNumKey(r.jpnum);
     const id = jpCardId(meta.key, numKey);
     if (seen.has(id)) continue;
@@ -92,7 +102,9 @@ function addBulbaRows(raw, rows, sets, seen) {
  *   network (used by the boot migration, which must stay quick)
  */
 export async function getJpCards(names, { live = true } = {}) {
-  const rows = [], seen = new Set(), sets = new Map();
+  const rows = [],
+    seen = new Set(),
+    sets = new Map();
   const catSets = await catalogueSets();
 
   if (catSets) {
@@ -112,9 +124,7 @@ export async function getJpCards(names, { live = true } = {}) {
     return { rows, sets, source: 'catalogue' };
   }
 
-  const raw = live
-    ? await router.getJpRaw(names)
-    : (await snapshot.getJpRawPartial(names).catch(() => null))?.data || [];
+  const raw = live ? await router.getJpRaw(names) : (await snapshot.getJpRawPartial(names).catch(() => null))?.data || [];
   addBulbaRows(raw, rows, sets, seen);
   await addExtraRows(names, rows, sets, seen);
   await addOverrideRows(names, rows, sets, seen);

@@ -8,16 +8,10 @@
 // Each Pokémon's built card list is cached in state.tmsPokeCache (persisted).
 // =============================================================================
 
-import {
-  state, saveTms, saveTmsPrints, saveTmsFilter, saveTmsCache, removeTmsCache,
-} from '../state.js';
-import {
-  LANGUAGES, BADGE_ORDER, DIGITAL_SERIES, TMS_CACHE_TTL,
-} from '../config.js';
+import { state, saveTms, saveTmsPrints, saveTmsFilter, saveTmsCache, removeTmsCache } from '../state.js';
+import { LANGUAGES, BADGE_ORDER, DIGITAL_SERIES, TMS_CACHE_TTL } from '../config.js';
 import { mirrorTileId, mirrorLangs } from './mirror-model.js';
-import {
-  limitlessJpUrl, tcgdexSymbolUrl, tcgdexSerieSegment,
-} from '../api/images.js';
+import { limitlessJpUrl, tcgdexSymbolUrl, tcgdexSerieSegment } from '../api/images.js';
 import { tcgdexCardBase, isMisfiledCdnUrl, standInBase, hostedEnKey, savedCardSources } from '../api/card-image-model.js';
 import { router } from '../api/router.js';
 import { imgMeta } from '../api/img-cache.js';
@@ -29,30 +23,34 @@ import { openPreview } from './preview.js';
 import { enterDialog, leaveDialog } from './dialog.js';
 import { confirmUntick } from './dom.js';
 import { searchSpecies, catalogGens } from '../api/species-model.js';
-import {
-  printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, writeTicks, slotCount,
-} from './prints-model.js';
+import { printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, writeTicks, slotCount } from './prints-model.js';
 
 // Which languages' tiles on an English card get art, and which a placeholder.
-const TILE_LANGS=mirrorLangs();
+const TILE_LANGS = mirrorLangs();
 
 // Per-print tracking in the popup: TMS card id → its prints, for the open Pokémon's cards
 // that have two or more. Rebuilt by renderTmsPopupCards. In this mode a print is a binder
 // SLOT to include, exactly as a card is — the three rules in prints-model.js are the same.
-const popupPrints=new Map();
-const popupKeys=id=>(popupPrints.get(id)||[]).map(p=>p.key);
+const popupPrints = new Map();
+const popupKeys = id => (popupPrints.get(id) || []).map(p => p.key);
 
 /** This mode's ticks, for tile.js. */
-const book={
-  get cards(){ return state.tmsIncluded; },
-  get prints(){ return state.tmsPrints; },
-  keysOf:popupKeys,
-  on:'tms-in',
+const book = {
+  get cards() {
+    return state.tmsIncluded;
+  },
+  get prints() {
+    return state.tmsPrints;
+  },
+  keysOf: popupKeys,
+  on: 'tms-in',
 };
 
-function tmsCountForPoke(pokeName){
-  let n=0;
-  state.tmsIncluded.forEach(id=>{ if(state._tmsCardPokemon.get(id)===pokeName) n++; });
+function tmsCountForPoke(pokeName) {
+  let n = 0;
+  state.tmsIncluded.forEach(id => {
+    if (state._tmsCardPokemon.get(id) === pokeName) n++;
+  });
   return n;
 }
 
@@ -63,58 +61,69 @@ function tmsCountForPoke(pokeName){
  * tmsCountForPoke walks the whole of tmsIncluded every time it is called — so
  * the render was O(tiles × includes). One shared map makes it O(tiles + includes).
  */
-function tmsCountsByPoke(){
-  const counts=new Map();
-  state.tmsIncluded.forEach(id=>{
-    const poke=state._tmsCardPokemon.get(id);
-    if(poke) counts.set(poke,(counts.get(poke)||0)+1);
+function tmsCountsByPoke() {
+  const counts = new Map();
+  state.tmsIncluded.forEach(id => {
+    const poke = state._tmsCardPokemon.get(id);
+    if (poke) counts.set(poke, (counts.get(poke) || 0) + 1);
   });
   return counts;
 }
 
 // Pending search debounce, at module scope so a full re-render can cancel a
 // keystroke that is still in flight against the old (now discarded) input.
-let tmsSearchTimer=null;
+let tmsSearchTimer = null;
 
 // ── TMS: Render the Pokémon catalog browser ───────────────────────────────────
-function renderTMS(){
-  const app=document.getElementById('tms-app'); if(!app) return;
+function renderTMS() {
+  const app = document.getElementById('tms-app');
+  if (!app) return;
   clearTimeout(tmsSearchTimer);
-  app.innerHTML='';
+  app.innerHTML = '';
 
   // Update header stats badge
   _updateTmsStats();
 
   // Generation filter and search, in this mode's bar so they stay in view.
-  const bar=document.getElementById('tms-filter-bar'); bar.textContent='';
-  const genDiv=document.createElement('div'); genDiv.className='tms-gen-filter';
+  const bar = document.getElementById('tms-filter-bar');
+  bar.textContent = '';
+  const genDiv = document.createElement('div');
+  genDiv.className = 'tms-gen-filter';
   // One button per generation the catalogue holds, so a new generation in data/species.json
   // gets its button without a code change.
-  [0,...catalogGens(state.speciesCatalog)].forEach(g=>{
-    const lbl=g?`Gen ${g}`:'All';
-    const btn=document.createElement('button'); btn.className='tms-gen-btn'+(state.tmsGenFilter===g?' active':'');
-    btn.textContent=lbl;
-    btn.onclick=()=>{
-      state.tmsGenFilter=g;
-      genDiv.querySelectorAll('.tms-gen-btn').forEach(b=>b.classList.remove('active'));
+  [0, ...catalogGens(state.speciesCatalog)].forEach(g => {
+    const lbl = g ? `Gen ${g}` : 'All';
+    const btn = document.createElement('button');
+    btn.className = 'tms-gen-btn' + (state.tmsGenFilter === g ? ' active' : '');
+    btn.textContent = lbl;
+    btn.onclick = () => {
+      state.tmsGenFilter = g;
+      genDiv.querySelectorAll('.tms-gen-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       renderTmsGrid();
     };
     genDiv.appendChild(btn);
   });
-  const srch=document.createElement('input'); srch.type='text'; srch.className='tms-search';
-  srch.placeholder='Search Pokémon…'; srch.setAttribute('aria-label','Search Pokémon'); srch.value=state.tmsSearchQ;
+  const srch = document.createElement('input');
+  srch.type = 'text';
+  srch.className = 'tms-search';
+  srch.placeholder = 'Search Pokémon…';
+  srch.setAttribute('aria-label', 'Search Pokémon');
+  srch.value = state.tmsSearchQ;
   // Grid-only re-render, debounced. This used to call renderTMS(), which wipes
   // #tms-app — destroying the very input being typed into, so focus and caret
   // were lost after each character and the field could not hold a whole word.
   // 120ms is long enough that a fast typist filters the ~1,000-tile catalog once
   // instead of once per keystroke, short enough to still feel immediate.
-  srch.oninput=e=>{
-    const q=e.target.value.trim().toLowerCase();
+  srch.oninput = e => {
+    const q = e.target.value.trim().toLowerCase();
     clearTimeout(tmsSearchTimer);
-    tmsSearchTimer=setTimeout(()=>{ state.tmsSearchQ=q; renderTmsGrid(); },120);
+    tmsSearchTimer = setTimeout(() => {
+      state.tmsSearchQ = q;
+      renderTmsGrid();
+    }, 120);
   };
-  bar.append(srch,genDiv);
+  bar.append(srch, genDiv);
 
   // NO "Global language" ROW HERE, DELIBERATELY.
   //
@@ -128,106 +137,123 @@ function renderTMS(){
 
   // Pokémon grid — an empty shell here; renderTmsGrid fills it and is the only
   // thing search and the gen filter need to re-run.
-  const grid=document.createElement('div');
-  grid.className='tms-poke-grid'; grid.id='tms-poke-grid';
+  const grid = document.createElement('div');
+  grid.className = 'tms-poke-grid';
+  grid.id = 'tms-poke-grid';
   app.appendChild(grid);
   renderTmsGrid();
 }
 
 // Re-render ONLY the Pokémon tiles, leaving the toolbar (and therefore the
 // focused search input) untouched.
-function renderTmsGrid(){
-  const grid=document.getElementById('tms-poke-grid'); if(!grid) return;
-  grid.innerHTML='';
+function renderTmsGrid() {
+  const grid = document.getElementById('tms-poke-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
 
-  const filtered=searchSpecies(state.speciesCatalog,state.tmsSearchQ,{native:state.nativeNames,gen:state.tmsGenFilter});
-  if(!filtered.length){
-    const empty=document.createElement('div'); empty.className='tms-no-results';
-    empty.textContent='No Pokémon match the current filter.'; grid.appendChild(empty);
+  const filtered = searchSpecies(state.speciesCatalog, state.tmsSearchQ, { native: state.nativeNames, gen: state.tmsGenFilter });
+  if (!filtered.length) {
+    const empty = document.createElement('div');
+    empty.className = 'tms-no-results';
+    empty.textContent = 'No Pokémon match the current filter.';
+    grid.appendChild(empty);
   }
-  const counts=tmsCountsByPoke();   // one pass, shared by every tile below
-  filtered.forEach(p=>{
-    const cnt=counts.get(p.name)||0;
-    const tile=document.createElement('button');
-    tile.type='button';
-    tile.className='tms-poke-tile'+(cnt>0?' has-cards':'');
-    tile.dataset.pokeName=p.name;
-    const dexEl=document.createElement('div'); dexEl.className='tms-poke-dex';
-    dexEl.textContent='#'+String(p.dex).padStart(3,'0');
-    const nameEl=document.createElement('div'); nameEl.className='tms-poke-name';
-    nameEl.textContent=p.name;
-    tile.appendChild(dexEl); tile.appendChild(nameEl);
-    if(cnt>0){
-      const cntEl=document.createElement('div'); cntEl.className='tms-poke-count';
-      cntEl.textContent=`${cnt} card${cnt===1?'':'s'}`; tile.appendChild(cntEl);
+  const counts = tmsCountsByPoke(); // one pass, shared by every tile below
+  filtered.forEach(p => {
+    const cnt = counts.get(p.name) || 0;
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'tms-poke-tile' + (cnt > 0 ? ' has-cards' : '');
+    tile.dataset.pokeName = p.name;
+    const dexEl = document.createElement('div');
+    dexEl.className = 'tms-poke-dex';
+    dexEl.textContent = '#' + String(p.dex).padStart(3, '0');
+    const nameEl = document.createElement('div');
+    nameEl.className = 'tms-poke-name';
+    nameEl.textContent = p.name;
+    tile.appendChild(dexEl);
+    tile.appendChild(nameEl);
+    if (cnt > 0) {
+      const cntEl = document.createElement('div');
+      cntEl.className = 'tms-poke-count';
+      cntEl.textContent = `${cnt} card${cnt === 1 ? '' : 's'}`;
+      tile.appendChild(cntEl);
     }
-    tile.onclick=()=>openTmsPopup(p.name);
+    tile.onclick = () => openTmsPopup(p.name);
     grid.appendChild(tile);
   });
 }
 
 // ── TMS: Open popup for a Pokémon ─────────────────────────────────────────────
-async function openTmsPopup(pokeName){
-  state._tmsOpenPoke=pokeName;
-  const overlay=document.getElementById('tms-overlay');
-  const titleEl=document.getElementById('tms-popup-title');
-  const subEl=document.getElementById('tms-popup-sub');
-  const toolbar=document.getElementById('tms-popup-toolbar');
-  const body=document.getElementById('tms-popup-body');
-  titleEl.textContent=pokeName;
-  subEl.textContent='Loading cards…';
-  toolbar.innerHTML=''; body.innerHTML='<div style="padding:24px;text-align:center;color:var(--c-text-muted);font-size:11px">Fetching card data…</div>';
+async function openTmsPopup(pokeName) {
+  state._tmsOpenPoke = pokeName;
+  const overlay = document.getElementById('tms-overlay');
+  const titleEl = document.getElementById('tms-popup-title');
+  const subEl = document.getElementById('tms-popup-sub');
+  const toolbar = document.getElementById('tms-popup-toolbar');
+  const body = document.getElementById('tms-popup-body');
+  titleEl.textContent = pokeName;
+  subEl.textContent = 'Loading cards…';
+  toolbar.innerHTML = '';
+  body.innerHTML = '<div style="padding:24px;text-align:center;color:var(--c-text-muted);font-size:11px">Fetching card data…</div>';
   overlay.classList.add('open');
-  enterDialog(document.getElementById('tms-popup'),closeTmsPopup);
-  try{
+  enterDialog(document.getElementById('tms-popup'), closeTmsPopup);
+  try {
     // The hosted-image manifest never rejects; it is read at RENDER time (see
     // renderTmsPopupCards) so entries already in the persisted TMS cache pick it up too.
-    const [cards]=await Promise.all([fetchTmsCardsForPoke(pokeName), loadImageIndex()]);
-    if(state._tmsOpenPoke!==pokeName) return;   // closed, or another Pokémon opened meanwhile
-    state._tmsPopupAllCards=cards;
+    const [cards] = await Promise.all([fetchTmsCardsForPoke(pokeName), loadImageIndex()]);
+    if (state._tmsOpenPoke !== pokeName) return; // closed, or another Pokémon opened meanwhile
+    state._tmsPopupAllCards = cards;
     renderTmsPopup(pokeName);
-  }catch(e){
-    if(state._tmsOpenPoke!==pokeName) return;
-    console.warn('[tms] card list failed:',e.message);
-    subEl.textContent='Could not load the cards.';
-    body.textContent='';
-    const retry=document.createElement('button');
-    retry.className='banner-retry-btn'; retry.textContent='↺ Retry';
-    retry.onclick=()=>openTmsPopup(pokeName);
+  } catch (e) {
+    if (state._tmsOpenPoke !== pokeName) return;
+    console.warn('[tms] card list failed:', e.message);
+    subEl.textContent = 'Could not load the cards.';
+    body.textContent = '';
+    const retry = document.createElement('button');
+    retry.className = 'banner-retry-btn';
+    retry.textContent = '↺ Retry';
+    retry.onclick = () => openTmsPopup(pokeName);
     body.appendChild(retry);
   }
 }
 
 // ── TMS: Fetch card data for one Pokémon ─────────────────────────────────────
-function firstOfEach(rows){
-  const seen=new Set();
-  return rows.filter(r=>!seen.has(r.id)&&seen.add(r.id));
+function firstOfEach(rows) {
+  const seen = new Set();
+  return rows.filter(r => !seen.has(r.id) && seen.add(r.id));
 }
 
 /** The English-numbered cards, once for each language that shares their number. */
-async function mirrorCards(rows,pokeName){
+async function mirrorCards(rows, pokeName) {
   // EN ids; the TW, TH and ID sets share none with English, so those tiles mostly get no
   // scan, as in Master set.
-  const list=firstOfEach(rows.filter(c=>typeof c?.id==='string'&&c.id.includes('-')));
-  const setOf=id=>id.slice(0,id.lastIndexOf('-'));
-  const meta=await router.getSetMeta({setIds:[...new Set(list.map(c=>setOf(c.id)))]}).catch(()=>({}));
-  return list.flatMap(c=>{
-    const setId=setOf(c.id), localId=c.id.slice(setId.length+1);
+  const list = firstOfEach(rows.filter(c => typeof c?.id === 'string' && c.id.includes('-')));
+  const setOf = id => id.slice(0, id.lastIndexOf('-'));
+  const meta = await router.getSetMeta({ setIds: [...new Set(list.map(c => setOf(c.id)))] }).catch(() => ({}));
+  return list.flatMap(c => {
+    const setId = setOf(c.id),
+      localId = c.id.slice(setId.length + 1);
     // The set's real CDN segment from data/sets.json's setSeries, not a slice of its id.
-    const serie=tcgdexSerieSegment(setId,meta.setSeries);
-    const shared={
-      pokeName, setId, setName:meta.names?.en?.[setId]||setId, releaseDate:meta.dates?.[setId]||'1999/01/01',
-      localId, symSrc:meta.symbols?.[setId]||tcgdexSymbolUrl(serie,setId), serie,
+    const serie = tcgdexSerieSegment(setId, meta.setSeries);
+    const shared = {
+      pokeName,
+      setId,
+      setName: meta.names?.en?.[setId] || setId,
+      releaseDate: meta.dates?.[setId] || '1999/01/01',
+      localId,
+      symSrc: meta.symbols?.[setId] || tcgdexSymbolUrl(serie, setId),
+      serie,
     };
-    const tile=lang=>({id:mirrorTileId(lang,c.id),...shared,lang:lang.badge,langColor:lang.color});
+    const tile = lang => ({ id: mirrorTileId(lang, c.id), ...shared, lang: lang.badge, langColor: lang.color });
     return [
-      ...TILE_LANGS.art.map(lang=>{
+      ...TILE_LANGS.art.map(lang => {
         // The CDN folder, not lang.code: TW art lives under zh-tw (card-image-model.js).
-        const base=tcgdexCardBase(lang.code,serie,setId,localId);
-        return {...tile(lang),imgSrc:`${base}/low.webp`,hiSrc:`${base}/high.webp`,variants:c.variants||null};
+        const base = tcgdexCardBase(lang.code, serie, setId, localId);
+        return { ...tile(lang), imgSrc: `${base}/low.webp`, hiSrc: `${base}/high.webp`, variants: c.variants || null };
       }),
       // KR and SC: a placeholder, no image request (mirror-model.js).
-      ...TILE_LANGS.placeholder.map(lang=>({...tile(lang),imgSrc:null,hiSrc:null})),
+      ...TILE_LANGS.placeholder.map(lang => ({ ...tile(lang), imgSrc: null, hiSrc: null })),
     ];
   });
 }
@@ -236,19 +262,27 @@ async function mirrorCards(rows,pokeName){
  * The Japanese cards, under the same stable ids as Master set. `imgKey` is the hosted
  * scan's name, looked up when a tile is drawn, so a cached list picks up scans added later.
  */
-function jpCards(jp,pokeName){
-  return firstOfEach(jp.rows.filter(r=>jp.sets.has(r.setKey))).map(r=>{
-    const m=jp.sets.get(r.setKey);
+function jpCards(jp, pokeName) {
+  return firstOfEach(jp.rows.filter(r => jp.sets.has(r.setKey))).map(r => {
+    const m = jp.sets.get(r.setKey);
     return {
-      id:r.id, pokeName, setId:r.setKey, setName:m.name, releaseDate:m.date||'1999/01/01',
-      localId:r.number?r.number.split('/')[0]:'—', lang:JP_LANG.badge, langColor:JP_LANG.color,
-      imgSrc:m.limitless&&r.number?limitlessJpUrl(m.limitless,r.number):null, hiSrc:null,
-      symSrc:m.sym||null, imgKey:jpImageKeyFor(r.setKey,r.numKey),
+      id: r.id,
+      pokeName,
+      setId: r.setKey,
+      setName: m.name,
+      releaseDate: m.date || '1999/01/01',
+      localId: r.number ? r.number.split('/')[0] : '—',
+      lang: JP_LANG.badge,
+      langColor: JP_LANG.color,
+      imgSrc: m.limitless && r.number ? limitlessJpUrl(m.limitless, r.number) : null,
+      hiSrc: null,
+      symSrc: m.sym || null,
+      imgKey: jpImageKeyFor(r.setKey, r.numKey),
     };
   });
 }
 
-async function fetchTmsCardsForPoke(pokeName){
+async function fetchTmsCardsForPoke(pokeName) {
   // A cached list is read again after a while (new cards come out), and when a source
   // failed the last time. It is also rebuilt, once, when it predates any of three fixes:
   //   • the stable JP ids (no `imgKey` on its JP cards) — it predates the catalogue,
@@ -256,229 +290,263 @@ async function fetchTmsCardsForPoke(pokeName){
   //   • the real CDN series (no `serie` on its other cards) — its image URLs were built
   //     from the id-slicing guess, which 404s for a large minority of sets;
   //   • the zh-tw image folder (a TW URL under /zh-Hant/, which is always a 404).
-  const cached=state.tmsPokeCache.get(pokeName);
-  if(cached&&Date.now()-(state.tmsCacheTimes.get(pokeName)||0)<TMS_CACHE_TTL){
-    const stale=c=>c&&(c.lang==='JP'?!c.imgKey:(!c.serie||DIGITAL_SERIES.has(c.serie)||isMisfiledCdnUrl(c.imgSrc)));
-    if(!cached.some(stale)) return cached;
+  const cached = state.tmsPokeCache.get(pokeName);
+  if (cached && Date.now() - (state.tmsCacheTimes.get(pokeName) || 0) < TMS_CACHE_TTL) {
+    const stale = c => c && (c.lang === 'JP' ? !c.imgKey : !c.serie || DIGITAL_SERIES.has(c.serie) || isMisfiledCdnUrl(c.imgSrc));
+    if (!cached.some(stale)) return cached;
   }
 
   // Intl card index through the ROUTER (snapshot → TCGdex), so TMS ids match the
   // Master Set (TCGdex format) and the popup gets the same failover path. JP through
   // api/jp-source.js (catalogue → Bulbapedia), exactly like the Master-Set JP injection.
-  const [cardRes, jp]=await Promise.all([
-    router.getCards([pokeName]).catch(e=>({error:e})),
-    getJpCards([pokeName]).catch(e=>({rows:[],sets:new Map(),error:e}))
+  const [cardRes, jp] = await Promise.all([
+    router.getCards([pokeName]).catch(e => ({ error: e })),
+    getJpCards([pokeName]).catch(e => ({ rows: [], sets: new Map(), error: e })),
   ]);
   // The router answers from the overrides alone when everything else is down.
-  const failed=cardRes.error||cardRes.missing?.length;
-  if(failed&&cached) return cached;
-  if(failed) throw cardRes.error||new Error('card list unavailable');
-  const cards=[...await mirrorCards(cardRes.cards||[],pokeName), ...jpCards(jp,pokeName)];
-  for(const c of cards) state._tmsCardPokemon.set(c.id,pokeName);
+  const failed = cardRes.error || cardRes.missing?.length;
+  if (failed && cached) return cached;
+  if (failed) throw cardRes.error || new Error('card list unavailable');
+  const cards = [...(await mirrorCards(cardRes.cards || [], pokeName)), ...jpCards(jp, pokeName)];
+  for (const c of cards) state._tmsCardPokemon.set(c.id, pokeName);
 
   // A list never gets shorter under your ticks: a card you included stays.
-  const listed=new Set(cards.map(c=>c.id));
-  for(const c of cached||[]) if(state.tmsIncluded.has(c.id)&&!listed.has(c.id)) cards.push(c);
+  const listed = new Set(cards.map(c => c.id));
+  for (const c of cached || []) if (state.tmsIncluded.has(c.id) && !listed.has(c.id)) cards.push(c);
 
-  state.tmsPokeCache.set(pokeName,cards);
+  state.tmsPokeCache.set(pokeName, cards);
   // Without the Japanese catalogue the list may be short, so it is read again next time.
-  state.tmsCacheTimes.set(pokeName,jp.source==='catalogue'?Date.now():0);
+  state.tmsCacheTimes.set(pokeName, jp.source === 'catalogue' ? Date.now() : 0);
   saveTmsCache();
   return cards;
 }
 
 // ── TMS: Render the popup content ─────────────────────────────────────────────
-function renderTmsPopup(pokeName){
-  const toolbar=document.getElementById('tms-popup-toolbar');
-  toolbar.innerHTML='';
+function renderTmsPopup(pokeName) {
+  const toolbar = document.getElementById('tms-popup-toolbar');
+  toolbar.innerHTML = '';
 
   // Language pills — same filter-pill style as MS
-  const present=[...new Set(state._tmsPopupAllCards.map(c=>c.lang))];
-  const ordered=BADGE_ORDER.filter(b=>present.includes(b));
-  ordered.forEach(badge=>{
-    const pill=document.createElement('button'); pill.className='filter-pill'+(state.tmsActiveLangs.has(badge)?' active':'');
-    pill.setAttribute('aria-pressed',state.tmsActiveLangs.has(badge));
-    pill.textContent=badge; pill.style.background=langColor(badge);
-    const l=LANGUAGES.find(x=>x.badge===badge);
-    pill.title=(l?l.label:badge==='JP'?'Japanese':badge);
-    pill.onclick=()=>{
-      const on=!state.tmsActiveLangs.has(badge);
-      if(on) state.tmsActiveLangs.add(badge); else state.tmsActiveLangs.delete(badge);
-      saveTmsFilter();   // the next Pokémon opens in the same languages
-      pill.classList.toggle('active',on); pill.setAttribute('aria-pressed',on);
+  const present = [...new Set(state._tmsPopupAllCards.map(c => c.lang))];
+  const ordered = BADGE_ORDER.filter(b => present.includes(b));
+  ordered.forEach(badge => {
+    const pill = document.createElement('button');
+    pill.className = 'filter-pill' + (state.tmsActiveLangs.has(badge) ? ' active' : '');
+    pill.setAttribute('aria-pressed', state.tmsActiveLangs.has(badge));
+    pill.textContent = badge;
+    pill.style.background = langColor(badge);
+    const l = LANGUAGES.find(x => x.badge === badge);
+    pill.title = l ? l.label : badge === 'JP' ? 'Japanese' : badge;
+    pill.onclick = () => {
+      const on = !state.tmsActiveLangs.has(badge);
+      if (on) state.tmsActiveLangs.add(badge);
+      else state.tmsActiveLangs.delete(badge);
+      saveTmsFilter(); // the next Pokémon opens in the same languages
+      pill.classList.toggle('active', on);
+      pill.setAttribute('aria-pressed', on);
       renderTmsPopupCards(pokeName);
     };
     toolbar.appendChild(pill);
   });
   // Separator
-  const sep=document.createElement('span'); sep.className='tms-toolbar-sep'; toolbar.appendChild(sep);
+  const sep = document.createElement('span');
+  sep.className = 'tms-toolbar-sep';
+  toolbar.appendChild(sep);
   // Action buttons
-  const incAll=document.createElement('button'); incAll.className='tms-act-btn success';
-  incAll.textContent='+ Include all shown'; incAll.onclick=()=>tmsPopupBulk(true);
+  const incAll = document.createElement('button');
+  incAll.className = 'tms-act-btn success';
+  incAll.textContent = '+ Include all shown';
+  incAll.onclick = () => tmsPopupBulk(true);
   toolbar.appendChild(incAll);
-  const excAll=document.createElement('button'); excAll.className='tms-act-btn danger';
-  excAll.textContent='− Exclude all shown'; excAll.onclick=()=>tmsPopupBulk(false);
+  const excAll = document.createElement('button');
+  excAll.className = 'tms-act-btn danger';
+  excAll.textContent = '− Exclude all shown';
+  excAll.onclick = () => tmsPopupBulk(false);
   toolbar.appendChild(excAll);
 
   renderTmsPopupCards(pokeName);
 }
 
-function renderTmsPopupCards(pokeName){
-  const subEl=document.getElementById('tms-popup-sub');
-  const body=document.getElementById('tms-popup-body');
-  body.innerHTML='';
+function renderTmsPopupCards(pokeName) {
+  const subEl = document.getElementById('tms-popup-sub');
+  const body = document.getElementById('tms-popup-body');
+  body.innerHTML = '';
   installTiles(body);
 
-  const visible=state._tmsPopupAllCards.filter(c=>state.tmsActiveLangs.has(c.lang));
+  const visible = state._tmsPopupAllCards.filter(c => state.tmsActiveLangs.has(c.lang));
 
   // Group by set, in Master set's order
-  const bySet=new Map();
-  visible.forEach(c=>{
-    const key=c.releaseDate+'|'+c.setId;
-    if(!bySet.has(key)) bySet.set(key,{setName:c.setName,releaseDate:c.releaseDate,symSrc:c.symSrc,cards:[]});
+  const bySet = new Map();
+  visible.forEach(c => {
+    const key = c.releaseDate + '|' + c.setId;
+    if (!bySet.has(key)) bySet.set(key, { setName: c.setName, releaseDate: c.releaseDate, symSrc: c.symSrc, cards: [] });
     bySet.get(key).cards.push(c);
   });
-  const sorted=[...bySet.values()].sort((a,b)=>(new Date(a.releaseDate)-new Date(b.releaseDate))*(state.sortDesc?-1:1));
+  const sorted = [...bySet.values()].sort((a, b) => (new Date(a.releaseDate) - new Date(b.releaseDate)) * (state.sortDesc ? -1 : 1));
 
-  const grid=document.createElement('div'); grid.className='tms-popup-grid';
+  const grid = document.createElement('div');
+  grid.className = 'tms-popup-grid';
 
-  if(!visible.length){
-    const e=document.createElement('div'); e.style.cssText='grid-column:1/-1;padding:20px;text-align:center;color:var(--c-text-muted);font-size:11px;';
-    e.textContent='No cards match the selected languages.'; grid.appendChild(e);
+  if (!visible.length) {
+    const e = document.createElement('div');
+    e.style.cssText = 'grid-column:1/-1;padding:20px;text-align:center;color:var(--c-text-muted);font-size:11px;';
+    e.textContent = 'No cards match the selected languages.';
+    grid.appendChild(e);
   }
 
   popupPrints.clear();
-  for(const c of visible){
-    const list=printsOf(c.variants);
-    if(tracksPrints(list)) popupPrints.set(c.id,list);
+  for (const c of visible) {
+    const list = printsOf(c.variants);
+    if (tracksPrints(list)) popupPrints.set(c.id, list);
   }
-  const pv=state.printView;
+  const pv = state.printView;
 
-  sorted.forEach(si=>{
+  sorted.forEach(si => {
     // Set divider
-    const div=document.createElement('div'); div.className='tms-popup-set-divider';
-    if(si.symSrc){
-      const sym=document.createElement('img'); sym.src=si.symSrc;
-      sym.style.cssText='width:12px;height:12px;object-fit:contain;filter:brightness(0.3);';
-      sym.onerror=()=>sym.remove(); div.appendChild(sym);
+    const div = document.createElement('div');
+    div.className = 'tms-popup-set-divider';
+    if (si.symSrc) {
+      const sym = document.createElement('img');
+      sym.src = si.symSrc;
+      sym.style.cssText = 'width:12px;height:12px;object-fit:contain;filter:brightness(0.3);';
+      sym.onerror = () => sym.remove();
+      div.appendChild(sym);
     }
     div.appendChild(document.createTextNode(si.setName));
     grid.appendChild(div);
 
-    si.cards.forEach(c=>{
-      const list=pv!=='off'?popupPrints.get(c.id):null;
+    si.cards.forEach(c => {
+      const list = pv !== 'off' ? popupPrints.get(c.id) : null;
       // Tiles view: one tile per print, in place of the card's single tile.
-      if(list&&pv==='tiles'){ list.forEach(pr=>grid.appendChild(tmsPopupTile(c,pokeName,pr,null))); return; }
-      grid.appendChild(tmsPopupTile(c,pokeName,null,list));
+      if (list && pv === 'tiles') {
+        list.forEach(pr => grid.appendChild(tmsPopupTile(c, pokeName, pr, null)));
+        return;
+      }
+      grid.appendChild(tmsPopupTile(c, pokeName, null, list));
     });
   });
 
   body.appendChild(grid);
 
   // Update subtitle
-  const inc=tmsCountForPoke(pokeName);
-  if(subEl) subEl.textContent=`${inc} card${inc===1?'':'s'} included · ${visible.length} shown`;
+  const inc = tmsCountForPoke(pokeName);
+  if (subEl) subEl.textContent = `${inc} card${inc === 1 ? '' : 's'} included · ${visible.length} shown`;
 }
 
 /**
  * Another language's asset base for a saved card, or null. Worked out when the card is
  * shown, not saved with it, so the setting and lists saved before it existed both work.
  */
-export function tmsStandIn(c){
-  if(!state.standInArt||c.imgKey) return null;
-  const code=LANGUAGES.find(l=>l.badge===c.lang)?.code;
-  return standInBase(code,c.serie,c.setId,c.localId,{enId:true});
+export function tmsStandIn(c) {
+  if (!state.standInArt || c.imgKey) return null;
+  const code = LANGUAGES.find(l => l.badge === c.lang)?.code;
+  return standInBase(code, c.serie, c.setId, c.localId, { enId: true });
 }
 
 /** The hosted English scan a saved card may show (card-image-model.hostedEnKey), or null. */
-export function tmsEnKey(c){
-  if(c.imgKey) return null;
-  return hostedEnKey(LANGUAGES.find(l=>l.badge===c.lang)?.code,c.setId,c.localId,state.standInArt);
+export function tmsEnKey(c) {
+  if (c.imgKey) return null;
+  return hostedEnKey(LANGUAGES.find(l => l.badge === c.lang)?.code, c.setId, c.localId, state.standInArt);
 }
 
 /** What the preview and the print sheet show of a saved card. */
-export function tmsMeta(c,pokeName){
-  const {lo,hi}=savedCardSources(c,localImage,tmsStandIn(c),tmsEnKey(c));
+export function tmsMeta(c, pokeName) {
+  const { lo, hi } = savedCardSources(c, localImage, tmsStandIn(c), tmsEnKey(c));
   return {
-    name:{en:pokeName,native:state.nativeNames[c.lang]?.[pokeName]||null},
-    setName:c.setName, num:`#${c.localId}`, lang:c.lang, langColor:c.langColor, symSrc:c.symSrc, ...imgMeta(lo,hi),
+    name: { en: pokeName, native: state.nativeNames[c.lang]?.[pokeName] || null },
+    setName: c.setName,
+    num: `#${c.localId}`,
+    lang: c.lang,
+    langColor: c.langColor,
+    symSrc: c.symSrc,
+    ...imgMeta(lo, hi),
   };
 }
 
 /** One popup tile: a card, or (tiles view) one `print` of it. `chips`: its prints (chips view). */
-function tmsPopupTile(c,pokeName,print,chips){
-  const meta=tmsMeta(c,pokeName);
-  const shown={
-    cardId:c.id, name:pokeName, native:meta.name.native, setName:c.setName, localId:c.localId,
-    badge:c.lang, color:c.langColor, symSrc:c.symSrc,
+function tmsPopupTile(c, pokeName, print, chips) {
+  const meta = tmsMeta(c, pokeName);
+  const shown = {
+    cardId: c.id,
+    name: pokeName,
+    native: meta.name.native,
+    setName: c.setName,
+    localId: c.localId,
+    badge: c.lang,
+    color: c.langColor,
+    symSrc: c.symSrc,
   };
-  const tile=mkTile({...shown,art:mkArt(shown,meta.imgSources),print,chips,variants:c.variants,cls:'tms-popup-card'});
-  syncTile(tile,book);
+  const tile = mkTile({ ...shown, art: mkArt(shown, meta.imgSources), print, chips, variants: c.variants, cls: 'tms-popup-card' });
+  syncTile(tile, book);
   return tile;
 }
 
 /** Change one card's ticks through `mutate`, then repaint, save and recount. */
-function changeCard(tile,cardId,mutate){
+function changeCard(tile, cardId, mutate) {
   mutate();
-  if(state.tmsIncluded.has(cardId)) state._tmsCardPokemon.set(cardId,state._tmsOpenPoke);
-  tilesOfCard(tile).forEach(t=>syncTile(t,book));
+  if (state.tmsIncluded.has(cardId)) state._tmsCardPokemon.set(cardId, state._tmsOpenPoke);
+  tilesOfCard(tile).forEach(t => syncTile(t, book));
   afterTmsToggle();
 }
 
-function installTiles(body){
-  if(body.dataset.delegated) return;
-  body.dataset.delegated='1';
-  onTiles(body,'.tms-popup-card',{
+function installTiles(body) {
+  if (body.dataset.delegated) return;
+  body.dataset.delegated = '1';
+  onTiles(body, '.tms-popup-card', {
     book,
-    toggle:(tile,cardId,key)=>changeCard(tile,cardId,()=>key
-      ?applyPrint(state.tmsIncluded,state.tmsPrints,cardId,key,!state.tmsPrints.has(printId(cardId,key)),popupKeys(cardId))
-      :applyCard(state.tmsIncluded,state.tmsPrints,cardId,!state.tmsIncluded.has(cardId))),
-    restore:(tile,cardId,ticks)=>changeCard(tile,cardId,()=>writeTicks(state.tmsIncluded,state.tmsPrints,cardId,ticks)),
-    preview(cardId,print){
-      const c=state._tmsPopupAllCards.find(x=>x.id===cardId);
-      if(c) openPreview(tmsMeta(c,state._tmsOpenPoke),{cardId,print});
+    toggle: (tile, cardId, key) =>
+      changeCard(tile, cardId, () =>
+        key
+          ? applyPrint(state.tmsIncluded, state.tmsPrints, cardId, key, !state.tmsPrints.has(printId(cardId, key)), popupKeys(cardId))
+          : applyCard(state.tmsIncluded, state.tmsPrints, cardId, !state.tmsIncluded.has(cardId)),
+      ),
+    restore: (tile, cardId, ticks) => changeCard(tile, cardId, () => writeTicks(state.tmsIncluded, state.tmsPrints, cardId, ticks)),
+    preview(cardId, print) {
+      const c = state._tmsPopupAllCards.find(x => x.id === cardId);
+      if (c) openPreview(tmsMeta(c, state._tmsOpenPoke), { cardId, print });
     },
   });
 }
 
 /** Repaint the grid and the open popup after another tab changed the ticks. */
-export function syncTmsTicks(){
-  renderTMS(); updateTmsPrintSelBtn();
-  document.querySelectorAll('#tms-popup-body .tms-popup-card').forEach(t=>syncTile(t,book));
+export function syncTmsTicks() {
+  renderTMS();
+  updateTmsPrintSelBtn();
+  document.querySelectorAll('#tms-popup-body .tms-popup-card').forEach(t => syncTile(t, book));
 }
 
-function afterTmsToggle(){
+function afterTmsToggle() {
   saveTmsPrints();
   saveTms();
   // Update subtitle + tile count
-  const sub=document.getElementById('tms-popup-sub');
-  if(sub&&state._tmsOpenPoke){
-    const inc=tmsCountForPoke(state._tmsOpenPoke);
-    const vis=state._tmsPopupAllCards.filter(c=>state.tmsActiveLangs.has(c.lang)).length;
-    sub.textContent=`${inc} card${inc===1?'':'s'} included · ${vis} shown`;
+  const sub = document.getElementById('tms-popup-sub');
+  if (sub && state._tmsOpenPoke) {
+    const inc = tmsCountForPoke(state._tmsOpenPoke);
+    const vis = state._tmsPopupAllCards.filter(c => state.tmsActiveLangs.has(c.lang)).length;
+    sub.textContent = `${inc} card${inc === 1 ? '' : 's'} included · ${vis} shown`;
   }
   _updateTmsTile(state._tmsOpenPoke);
   _updateTmsStats();
 }
 
 // ── TMS: Bulk include/exclude all visible popup cards ─────────────────────────
-function tmsPopupBulk(include){
-  const visible=state._tmsPopupAllCards.filter(c=>state.tmsActiveLangs.has(c.lang));
-  if(!include&&!confirmUntick(visible.filter(c=>state.tmsIncluded.has(c.id)).length)) return;
+function tmsPopupBulk(include) {
+  const visible = state._tmsPopupAllCards.filter(c => state.tmsActiveLangs.has(c.lang));
+  if (!include && !confirmUntick(visible.filter(c => state.tmsIncluded.has(c.id)).length)) return;
   // In the tiles view a print tile is what you see, so "include all" includes every print.
-  const everyPrint=include&&state.printView==='tiles';
-  visible.forEach(c=>{
-    if(include){
-      state.tmsIncluded.add(c.id); state._tmsCardPokemon.set(c.id,state._tmsOpenPoke);
-      if(everyPrint){
-        const keys=popupKeys(c.id);
-        for(const k of keys) applyPrint(state.tmsIncluded,state.tmsPrints,c.id,k,true,keys);
+  const everyPrint = include && state.printView === 'tiles';
+  visible.forEach(c => {
+    if (include) {
+      state.tmsIncluded.add(c.id);
+      state._tmsCardPokemon.set(c.id, state._tmsOpenPoke);
+      if (everyPrint) {
+        const keys = popupKeys(c.id);
+        for (const k of keys) applyPrint(state.tmsIncluded, state.tmsPrints, c.id, k, true, keys);
       }
-    }
-    else state.tmsIncluded.delete(c.id);
+    } else state.tmsIncluded.delete(c.id);
   });
   // Excluded cards lose their prints — one pass, not one per card.
-  if(!include) clearPrintsOf(state.tmsPrints,new Set(visible.map(c=>c.id)));
+  if (!include) clearPrintsOf(state.tmsPrints, new Set(visible.map(c => c.id)));
   saveTmsPrints();
   saveTms();
   renderTmsPopupCards(state._tmsOpenPoke);
@@ -487,74 +555,91 @@ function tmsPopupBulk(include){
 }
 
 // ── TMS: Update a Pokémon tile count in the grid ──────────────────────────────
-function _updateTmsTile(pokeName){
-  if(!pokeName) return;
-  const tile=document.querySelector(`.tms-poke-tile[data-poke-name="${CSS.escape(pokeName)}"]`);
-  if(!tile) return;
-  const cnt=tmsCountForPoke(pokeName);
-  let cntEl=tile.querySelector('.tms-poke-count');
-  if(cnt>0){
-    if(!cntEl){ cntEl=document.createElement('div'); cntEl.className='tms-poke-count'; tile.appendChild(cntEl); }
-    cntEl.textContent=`${cnt} card${cnt===1?'':'s'}`; tile.classList.add('has-cards');
-  }else{
-    cntEl?.remove(); tile.classList.remove('has-cards');
+function _updateTmsTile(pokeName) {
+  if (!pokeName) return;
+  const tile = document.querySelector(`.tms-poke-tile[data-poke-name="${CSS.escape(pokeName)}"]`);
+  if (!tile) return;
+  const cnt = tmsCountForPoke(pokeName);
+  let cntEl = tile.querySelector('.tms-poke-count');
+  if (cnt > 0) {
+    if (!cntEl) {
+      cntEl = document.createElement('div');
+      cntEl.className = 'tms-poke-count';
+      tile.appendChild(cntEl);
+    }
+    cntEl.textContent = `${cnt} card${cnt === 1 ? '' : 's'}`;
+    tile.classList.add('has-cards');
+  } else {
+    cntEl?.remove();
+    tile.classList.remove('has-cards');
   }
 }
 
-function _updateTmsStats(){
-  const t=state.tmsIncluded.size;
-  const el=document.getElementById('stats');
-  if(el&&state.appMode==='tms'){
-    el.textContent=`${t} card${t===1?'':'s'}`;
-    const word=document.createElement('span'); word.className='stats-word'; word.textContent=' included';
-    el.appendChild(word);   // left out on a phone
-    if(state.printView!=='off'){
+function _updateTmsStats() {
+  const t = state.tmsIncluded.size;
+  const el = document.getElementById('stats');
+  if (el && state.appMode === 'tms') {
+    el.textContent = `${t} card${t === 1 ? '' : 's'}`;
+    const word = document.createElement('span');
+    word.className = 'stats-word';
+    word.textContent = ' included';
+    el.appendChild(word); // left out on a phone
+    if (state.printView !== 'off') {
       // A TMS has no fixed size, so no denominator: this is the number of binder slots —
       // one per included print, one per included card with no print chosen.
-      const sp=document.createElement('span'); sp.className='stats-prints';
-      const n=slotCount(state.tmsIncluded,state.tmsPrints);
-      sp.textContent=` · ${n} print${n===1?'':'s'}`;
+      const sp = document.createElement('span');
+      sp.className = 'stats-prints';
+      const n = slotCount(state.tmsIncluded, state.tmsPrints);
+      sp.textContent = ` · ${n} print${n === 1 ? '' : 's'}`;
       el.appendChild(sp);
     }
   }
 }
 
 // ── TMS: Close popup ──────────────────────────────────────────────────────────
-function closeTmsPopup(e){
-  if(e&&e.target!==document.getElementById('tms-overlay')) return;
+function closeTmsPopup(e) {
+  if (e && e.target !== document.getElementById('tms-overlay')) return;
   document.getElementById('tms-overlay').classList.remove('open');
-  state._tmsOpenPoke=null; state._tmsPopupAllCards=[];
+  state._tmsOpenPoke = null;
+  state._tmsPopupAllCards = [];
   leaveDialog(document.getElementById('tms-popup'));
 }
 
-
-function resetTms(){
-  if(!state.tmsIncluded.size){ alert('No cards selected.'); return; }
-  if(!confirm('Clear every True master set tick?')) return;
-  state.tmsIncluded.clear(); state.tmsPrints.clear();
-  saveTmsPrints(); saveTms();
-  renderTMS(); updateTmsPrintSelBtn();
+function resetTms() {
+  if (!state.tmsIncluded.size) {
+    alert('No cards selected.');
+    return;
+  }
+  if (!confirm('Clear every True master set tick?')) return;
+  state.tmsIncluded.clear();
+  state.tmsPrints.clear();
+  saveTmsPrints();
+  saveTms();
+  renderTMS();
+  updateTmsPrintSelBtn();
 }
 
 // ── TMS: Clear card data cache (keep selections) ──────────────────────────────
-function clearTmsCache(){
-  if(!confirm('Clear the downloaded True master set card lists? Your ticks stay.')) return;
-  state.tmsPokeCache.clear(); state.tmsCacheTimes.clear();
+function clearTmsCache() {
+  if (!confirm('Clear the downloaded True master set card lists? Your ticks stay.')) return;
+  state.tmsPokeCache.clear();
+  state.tmsCacheTimes.clear();
   removeTmsCache();
   renderTMS();
 }
 
 // ── TMS: Update Print Selected button count ───────────────────────────────────
-function updateTmsPrintSelBtn(){
-  const btn=document.getElementById('btn-tms-print-sel'); if(!btn) return;
+function updateTmsPrintSelBtn() {
+  const btn = document.getElementById('btn-tms-print-sel');
+  if (!btn) return;
   // With prints on, the sheet prints one cell per included print (print.js).
-  const n=state.printView!=='off'?slotCount(state.tmsIncluded,state.tmsPrints):state.tmsIncluded.size;
-  btn.textContent=`Print selected (${n})`;
+  const n = state.printView !== 'off' ? slotCount(state.tmsIncluded, state.tmsPrints) : state.tmsIncluded.size;
+  btn.textContent = `Print selected (${n})`;
 }
 
 /** Re-render the open popup in the current print view (js/ui/printview.js). */
-function rerenderTmsPopup(){
-  if(state._tmsOpenPoke) renderTmsPopupCards(state._tmsOpenPoke);
+function rerenderTmsPopup() {
+  if (state._tmsOpenPoke) renderTmsPopupCards(state._tmsOpenPoke);
   updateTmsPrintSelBtn();
   _updateTmsStats();
 }
@@ -563,7 +648,4 @@ function rerenderTmsPopup(){
 // directly); keep the "Print Selected (n)" button count in sync here.
 document.addEventListener('tcg:tms-changed', updateTmsPrintSelBtn);
 
-export {
-  renderTMS, updateTmsPrintSelBtn,
-  resetTms, clearTmsCache, closeTmsPopup, rerenderTmsPopup,
-};
+export { renderTMS, updateTmsPrintSelBtn, resetTms, clearTmsCache, closeTmsPopup, rerenderTmsPopup };

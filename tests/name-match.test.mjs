@@ -41,7 +41,7 @@ const CASES = [
   ['Mew-EX', 'Mew', true],
   ['Ho-Oh-GX', 'Ho-Oh', true],
   ['Ho-Oh V', 'Ho-Oh', true],
-  ['Porygon-Z', 'Porygon', false],   // Porygon-Z is its own species
+  ['Porygon-Z', 'Porygon', false], // Porygon-Z is its own species
   ['Porygon-Z ex', 'Porygon', false],
   ['Porygon-Z', 'Porygon-Z', true],
   ['Kommo-o', 'Kommo', false],
@@ -55,9 +55,9 @@ const CASES = [
 ];
 
 test('namesSpecies matches whole species names only', () => {
-  const wrong = CASES
-    .filter(([card, species, want]) => namesSpecies(card, species) !== want)
-    .map(([card, species, want]) => `"${card}" ~ "${species}": expected ${want}, got ${!want}`);
+  const wrong = CASES.filter(([card, species, want]) => namesSpecies(card, species) !== want).map(
+    ([card, species, want]) => `"${card}" ~ "${species}": expected ${want}, got ${!want}`,
+  );
   assert.deepEqual(wrong, []);
 });
 

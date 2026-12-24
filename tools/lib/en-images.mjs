@@ -19,7 +19,13 @@ const NUMBERED_APART = new Set(['cel25cc']);
 // TCGdex files the Unseen Forces Unown as a set of their own.
 const PART_OF = { exu: 'ex10' };
 
-const printed = number => { try { return decodeURIComponent(number); } catch { return String(number); } };
+const printed = number => {
+  try {
+    return decodeURIComponent(number);
+  } catch {
+    return String(number);
+  }
+};
 // "Basic Fire Energy" and "Fire Energy" are one card when the number agrees.
 const nameOf = name => looseCard(name).replace(/^basic(?=.*energy$)/, '');
 
@@ -39,7 +45,8 @@ export function ptcgCardsBySet(theirSets, theirCards, match) {
  * @returns {{plan: Array<{key:string, id:string, url:string}>, left: Array<{id:string, why:string}>}}
  */
 export function planEnImages(cards, bySet) {
-  const plan = [], left = [];
+  const plan = [],
+    left = [];
   const times = new Map();
   const tag = c => `${c.set}|${nameOf(c.name)}`;
   for (const c of cards) times.set(tag(c), (times.get(tag(c)) || 0) + 1);
@@ -47,7 +54,10 @@ export function planEnImages(cards, bySet) {
   for (const c of sorted) {
     const id = `${c.set}-${c.number}`;
     const theirs = bySet.get(PART_OF[c.set] || c.set);
-    if (!theirs) { left.push({ id, why: 'set not in pokemon-tcg-data' }); continue; }
+    if (!theirs) {
+      left.push({ id, why: 'set not in pokemon-tcg-data' });
+      continue;
+    }
     const number = numberKey('en', printed(c.number));
     const named = theirs.filter(t => nameOf(t.name) === nameOf(c.name));
     let hits = named.filter(t => numberKey('en', t.number) === number);
@@ -58,7 +68,10 @@ export function planEnImages(cards, bySet) {
       continue;
     }
     const url = hits[0].images?.small;
-    if (!url?.startsWith(HOST)) { left.push({ id, why: url ? 'picture on another host' : 'no picture' }); continue; }
+    if (!url?.startsWith(HOST)) {
+      left.push({ id, why: url ? 'picture on another host' : 'no picture' });
+      continue;
+    }
     plan.push({ key: enImageKey(c.set, c.number), id, url });
   }
   return { plan, left };

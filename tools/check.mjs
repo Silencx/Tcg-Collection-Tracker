@@ -23,10 +23,7 @@ function findFiles(dir, ext) {
 // tools/ is SCANNED rather than listed. It used to name tools/build-data.mjs alone, so
 // every script added here since then silently escaped the syntax check — including this
 // one. A scan cannot go stale.
-const targets = [
-  ...findFiles(resolve(ROOT, 'js'), '.js'),
-  ...findFiles(resolve(ROOT, 'tools'), '.mjs'),
-].sort();
+const targets = [...findFiles(resolve(ROOT, 'js'), '.js'), ...findFiles(resolve(ROOT, 'tools'), '.mjs')].sort();
 
 let failures = 0;
 for (const file of targets) {

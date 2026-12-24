@@ -11,7 +11,9 @@
 
 /** Relative age of a timestamp: 'just now' / '5m ago' / '3h ago' / '2d ago'. */
 export function cacheAge(ts, now = Date.now()) {
-  const m = Math.floor((now - ts) / 60000), h = Math.floor(m / 60), dd = Math.floor(h / 24);
+  const m = Math.floor((now - ts) / 60000),
+    h = Math.floor(m / 60),
+    dd = Math.floor(h / 24);
   return dd > 0 ? `${dd}d ago` : h > 0 ? `${h}h ago` : m > 0 ? `${m}m ago` : 'just now';
 }
 
