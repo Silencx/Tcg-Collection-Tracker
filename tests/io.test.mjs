@@ -69,6 +69,7 @@ test('a cache that does not fit is left out, the ticks still arrive', async () =
 });
 
 test('ids an older version padded are put right once at boot, in all lists', () => {
+  store.clear();   // what the import above wrote belongs to a page that has reloaded since
   state.checked = new Set(['EN_swsh7-005', 'EN_sv05-001']);
   state.msPrints = new Set(['EN_swsh7-005#holo']);
   state.ssChecked = new Set(['EN_swsh4-010']);

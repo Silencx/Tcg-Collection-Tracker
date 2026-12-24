@@ -11,17 +11,17 @@
 // function the markup expects to exist — treat it as the wiring manifest.
 // =============================================================================
 
-import { state, saveMode } from './state.js';
+import { state, saveMode, damagedLists } from './state.js';
 import * as storage from './storage.js';
 import { PALETTE_KEY, POKESTORE, DEFAULT_MODE, isValidMode } from './config.js';
 import {
-  buildAll, renderPokeChips, updateSortBtn, updateStats,
+  buildAll, renderPokeChips, updateSortBtn,
   clearCache, closePreview, doRefresh, openPokemonPicker,
-  resetAll, selectAll, toggleSort,
+  resetAll, selectAll, toggleSort, syncMasterTicks,
 } from './ui/masterset.js';
 import {
   renderTMS, buildTmsPillsTms, updateTmsPrintSelBtn,
-  resetTms, clearTmsCache, closeTmsPopup,
+  resetTms, clearTmsCache, closeTmsPopup, syncTmsTicks,
 } from './ui/tms.js';
 import {
   printSelected, printChecklist, printTmsSelected, printTmsChecklist,
@@ -37,10 +37,10 @@ import { showFirstRunModal } from './ui/onboarding.js';
 import { initSetNav, toggleSetNav, setNavApplyMode } from './ui/setnav.js';
 import { toggleCollapseAll } from './ui/collapse.js';
 import { collapseButtonLabel } from './ui/collapse-model.js';
-import { initNotify } from './ui/notify.js';
+import { initNotify, record as recordNotice } from './ui/notify.js';
 import { initHScroll } from './ui/hscroll.js';
 import { renderDashboard } from './ui/dashboard.js';
-import { renderSetMode, changeSet, selectAllSet, resetSet, openSetName } from './ui/setmode.js';
+import { renderSetMode, changeSet, selectAllSet, resetSet, openSetName, syncSetTicks } from './ui/setmode.js';
 import { setPrintView, setStandInArt, swapPrintView, syncPrintViewUI } from './ui/printview.js';
 import { initPrices, setPriceCur, swapPriceCur, syncPriceUI } from './ui/prices.js';
 import { initSetTotal } from './ui/set-total.js';
@@ -286,7 +286,7 @@ function enterMaster() {
   renderPokeChips();
   applyModeTitle('master');
   if (!masterRendered) { masterRendered = true; buildAll(false); }
-  else updateStats();   // totals are whatever the last filter pass left them
+  else syncMasterTicks();   // another tab may have ticked while this mode was away
 }
 
 /** setMode: persist + cosmetic switch + the relevant render for the chosen mode. */
@@ -310,6 +310,10 @@ document.addEventListener('tcg:set-mode', e => setMode(e.detail?.mode));
 // `<script type="module">` is deferred, so the DOM is parsed by the time this runs.
 installStorageQuotaHandler();   // route storage-quota failures to a visible banner
 initNotify();                   // before anything can raise a banner, so none is missed
+if (damagedLists.size) {
+  recordNotice('A saved checklist could not be read, so it shows as empty. A copy of the damaged text is kept. '
+    + 'If you have an export file, import it.', 'banner-error');
+}
 initSetTotal();                 // Single set's "Set total"; no request until it is clicked
 initPrices();                   // prices on hover; listeners only, no request until a card is pointed at
 installSymbolFallback();        // before the first render, so no set symbol fails unseen
@@ -351,6 +355,10 @@ function finishBoot() {
   // a mode switch. savePoke fires this event, so one listener keeps the title in step
   // without renderPokeChips having to own it again.
   document.addEventListener('tcg:settings-changed', () => applyModeTitle(state.appMode));
+  // Another open tab changed the ticks. The mode on screen repaints; the others do on entry.
+  document.addEventListener('tcg:ticks-synced', () => {
+    ({ dash: renderDashboard, master: syncMasterTicks, tms: syncTmsTicks, set: syncSetTicks })[state.appMode]();
+  });
   // Single set's h1 is the set's NAME, which only exists once its fetch resolves.
   document.addEventListener('tcg:set-loaded', () => applyModeTitle(state.appMode));
   // Keep the control-row twin of "Collapse all" labelled in step with the sidebar's copy.

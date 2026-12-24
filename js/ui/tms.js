@@ -473,6 +473,12 @@ function toggleTmsPrint(cardId,printKey,tiles,pokeName){
   afterTmsToggle();
 }
 
+/** Repaint the grid and the open popup after another tab changed the ticks. */
+export function syncTmsTicks(){
+  renderTMS(); updateTmsPrintSelBtn();
+  document.querySelectorAll('#tms-popup-body .tms-popup-card').forEach(syncTmsTile);
+}
+
 function afterTmsToggle(){
   saveTmsPrints();
   saveTms();

@@ -110,13 +110,6 @@ function renderStats(){
     :statVisible>0&&statChecked===statVisible);
 }
 
-// Repaint the badge from the running totals. #stats is shared between the two
-// modes, and in TMS mode it belongs to _updateTmsStats ('N cards included') —
-// renderStats guards on that, mirroring how renderPokeChips branches for the
-// page title. main.js calls this when switching back into Master mode, where the
-// totals are still whatever the last filter pass left them.
-function updateStats(){ renderStats(); }
-
 // Whole-document mutations (reset, select-all) go back through applyFilter rather
 // than trying to patch every block's tally by hand: it is a single pass, it is the
 // one place that owns these numbers, and it also refreshes the sidebar rows. Both
@@ -364,6 +357,12 @@ function selectSet(block){
   saveChk(); saveMsPrints();
   statChecked+=delta; renderStats(); bumpBlock(block,delta);
 }
+/** Repaint every tick after another tab changed them. */
+export function syncMasterTicks(){
+  document.querySelectorAll('#dyn .card[data-id]').forEach(syncTile);
+  applyFilter();
+}
+
 function selectAll(){
   // Only affect visible (not lang-hidden) cards. #dyn: Single set's tiles are .card too, and
   // stay in the page while this mode is showing (tests/pill-scope.test.mjs).
@@ -1010,7 +1009,7 @@ function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, sym
     container.appendChild(frag);
   });
   setNavRebuild(container,state.setBlockNamesMap);
-  // No updateStats() here: buildAll/toggleSort both reach applyFilter via
+  // No renderStats() here: buildAll/toggleSort both reach applyFilter via
   // buildPills() immediately after, and that is what owns the totals now.
 }
 
@@ -1043,7 +1042,7 @@ function buildPills(){
       active:state.activeLangs,
       // Recount: the filter changes which cards count toward "N / M collected".
       // buildPills ends in applyFilter, which owns the stats recount — hence no
-      // separate applyFilter()/updateStats() call here.
+      // separate applyFilter()/renderStats() call here.
       onChange:()=>{ saveFilter(); buildPills(); },
     }),
   });
@@ -1068,7 +1067,7 @@ function syncSetHeadName(block){
 
 // applyFilter OWNS the stats recount — it already visits every card, so a separate
 // walk afterwards was pure duplication. Nothing that calls applyFilter() (or
-// buildPills(), which ends in it) may also call updateStats(): that was five
+// buildPills(), which ends in it) may also call renderStats(): that was five
 // whole-document walks per language-pill click.
 //
 // One pass in document order over #dyn's children handles everything the four
@@ -1508,7 +1507,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.getElemen
 // window (see main.js GLOBAL HANDLERS). The placeholder builders, langColor and
 // markCardToggle are shared with print.js, tms.js and setmode.js.
 export {
-  buildAll, renderPokeChips, updateSortBtn, updateStats, rerenderMaster,
+  buildAll, renderPokeChips, updateSortBtn, renderStats, rerenderMaster,
   clearCache, closePreview, doRefresh,
   resetAll, selectAll, toggleSort,
   langColor, buildPlaceholderHTML, mkPlaceholderEl, openPreviewMeta, markCardToggle, markArt,
