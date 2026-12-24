@@ -1,4 +1,4 @@
-# Dependencies (none currently, but future-proof for tooling)
+# Development tools (npm install); the app itself has no dependencies
 node_modules/
 
 # OS files

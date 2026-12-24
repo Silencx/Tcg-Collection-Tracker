@@ -170,7 +170,7 @@ async function cardsFromSources(names, { forceRefresh = false } = {}) {
     if (cat) return cat;
     let hit = null;
     try { hit = await snapshot.getCardsPartial(names); }
-    catch (e) { /* snapshot miss/absent → go live */ }
+    catch { /* snapshot miss/absent → go live */ }
     if (hit && hit.cards.length && !hit.missing.length) return { cards: hit.cards, source: 'snapshot' };
     if (hit && hit.cards.length) {
       // Partial: the whole point of sharding — fetch ONLY what the snapshot lacks.
@@ -180,7 +180,7 @@ async function cardsFromSources(names, { forceRefresh = false } = {}) {
           cards: mergeCardSets(names, [hit.cards, live.cards]),
           source: mergeSource(['snapshot', live.source]),
         };
-      } catch (err) {
+      } catch {
         // With no fallback left behind TCGdex, failing here would discard the
         // snapshot's cards too and show an empty page for a mostly-covered list.
         return { cards: hit.cards, source: 'snapshot', missing: hit.missing };
@@ -204,7 +204,7 @@ export async function getSetMeta({ forceRefresh = false, setIds = [] } = {}) {
     try {
       const meta = await snapshot.getSetMeta(setIds);
       return { ...setMetaShape(meta), source: 'snapshot' };
-    } catch (e) { /* snapshot miss/absent → go live */ }
+    } catch { /* snapshot miss/absent → go live */ }
   }
   // withSeries:false — the series sweep is ~116 extra requests and only the BUILD needs
   // it. A browser that has fallen through to live set meta is already paying for one
@@ -298,7 +298,7 @@ export async function getJpRaw(names) {
     // cross-set metadata, and fetchJpRaw already fetches per name.
     const live = await bulbaJp.fetchJpRaw(hit.missing);
     return [...hit.data, ...live];
-  } catch (e) { /* snapshot miss/absent → live Bulbapedia */ }
+  } catch { /* snapshot miss/absent → live Bulbapedia */ }
   return bulbaJp.fetchJpRaw(names);
 }
 

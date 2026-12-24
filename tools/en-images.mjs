@@ -51,7 +51,7 @@ async function download(url) {
       if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { stop: r.status === 403 || r.status === 429 });
       return Buffer.from(await r.arrayBuffer());
     } catch (e) {
-      if (e.stop || attempt === 3) throw new Error(`images.pokemontcg.io: ${e.message}`);
+      if (e.stop || attempt === 3) throw new Error(`images.pokemontcg.io: ${e.message}`, { cause: e });
       await sleep(1000 * attempt);
     }
   }

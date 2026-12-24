@@ -21,7 +21,7 @@ import { LANGUAGES } from '../config.js';
 import { router } from '../api/router.js';
 import { hostedEnKey, listedImageBase, standInBase } from '../api/card-image-model.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
-import { langColor, mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles } from './tile.js';
+import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles } from './tile.js';
 import { openPreview } from './preview.js';
 import { expansionCard } from './dashboard.js';
 import { imgMeta } from '../api/img-cache.js';

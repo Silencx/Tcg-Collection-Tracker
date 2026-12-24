@@ -357,7 +357,7 @@ function gridMetrics(container){
       gapPx:Math.round(parseFloat(cs.rowGap)||0),
       padPx:Math.round((parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0)),
     };
-  }catch(e){ /* keep the fallback — a bad hint only costs scroll accuracy */ }
+  }catch{ /* keep the fallback — a bad hint only costs scroll accuracy */ }
   probe.remove();
   return m;
 }
