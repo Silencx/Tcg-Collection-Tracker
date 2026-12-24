@@ -7,7 +7,7 @@
 // (tools/lib/jumbo.mjs), and a card TCGdex gives no Jumbo print gets a row. All rows
 // belong to one GitHub issue, the import's: a rerun replaces them, so rerunning after
 // TCGdex adds Jumbo prints drops the rows it no longer needs (the app already skips them).
-// docs/card-coverage-plan.md, Phase 6, has the plan for sending them to TCGdex.
+// docs/card-coverage-plan.md has the plan for sending them to TCGdex.
 //
 // Reads the TCGplayer answers tools/tcgcsv-probe.mjs cached (newest build in
 // tools/.cache/tcgcsv/; run the probe first), plus at most one request of its own: the
