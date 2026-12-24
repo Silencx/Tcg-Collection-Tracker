@@ -69,3 +69,21 @@ test('the pill-scope guard actually matches an unscoped selector', () => {
   assert.equal(SCOPED_RE.test('#filter-pills .filter-pill'), true);
   assert.equal(SCOPED_RE.test('#tms-filter-pills .filter-pill'), true);
 });
+
+// The same trap with bigger consequences: Master set's and Single set's tiles are both
+// `.card`, and both stay in the page. A page-wide query ticked one mode's cards in the
+// other's checklist.
+test('every page-wide .card query names the grid it means', () => {
+  const PAGE_QUERY = /document\.querySelector(?:All)?\(\s*(['"`])([^'"`]*)\1/g;
+  const loose = selector => selector.split(',').some(s => /^\s*\.card\b/.test(s));
+  assert.equal(loose('.card[data-id]'), true);
+  assert.equal(loose('#dyn .card[data-id]'), false);
+  const offenders = [];
+  for (const file of walk(JS_DIR).sort()) {
+    const src = readFileSync(file, 'utf8');
+    for (const m of src.matchAll(PAGE_QUERY)) {
+      if (loose(m[2])) offenders.push(`${relative(ROOT, file)}:${lineOf(src, m.index)}: "${m[2]}"`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});

@@ -32,6 +32,7 @@ import {
   imgMeta, metaSources,
 } from '../api/img-cache.js';
 import { escapeHtml, escapeUrl } from './html.js';
+import { confirmUntick, labelSelectAll } from './dom.js';
 import {
   planGridVisibility, blockAllHidden, estimateGridHeight,
   KIND_CARD, KIND_DIVIDER, KIND_OTHER,
@@ -103,6 +104,10 @@ function renderStats(){
   // With prints on, Print selected prints one sheet cell per ticked print (print.js).
   const n=state.printView!=='off'?slotCount(state.checked,state.msPrints):state.checked.size;
   const b=document.getElementById('btn-print-sel'); if(b) b.textContent=`Print selected (${n})`;
+  // What selectAll would do: in the tiles view it ticks prints, otherwise cards.
+  labelSelectAll('btn-select-all',state.printView==='tiles'
+    ?statPrints>0&&statPrintsDone===statPrints
+    :statVisible>0&&statChecked===statVisible);
 }
 
 // Repaint the badge from the running totals. #stats is shared between the two
@@ -340,6 +345,7 @@ function selectSet(block){
   // Only affect visible (not lang-hidden) cards in this block
   const cards=[...block.querySelectorAll('.card[data-id]')].filter(c=>!c.classList.contains('lang-hidden'));
   const any=cards.some(c=>!c.classList.contains('done'));
+  if(!any&&!confirmUntick(cards.length)) return;
   // With prints tracked a tile is not always a card (tiles view), and one toggle can move
   // the card, the prints figure and the "which print?" hint of sibling tiles at once — so
   // recount with the one pass that owns the numbers instead of patching deltas.
@@ -362,13 +368,14 @@ function selectSet(block){
   statChecked+=delta; renderStats(); bumpBlock(block,delta);
 }
 function selectAll(){
-  // Only affect visible (not lang-hidden) cards
-  const all=[...document.querySelectorAll('.card[data-id]')].filter(c=>!c.classList.contains('lang-hidden'));
+  // Only affect visible (not lang-hidden) cards. #dyn: Single set's tiles are .card too, and
+  // stay in the page while this mode is showing (tests/pill-scope.test.mjs).
+  const all=[...document.querySelectorAll('#dyn .card[data-id]')].filter(c=>!c.classList.contains('lang-hidden'));
   const any=all.some(c=>!c.classList.contains('done'));
+  if(!any&&!confirmUntick(all.length)) return;
   setTilesBulk(all,any);
   document.querySelectorAll('#dyn .card[data-id]').forEach(syncTile);
   saveChk(); saveMsPrints(); applyFilter();
-  const btn=document.getElementById('btn-select-all'); if(btn) btn.textContent=any?'☐ Deselect all':'☑ Select all';
 }
 
 // ── POKÉMON SELECTOR UI ───────────────────────────────────────────────────────
@@ -1015,7 +1022,7 @@ function buildPills(){
   const c=document.getElementById('filter-pills'); if(!c) return;
   c.innerHTML='';
 
-  const present=new Set([...document.querySelectorAll('.card[data-lang]')].map(x=>x.dataset.lang));
+  const present=new Set([...document.querySelectorAll('#dyn .card[data-lang]')].map(x=>x.dataset.lang));
 
   // Reset state.activeLangs only if the saved set is STALE — non-empty, but with no
   // overlap with the cards actually present (localStorage from a previous Pokémon
