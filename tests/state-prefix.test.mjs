@@ -36,7 +36,7 @@ test('flags a bare state reference', () => {
 // that skips everything after a "." looks correct and catches none of them.
 test('flags a spread of a state key, which reads as "after a dot"', () => {
   assert.deepEqual(names('const a = [...checked];'), ['checked']);
-  assert.deepEqual(names('state._tmsPopupActive = new Set([...tmsActiveLangs]);'), ['tmsActiveLangs']);
+  assert.deepEqual(names('state._x = new Set([...tmsActiveLangs]);'), ['tmsActiveLangs']);
   assert.deepEqual(names('const overlap = [...activeLangs].filter(b => present.has(b));'), ['activeLangs']);
 });
 

@@ -17,10 +17,10 @@
          over half a 390px row and forces the stats and the two icon buttons onto a
          line of their own. Nothing reads this text — setMode takes an argument and
          applyModeUI toggles a class. -->
-    <button id="btn-mode-dash" class="mode-btn active" onclick="setMode('dash')">&#127968;<span class="mode-long"> Home</span></button>
-    <button id="btn-mode-master" class="mode-btn" onclick="setMode('master')">&#128230; Master<span class="mode-long"> set</span></button>
-    <button id="btn-mode-tms" class="mode-btn" onclick="setMode('tms')">&#11088; True<span class="mode-long"> master set</span></button>
-    <button id="btn-mode-set" class="mode-btn" onclick="setMode('set')">&#128216;<span class="mode-long"> Single set</span></button>
+    <button id="btn-mode-dash" class="mode-btn active" aria-label="Home" onclick="setMode('dash')">&#127968;<span class="mode-long"> Home</span></button>
+    <button id="btn-mode-master" class="mode-btn" aria-label="Master set" onclick="setMode('master')">&#128230; Master<span class="mode-long"> set</span></button>
+    <button id="btn-mode-tms" class="mode-btn" aria-label="True master set" onclick="setMode('tms')">&#11088; True<span class="mode-long"> master set</span></button>
+    <button id="btn-mode-set" class="mode-btn" aria-label="Single set" onclick="setMode('set')">&#128216;<span class="mode-long"> Single set</span></button>
   </div>
   <h1 id="page-title">Pokémon TCG Master Set Checklist</h1>
   <span class="stats" id="stats">Loading&hellip;</span>
@@ -94,7 +94,7 @@
         <span class="settings-label">Your data</span>
         <div class="settings-actions">
           <button class="btn btn-secondary" onclick="exportData()" title="Download all your data as JSON (backup / device transfer)">Export</button>
-          <label class="btn btn-secondary" title="Restore data from a JSON backup file">Import<input type="file" accept="application/json,.json" style="display:none" onchange="importData(this)"></label>
+          <label class="btn btn-secondary" title="Restore data from a JSON backup file">Import<input type="file" accept="application/json,.json" class="sr-only" onchange="importData(this)"></label>
           <button class="btn btn-secondary" onclick="shareSession()" title="Copy a shareable link to your current view (mode, filters, Pokémon, sort, theme)">Share view</button>
           <button class="btn btn-secondary" onclick="openSharedView()" title="Open a view someone shared with you">Open shared view</button>
         </div>
@@ -194,11 +194,9 @@
   <div class="filter-pills" id="filter-pills"></div>
 </div><!-- /ms-filter-bar -->
 
-<!-- LANGUAGE FILTER (True Master Set) — this mode's one bar. -->
-<div class="filter-bar mode-bar" id="tms-filter-bar">
-  <span class="filter-label">Language:</span>
-  <div class="filter-pills" id="tms-filter-pills"></div>
-</div>
+<!-- True master set's one bar: search and generation. Filled by js/ui/tms.js; the
+     languages are chosen in a Pokémon's own popup. -->
+<div class="filter-bar mode-bar" id="tms-filter-bar"></div>
 
 <!-- Single set's one bar, and ONLY while the PICKER is showing: search, language, sort.
      No language filter for an open set, deliberately — the language is chosen here,

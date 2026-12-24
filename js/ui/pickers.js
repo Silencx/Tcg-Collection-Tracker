@@ -106,47 +106,38 @@ export function openPokemonPicker(onChange) {
     paint(q, list) {
       list.textContent = '';
       const tracked = state.pokemonList;
+      const change = names => {
+        state.pokemonList = names;
+        savePoke();
+        onChange();
+        openModal?.repaint();
+      };
 
-      if (tracked.length) {
-        list.appendChild(sectionLabel(`Tracking (${tracked.length})`));
-        const grid = document.createElement('div');
-        grid.className = 'picker-grid';
-        for (const name of tracked) {
-          grid.appendChild(pokeTile(name, true, () => {
-            // Same floor as the old chip's × — every render path downstream assumes at
-            // least one Pokémon, and an empty Master Set is a blank page with no way back.
-            if (tracked.length <= 1) return;
-            state.pokemonList = tracked.filter(p => p !== name);
-            savePoke();
-            onChange();
-            openModal?.repaint();
-          }, tracked.length <= 1));
-        }
-        list.append(grid);
-      }
-
-      if (!q) {
+      // What you are looking for comes first, however long the tracked list has grown.
+      if (q) {
+        // English or native name, or a dex number (api/species-model.js).
+        const matches = searchSpecies(state.speciesCatalog, q, { native: state.nativeNames, exclude: tracked }).slice(0, 60);
+        list.appendChild(sectionLabel(matches.length ? 'Add' : 'No matches'));
+        list.appendChild(tileGrid(matches.map(p =>
+          pokeTile(p.name, false, () => change([...state.pokemonList, p.name]), false, p.dex))));
+      } else {
         list.appendChild(hint('Type a name to add a Pokémon.'));
-        return;
       }
-      // English or native name, or a dex number (api/species-model.js).
-      const matches = searchSpecies(state.speciesCatalog, q, { native: state.nativeNames, exclude: tracked })
-        .slice(0, 60);
-      list.appendChild(sectionLabel(matches.length ? 'Add' : 'No matches'));
-      if (!matches.length) return;
-      const grid = document.createElement('div');
-      grid.className = 'picker-grid';
-      for (const p of matches) {
-        grid.appendChild(pokeTile(p.name, false, () => {
-          state.pokemonList = [...state.pokemonList, p.name];
-          savePoke();
-          onChange();
-          openModal?.repaint();
-        }, false, p.dex));
-      }
-      list.appendChild(grid);
+
+      // At least one stays: every render path downstream assumes it, and an empty Master
+      // set is a blank page with no way back.
+      list.appendChild(sectionLabel(`Tracking (${tracked.length})`));
+      list.appendChild(tileGrid(tracked.map(name =>
+        pokeTile(name, true, () => change(tracked.filter(p => p !== name)), tracked.length <= 1))));
     },
   });
+}
+
+function tileGrid(tiles) {
+  const grid = document.createElement('div');
+  grid.className = 'picker-grid';
+  grid.append(...tiles);
+  return grid;
 }
 
 function pokeTile(name, tracked, onClick, disabled = false, dex = null) {

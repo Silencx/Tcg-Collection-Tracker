@@ -2,8 +2,7 @@
 // sets carry it and all three are in the document at the same time:
 //
 //   Master sticky filter  → #filter-pills        (state.activeLangs)
-//   TMS sticky filter     → #tms-filter-pills    (state.tmsActiveLangs)
-//   TMS card popup        → #tms-popup-toolbar   (state._tmsPopupActive)
+//   TMS card popup        → #tms-popup-toolbar   (state.tmsActiveLangs)
 //
 // applyModeUI only toggles their `display`; it never removes them. So a
 // document-rooted `querySelectorAll('.filter-pill')` in any one of them repaints the
@@ -55,7 +54,7 @@ test('every .filter-pill query is scoped to a pill container id', () => {
   assert.equal(
     offenders.length,
     0,
-    `.filter-pill is shared by #filter-pills, #tms-filter-pills and #tms-popup-toolbar — ` +
+    `.filter-pill is shared by #filter-pills and #tms-popup-toolbar — ` +
     `these queries must name one of them:\n${offenders.join('\n')}`,
   );
 });
@@ -67,7 +66,7 @@ test('the pill-scope guard actually matches an unscoped selector', () => {
   assert.deepEqual(found, ['.filter-pill']);
   assert.equal(SCOPED_RE.test('.filter-pill'), false);
   assert.equal(SCOPED_RE.test('#filter-pills .filter-pill'), true);
-  assert.equal(SCOPED_RE.test('#tms-filter-pills .filter-pill'), true);
+  assert.equal(SCOPED_RE.test('#tms-popup-toolbar .filter-pill'), true);
 });
 
 // The same trap with bigger consequences: Master set's and Single set's tiles are both

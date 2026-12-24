@@ -668,10 +668,8 @@ function buildPills(){
 }
 
 // INVARIANT: never query the bare .filter-pill class document-wide. It is a shared STYLE
-// class owned by pill sets that are all in the document at once — TMS's
-// #tms-filter-pills (state.tmsActiveLangs) and the TMS popup's #tms-popup-toolbar
-// (state._tmsPopupActive) — so an unscoped repaint from Master's state makes TMS's pills
-// lie about the filter applied. tests/pill-scope.test.mjs fails the build on one.
+// class, also worn by the True master set popup's languages (#tms-popup-toolbar), so an
+// unscoped repaint from Master's state makes those lie about the filter applied. tests/pill-scope.test.mjs fails the build on one.
 
 // Update one set head to show only the names of the languages still active.
 function syncSetHeadName(block){

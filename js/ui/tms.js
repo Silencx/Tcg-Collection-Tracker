@@ -29,7 +29,6 @@ import { openPreview } from './preview.js';
 import { enterDialog, leaveDialog } from './dialog.js';
 import { confirmUntick } from './dom.js';
 import { searchSpecies, catalogGens } from '../api/species-model.js';
-import { openLanguagePicker, renderLangSummary } from './pickers.js';
 import {
   printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, writeTicks, slotCount,
 } from './prints-model.js';
@@ -86,8 +85,8 @@ function renderTMS(){
   // Update header stats badge
   _updateTmsStats();
 
-  // Toolbar: gen filter + search
-  const toolbar=document.createElement('div'); toolbar.className='tms-toolbar';
+  // Generation filter and search, in this mode's bar so they stay in view.
+  const bar=document.getElementById('tms-filter-bar'); bar.textContent='';
   const genDiv=document.createElement('div'); genDiv.className='tms-gen-filter';
   // One button per generation the catalogue holds, so a new generation in data/species.json
   // gets its button without a code change.
@@ -103,9 +102,8 @@ function renderTMS(){
     };
     genDiv.appendChild(btn);
   });
-  toolbar.appendChild(genDiv);
   const srch=document.createElement('input'); srch.type='text'; srch.className='tms-search';
-  srch.placeholder='Search Pokémon…'; srch.value=state.tmsSearchQ;
+  srch.placeholder='Search Pokémon…'; srch.setAttribute('aria-label','Search Pokémon'); srch.value=state.tmsSearchQ;
   // Grid-only re-render, debounced. This used to call renderTMS(), which wipes
   // #tms-app — destroying the very input being typed into, so focus and caret
   // were lost after each character and the field could not hold a whole word.
@@ -116,8 +114,7 @@ function renderTMS(){
     clearTimeout(tmsSearchTimer);
     tmsSearchTimer=setTimeout(()=>{ state.tmsSearchQ=q; renderTmsGrid(); },120);
   };
-  toolbar.appendChild(srch);
-  app.appendChild(toolbar);
+  bar.append(srch,genDiv);
 
   // NO "Global language" ROW HERE, DELIBERATELY.
   //
@@ -127,9 +124,7 @@ function renderTMS(){
   // wide switch and was in fact a bulk edit of an invisible, order-dependent subset.
   //
   // The same job, scoped to something the user can see, is already in the popup: its
-  // language pills plus "+ Include All Visible" / "− Exclude All Visible". That is where
-  // per-language bulk selection belongs, and the header's own #tms-filter-bar is what
-  // filters the view.
+  // language pills plus "+ Include all shown" / "− Exclude all shown".
 
   // Pokémon grid — an empty shell here; renderTmsGrid fills it and is the only
   // thing search and the gen filter need to re-run.
@@ -174,7 +169,6 @@ function renderTmsGrid(){
 // ── TMS: Open popup for a Pokémon ─────────────────────────────────────────────
 async function openTmsPopup(pokeName){
   state._tmsOpenPoke=pokeName;
-  state._tmsPopupActive=new Set([...state.tmsActiveLangs]); // inherit global language filter
   const overlay=document.getElementById('tms-overlay');
   const titleEl=document.getElementById('tms-popup-title');
   const subEl=document.getElementById('tms-popup-sub');
@@ -302,13 +296,16 @@ function renderTmsPopup(pokeName){
   const present=[...new Set(state._tmsPopupAllCards.map(c=>c.lang))];
   const ordered=BADGE_ORDER.filter(b=>present.includes(b));
   ordered.forEach(badge=>{
-    const pill=document.createElement('button'); pill.className='filter-pill'+(state._tmsPopupActive.has(badge)?' active':'');
+    const pill=document.createElement('button'); pill.className='filter-pill'+(state.tmsActiveLangs.has(badge)?' active':'');
+    pill.setAttribute('aria-pressed',state.tmsActiveLangs.has(badge));
     pill.textContent=badge; pill.style.background=langColor(badge);
     const l=LANGUAGES.find(x=>x.badge===badge);
     pill.title=(l?l.label:badge==='JP'?'Japanese':badge);
     pill.onclick=()=>{
-      state._tmsPopupActive.has(badge)?state._tmsPopupActive.delete(badge):state._tmsPopupActive.add(badge);
-      pill.classList.toggle('active',state._tmsPopupActive.has(badge));
+      const on=!state.tmsActiveLangs.has(badge);
+      if(on) state.tmsActiveLangs.add(badge); else state.tmsActiveLangs.delete(badge);
+      saveTmsFilter();   // the next Pokémon opens in the same languages
+      pill.classList.toggle('active',on); pill.setAttribute('aria-pressed',on);
       renderTmsPopupCards(pokeName);
     };
     toolbar.appendChild(pill);
@@ -317,10 +314,10 @@ function renderTmsPopup(pokeName){
   const sep=document.createElement('span'); sep.className='tms-toolbar-sep'; toolbar.appendChild(sep);
   // Action buttons
   const incAll=document.createElement('button'); incAll.className='tms-act-btn success';
-  incAll.textContent='+ Include All Visible'; incAll.onclick=()=>tmsPopupBulk(true);
+  incAll.textContent='+ Include all shown'; incAll.onclick=()=>tmsPopupBulk(true);
   toolbar.appendChild(incAll);
   const excAll=document.createElement('button'); excAll.className='tms-act-btn danger';
-  excAll.textContent='− Exclude All Visible'; excAll.onclick=()=>tmsPopupBulk(false);
+  excAll.textContent='− Exclude all shown'; excAll.onclick=()=>tmsPopupBulk(false);
   toolbar.appendChild(excAll);
 
   renderTmsPopupCards(pokeName);
@@ -332,16 +329,16 @@ function renderTmsPopupCards(pokeName){
   body.innerHTML='';
   installTiles(body);
 
-  const visible=state._tmsPopupAllCards.filter(c=>state._tmsPopupActive.has(c.lang));
+  const visible=state._tmsPopupAllCards.filter(c=>state.tmsActiveLangs.has(c.lang));
 
-  // Group by set, sorted by release date
+  // Group by set, in Master set's order
   const bySet=new Map();
   visible.forEach(c=>{
     const key=c.releaseDate+'|'+c.setId;
     if(!bySet.has(key)) bySet.set(key,{setName:c.setName,releaseDate:c.releaseDate,symSrc:c.symSrc,cards:[]});
     bySet.get(key).cards.push(c);
   });
-  const sorted=[...bySet.values()].sort((a,b)=>new Date(a.releaseDate)-new Date(b.releaseDate));
+  const sorted=[...bySet.values()].sort((a,b)=>(new Date(a.releaseDate)-new Date(b.releaseDate))*(state.sortDesc?-1:1));
 
   const grid=document.createElement('div'); grid.className='tms-popup-grid';
 
@@ -380,7 +377,7 @@ function renderTmsPopupCards(pokeName){
 
   // Update subtitle
   const inc=tmsCountForPoke(pokeName);
-  if(subEl) subEl.textContent=`${inc} card${inc===1?'':'s'} in TMS · ${visible.length} visible`;
+  if(subEl) subEl.textContent=`${inc} card${inc===1?'':'s'} included · ${visible.length} shown`;
 }
 
 /**
@@ -457,8 +454,8 @@ function afterTmsToggle(){
   const sub=document.getElementById('tms-popup-sub');
   if(sub&&state._tmsOpenPoke){
     const inc=tmsCountForPoke(state._tmsOpenPoke);
-    const vis=state._tmsPopupAllCards.filter(c=>state._tmsPopupActive.has(c.lang)).length;
-    sub.textContent=`${inc} card${inc===1?'':'s'} in TMS · ${vis} visible`;
+    const vis=state._tmsPopupAllCards.filter(c=>state.tmsActiveLangs.has(c.lang)).length;
+    sub.textContent=`${inc} card${inc===1?'':'s'} included · ${vis} shown`;
   }
   _updateTmsTile(state._tmsOpenPoke);
   _updateTmsStats();
@@ -466,7 +463,7 @@ function afterTmsToggle(){
 
 // ── TMS: Bulk include/exclude all visible popup cards ─────────────────────────
 function tmsPopupBulk(include){
-  const visible=state._tmsPopupAllCards.filter(c=>state._tmsPopupActive.has(c.lang));
+  const visible=state._tmsPopupAllCards.filter(c=>state.tmsActiveLangs.has(c.lang));
   if(!include&&!confirmUntick(visible.filter(c=>state.tmsIncluded.has(c.id)).length)) return;
   // In the tiles view a print tile is what you see, so "include all" includes every print.
   const everyPrint=include&&state.printView==='tiles';
@@ -562,32 +559,11 @@ function rerenderTmsPopup(){
   _updateTmsStats();
 }
 
-// ── TMS: Language filter pills (sticky bar) ───────────────────────────────────
-// Same summary-plus-modal as Master Set's language bar (js/ui/pickers.js), reading THIS
-// mode's state. Two-letter pills could not tell TW from TH from SC; the modal shows a
-// flag and the full language name for each.
-//
-// BADGE_ORDER whole, not a "present in the current render" subset: this mode's catalogue
-// is every Pokémon, so every language is reachable from here whether or not a card in it
-// happens to be included yet.
-function buildTmsPillsTms(){
-  const c=document.getElementById('tms-filter-pills'); if(!c) return;
-  renderLangSummary(c,{
-    available:[...BADGE_ORDER],
-    active:state.tmsActiveLangs,
-    onOpen:()=>openLanguagePicker({
-      available:[...BADGE_ORDER],
-      active:state.tmsActiveLangs,
-      onChange:()=>{ saveTmsFilter(); buildTmsPillsTms(); },
-    }),
-  });
-}
-
 // state.saveTms() dispatches 'tcg:tms-changed' on document (it can't call UI
 // directly); keep the "Print Selected (n)" button count in sync here.
 document.addEventListener('tcg:tms-changed', updateTmsPrintSelBtn);
 
 export {
-  renderTMS, buildTmsPillsTms, updateTmsPrintSelBtn,
+  renderTMS, updateTmsPrintSelBtn,
   resetTms, clearTmsCache, closeTmsPopup, rerenderTmsPopup,
 };
