@@ -106,8 +106,8 @@ Single set and the True Master Set popup:
 The **Prints as tiles / chips** button next to **Sets** switches between the two.
 Ticking a print ticks the card; unticking its last print unticks the card. Cards you
 ticked before turning this on stay ticked, outlined in dashed gold until you pick the
-print. The header adds a "P / Q prints" count, and Print selected / Print checklist
-print one entry per ticked print. Turning it off hides the prints but keeps them, and
+print. The header adds a "P / Q prints" count, and Print selected
+prints one entry per ticked print. Turning it off hides the prints but keeps them, and
 they are included in Export / Import.
 
 ### Prices
@@ -128,9 +128,12 @@ cheapest one, and the total says how many cards or prints have no price. There i
 for a whole collection.
 
 ### Printable checklists
-Print a photo-accurate 9-up sheet of your current selection, or a compact
-2-column text checklist — handy for binders, want lists, or trades. Both work in
-all three checklist modes.
+- **Print selected**: a photo-accurate 9-up sheet of the cards you ticked, in the
+  languages shown.
+- **Print checklist**: every card on the page as compact text, with your ticks filled in.
+  In True master set it lists the cards you included.
+- **Print missing**: only the cards you still need, for a want list or trades (Master set
+  and Single set).
 
 ### Backup, transfer, sharing and themes
 - **Export** downloads everything you have ticked as one JSON file; **Import**

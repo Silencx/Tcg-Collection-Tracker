@@ -140,7 +140,8 @@
        whichever mode they are in. tests/palette-manifest.test.mjs enforces it. -->
   <div id="master-controls" class="control-row hscroll">
     <button class="btn btn-print-sel" id="btn-print-sel" onclick="printSelected()">Print selected</button>
-    <button class="btn btn-secondary" onclick="printChecklist()">&#9776; Print checklist</button>
+    <button class="btn btn-secondary" onclick="printChecklist()" title="Every card on this page, with your ticks">&#9776; Print checklist</button>
+    <button class="btn btn-secondary" onclick="printChecklist(true)" title="Only the cards you still need">&#9776; Print missing</button>
     <button class="btn btn-secondary" id="btn-select-all" onclick="selectAll()">&#9745; Select all</button>
     <button class="btn btn-secondary" id="btn-refresh" onclick="doRefresh()">&#8634; Refresh</button>
     <button class="btn btn-secondary" id="btn-sort" onclick="toggleSort()" title="Toggle set sort order">&#8595; Newest first</button>
@@ -158,7 +159,8 @@
        checklists are deliberately independent. -->
   <div id="set-controls" class="control-row hscroll">
     <button class="btn btn-print-sel" id="btn-set-print-sel" onclick="printSetSelected()">Print selected</button>
-    <button class="btn btn-secondary" onclick="printSetChecklist()">&#9776; Print checklist</button>
+    <button class="btn btn-secondary" onclick="printSetChecklist()" title="Every card on this page, with your ticks">&#9776; Print checklist</button>
+    <button class="btn btn-secondary" onclick="printSetChecklist(true)" title="Only the cards you still need">&#9776; Print missing</button>
     <button class="btn btn-secondary" onclick="changeSet()">Change set</button>
     <button class="btn btn-secondary" id="btn-select-set" onclick="selectAllSet()">&#9745; Select all</button>
     <button class="btn btn-secondary btn-danger" onclick="resetSet()">&#8634; Clear this set</button>

@@ -32,7 +32,7 @@ import {
 } from './setmode-model.js';
 import { formatSetDate } from './dashboard-model.js';
 import {
-  printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, printTotals, writeTicks, expandMeta,
+  printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, printTotals, writeTicks, expandMeta, checklistRows,
 } from './prints-model.js';
 import { setTotalTarget, syncSetTotal } from './set-total.js';
 
@@ -636,23 +636,26 @@ export function openSetName() {
  */
 export function setModeMetas() {
   if (!state.ssTarget || !openCards.length) return [];
-  const only = openBadge();
-  const byId = new Map(openCards.map(c => [c.id, c]));
-  const metas = [];
-  for (const id of state.ssChecked) {
-    if (!belongsToSet(id, state.ssTarget)) continue;
-    const cut = id.indexOf('_');
-    const badge = id.slice(0, cut);
-    if (badge !== only) continue;
-    const card = byId.get(id.slice(cut + 1));
-    if (!card) continue;
-    const def = LANGUAGES.find(l => l.badge === badge);
-    if (!def) continue;
+  const def = openLanguage(), metas = [];
+  for (const card of openCards) {
+    const id = `${def.badge}_${card.id}`;
+    if (!state.ssChecked.has(id)) continue;
     // With prints tracked: one sheet entry per ticked print (prints-model.expandMeta).
     if (state.printView !== 'off') metas.push(...expandMeta(cardMeta(card, def), id, openPrints.get(id) || [], state.ssPrints));
     else metas.push(cardMeta(card, def));
   }
   return metas;
+}
+
+/** Every card of the open set as a checklist line, `owned` or not (prints-model.checklistRows). */
+export function setModeChecklist() {
+  if (!state.ssTarget) return [];
+  const def = openLanguage();
+  return openCards.flatMap(card => {
+    const id = `${def.badge}_${card.id}`;
+    const list = state.printView !== 'off' ? openPrints.get(id) : [];
+    return checklistRows(cardMeta(card, def), id, list, state.ssChecked, state.ssPrints);
+  });
 }
 
 /** Header + grid for whatever is in openSet/openCards. Pure DOM, no fetching. */

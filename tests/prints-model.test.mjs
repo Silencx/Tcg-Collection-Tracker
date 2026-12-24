@@ -10,7 +10,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   printsOf, printKey, printId, splitPrintId, tracksPrints, ticked,
-  applyPrint, applyCard, clearPrintsOf, printTotals, printUnset, slotCount, expandMeta, readTicks, writeTicks,
+  applyPrint, applyCard, clearPrintsOf, printTotals, printUnset, slotCount, expandMeta, checklistRows, readTicks, writeTicks,
   migratePrintId, prunePrints,
 } from '../js/ui/prints-model.js';
 import { normalizeVariants } from '../js/api/variants.js';
@@ -199,6 +199,17 @@ test('expandMeta: one print-sheet entry per ticked print, else the card itself',
   assert.equal(two[0].num, '#010');
   assert.equal(meta.print, undefined, 'the input meta is not mutated');
   assert.deepEqual(expandMeta(meta, C, list.slice(0, 1), new Set([`${C}#normal`])), [meta]);
+});
+
+test('checklistRows: a line per print with its own box, or one line for the card', () => {
+  const list = printsOf(flags({ normal: true, reverse: true }));
+  const lines = (cards, prints, l = list) =>
+    checklistRows({ num: '#010' }, C, l, new Set(cards), new Set(prints)).map(r => [r.print?.short ?? null, r.owned]);
+  assert.deepEqual(lines([], []), [['N', false], ['RH', false]]);
+  assert.deepEqual(lines([C], [`${C}#reverse`]), [['N', false], ['RH', true]]);
+  assert.deepEqual(lines([C], []), [[null, true]], 'owned, print unknown: nothing is called missing');
+  assert.deepEqual(lines([C], [], []), [[null, true]]);
+  assert.deepEqual(lines([], [], undefined).length, 2);
 });
 
 // ── import / load ─────────────────────────────────────────────────────────────

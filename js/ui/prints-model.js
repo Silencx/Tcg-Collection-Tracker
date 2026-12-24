@@ -242,3 +242,16 @@ export function prunePrints(ids, cards) {
   }
   return [...new Set(out)];
 }
+
+/**
+ * A card's lines on a printed checklist: [{...meta, owned}], one for each print when it is
+ * tracked per print. A card you own without having said which print is one line, owned:
+ * calling its prints missing would be a guess.
+ */
+export function checklistRows(meta, cardId, list, cards, prints) {
+  const owned = cards.has(cardId);
+  if (!tracksPrints(list) || (owned && !list.some(p => prints.has(printId(cardId, p.key))))) return [{ ...meta, owned }];
+  return list.map(p => ({
+    ...meta, print: { key: p.key, label: p.label, short: p.short }, owned: prints.has(printId(cardId, p.key)),
+  }));
+}

@@ -95,7 +95,8 @@ function renderStats(){
     }
   }
   // With prints on, Print selected prints one sheet cell per ticked print (print.js).
-  const n=state.printView!=='off'?slotCount(state.checked,state.msPrints):state.checked.size;
+  const shown=new Set([...state.checked].filter(id=>state.activeLangs.has(state._meta.get(id)?.lang)));
+  const n=state.printView!=='off'?slotCount(shown,state.msPrints):shown.size;
   const b=document.getElementById('btn-print-sel'); if(b) b.textContent=`Print selected (${n})`;
   // What selectAll would do: in the tiles view it ticks prints, otherwise cards.
   labelSelectAll('btn-select-all',state.printView==='tiles'
@@ -413,7 +414,7 @@ function mkSetBlock(nameText,symSrc,headClass){
   // head already contains .set-select-btn, and nesting one interactive element inside
   // another is invalid ARIA. A native button also gets Enter and Space for free, and
   // its click bubbles to the head's delegated handler, so there is no keydown code.
-  block.innerHTML=`<div class="set-head ${headClass}"><div class="set-head-left"><div class="set-name-block"><span class="set-name-en"></span></div></div><div class="set-head-right"><button class="set-chevron" type="button" aria-expanded="true" aria-label="Collapse this set" title="Collapse this set">▾</button><span class="set-count">0 entries</span><button class="set-select-btn">☑ Set</button></div></div><div class="cards-grid"></div>`;
+  block.innerHTML=`<div class="set-head ${headClass}"><div class="set-head-left"><div class="set-name-block"><span class="set-name-en"></span></div></div><div class="set-head-right"><button class="set-chevron" type="button" aria-expanded="true" aria-label="Collapse this set" title="Collapse this set">▾</button><span class="set-count"></span><button class="set-select-btn">☑ Set</button></div></div><div class="cards-grid"></div>`;
   block.querySelector('.set-name-en').textContent=nameText;
   if(symSrc){
     const sym=document.createElement('img');
@@ -423,7 +424,7 @@ function mkSetBlock(nameText,symSrc,headClass){
   }
   return block;
 }
-function updCount(block,n){ const e=block.querySelector('.set-count'); if(e) e.textContent=`${n} ${n===1?'entry':'entries'}`; }
+function updCount(block,n){ const e=block.querySelector('.set-count'); if(e) e.textContent=`${n} ${n===1?'card':'cards'}`; }
 
 // ── BUILD SETS MAP ────────────────────────────────────────────────────────────
 // Cards are TCGdex-shaped (providers/tcgdex.js getCards): { id, name, species, image,
@@ -729,7 +730,7 @@ function applyFilter(){
 
     const allHidden=blockAllHidden(plan.cards,plan.visible);
     node.classList.toggle('all-hidden',allHidden);
-    if(!allHidden) eraHasVisibleSet=true;
+    if(!allHidden){ eraHasVisibleSet=true; updCount(node,plan.visible); }
 
     statVisible+=plan.visible; statChecked+=plan.done;
     statPrints+=plan.prints; statPrintsDone+=plan.printsDone;
