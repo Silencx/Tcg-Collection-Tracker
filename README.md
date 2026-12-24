@@ -314,7 +314,7 @@ The differences already known are in `tools/tcgcsv-baseline.json` (committed): J
 cards, which TCGdex files as prints; Classic Collection numbering; stamped promos with
 a promo number of their own; the
 Fighting Energy TCGdex leaves out of the Lycanroc trainer kit; and 19 TCGplayer groups
-TCGdex has no set for, mostly product lines (see `docs/card-coverage-plan.md`, Phase 6).
+TCGdex has no set for, mostly product lines.
 The log shows only what is not in it:
 
 ```
@@ -541,7 +541,7 @@ node tools/jumbo-prints.mjs --issue 19      # rewrite issue #19's rows
 A rerun replaces issue #19's rows and leaves every other row alone, so rerunning after
 TCGdex adds Jumbo prints drops the rows it no longer needs. Jumbo cards that do not trace
 to exactly one card are listed in `tools/jumbo-prints-report.md` (local). The plan for
-sending the 149 to TCGdex is in `docs/card-coverage-plan.md`, Phase 6.
+sending the 149 to TCGdex is in `docs/card-coverage-plan.md`.
 
 **Withdrawing it.** Delete `data/print-overrides.json` and the TCGplayer credit in the
 footer. The app needs no change: without the file every card has exactly TCGdex's prints.
@@ -834,10 +834,10 @@ print badges and Bulbapedia Japanese rows.
 
 - [`docs/design-language.md`](docs/design-language.md) — this app's visual language,
   compared with DexTCG's, and where the gaps are worth closing.
-- [`docs/card-coverage-plan.md`](docs/card-coverage-plan.md) — the phased plan for
-  listing every card that exists; each phase is ticked off in the PR that does it.
-- [`docs/data-source-plan.md`](docs/data-source-plan.md) — what comes after it: the gaps
-  `npm run gap-report` ranks, and which data fills each, in that order.
+- [`docs/card-coverage-plan.md`](docs/card-coverage-plan.md) — the house rules, the
+  finished phases of listing every card that exists, and what is still open.
+- [`docs/data-source-plan.md`](docs/data-source-plan.md) — what came after it: how
+  the gaps `npm run gap-report` ranks were filled, and which wait for a decision.
 
 ---
 
