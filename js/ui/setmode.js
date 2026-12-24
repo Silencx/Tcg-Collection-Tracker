@@ -693,7 +693,7 @@ export async function renderSetMode() {
   };
   // The page title is the SET NAME in this mode, and the name only exists once this
   // fetch resolves — main.js has the id long before it has the name. NOT reusing
-  // 'tcg:settings-changed': that also fires saveSessionSoon, and finishing a render is
+  // 'tcg:settings-changed': finishing a render is
   // not a settings change.
   document.dispatchEvent(new CustomEvent('tcg:set-loaded'));
   paintSet(root);

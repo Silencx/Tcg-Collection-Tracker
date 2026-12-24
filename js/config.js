@@ -67,7 +67,6 @@ export const SETCHKSTORE    = 'tcgSetChk_v1';     // its checklist, SEPARATE fro
 // simply unread, and storage.keys('tcg') will carry it through an export harmlessly.)
 export const SETPICKERSTORE = 'tcgSetPicker_v1';  // picker chrome: {lang, asc}
 export const PALETTE_KEY = 'tcgPalette_v1';
-export const SESSIONSTORE = 'tcgSession_v1'; // base64url settings hash (io.js)
 export const IMGFAILSTORE = 'tcgImgFail_v1'; // negative cache of image URLs that 404/403
 // Set-navigation sidebar open/closed. Device-local CHROME, deliberately NOT part
 // of the shareable session hash (io.js encodeSession) — a link shared from a

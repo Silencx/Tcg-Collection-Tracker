@@ -83,3 +83,29 @@ test('ids an older version padded are put right once at boot, in all lists', () 
   io.migrateCheckedOnBoot();
   assert.ok(state.checked.has('EN_swsh7-005'), 'runs once');
 });
+
+test('a shared link is used once, and asks before it replaces a saved list', async () => {
+  const { encodeSessionPayload } = await import('../js/ui/session-codec.js');
+  const link = { v: 1, pokes: ['Pikachu'], msf: ['EN'] };
+  const asked = [];
+  let answer = false;
+  globalThis.confirm = m => { asked.push(m); return answer; };
+  globalThis.history = { replaceState: () => { location.hash = ''; } };
+  Object.assign(location, { pathname: '/', search: '', hash: `#s=${encodeSessionPayload(link)}` });
+
+  const p = io.takeSessionFromUrl();
+  assert.deepEqual(p, link);
+  assert.equal(io.takeSessionFromUrl(), null, 'gone from the address, so a reload does not apply it again');
+
+  store.delete('tcgPokemon_v1');
+  assert.equal(io.acceptsSession(p), true);          // nothing of your own to lose
+  store.set('tcgPokemon_v1', '["Pikachu"]');
+  assert.equal(io.acceptsSession(p), true);          // same list
+  assert.equal(asked.length, 0);
+  store.set('tcgPokemon_v1', '["Mew"]');
+  assert.equal(io.acceptsSession(p), false);
+  assert.match(asked[0], /Mew/);
+  answer = true;
+  assert.equal(io.acceptsSession(p), true);
+  assert.equal(io.acceptsSession(null), false);
+});

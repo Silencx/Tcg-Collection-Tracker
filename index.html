@@ -96,7 +96,7 @@
           <button class="btn btn-secondary" onclick="exportData()" title="Download all your data as JSON (backup / device transfer)">Export</button>
           <label class="btn btn-secondary" title="Restore data from a JSON backup file">Import<input type="file" accept="application/json,.json" style="display:none" onchange="importData(this)"></label>
           <button class="btn btn-secondary" onclick="shareSession()" title="Copy a shareable link to your current view (mode, filters, Pokémon, sort, theme)">Share view</button>
-          <button class="btn btn-secondary" onclick="restoreSession()" title="Apply a shared view link/code, or restore your last saved view">&#8617; Restore view</button>
+          <button class="btn btn-secondary" onclick="openSharedView()" title="Open a view someone shared with you">Open shared view</button>
         </div>
       </div>
       <!-- Mode-specific: clearCache/resetAll and clearTmsCache/resetTms act on different
