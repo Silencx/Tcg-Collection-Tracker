@@ -21,6 +21,15 @@
 // an id that starts with CS, so those are left out.
 // The same four give S11 (Lost Abyss) Triplet Beat's name as well. SET_NAMES has its name
 // from the official card searches (asia.pokemon-card.com, pokemoncard.co.kr).
+//
+// SET_NAMES also separates the other sets that shared a name, checked 2026-12-24:
+//   · Traditional Chinese: SVF, SVHM and SP5 had another product's name, and SVHK had
+//     SVHM's. Names from the official card search;
+//   · Simplified Chinese: CS1aC had CSM1aC's name. Name from pokemon.cn;
+//   · Spanish: two Trainer Kits had the Pikachu Libre kit's name. Named after their own
+//     deck, as TCGdex names the other Spanish kits;
+//   · Indonesian: both promo lists are officially just "Kartu Promo", so the series is
+//     added, as in TCGdex's Thai names.
 // =============================================================================
 
 /**
@@ -40,10 +49,25 @@ export const SET_LIST_QUIRKS = Object.freeze({
 /** Right names for sets TCGdex lists under another set's: API code → set id → `wrong`, the
  *  name to replace, and `name`. Any other name is TCGdex's own correction and stays. */
 export const SET_NAMES = Object.freeze({
-  'zh-tw': { S11: { wrong: '三連音爆', name: '迷途深淵' } },
+  'zh-tw': {
+    S11: { wrong: '三連音爆', name: '迷途深淵' },
+    SVF: { wrong: '黯焰支配者', name: '牌組構築BOX 黯焰支配者' },
+    SVHK: { wrong: '未來密勒頓ex', name: '古代故勒頓ex' },
+    SVHM: { wrong: '閃色寶藏ex', name: '未來密勒頓ex' },
+    SP5: { wrong: '強大', name: '超夢V-UNION' },
+  },
+  'zh-cn': { CS1aC: { wrong: '横空出世 赫', name: '极巨争锋 雷' } },
   th: { S11: { wrong: 'ทริปเปิลบีต', name: 'ลอสต์เวิลด์' } },
-  id: { S11: { wrong: 'Hantaman Triplet', name: 'Neraka Sirna' } },
+  id: {
+    S11: { wrong: 'Hantaman Triplet', name: 'Neraka Sirna' },
+    'S-P': { wrong: 'Kartu Promo', name: 'Kartu Promo Pedang & Perisai' },
+    'SV-P': { wrong: 'Kartu Promo', name: 'Kartu Promo Scarlet & Violet' },
+  },
   ko: { S11: { wrong: '트리플렛비트', name: '로스트어비스' } },
+  es: {
+    'tk-bw-z': { wrong: 'Kit de Entrenador XY (Pikachu Enmascarada)', name: 'Kit de Entrenador BW (Zoroark)' },
+    'tk-xy-sy': { wrong: 'Kit de Entrenador XY (Pikachu Enmascarada)', name: 'Kit de Entrenador XY (Sylveon)' },
+  },
 });
 
 const total = s => Number(s?.cardCount?.total) || 0;
@@ -53,6 +77,12 @@ const nameOf = s => String(s?.name ?? '').trim();
 export function setNameFor(apiCode, set) {
   const fix = SET_NAMES[apiCode]?.[set?.id];
   return fix && fix.wrong === nameOf(set) ? fix.name : set?.name || '';
+}
+
+/** A set list with the names of SET_NAMES; the list itself when the language has none. */
+function withNames(apiCode, sets) {
+  const fixes = SET_NAMES[apiCode];
+  return fixes ? sets.map(s => (fixes[s?.id] ? { ...s, name: setNameFor(apiCode, s) } : s)) : sets;
 }
 
 /**
@@ -109,8 +139,8 @@ export function cleanSetList(sets, { copyOf = null, twins = false, foreign = nul
 }
 
 /**
- * A language's set list as the app uses it: cleaned when SET_LIST_QUIRKS names it, with
- * the names of SET_NAMES, else as TCGdex sent it.
+ * A language's set list as the app uses it: cleaned when SET_LIST_QUIRKS names it, and
+ * with the names of SET_NAMES. A language in neither gets TCGdex's list as sent.
  * @param {string} apiCode TCGdex language code
  * @param {(apiCode:string) => (Array|null)} listOf the /sets answer of a TCGdex
  *   language, null when it is not there (its request failed)
@@ -123,10 +153,9 @@ export function setListFor(apiCode, listOf) {
   const own = listOf(apiCode);
   const q = SET_LIST_QUIRKS[apiCode];
   const none = { copies: [], twins: [], repeats: [], foreign: [], missing: null };
-  if (!q) return { sets: Array.isArray(own) ? own : [], ...none };
+  if (!q) return { sets: Array.isArray(own) ? withNames(apiCode, own) : [], ...none };
   const ref = q.copyOf ? listOf(q.copyOf) : null;
   if (q.copyOf && !Array.isArray(ref)) return { sets: [], ...none, missing: q.copyOf };
   const clean = cleanSetList(own, { copyOf: ref, twins: !!q.twins, foreign: q.foreign });
-  const sets = clean.sets.map(s => (SET_NAMES[apiCode]?.[s.id] ? { ...s, name: setNameFor(apiCode, s) } : s));
-  return { ...clean, sets, missing: null };
+  return { ...clean, sets: withNames(apiCode, clean.sets), missing: null };
 }

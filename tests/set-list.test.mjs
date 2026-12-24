@@ -125,16 +125,48 @@ test('S11 gets its own name back, until TCGdex gives it one', () => {
           ]
         : null,
     ).sets.map(s => s.name);
-  for (const [code, { S11 }] of Object.entries(SET_NAMES)) {
+  for (const [code, { S11 }] of Object.entries(SET_NAMES).filter(([, f]) => f.S11)) {
     assert.deepEqual(named(code, S11.wrong), [S11.name, S11.wrong], `${code}: Triplet Beat itself keeps its name`);
     assert.deepEqual(named(code, 'corrected'), ['corrected', 'corrected']);
-    assert.ok(SET_LIST_QUIRKS[code], `${code} is a cleaned language, so the names are applied`);
   }
   const { names } = JSON.parse(readFileSync(new URL('../data/sets.json', import.meta.url), 'utf8'));
   assert.deepEqual(
     ['zh-Hant', 'th', 'id', 'ko'].map(l => names[l].S11),
     ['zh-tw', 'th', 'id', 'ko'].map(c => SET_NAMES[c].S11.name),
   );
+});
+
+test('every set of SET_NAMES gets its own name, and the committed set list has it', () => {
+  const { names } = JSON.parse(readFileSync(new URL('../data/sets.json', import.meta.url), 'utf8'));
+  const appCode = { 'zh-tw': 'zh-Hant', 'zh-cn': 'zh-Hans' };
+  for (const [code, fixes] of Object.entries(SET_NAMES)) {
+    const list = Object.entries(fixes).map(([id, { wrong }]) => ({ id, name: wrong }));
+    const { sets, missing } = setListFor(code, c => (c === code ? list : []));
+    assert.equal(missing, null);
+    const committed = names[appCode[code] || code];
+    for (const { id, name } of sets) {
+      assert.equal(name, fixes[id].name, `${code} ${id}`);
+      const sharing = Object.keys(committed).filter(k => committed[k] === committed[id]);
+      assert.deepEqual(sharing, [id], `${code} ${id}: no other set has its name`);
+      assert.notEqual(committed[id], fixes[id].wrong, `${code} ${id}: the committed name`);
+    }
+  }
+});
+
+test('Spanish names are fixed without cleaning its list', () => {
+  const wrong = SET_NAMES.es['tk-bw-z'].wrong;
+  const es = [
+    { id: 'tk-bw-z', name: wrong },
+    { id: 'tk-xy-p', name: wrong },
+    { id: 'CS1', name: 'kept' },
+  ];
+  const r = setListFor('es', c => (c === 'es' ? es : null));
+  assert.deepEqual(
+    r.sets.map(s => s.name),
+    ['Kit de Entrenador BW (Zoroark)', wrong, 'kept'],
+  );
+  assert.equal(es[0].name, wrong, "TCGdex's own answer is not changed");
+  assert.equal(SET_LIST_QUIRKS.es, undefined);
 });
 
 test('the committed set list has them in Simplified Chinese only', () => {
