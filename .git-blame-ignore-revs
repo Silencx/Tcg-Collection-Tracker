@@ -1,0 +1,3 @@
+# Layout only: the scripts formatted with Prettier. GitHub skips these commits in blame;
+# locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+97aa8c3f8e3eac9354c714e09d0843f5fb973e38

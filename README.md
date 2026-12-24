@@ -171,11 +171,12 @@ npm run check        # syntax check + the `state.` prefix scan
 npm test             # node --test, tests/*.test.mjs
 ```
 
-The linter is a development tool, installed once:
+The linter and formatter are development tools, installed once:
 
 ```bash
 npm install --ignore-scripts
 npm run lint         # ESLint, the rules are in eslint.config.js
+npm run format       # Prettier, for the scripts only; CI runs format:check
 ```
 
 ### How it fits together
