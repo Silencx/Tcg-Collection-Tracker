@@ -132,9 +132,10 @@ function mergeRows(rows) {
   const out = [], by = new Map();
   for (const { source, ...r } of rows) {
     const same = source && by.get(source);
-    if (same) { same.keys.push(...r.keys); same.label += ` / ${r.label}`; continue; }
-    if (source) by.set(source, r);
-    out.push(r);
+    if (same) { same.keys.push(...r.keys); same.labels.push(r.label); continue; }
+    const line = { keys: r.keys, labels: [r.label], price: r.price };
+    if (source) by.set(source, line);
+    out.push(line);
   }
   return out;
 }
@@ -143,7 +144,8 @@ function mergeRows(rows) {
  * A card's prices on one market, one row per print, in the order the checklist shows them.
  * @param {object|null} detail TCGdex's REST card detail
  * @param {'eur'|'usd'} currency
- * @returns {{rows:Array<{keys:string[], label:string, price:number|null}>, updated:string|null}}
+ * @returns {{rows:Array<{keys:string[], labels:string[], price:number|null}>, updated:string|null}}
+ *   `labels` go with `keys`; more than one when the market has one price for them.
  *   `price` null: that print has no price there. `updated`: when TCGdex read the market.
  */
 export function cardPrices(detail, currency) {
@@ -185,8 +187,17 @@ export function cardPrices(detail, currency) {
   return { rows: mergeRows(rows), updated: typeof updated === 'string' ? updated : null };
 }
 
-/** The rows for one print of the card: its own line, or none when it is not priced apart. */
-export const rowsForPrint = (rows, id) => (id ? rows.filter(r => r.keys.includes(id)) : rows);
+/**
+ * The rows for one print of the card: its own line under its own name, or none when it is
+ * not priced. `sharedWith` names the other prints the market has at the same price.
+ */
+export function rowsForPrint(rows, id) {
+  if (!id) return rows;
+  return rows.filter(r => r.keys.includes(id)).map(r => {
+    const i = r.keys.indexOf(id);
+    return { keys: [id], labels: [r.labels[i]], price: r.price, sharedWith: r.labels.filter((_, j) => j !== i) };
+  });
+}
 
 /** "€303.58", written the reader's way. */
 export function formatPrice(n, currency, locale) {

@@ -46,8 +46,11 @@ test('1st Edition: apart on TCGplayer, one line on Cardmarket, which does not sp
   const d = card('neo1', { holo: true, firstEdition: true }, p, [{ type: 'holo', pricing: p }, { type: 'holo', stamp: ['1st-edition'], pricing: p }]);
   assert.deepEqual(table(d, 'usd'), { holo: 45.75, 'holo.1st-edition': 111.81 });
   const { rows } = cardPrices(d, 'eur');
-  assert.deepEqual(rows, [{ keys: ['holo', 'holo.1st-edition'], label: 'Holo / Holo · 1st Edition stamp', price: 32.97 }]);
-  assert.deepEqual(rowsForPrint(rows, 'holo.1st-edition'), rows);
+  assert.deepEqual(rows, [{ keys: ['holo', 'holo.1st-edition'], labels: ['Holo', 'Holo · 1st Edition stamp'], price: 32.97 }]);
+  // A tile that is one print shows that print alone, and says who shares the price.
+  assert.deepEqual(rowsForPrint(rows, 'holo.1st-edition'),
+    [{ keys: ['holo.1st-edition'], labels: ['Holo · 1st Edition stamp'], price: 32.97, sharedWith: ['Holo'] }]);
+  assert.deepEqual(rowsForPrint(rows, null), rows);
   assert.deepEqual(rowsForPrint(rows, 'reverse'), []);
 });
 

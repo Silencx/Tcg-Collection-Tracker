@@ -284,7 +284,7 @@ function installCardDelegation(container){
     const card=e.target.closest?.('.card[data-id]');
     if(!card||!container.contains(card)) return;
     const id=card.dataset.id;
-    if(e.target.classList.contains('preview-btn')){ e.stopPropagation(); openPreview(card.dataset.card||id); return; }
+    if(e.target.classList.contains('preview-btn')){ e.stopPropagation(); openPreview(card.dataset.card||id,card.dataset.print); return; }
     // A print chip ticks that print, never the card under it. The second click of a
     // double-click is dropped here too, so a double-tap on a chip is one toggle.
     const chip=e.target.closest('.pchip');
@@ -313,7 +313,7 @@ function installCardDelegation(container){
     if(e.target.closest('.pchip')) return;
     // Revert the toggle the first click of this double already applied.
     toggleTile(card);
-    openPreview(card.dataset.card||card.dataset.id);
+    openPreview(card.dataset.card||card.dataset.id,card.dataset.print);
   });
 
   // Keyboard. The tile is role=checkbox now that the real one is gone, so it owes the
@@ -1446,9 +1446,9 @@ let previewToken = 0;
 // PLACEHOLDER-FIRST, matching the grid (see mkImgWrap): paint the stand-in
 // synchronously, resolve the image underneath, swap on success — so the overlay never
 // opens empty beside an already-painted meta line while the image loads or 404s.
-async function openPreview(id){
+async function openPreview(id,print){
   const m=state._meta.get(id); if(!m) return;
-  return openPreviewMeta(m,{cardId:id});
+  return openPreviewMeta(m,{cardId:id,print});
 }
 
 /**
@@ -1458,7 +1458,7 @@ async function openPreview(id){
  * state._meta — and must NOT write to it, because buildAll clears that map and refills
  * it with Master Set's cards, so an id present in both modes would race.
  *
- * `price` says which card to price ({cardId, ownSet}, see ui/prices.js).
+ * `price` says which card to price ({cardId, ownSet, print}, see ui/prices.js).
  */
 async function openPreviewMeta(m,price=null){
   if(!m) return;
