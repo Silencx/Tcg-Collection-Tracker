@@ -252,17 +252,15 @@ function buildCardSheetDoc(metas) {
 
 const printsOn = () => state.printView !== 'off';
 
-const inShownLanguage = m => state.activeLangs.has(m.lang);
-
 /**
- * Master Set: the ticked cards in the languages shown, resolved through the live render
- * index. With prints on, each card becomes one entry per ticked print; the print list is
+ * Master Set: the ticked cards on the page (the languages shown), resolved through the
+ * live render index. With prints on, each card becomes one entry per ticked print; the print list is
  * the one the render stored on the card's _meta entry.
  */
 function masterMetas() {
   const metas = [];
   for (const id of state.checked) {
-    const m = state._meta.get(id); if (!m || !inShownLanguage(m)) continue;
+    const m = state._meta.get(id); if (!m) continue;
     if (printsOn()) metas.push(...expandMeta(m, id, m.printList || [], state.msPrints));
     else metas.push(m);
   }
@@ -271,7 +269,7 @@ function masterMetas() {
 
 /** Every card on the page as a checklist line, `owned` or not. */
 function masterChecklist() {
-  return [...state._meta].filter(([, m]) => inShownLanguage(m)).flatMap(([id, m]) =>
+  return [...state._meta].flatMap(([id, m]) =>
     checklistRows(m, id, printsOn() ? m.printList : [], state.checked, state.msPrints));
 }
 

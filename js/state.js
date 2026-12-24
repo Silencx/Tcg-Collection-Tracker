@@ -113,8 +113,6 @@ export const state = {
 
   // — Runtime only (never persisted) —
   _meta:            new Map(),  // cardId → render metadata
-  setBlockNamesMap: new Map(),
-  totalCards:       0,
   _tmsCardPokemon:  new Map(),  // cardId → pokeName (for TMS counting)
   tmsGenFilter:     0,
   tmsSearchQ:       '',

@@ -41,8 +41,8 @@ function rerenderAll() {
   // Every mode that has been rendered, not just the visible one: applyModeUI only
   // toggles display, so a mode rendered earlier would otherwise show the old view when
   // you switch back to it. Each of these is a no-op for a mode that was never rendered.
-  if (document.querySelector('#dyn .set-block')) rerenderMaster();
-  else renderStats();
+  rerenderMaster();
+  renderStats();
   repaintSet();
   rerenderTmsPopup();
 }

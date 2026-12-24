@@ -1,7 +1,7 @@
 // =============================================================================
 // ui/masterset.js — Master-Set mode: render + interactions.
 //
-// Owns: the per-era / per-set card grid (renderBySet), the language filter summary,
+// Owns: the per-era / per-set card grid (renderBySet), the language summary button,
 // the Pokémon chips, the JP card injection (rows from api/jp-source.js, DOM built here),
 // the data orchestrator (buildAll) and refresh/clear/reset/sort. A tile is built in
 // tile.js and the preview is preview.js, both shared with the other modes. Card data
@@ -22,15 +22,12 @@ import { jpImageKeyFor } from '../api/jp-model.js';
 import {
   printsOf, tracksPrints, printId, applyPrint, applyCard, writeTicks, printTotals, slotCount,
 } from './prints-model.js';
-import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles, JP_LANG } from './tile.js';
+import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles, cardIdOf, JP_LANG } from './tile.js';
 import { openPreview } from './preview.js';
 import { clearImgFailures, imgMeta } from '../api/img-cache.js';
 import { escapeHtml, escapeUrl } from './html.js';
 import { confirmUntick, labelSelectAll } from './dom.js';
-import {
-  planGridVisibility, blockAllHidden, estimateGridHeight,
-  KIND_CARD, KIND_DIVIDER, KIND_OTHER,
-} from './filter-pass.js';
+import { estimateGridHeight } from './grid-height.js';
 import { seriesNames, eraKey, eraLabel } from './era-model.js';
 import { setNavReset, setNavRebuild, setNavSync } from './setnav.js';
 import { toggleBlockCollapsed, applyCollapseState, resetCollapse } from './collapse.js';
@@ -42,22 +39,15 @@ import {
   openPokemonPicker as openPokemonPickerModal, openLanguagePicker, renderLangSummary,
 } from './pickers.js';
 
-// Running totals behind the "N / M collected" badge. Nothing recounts by walking
-// the document any more: applyFilter is the one place that visits every card, so
-// it assigns these outright, and every later mutation adjusts them by a delta.
-// (A recount ran on every single checkbox click once, over ~776 cards on the
-// default list and ten times that for a popular Pokémon.)
+// Running totals behind the "N / M collected" badge: countTicks walks the tiles once per
+// render or bulk change, and a single tick adjusts them by a delta.
 let statVisible = 0, statChecked = 0;
-// The "P / Q prints" figure, kept the same way: applyFilter assigns, clicks adjust.
+// The "P / Q prints" figure, kept the same way.
 // Only shown while per-print tracking is on (state.printView !== 'off').
 let statPrints = 0, statPrintsDone = 0;
 
-// Per-set tallies from the last applyFilter pass: block → {vis, done}. Populated
-// by the pass that was going to compute them anyway, so per-set progress in the
-// sidebar — and set-scoped stat deltas below — cost no extra traversal.
-// A WeakMap, not a Map: every re-render throws its set blocks away, and a strong
-// map would pin all of them — the same unbounded growth the _meta note in
-// rerenderMaster guards against.
+// Per-set tallies from the last countTicks: block → {vis, done}, for the side panel.
+// A WeakMap: every render throws its set blocks away, and a Map would keep them all.
 const blockTallies = new WeakMap();
 
 /** Adjust the running totals for one card whose checked state just changed. */
@@ -70,7 +60,7 @@ function bumpStats(delta){
 function bumpBlock(block,delta){
   if(!block) return;
   const t=blockTallies.get(block);
-  if(t){ t.done+=delta; setNavSync(block,t.vis,t.done,block.classList.contains('all-hidden')); }
+  if(t){ t.done+=delta; setNavSync(block,t.vis,t.done); }
 }
 
 // EXPLICIT ownership, not "not TMS". #stats is shared by every mode — TMS writes
@@ -95,7 +85,7 @@ function renderStats(){
     }
   }
   // With prints on, Print selected prints one sheet cell per ticked print (print.js).
-  const shown=new Set([...state.checked].filter(id=>state.activeLangs.has(state._meta.get(id)?.lang)));
+  const shown=new Set([...state.checked].filter(id=>state._meta.has(id)));   // the languages on the page
   const n=state.printView!=='off'?slotCount(shown,state.msPrints):shown.size;
   const b=document.getElementById('btn-print-sel'); if(b) b.textContent=`Print selected (${n})`;
   // What selectAll would do: in the tiles view it ticks prints, otherwise cards.
@@ -104,10 +94,6 @@ function renderStats(){
     :statVisible>0&&statChecked===statVisible);
 }
 
-// Whole-document mutations (reset, select-all) go back through applyFilter rather
-// than trying to patch every block's tally by hand: it is a single pass, it is the
-// one place that owns these numbers, and it also refreshes the sidebar rows. Both
-// are rare, deliberate actions — the per-card and per-set paths below stay deltas.
 function resetAll(){
   if(!confirm('Clear every Master set tick?')) return;
   state.checked.clear(); saveChk();
@@ -129,15 +115,18 @@ function toggleSort(){
 }
 
 /**
- * Re-render the grid from the card cache — no network request. Used by the sort toggle
- * and by the print-view switch (js/ui/printview.js), both of which change how the same
- * cards are laid out. A no-op before the first buildAll, which renders the new layout
- * itself.
+ * Draw the cards that are already loaded again: another sort order, print view or choice
+ * of languages. A no-op before the first load, which draws them that way itself.
  */
 function rerenderMaster(){
-  const cached = loadCache();
-  if(cached) paintMaster(cached);
+  if(!painted){ renderLanguages(); return; }
+  const y=window.scrollY, japanese=paintMaster(painted);
+  window.scrollTo(0,y);
+  // Too short without the Japanese sets: try again when they are in.
+  if(window.scrollY<y) japanese?.then(()=>window.scrollTo(0,y));
 }
+let painted=null;      // what paintMaster drew last; null while a list is loading
+let jpPending=false;   // the Japanese sets are still on their way
 
 // Every load and every paint takes a number. An answer that arrives when a newer one has
 // started is dropped: it would add its cards to a page that has moved on.
@@ -148,19 +137,33 @@ function clearGrid(){
   const container=document.getElementById('dyn');
   paintRun++;
   container.innerHTML='';
-  state.setBlockNamesMap.clear(); state._meta.clear(); state.totalCards=0;
+  state._meta.clear();
   setNavReset();
-  resetCollapse();
   installCardDelegation(container);
   return container;
 }
 
-/** Draw a card list from scratch; the Japanese sets follow when they are in. */
-function paintMaster({cards,setNamesAll,setMeta}){
+/** Draw a card list from scratch. Returns a promise for the Japanese sets when they are shown. */
+function paintMaster(data){
+  painted=data;
   const container=clearGrid(), run=paintRun;
-  renderBySet(cards,setNamesAll||{},container,setMeta||{dates:{},symbols:{}});
-  fetchAndInjectJPCards(container,()=>run===paintRun).catch(e=>console.warn('JP fetch failed:',e.message));
-  buildPills();
+  // Saved languages this mode does not know would show an empty page for no reason.
+  if(state.activeLangs.size&&!MASTER_LANGS.some(b=>state.activeLangs.has(b))) state.activeLangs=new Set(['EN']);
+  renderBySet(data.cards,data.setNamesAll||{},container,data.setMeta||{dates:{},symbols:{}});
+  jpPending=state.activeLangs.has(JP_LANG.badge);
+  renderLanguages();
+  gridChanged(container);
+  if(!jpPending) return null;
+  return fetchAndInjectJPCards(container,()=>run===paintRun)
+    .catch(e=>console.warn('JP fetch failed:',e.message))
+    .then(()=>{ if(run===paintRun){ jpPending=false; syncEmptyNotice(container); } });
+}
+
+/** The blocks on the page changed: the side panel, the collapse state and the totals follow. */
+function gridChanged(container){
+  applyCollapseState(container);
+  setNavRebuild(container);   // from the page: the Japanese sets land in between the others
+  countTicks();
 }
 
 // Card interaction is DELEGATED: click, dblclick and change on #dyn for the whole grid,
@@ -179,14 +182,10 @@ function changeCard(el,cardId,mutate){
   const wasCard=state.checked.has(cardId), before=prints();
   mutate();
   tiles.forEach(t=>syncTile(t,book));
-  // Only count it if the card is currently visible, so the running total keeps
-  // matching the "N / M" denominator, which excludes lang-hidden cards.
-  if(!el.classList.contains('lang-hidden')){
-    const delta=(state.checked.has(cardId)?1:0)-(wasCard?1:0);
-    statPrintsDone+=prints()-before;
-    bumpStats(delta);
-    if(delta) bumpBlock(el.closest('.set-block'),delta);
-  }
+  const delta=(state.checked.has(cardId)?1:0)-(wasCard?1:0);
+  statPrintsDone+=prints()-before;
+  bumpStats(delta);
+  if(delta) bumpBlock(el.closest('.set-block'),delta);
   saveChk(); saveMsPrints();
 }
 
@@ -232,23 +231,22 @@ function installCardDelegation(container){
 }
 
 // ── SELECT ALL / SET ──────────────────────────────────────────────────────────
-/** Tick the tiles on screen among `tiles`, or untick them when all are ticked. */
-function toggleVisible(tiles){
-  const visible=[...tiles].filter(t=>!t.classList.contains('lang-hidden'));
-  const on=visible.some(t=>!t.classList.contains('done'));
-  if(!on&&!confirmUntick(visible.length)) return;
-  tickTiles(visible,on,book);
-  tiles.forEach(t=>syncTile(t,book));   // in the tiles view one print changes its siblings' hint
-  saveChk(); saveMsPrints(); applyFilter();
+/** Tick all `tiles`, or untick them when all are ticked. */
+function toggleTiles(nodes){
+  const tiles=[...nodes], on=tiles.some(t=>!t.classList.contains('done'));
+  if(!on&&!confirmUntick(tiles.length)) return;
+  tickTiles(tiles,on,book);
+  tiles.forEach(t=>syncTile(t,book));
+  saveChk(); saveMsPrints(); countTicks();
 }
-function selectSet(block){ toggleVisible(block.querySelectorAll('.card[data-id]')); }
+function selectSet(block){ toggleTiles(block.querySelectorAll('.card[data-id]')); }
 // #dyn: Single set's tiles are .card too, and stay in the page (tests/pill-scope.test.mjs).
-function selectAll(){ toggleVisible(document.querySelectorAll('#dyn .card[data-id]')); }
+function selectAll(){ toggleTiles(document.querySelectorAll('#dyn .card[data-id]')); }
 
 /** Repaint every tick after another tab changed them. */
 export function syncMasterTicks(){
   document.querySelectorAll('#dyn .card[data-id]').forEach(t=>syncTile(t,book));
-  applyFilter();
+  countTicks();
 }
 
 // ── POKÉMON SELECTOR UI ───────────────────────────────────────────────────────
@@ -305,6 +303,9 @@ function removePoke(name){
 // ── DOM HELPERS ───────────────────────────────────────────────────────────────
 // Which languages' tiles on an English card get art, and which a placeholder.
 const TILE_LANGS = mirrorLangs();
+// Every language this mode can show. Japanese sets are their own list (fetchAndInjectJPCards).
+const MASTER_LANGS = [...TILE_LANGS.art, ...TILE_LANGS.placeholder, JP_LANG].map(l => l.badge);
+const shownLangs = langs => langs.filter(l => state.activeLangs.has(l.badge));
 
 /**
  * The bell's note on each placeholder language (KR, SC), with how many of its sets
@@ -313,31 +314,20 @@ const TILE_LANGS = mirrorLangs();
  */
 function noteMirrorLangs(){
   snapshotSetMeta([]).catch(()=>null).then(meta=>{
-    for(const pl of TILE_LANGS.placeholder){
+    for(const pl of shownLangs(TILE_LANGS.placeholder)){
       recordNotice(mirrorNotice(pl,meta&&cardListShare(meta,pl.code)),'banner-amber',{once:`plang-${pl.badge}`});
     }
   });
 }
 
 // ── GRID HEIGHT HINT (content-visibility) ─────────────────────────────────────
-// An off-screen .cards-grid contributes contain-intrinsic-block-size instead of
-// its real height, so a flat guess makes the scrollbar jump and lands sidebar
-// jumps short. Derive the column count from the container's real width ONCE per
-// render (grids are built inside a DocumentFragment and would measure 0), then
-// give each grid its own estimate. Only the first paint uses it — `auto` remembers
-// the true size once a grid has been rendered.
-// MEASURES, never mirrors. This used to restate twelve CSS values in JS — tile width,
-// gap, grid padding, card padding, the 63.5:88.9 ratio, an assumed footer height — and
-// two of them were already wrong: the gap and padding were the desktop figures even on a
-// phone, and the card's 2px border was ignored despite box-sizing:border-box. Sizes are
-// clamp()-on-vw now and the card's own text scales with the tile, so restating any of it
-// is not merely fragile, it is unrepresentable.
-//
-// Instead: build one real grid holding one real card, let the browser lay it out, read
-// the answers back, throw it away. Appended and removed within a single task, so no
-// paint happens in between and nothing flickers.
+// An off-screen .cards-grid counts for contain-intrinsic-block-size instead of its real
+// height, so a flat guess makes the scroll bar lie and side-panel jumps land short.
+// Measured, not restated from the CSS, where every size depends on the screen: one real
+// tile in one real grid is laid out, read and thrown away again before anything is drawn.
+// Once per render, because the grids themselves are built outside the page.
 function gridMetrics(container){
-  const FALLBACK={cols:7,tilePx:280,gapPx:10,padPx:16,dividerPx:22};
+  const FALLBACK={cols:7,tilePx:280,gapPx:10,padPx:16};
   if(!container) return FALLBACK;
 
   const probe=document.createElement('div');
@@ -351,11 +341,8 @@ function gridMetrics(container){
   // height with no source, and this costs no network request.
   const img=document.createElement('div'); img.className='card-img';
   wrap.appendChild(img);
-  const card=mkTile({cardId:'probe',name:'',localId:'1',badge:'EN',color:'#000',art:wrap});
-  const divider=document.createElement('div'); divider.className='poke-divider'; divider.textContent='M';
-  // Card first: .poke-divider:first-child drops its border and padding, which would
-  // measure short.
-  probe.append(card,divider);
+  const card=mkTile({cardId:'probe',name:'',localId:'1',badge:'EN',color:'#000',art:wrap,label:'M'});
+  probe.append(card);
   container.appendChild(probe);
 
   let m=FALLBACK;
@@ -369,18 +356,11 @@ function gridMetrics(container){
       tilePx:Math.round(card.getBoundingClientRect().height)||FALLBACK.tilePx,
       gapPx:Math.round(parseFloat(cs.rowGap)||0),
       padPx:Math.round((parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0)),
-      dividerPx:Math.round(divider.getBoundingClientRect().height)||FALLBACK.dividerPx,
     };
   }catch(e){ /* keep the fallback — a bad hint only costs scroll accuracy */ }
   probe.remove();
   return m;
 }
-// `groups` is the per-Pokémon card counts. Each divider starts a fresh row, so the
-// row count is the sum of each group's rows, not one division of the total.
-function setGridHeightHint(grid,cards,dividers,m,groups){
-  grid.style.setProperty('--cv-h',estimateGridHeight({cards,dividers,groups,...m})+'px');
-}
-
 function mkEra(parent,text,series){
   const e=document.createElement('div'); e.className='era-label'; e.textContent=text;
   if(series) e.dataset.series=series;
@@ -408,8 +388,9 @@ function mkBanner(parent,html,cls){
 // so they go in as a text node and a property: interpolated into innerHTML, a quote
 // in either would break out of the markup (symSrc landed inside a src="…" attribute
 // right next to an inline onerror handler).
-function mkSetBlock(nameText,symSrc,headClass){
+function mkSetBlock(name,nameText,symSrc,headClass){
   const block=document.createElement('div'); block.className='set-block';
+  block.dataset.name=name;   // what the side panel calls it, whatever languages are shown
   // .set-chevron is a real <button> rather than role=button on the head itself: the
   // head already contains .set-select-btn, and nesting one interactive element inside
   // another is invalid ARIA. A native button also gets Enter and Space for free, and
@@ -448,11 +429,10 @@ function buildSetsMap(enCards, setNamesAll, setMeta = { dates: {}, symbols: {} }
       }
       for(const pl of TILE_LANGS.placeholder) namesByBadge[pl.badge] = enName;
       namesByBadge['JP'] = enName;
-      const allUnique = [...new Set(Object.values(namesByBadge))];
       map.set(setId,{
         setId, series, enName,
         releaseDate: setMeta.dates[setId] || '1999/01/01',
-        combined: allUnique.join(' | '), namesByBadge,
+        namesByBadge,
         symSrc: setMeta.symbols[setId] || tcgdexSymbolUrl(series, setId),
         cards:[]
       });
@@ -471,46 +451,17 @@ function buildSetsMap(enCards, setNamesAll, setMeta = { dates: {}, symbols: {} }
   return map;
 }
 
-/** The Pokémon's name over its cards in a set, with its names in other languages. */
-function mkDivider(name,altNames){
-  const divider=document.createElement('div');
-  divider.className='poke-divider'; divider.textContent=name;
-  if(altNames){
-    const alt=document.createElement('span');
-    alt.className='poke-divider-names-alt'; alt.textContent=` · ${altNames}`;
-    divider.appendChild(alt);
-  }
-  return divider;
-}
-
-/**
- * Fill a set's grid, one group per Pokémon.
- * @param {(card)=>string} nameOf the group a card belongs to
- * @param {(card)=>string} altNames that Pokémon's names in other languages
- * @param {(grid,card)=>number} addCard adds the card's tiles and says how many
- */
-function fillSet(block,cards,gm,{nameOf,altNames,addCard}){
-  const byName=new Map();
-  for(const c of cards){
-    const name=nameOf(c);
-    if(!byName.has(name)) byName.set(name,[]);
-    byName.get(name).push(c);
-  }
+/** Fill a set's grid. `addCard(grid, card)` adds the card's tiles and says how many. */
+function fillSet(block,cards,gm,addCard){
   const grid=block.querySelector('.cards-grid');
-  const groups=[];   // tiles per group: each starts on a row of its own (setGridHeightHint)
-  byName.forEach((group,name)=>{
-    grid.appendChild(mkDivider(name,altNames(group[0])));
-    groups.push(group.reduce((n,c)=>n+addCard(grid,c),0));
-  });
-  const count=groups.reduce((a,b)=>a+b,0);
-  state.totalCards+=count;
-  updCount(block,count);
-  setGridHeightHint(grid,count,byName.size,gm,groups);
+  const count=cards.reduce((n,c)=>n+addCard(grid,c),0);
+  grid.style.setProperty('--cv-h',estimateGridHeight({cards:count,...gm})+'px');
+  return count;
 }
 
 /**
  * Add one card's tile, or in the tiles view one tile for each of its prints.
- * @param {object} c {cardId, name, native, setName, localId, badge, color, symSrc}
+ * @param {object} c {cardId, name, native, names, setName, localId, badge, color, symSrc}
  * @param {{lo:(string|null)[], hi:(string|null)[]}} art image sources, best first
  * @param {{variants?:object, list?:object[]}} [prints] the card's prints, when they are known
  * @returns {number} tiles added
@@ -525,7 +476,7 @@ function addTiles(grid,c,art,{variants=null,list=[]}={}){
   const add=extra=>{
     // Preview and print read imgOk: the URL a tile has already seen working.
     const pic=mkArt(c,art.lo,src=>{ const m=state._meta.get(c.cardId); if(m) m.imgOk=src; });
-    const tile=mkTile({...c,art:pic,variants,...extra});
+    const tile=mkTile({...c,art:pic,variants,label:c.name,labelTitle:c.names,...extra});
     syncTile(tile,book);
     grid.appendChild(tile);
     return tile;
@@ -533,23 +484,24 @@ function addTiles(grid,c,art,{variants=null,list=[]}={}){
   if(!tracks||state.printView==='off'){ add(); return 1; }
   if(state.printView==='chips'){ add({chips:list}); return 1; }
   const tiles=list.map(print=>add({print}));
-  tiles[0].dataset.pc='1';   // stands for the card in the card totals (applyFilter)
+  tiles[0].dataset.pc='1';   // stands for the card in the card totals (countTicks)
   return tiles.length;
 }
 
-/** The tiles of one English-numbered card: one per language that shares its number. */
+/** The tiles of one English-numbered card: one for each shown language that shares its number. */
 function addMirrorTiles(grid,card,si){
   // Names in other languages go by species, not by the printed name ("Seedot & Nuzleaf-GX").
   const species=card.species||card.name;
   const prints={variants:card.variants,list:printsOf(card.variants)};
+  const names=[...new Set([card.name,...['JP','TW','KR'].map(b=>state.nativeNames[b]?.[species]).filter(Boolean)])].join(' · ');
   const tileOf=lang=>({
-    cardId:mirrorTileId(lang,card.id), name:card.name, native:state.nativeNames[lang.badge]?.[species]||null,
+    cardId:mirrorTileId(lang,card.id), name:card.name, names, native:state.nativeNames[lang.badge]?.[species]||null,
     setName:si.enName, localId:card.localId, badge:lang.badge, color:lang.color, symSrc:si.symSrc,
   });
   let n=0;
-  for(const lang of TILE_LANGS.art) n+=addTiles(grid,tileOf(lang),mirrorArt(lang,card),prints);
+  for(const lang of shownLangs(TILE_LANGS.art)) n+=addTiles(grid,tileOf(lang),mirrorArt(lang,card),prints);
   // KR and SC: no scans to ask for, and no print data (mirror-model.js)
-  for(const lang of TILE_LANGS.placeholder) n+=addTiles(grid,tileOf(lang),{lo:[],hi:[]});
+  for(const lang of shownLangs(TILE_LANGS.placeholder)) n+=addTiles(grid,tileOf(lang),{lo:[],hi:[]});
   return n;
 }
 
@@ -562,17 +514,12 @@ function mirrorArt(lang,card){
   return {lo:at('low'),hi:at('high')};
 }
 
-/** One set of English-numbered cards, not yet in the page. */
+/** One set of English-numbered cards, not yet in the page; null without a shown language. */
 function mkMirrorSet(si,date,gm){
-  const block=mkSetBlock(si.combined,si.symSrc,'c-green');
+  const names=[...new Set(BADGE_ORDER.filter(b=>state.activeLangs.has(b)&&si.namesByBadge[b]).map(b=>si.namesByBadge[b]))];
+  const block=mkSetBlock(si.enName,names.join(' | '),si.symSrc,'c-green');
   block.dataset.releaseDate=date;   // where the Japanese sets go in between
-  state.setBlockNamesMap.set(block,{namesByBadge:si.namesByBadge,enName:si.enName});
-  fillSet(block,si.cards,gm,{
-    nameOf:c=>c.name,
-    altNames:c=>[...new Set(['JP','TW','KR'].map(b=>state.nativeNames[b]?.[c.species||c.name]).filter(Boolean))].join(' · '),
-    addCard:(grid,c)=>addMirrorTiles(grid,c,si),
-  });
-  return block;
+  return fillSet(block,si.cards,gm,(grid,c)=>addMirrorTiles(grid,c,si))?block:null;
 }
 
 function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, symbols: {} }){
@@ -618,7 +565,7 @@ function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, sym
     const frag=document.createDocumentFragment();
     mkEra(frag,eraLabel(series,names),series);
     sortedSets.forEach(si=>{
-      try{ frag.appendChild(mkMirrorSet(si,relDate(si),gm)); }
+      try{ frag.append(...[mkMirrorSet(si,relDate(si),gm)].filter(Boolean)); }
       catch(setErr){ console.error('Error rendering set',si.setId,':',setErr); }
     });
     // One flush per era, not one append per card. mkSetBlock no longer attaches
@@ -626,139 +573,70 @@ function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, sym
     // re-laid-out as their 33–3000 cards streamed into the live document.
     container.appendChild(frag);
   });
-  setNavRebuild(container,state.setBlockNamesMap);
-  // No renderStats() here: buildAll/toggleSort both reach applyFilter via
-  // buildPills() immediately after, and that is what owns the totals now.
 }
 
-// ── LANGUAGE FILTER ───────────────────────────────────────────────────────────
-function buildPills(){
+// ── LANGUAGES ─────────────────────────────────────────────────────────────────
+// One summary button, not twelve pills: those were cut off on anything narrower than a
+// laptop, and 'TW' vs 'TH' vs 'SC' says little. The dialog has room for flags and names.
+function renderLanguages(){
   const c=document.getElementById('filter-pills'); if(!c) return;
   c.innerHTML='';
-
-  const present=new Set([...document.querySelectorAll('#dyn .card[data-lang]')].map(x=>x.dataset.lang));
-
-  // Reset state.activeLangs only if the saved set is STALE — non-empty, but with no
-  // overlap with the cards actually present (localStorage from a previous Pokémon
-  // selection, say). Empty is now a deliberate, reachable choice, not a broken one:
-  // it means "the user turned every language off", and applyFilter's empty notice
-  // explains the blank grid. The old `size===0 ||` clause silently re-selected every
-  // language, which is what made the English-only default impossible to hold.
-  const overlap=[...state.activeLangs].filter(b=>present.has(b));
-  if(state.activeLangs.size>0&&overlap.length===0) state.activeLangs=new Set([...present]);
-
-  // A SUMMARY BUTTON, not twelve pills. Twelve two-letter badges in a 34px row were
-  // clipped mid-badge on anything narrower than a laptop, and 'TW' vs 'TH' vs 'SC' told
-  // you nothing about which language you were toggling. The modal has room for a flag and
-  // the full name; this row keeps the flags of what is currently on, which is the part
-  // you need at a glance.
   renderLangSummary(c,{
-    available:[...present],
+    available:MASTER_LANGS,
     active:state.activeLangs,
     onOpen:()=>openLanguagePicker({
-      available:[...present],
+      available:MASTER_LANGS,
       active:state.activeLangs,
-      // Recount: the filter changes which cards count toward "N / M collected".
-      // buildPills ends in applyFilter, which owns the stats recount — hence no
-      // separate applyFilter()/renderStats() call here.
-      onChange:()=>{ saveFilter(); buildPills(); },
+      // Only the languages shown are built, so another choice draws the page again.
+      onChange:()=>{ saveFilter(); rerenderMaster(); },
     }),
   });
-  applyFilter();
 }
 
-// INVARIANT: never query the bare .filter-pill class document-wide. It is a shared STYLE
-// class, also worn by the True master set popup's languages (#tms-popup-toolbar), so an
-// unscoped repaint from Master's state makes those lie about the filter applied. tests/pill-scope.test.mjs fails the build on one.
+// NEVER query the bare .filter-pill class document-wide. It is a shared STYLE class, also
+// worn by the True master set popup's languages (#tms-popup-toolbar), so an unscoped
+// repaint from Master's state makes those lie (tests/pill-scope.test.mjs).
 
-// Update one set head to show only the names of the languages still active.
-function syncSetHeadName(block){
-  const info=state.setBlockNamesMap.get(block); if(!info) return;
-  const nameEl=block.querySelector('.set-name-en'); if(!nameEl) return;
-  const names=[...new Set(
-    BADGE_ORDER.filter(b=>state.activeLangs.has(b)&&info.namesByBadge[b]).map(b=>info.namesByBadge[b])
-  )];
-  nameEl.textContent=names.length>0?names.join(' | '):info.enName;
-}
-
-// applyFilter OWNS the stats recount — it already visits every card, so a separate
-// walk afterwards was pure duplication. Nothing that calls applyFilter() (or
-// buildPills(), which ends in it) may also call renderStats(): that was five
-// whole-document walks per language-pill click.
-//
-// One pass in document order over #dyn's children handles everything the four
-// querySelectorAll passes and the two sibling walks used to: per-block card
-// visibility and divider hiding (planGridVisibility), the block's own .all-hidden
-// state, its head names, its tallies, the running stats totals, and the era
-// labels — eras resolve for free because set blocks are visited in order after
-// the label they belong to.
-function applyFilter(){
-  const container=document.getElementById('dyn'); if(!container) return;
-
+/** Recount every tile: the header totals, each set's own count and its side-panel row. */
+function countTicks(){
+  const container=document.getElementById('dyn');
   statVisible=0; statChecked=0; statPrints=0; statPrintsDone=0;
-  const printsTracked=state.printView!=='off';
-  let eraLabel=null, eraHasVisibleSet=false;
-  const finishEra=()=>{ if(eraLabel) eraLabel.classList.toggle('era-hidden',!eraHasVisibleSet); };
-
+  let era=null, eraSets=0;
+  const closeEra=()=>era?.classList.toggle('era-hidden',!eraSets);   // a heading over nothing
   for(const node of container.children){
-    const cl=node.classList;
-
-    if(cl.contains('era-label')){ finishEra(); eraLabel=node; eraHasVisibleSet=false; continue; }
-    if(!cl.contains('set-block')) continue;            // banners etc.
-
-    const grid=node.querySelector('.cards-grid'); if(!grid) continue;
-    const kids=grid.children, n=kids.length;
-    const plan=planGridVisibility(n,
-      i=>{ const k=kids[i].classList;
-           return k.contains('card') ? KIND_CARD : k.contains('poke-divider') ? KIND_DIVIDER : KIND_OTHER; },
-      i=>state.activeLangs.has(kids[i].dataset.lang),
-      // A print tile's .done is its PRINT; the card tallies want the card.
-      i=>{ const c=kids[i].dataset.card; return c?state.checked.has(c):kids[i].classList.contains('done'); },
-      printsTracked?{
-        countedAt:i=>!kids[i].dataset.print||kids[i].dataset.pc==='1',
-        printsAt:i=>tilePrints(kids[i]),
-      }:{});
-
-    for(let i=0;i<n;i++){
-      const on=plan.show[i]===1;
-      if(plan.kind[i]===KIND_CARD) kids[i].classList.toggle('lang-hidden',!on);
-      // '' not 'block': a divider is a grid item spanning grid-column:1/-1.
-      else if(plan.kind[i]===KIND_DIVIDER) kids[i].style.display=on?'':'none';
+    if(node.classList.contains('era-label')){ closeEra(); era=node; eraSets=0; continue; }
+    if(!node.classList.contains('set-block')) continue;   // banners
+    eraSets++;
+    let vis=0, done=0;
+    for(const tile of node.querySelectorAll('.card')){
+      const [prints,printsDone]=tilePrints(tile);
+      statPrints+=prints; statPrintsDone+=printsDone;
+      if(tile.dataset.print&&!tile.dataset.pc) continue;   // the card's other prints
+      vis++;
+      if(state.checked.has(cardIdOf(tile))) done++;
     }
-
-    const allHidden=blockAllHidden(plan.cards,plan.visible);
-    node.classList.toggle('all-hidden',allHidden);
-    if(!allHidden){ eraHasVisibleSet=true; updCount(node,plan.visible); }
-
-    statVisible+=plan.visible; statChecked+=plan.done;
-    statPrints+=plan.prints; statPrintsDone+=plan.printsDone;
-    blockTallies.set(node,{vis:plan.visible,done:plan.done});
-    setNavSync(node,plan.visible,plan.done,allHidden);
-    syncSetHeadName(node);
+    statVisible+=vis; statChecked+=done;
+    blockTallies.set(node,{vis,done});
+    updCount(node,vis);
+    setNavSync(node,vis,done);
   }
-  finishEra();
+  closeEra();
   syncEmptyNotice(container);
-
   renderStats();
 }
 
-// Turning every language off is a reachable state now that the default is English only,
-// and it renders a completely blank page: every tile gets .lang-hidden, every block
-// .all-hidden (which is display:none), and the sidebar reads "No sets match". Say why,
-// rather than looking broken.
-//
-// Lives INSIDE #dyn on purpose — applyModeUI toggles #dyn's display, so the notice is
-// hidden along with everything else in TMS mode for free, and buildAll's
-// `container.innerHTML=''` disposes of it. Appended after the loop, never during it.
+// No language chosen, or none with a card, is a blank page: say why. Inside #dyn, so it
+// goes with the grid.
 function syncEmptyNotice(container){
-  const existing=document.getElementById('ms-empty');
-  if(!(state.totalCards>0&&statVisible===0)){ existing?.remove(); return; }
-  if(existing) return;
-  const el=document.createElement('div');
-  el.id='ms-empty';
-  el.className='empty-note';
-  el.textContent='No languages selected. Add one from the Language bar above to see your cards.';
-  container.appendChild(el);
+  document.getElementById('ms-empty')?.remove();
+  if(!painted||jpPending||statVisible) return;
+  const note=document.createElement('div');
+  note.id='ms-empty';
+  note.className='empty-note';
+  note.textContent=state.activeLangs.size
+    ?'No cards in the languages you chose. Add one from the Language bar above.'
+    :'No languages selected. Add one from the Language bar above to see your cards.';
+  container.appendChild(note);
 }
 
 // ── CACHE ─────────────────────────────────────────────────────────────────────
@@ -788,9 +666,9 @@ function addJpTile(grid,{enName,cardName,jpnum,numKey,id,setKey},si){
   // Limitless first; then our own copy, which exists only where Limitless has no scan
   // (api/local-images.js). Limitless has one size, so both lists start with it.
   const limitless=jpnum?limitlessJpUrl(si.code,jpnum):null;
-  const imgKey=jpImageKeyFor(setKey,numKey);
+  const imgKey=jpImageKeyFor(setKey,numKey), native=state.nativeNames.JP?.[enName]||null;
   return addTiles(grid,{
-    cardId:id, name:cardName||enName, native:state.nativeNames.JP?.[enName]||null, setName:si.bulbaName,
+    cardId:id, name:cardName||enName, native, names:[cardName||enName,native].filter(Boolean).join(' · '), setName:si.bulbaName,
     localId:jpnum?jpnum.split('/')[0]:'—',   // WotC and early DP cards print no number at all
     badge:JP_LANG.badge, color:JP_LANG.color, symSrc:si.sym,
   },{lo:[limitless,localImage(imgKey,'low')],hi:[limitless,localImage(imgKey,'high')]});
@@ -826,11 +704,9 @@ function jpSetsInOrder(jp){
 }
 
 async function fetchAndInjectJPCards(container,isCurrent){
-  // JP cards from api/jp-source.js: the PokéWallet catalogue (every set, every
-  //    Pokémon), else Bulbapedia (snapshot → live). Rows carry the stable ids
-  //    of api/jp-model.js. The hosted-image manifest loads alongside: it never rejects
-  //    (a missing file is an empty index), and it must be in hand before the first JP
-  //    tile picks its image.
+  // The PokéWallet catalogue, else Bulbapedia; the ids are api/jp-model.js's stable ones.
+  // The list of hosted scans must be in hand before a tile picks its image. It never
+  // rejects: a missing file is an empty list.
   const [jp] = await Promise.all([getJpCards(state.pokemonList), loadImageIndex()]);
   if(!isCurrent()) return;
 
@@ -840,27 +716,12 @@ async function fetchAndInjectJPCards(container,isCurrent){
   // Filled first and attached last, so the page is laid out once.
   const gm=gridMetrics(container);
   for(const si of sets){
-    const block=mkSetBlock(si.bulbaName,escapeUrl(si.sym),'c-orange');
-    state.setBlockNamesMap.set(block,{namesByBadge:{JP:si.bulbaName},enName:si.bulbaName});
-    fillSet(block,si.cards,gm,{
-      nameOf:c=>c.enName,
-      altNames:c=>state.nativeNames.JP?.[c.enName]||'',
-      addCard:(grid,c)=>addJpTile(grid,c,si),
-    });
+    const block=mkSetBlock(si.bulbaName,si.bulbaName,escapeUrl(si.sym),'c-orange');
+    fillSet(block,si.cards,gm,(grid,c)=>addJpTile(grid,c,si));
     container.insertBefore(block,placeInEra(container,si));
   }
 
-  // Never `state.activeLangs.add('JP')` here: JP must be able to stay deselected across
-  // renders. buildPills below offers it in the language picker instead.
-  //
-  // This fetch is kicked off without `await`, so "Collapse all" can land while it is
-  // still in flight. Stamp the current state onto the blocks it just appended, or they
-  // arrive expanded into an otherwise collapsed page. No-op when nothing is collapsed.
-  applyCollapseState(container);
-  // JP blocks are spliced into the middle of existing eras, so the sidebar's index
-  // has to be rebuilt from the DOM — its order cannot be derived from data alone.
-  setNavRebuild(container,state.setBlockNamesMap);
-  buildPills();
+  gridChanged(container);
 }
 /** The tracked Pokémon's cards and their sets, or null when a newer load has started. */
 async function fetchMasterData(forceRefresh,isCurrent){
@@ -900,6 +761,8 @@ function showLoadError(container,err){
 async function buildAll(forceRefresh){
   const run=++loadRun, isCurrent=()=>run===loadRun;
   const container=clearGrid();
+  painted=null; jpPending=false;
+  resetCollapse();   // a new list starts open; the same list drawn again keeps its state
 
   // The ONLY two in-flow banners are this one and the failure banner in the catch below
   // (see mkBanner). Everything else buildAll reports — loaded from cache, N new cards,

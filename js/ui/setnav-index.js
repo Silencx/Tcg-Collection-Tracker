@@ -1,7 +1,7 @@
 // =============================================================================
 // ui/setnav-index.js — the set-navigation sidebar's DATA rules, as pure functions.
 //
-// DOM-FREE on purpose (like ui/html.js, ui/session-codec.js and ui/filter-pass.js)
+// DOM-FREE on purpose (like ui/html.js, ui/session-codec.js and ui/grid-height.js)
 // so `node --test` can cover the grouping, id and matching rules without a jsdom
 // dependency. setnav.js reads the live DOM, hands the results here as plain
 // descriptors, and renders whatever comes back.
