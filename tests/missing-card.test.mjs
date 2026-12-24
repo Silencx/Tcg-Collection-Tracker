@@ -198,7 +198,7 @@ test('card names keep their punctuation and refuse markup', () => {
     const res = check({ name: good, number: '21' });
     assert.ok(!res.problems?.some(p => /characters a card name/.test(p)), good);
   }
-  for (const bad of ['<script>', 'Pika|chu', '`x`', '@someone', '{{x}}', '$HOME', '123', 'a\\b']) {
+  for (const bad of ['<script>', 'Pika|chu', '`x`', '@someone', '{{x}}', '$HOME', '123', 'a\\b', 'Mew [skip ci]', 'Mew [CI  skip]']) {
     assert.match(check({ name: bad, number: '21' }).problems.join(' '), /characters a card name/, bad);
   }
 });

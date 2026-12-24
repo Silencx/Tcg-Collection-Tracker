@@ -154,6 +154,14 @@ test('the client stops at the live hourly reserve, before the server says 429', 
   assert.equal(c.quota.hour, 10);
 });
 
+test('no log line or error holds a PokéWallet id: CI logs are public', async () => {
+  const logs = [];
+  const impl = async () => ({ status: 404, ok: false, headers: { get: () => null }, text: async () => 'no pk_123' });
+  const c = createClient('k', { fetchImpl: impl, log: m => logs.push(m) });
+  await assert.rejects(c.call('/images/pk_123?size=low'), e => e.status === 404 && !/pk_123/.test(e.message));
+  assert.deepEqual(logs, ['request 1: 404 /images']);
+});
+
 test('the client stops at its own request cap', async () => {
   const { impl } = fakeFetch(1000);
   const c = createClient('k', { maxRequests: 2, fetchImpl: impl });

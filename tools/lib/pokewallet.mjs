@@ -132,11 +132,12 @@ export function createClient(key, { maxRequests = 300, reserve = 10, retryDelays
       const v = res.headers.get(n);
       if (v != null) quota.resets[n] = v;
     }
-    log(`${res.status} ${path.length > 90 ? path.slice(0, 87) + '…' : path}`);
+    // The kind of request only: paths hold PokéWallet's own ids, and Actions logs are public.
+    const kind = `/${path.split(/[/?]/)[1]}`;
+    log(`request ${spent}: ${res.status} ${kind}`);
     if (res.status === 429) throw Object.assign(new Error(`rate limited (429)${resetHint()}`), { code: 'BUDGET' });
     if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw Object.assign(new Error(`HTTP ${res.status} ${path}: ${text.slice(0, 160)}`), { status: res.status });
+      throw Object.assign(new Error(`HTTP ${res.status} ${kind}`), { status: res.status });
     }
     if (binary) return { buf: Buffer.from(await res.arrayBuffer()), contentType: res.headers.get('content-type') };
     return res.json();

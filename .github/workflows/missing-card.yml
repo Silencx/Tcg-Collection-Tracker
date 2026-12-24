@@ -79,7 +79,8 @@ jobs:
           git add data/overrides.json
           git commit --file "$out/commit-msg.txt"
           git push --force origin "HEAD:refs/heads/$branch"
-          pr=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
+          # --head matches the branch name only, so a fork's pull request must be left out.
+          pr=$(gh pr list --head "$branch" --state open --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
           if [ -n "$pr" ]; then
             gh pr edit "$pr" --title "$(cat "$out/title.txt")" --body-file "$out/pr-body.md"
           else
@@ -99,7 +100,7 @@ jobs:
           case "$ISSUE_NUMBER" in ''|*[!0-9]*) echo "unexpected issue number"; exit 1;; esac
           gh issue edit "$ISSUE_NUMBER" --add-label needs-info
           gh issue comment "$ISSUE_NUMBER" --body-file "$RUNNER_TEMP/missing-card/comment.md"
-          pr=$(gh pr list --head "missing-card/issue-$ISSUE_NUMBER" --state open --json number --jq '.[0].number // empty')
+          pr=$(gh pr list --head "missing-card/issue-$ISSUE_NUMBER" --state open --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
           if [ -n "$pr" ]; then
             gh pr close "$pr" --delete-branch --comment "The report in #$ISSUE_NUMBER was edited and no longer checks out."
           fi
