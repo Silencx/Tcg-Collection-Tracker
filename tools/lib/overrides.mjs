@@ -223,6 +223,8 @@ function implausible(answer, known) {
 // Rocket's Mewtwo ex", "Professor's Research (Professor Oak)", "Pikachu & Zekrom-GX",
 // "Nidoran ♀", "Mewtwo ☆", "Type: Null", "Unown [A]". No markup, mention or link syntax.
 const NAME_RE = /^[\p{L}\p{M}\p{N} '’.,&:!?()[\]♀♂☆★δ+-]+$/u;
+// "[skip ci]" and its spellings: in a commit or merge message GitHub would skip our checks.
+const CI_SKIP_RE = /\[(skip ci|ci skip|no ci|skip actions|actions skip)\]/i;
 
 /**
  * The Pokédex numbers of the Pokémon on a card: those its name names, plus any the
@@ -278,7 +280,7 @@ export function checkReport(values, { issue, sets, jpSets, numbersFor = () => []
   if (where.problem) problems.push(where.problem);
 
   const name = cleanText(values.name);
-  if (!name || name.length > FIELD_MAX.name || !NAME_RE.test(name) || !/\p{L}/u.test(name)) {
+  if (!name || name.length > FIELD_MAX.name || !NAME_RE.test(name) || CI_SKIP_RE.test(name) || !/\p{L}/u.test(name)) {
     problems.push(`The card name ${quote(name)} has characters a card name does not use. Give it as printed, in English for Japanese cards.`);
   }
   const proof = checkProof(values.proof);

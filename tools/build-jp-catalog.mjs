@@ -139,7 +139,7 @@ async function main() {
         // "unavailable", with the time, so it waits its turn in the rotation like any set.
         // A set we already hold good rows for keeps them: a 404 is no reason to drop cards
         // from the app. Anything else is left as it was and retried on a later run.
-        failed.push(`${s.name} [${s.set_id}]: ${e.status ? 'HTTP ' + e.status : e.message}`);
+        failed.push(`${s.name}: ${e.status ? 'HTTP ' + e.status : e.message}`);
         if (e.status === 404) {
           const prev = existsSync(file) ? readJSON(file) : null;
           writeFileSync(file, JSON.stringify(prev && !prev.unavailable
