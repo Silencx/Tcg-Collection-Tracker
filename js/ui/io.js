@@ -1,39 +1,26 @@
 // =============================================================================
 // ui/io.js — backup/transfer + shareable view sessions.
 //   • exportData()  : download every tcg* key as one JSON envelope.
-//   • importData()  : restore an envelope, then reload. Old pokemontcg.io ids
-//                     ("sv5-163") are moved to TCGdex ids ("sv05-163") on the way
-//                     in: the Master-Set checklist checked against the rendered
-//                     cards when there are any, TMS / single-set ids and the TMS
-//                     cache always.
-//   • migrateCheckedOnBoot : the same id move for old localStorage, once.
+//   • importData()  : restore an envelope, then reload. The file is read and checked by
+//                     import-model.js before anything here changes.
+//   • migrateCheckedOnBoot : move ids in old localStorage to their current form, once.
 //   • sessions      : settings-only base64url hash (mode, filters, pokémon list,
 //                     sort, palette, chosen set, print view) — auto-saved,
 //                     auto-restored, URL-shareable.
 // =============================================================================
 
 import {
-  state, saveChk, flushAll, saveTms, saveTmsCache, saveMode, saveFilter, saveTmsFilter, savePoke, saveSort, clearCardCache,
-  saveSetTarget, savePrintView,
+  state, saveChk, saveMsPrints, saveSetChk, saveSsPrints, saveTms, saveTmsPrints, saveTmsCache, flushAll,
+  saveMode, saveFilter, saveTmsFilter, savePoke, saveSort, clearCardCache, saveSetTarget, savePrintView,
 } from '../state.js';
 import * as storage from '../storage.js';
 import {
-  SCHEMA_VERSION, CHKSTORE, CACHESTORE, TMSSTORE, TMSCACHESTORE, SETCHKSTORE, PALETTE_KEY, SESSIONSTORE,
-  CHKPRINTSTORE, SETCHKPRINTSTORE, TMSPRINTSTORE, isValidMode, isValidPrintView,
+  SCHEMA_VERSION, CACHESTORE, TMSCACHESTORE, PALETTE_KEY, SESSIONSTORE, isValidMode, isValidPrintView,
 } from '../config.js';
-import { looksPtcgio, migrateCardId, migrateIdToken } from '../api/id-migration.js';
-import { migratePrintId, prunePrints } from './prints-model.js';
-
-// Each print store beside the card checklist it belongs to. A print only means something
-// while its card is ticked (prints-model.js), so an import checks one against the other.
-const PRINT_STORES = [
-  [CHKPRINTSTORE, CHKSTORE],
-  [SETCHKPRINTSTORE, SETCHKSTORE],
-  [TMSPRINTSTORE, TMSSTORE],
-];
+import { migrateIdToken } from '../api/id-migration.js';
+import { migratePrintId } from './prints-model.js';
+import { EXPORT_TOOL, PRINT_STORES, readBackup } from './import-model.js';
 import { encodeSessionPayload, decodeSession, safeSetId } from './session-codec.js';
-
-const EXPORT_TOOL = 'pokemon-master-set-tool';
 
 // ─────────────────────────── EXPORT ───────────────────────────
 export function exportData() {
@@ -64,60 +51,39 @@ export function exportData() {
   URL.revokeObjectURL(url);
 }
 
-// ──────────────────── ID MIGRATION (MS checklist) ────────────────────
-// looksPtcgio / migrateCardId / migrateIdToken live in ../api/id-migration.js
-// (pure logic — importable without pulling in state.js/localStorage).
-
-// Returns { migrated:[unique ids], unmatched:[original ids that don't resolve] }.
-// `validIds` = ids present in the live MS index (state._meta keys).
-//
-// `validate:false` transforms without cross-checking, for when there is no live
-// index to check against. The id transform is deterministic and idempotent
-// (migrateIdToken applies it to already-live ids at boot), so validation only
-// ever existed to REPORT casualties — never to produce the ids.
-function migrateChecklist(oldIds, validIds, { validate = true } = {}) {
-  const migrated = [], unmatched = [];
-  for (const id of oldIds) {
-    if (validIds.has(id)) { migrated.push(id); continue; }   // already valid (incl. JP_/KR_/SC_)
-    const u = id.indexOf('_');
-    const badge = u < 0 ? '' : id.slice(0, u);
-    const cardId = u < 0 ? id : id.slice(u + 1);
-    if (badge && looksPtcgio(cardId)) {
-      const cand = `${badge}_${migrateCardId(cardId)}`;
-      if (!validate || validIds.has(cand)) { migrated.push(cand); continue; }
-      unmatched.push(id);                                    // pokemontcg.io id with no live match
-      continue;
-    }
-    migrated.push(id);   // JP/placeholder/unknown — keep (may simply not be rendered yet)
-  }
-  return { migrated: [...new Set(migrated)], unmatched };
-}
-
 // ─────────────────── BOOT MIGRATION (one-time) ───────────────────
-// On the same origin as old data, stored ids may be pokemontcg.io format. The render
-// now always uses TCGdex-format ids (both MS and the routed TMS popup), so transform
-// any old ids deterministically BEFORE the first render. Runs once, guarded by a flag
-// (bump the flag if the id scheme ever changes again).
-const MIGRATED_FLAG = 'tcgMigrated_v1';
+// Stored ids may be in pokemontcg.io form, or carry the padded Sword & Shield numbers an
+// earlier version wrote ("swsh7-005"). Both are moved to the TCGdex id before the first
+// render. Runs once, guarded by a flag: bump it if the id rules change again.
+const MIGRATED_FLAG = 'tcgMigrated_v2';
+
+/** A new Set with every id moved, or null when none had to. */
+function movedIds(ids, move) {
+  const out = new Set([...ids].map(id => typeof id === 'string' ? move(id) : id));
+  return [...ids].some(id => !out.has(id)) ? out : null;
+}
 
 export function migrateCheckedOnBoot() {
   if (storage.get(MIGRATED_FLAG)) return;
 
-  // MS checklist
-  let chk = new Set(), chChanged = false;
-  for (const id of state.checked) { const m = migrateIdToken(id); chk.add(m); if (m !== id) chChanged = true; }
-  if (chChanged) { state.checked = chk; saveChk(); }
-
-  // TMS includes
-  let inc = new Set(), incChanged = false;
-  for (const id of state.tmsIncluded) { const m = migrateIdToken(id); inc.add(m); if (m !== id) incChanged = true; }
-  if (incChanged) { state.tmsIncluded = inc; saveTms(); }
+  const lists = [
+    ['checked', migrateIdToken, saveChk], ['msPrints', migratePrintId, saveMsPrints],
+    ['ssChecked', migrateIdToken, saveSetChk], ['ssPrints', migratePrintId, saveSsPrints],
+    ['tmsIncluded', migrateIdToken, saveTms], ['tmsPrints', migratePrintId, saveTmsPrints],
+  ];
+  for (const [name, move, save] of lists) {
+    const moved = movedIds(state[name], move);
+    if (moved) { state[name] = moved; save(); }
+  }
 
   // TMS per-Pokémon cache (entry ids) → then rebuild the id→Pokémon index so tile
   // counts stay correct without reopening every popup.
   let cacheChanged = false;
   for (const [, cards] of state.tmsPokeCache) {
-    for (const c of cards) { const m = migrateIdToken(c.id); if (m !== c.id) { c.id = m; cacheChanged = true; } }
+    for (const c of cards) {
+      const m = migrateIdToken(c.id);
+      if (m !== c.id) { c.id = m; cacheChanged = true; }
+    }
   }
   if (cacheChanged) {
     state._tmsCardPokemon.clear();
@@ -125,106 +91,54 @@ export function migrateCheckedOnBoot() {
     saveTmsCache();
   }
 
+  storage.remove('tcgMigrated_v1');
   storage.set(MIGRATED_FLAG, '1');
 }
 
 // ─────────────────────────── IMPORT ───────────────────────────
-// `input` is the <input type="file">. Restores every tcg* key except the MS card
-// cache (dropped so it refetches as TCGdex), migrates the checklist, reports any
-// unmatched ids, then reloads so the restored state takes effect.
-export function importData(input) {
+
+/** Put back what a failed import had changed. It all fitted before, so it fits again. */
+function restoreKeys(before) {
+  for (const key of before.keys()) storage.remove(key);
+  for (const [key, value] of before) if (value !== null) storage.set(key, value);
+}
+
+/** Write a checked backup. @returns {boolean} false when it did not fit (nothing changed) */
+function writeBackup({ writes, clear }) {
+  const touched = [...writes.map(([key]) => key), ...clear];
+  const before = new Map(touched.map(key => [key, storage.get(key)]));
+  // Refetched after the reload, and by far the biggest thing stored: make room first.
+  clearCardCache();
+  for (const key of touched) storage.remove(key);
+  for (const [key, value] of writes) {
+    if (storage.set(key, value)) continue;
+    if (key === TMSCACHESTORE) { storage.remove(key); continue; }   // only a cache
+    restoreKeys(before);
+    return false;
+  }
+  return true;
+}
+
+/** `input` is the <input type="file">. Reloads so the restored state takes effect. */
+export async function importData(input) {
   const file = input?.files?.[0];
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    let payload;
-    try { payload = JSON.parse(reader.result); }
-    catch { alert('Import failed: that file is not valid JSON.'); input.value = ''; return; }
-    if (!payload || payload.tool !== EXPORT_TOOL || !payload.keys || typeof payload.keys !== 'object') {
-      alert('Import failed: this is not a Master Set export file.'); input.value = ''; return;
-    }
-    if (!confirm('Import will REPLACE your current data with this backup. Continue?')) { input.value = ''; return; }
+  const fail = why => { alert(`Import failed: ${why}`); input.value = ''; };
 
-    const validIds = new Set(state._meta.keys());   // ids in the current MS render
-    // _meta is filled by the Master-Set render, which is async. Importing before
-    // that finishes (a cold load, or straight after picking Pokémon) left validIds
-    // empty, so EVERY legacy id failed the cross-check and was reported unmatched
-    // and dropped — the import silently ate the user's whole checklist. With no
-    // index to check against, transform and keep.
-    const validate = validIds.size > 0;
-    let report = '';
-    for (const [k, v] of Object.entries(payload.keys)) {
-      if (k === CACHESTORE) continue;                // skip MS cache → forces a TCGdex refetch
-      if (PRINT_STORES.some(([pk]) => pk === k)) {
-        // Print ids carry a card id, so they get the same id migration as the card
-        // checklists. Pruned against those checklists AFTER the loop below, because the
-        // payload's key order says nothing about which arrives first.
-        let ids = null;
-        try { ids = JSON.parse(v); } catch { ids = null; }
-        if (Array.isArray(ids)) {
-          storage.set(k, JSON.stringify(ids.filter(x => typeof x === 'string').map(migratePrintId)));
-          continue;
-        }
-      }
-      if (k === CHKSTORE) {
-        let ids = null;
-        try { ids = JSON.parse(v); } catch { ids = null; }
-        if (Array.isArray(ids)) {
-          const { migrated, unmatched } = migrateChecklist(ids, validIds, { validate });
-          storage.set(CHKSTORE, JSON.stringify(migrated));
-          if (unmatched.length) {
-            report = `${unmatched.length} checklist card id(s) couldn't be matched to the current `
-                   + `index and were dropped:\n${unmatched.join(', ')}`;
-          }
-          continue;
-        }
-      }
-      if (k === TMSSTORE || k === SETCHKSTORE) {
-        // TMS includes and the single-set checklist can both reference cards outside the
-        // current MS render, so transform ids unconditionally rather than validating
-        // against the current index.
-        //
-        // SETCHKSTORE belongs in THIS branch, not the verbatim fall-through below: it
-        // holds the same `${badge}_${setId}-${localId}` ids as the other two, so an
-        // import of a pre-TCGdex backup would otherwise restore old pokemontcg.io ids
-        // that match nothing this app renders — a checklist that silently looks empty.
-        let ids = null;
-        try { ids = JSON.parse(v); } catch { ids = null; }
-        if (Array.isArray(ids)) {
-          storage.set(k, JSON.stringify(ids.map(migrateIdToken)));
-          continue;
-        }
-      }
-      if (k === TMSCACHESTORE) {
-        // tcgTMSPokes_v1 = [[pokeName, cards[]], …] — migrate each entry's id.
-        let arr = null;
-        try { arr = JSON.parse(v); } catch { arr = null; }
-        if (Array.isArray(arr)) {
-          for (const pair of arr) {
-            const cards = pair && pair[1];
-            if (Array.isArray(cards)) for (const c of cards) if (c && typeof c.id === 'string') c.id = migrateIdToken(c.id);
-          }
-          storage.set(TMSCACHESTORE, JSON.stringify(arr));
-          continue;
-        }
-      }
-      storage.set(k, v);   // restore verbatim
-    }
-    // Every print store, imported or not: a backup from before per-print tracking leaves
-    // this device's print sets in place while REPLACING the card checklists under them,
-    // and a print whose card is no longer ticked must not survive that.
-    for (const [printKey, cardKey] of PRINT_STORES) {
-      const cardIds = storage.getJSON(cardKey, []);
-      const cards = new Set(Array.isArray(cardIds) ? cardIds : []);
-      const kept = prunePrints(storage.getJSON(printKey, []), cards);
-      if (storage.has(printKey)) storage.set(printKey, JSON.stringify(kept));
-    }
-    storage.remove(CACHESTORE);
-    alert('Import complete.' + (report ? `\n\n${report}` : '') + '\n\nThe page will now reload.');
-    location.reload();
-  };
-  reader.onerror = () => { alert('Import failed: could not read the file.'); input.value = ''; };
-  reader.readAsText(file);
+  let text;
+  try { text = await file.text(); } catch { fail('could not read the file.'); return; }
+  const backup = readBackup(text);
+  if (backup.error) { fail(backup.error); return; }
+
+  flushAll();   // or a tick made just now would be written over the backup
+  const now = PRINT_STORES.reduce((n, [, cardKey]) => n + (storage.getJSON(cardKey, [])?.length || 0), 0);
+  if (!confirm(`This backup has ${backup.cards} ticks. It will REPLACE the ${now} you have now. Continue?`)) {
+    input.value = '';
+    return;
+  }
+  if (!writeBackup(backup)) { fail('there is not enough storage space. Your data is unchanged.'); return; }
+  alert('Import complete.\n\nThe page will now reload.');
+  location.reload();
 }
 
 // ──────────────────── SESSIONS (settings-only hash) ────────────────────

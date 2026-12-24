@@ -126,8 +126,9 @@ state.tmsPrints = new Set(prunePrints(persistedArray(TMSPRINTSTORE, []), state.t
     if (!Array.isArray(pair)) continue;
     const [k, v] = pair;
     if (typeof k !== 'string' || !Array.isArray(v)) continue;
-    state.tmsPokeCache.set(k, v);
-    v.forEach(c => { if (c && c.id != null) state._tmsCardPokemon.set(c.id, k); });
+    const cards = v.filter(c => typeof c?.id === 'string');   // boot reads every id
+    state.tmsPokeCache.set(k, cards);
+    cards.forEach(c => state._tmsCardPokemon.set(c.id, k));
   }
 })();
 

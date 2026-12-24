@@ -12,8 +12,7 @@ export function migrateCardId(cardId) {
   const i = cardId.lastIndexOf('-');
   if (i < 0) return cardId;
   const setId = cardId.slice(0, i), num = cardId.slice(i + 1);
-  const series = setId.replace(/\d.*$/, '');
-  return `${ptcgioToTcgdexSetId(setId)}-${ptcgioToTcgdexLocalId(num, series)}`;
+  return `${ptcgioToTcgdexSetId(setId)}-${ptcgioToTcgdexLocalId(num, setId)}`;
 }
 
 // A pokemontcg.io card id has a set id containing a digit, then "-localId".
