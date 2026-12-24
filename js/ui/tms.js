@@ -26,6 +26,7 @@ import { getJpCards } from '../api/jp-source.js';
 import { jpImageKeyFor } from '../api/jp-model.js';
 import { langColor, mkPlaceholderEl, variantBadgesHtml, markArt } from './masterset.js';
 import { escapeHtml } from './html.js';
+import { confirmUntick } from './dom.js';
 import { searchSpecies, catalogGens } from '../api/species-model.js';
 import { openLanguagePicker, renderLangSummary } from './pickers.js';
 import {
@@ -471,6 +472,7 @@ function afterTmsToggle(){
 // ── TMS: Bulk include/exclude all visible popup cards ─────────────────────────
 function tmsPopupBulk(include){
   const visible=state._tmsPopupAllCards.filter(c=>state._tmsPopupActive.has(c.lang));
+  if(!include&&!confirmUntick(visible.filter(c=>state.tmsIncluded.has(c.id)).length)) return;
   // In the tiles view a print tile is what you see, so "include all" includes every print.
   const everyPrint=include&&state.printView==='tiles';
   visible.forEach(c=>{

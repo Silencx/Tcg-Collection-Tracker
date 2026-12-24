@@ -30,6 +30,8 @@ test('belongsToSet: the whole set id, never a prefix of another (Clear this set 
   assert.equal(belongsToSet('DE_sv05-1', 'sv05'), true);
   assert.equal(belongsToSet('EN_sv05a-1', 'sv05'), false);
   assert.equal(belongsToSet('EN_tk-ex-latia-3', 'tk-ex-latia'), true);   // ids with hyphens
+  assert.equal(belongsToSet('DE_sv05-1', 'sv05', 'DE'), true);
+  assert.equal(belongsToSet('DE_sv05-1', 'sv05', 'EN'), false);           // its own goal
   assert.equal(belongsToSet('EN_sv05-163', ''), false);
   assert.equal(belongsToSet('EN_sv05-163', null), false);
   assert.equal(belongsToSet('JP_cyber-judge_1', 'cyber-judge'), false); // JP ids never parse

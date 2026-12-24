@@ -30,7 +30,7 @@ import {
 import { expansionCard } from './dashboard.js';
 import { viableSources, markGood, markBad, imgMeta } from '../api/img-cache.js';
 import { escapeHtml } from './html.js';
-import { el } from './dom.js';
+import { el, confirmUntick, labelSelectAll } from './dom.js';
 import {
   setProgress, percentComplete, buildSetList, matchesSetQuery, groupSetsBySeries,
   belongsToSet, pickerLanguages, copiedNote,
@@ -499,6 +499,8 @@ function renderSetStats() {
   }
   const pb = document.getElementById('btn-set-print-sel');
   if (pb) pb.textContent = `Print selected (${pr ? pr.slots : prog.cards})`;
+  const tiles = [...(app()?.querySelectorAll('.card[data-lang]') || [])];
+  labelSelectAll('btn-select-set', tiles.length > 0 && tiles.every(t => t.classList.contains('done')));
   syncSetTotal();
 }
 
@@ -517,11 +519,12 @@ function renderSetStats() {
 // scoped to that language — "Temporal Forces in German" is its own goal, with its own
 // progress, against the same 162-card denominator.
 
-/** The badge the open set's cards are checked under — its own language. */
-function openBadge() {
+/** The open set's own language: the badge its cards are ticked under, and its name. */
+function openLanguage() {
   const code = openSet?.lang || setLanguage(state.ssTarget);
-  return (LANGUAGES.find(l => l.code === code) || LANGUAGES[0]).badge;
+  return LANGUAGES.find(l => l.code === code) || LANGUAGES[0];
 }
+const openBadge = () => openLanguage().badge;
 
 /** Inline-onclick target: tick every tile (or untick them all if already done). */
 export function selectAllSet() {
@@ -531,6 +534,7 @@ export function selectAllSet() {
   if (!tiles.length) return;
   // .done is the tile's own unit — its card, or in the tiles view its print.
   const allDone = tiles.every(t => t.classList.contains('done'));
+  if (allDone && !confirmUntick(tiles.length)) return;
   const dropped = new Set();
   for (const t of tiles) {
     if (t.dataset.print) {
@@ -548,14 +552,14 @@ export function selectAllSet() {
   renderSetStats();
 }
 
-/** Inline-onclick target: clear THIS set's ticks only, never the other checklists. */
+/** Inline-onclick target: clear THIS set's ticks in ITS language, nothing else. */
 export function resetSet() {
   if (!state.ssTarget) return;
-  if (!confirm(`Clear every tick in ${openSet?.name || state.ssTarget}?`)) return;
-  for (const id of [...state.ssChecked]) {
-    if (belongsToSet(id, state.ssTarget)) state.ssChecked.delete(id);
-  }
-  clearPrintsOf(state.ssPrints, cardId => belongsToSet(cardId, state.ssTarget));
+  const { badge, label } = openLanguage();
+  if (!confirm(`Clear every ${label} tick in ${openSet?.name || state.ssTarget}?`)) return;
+  const mine = cardId => belongsToSet(cardId, state.ssTarget, badge);
+  for (const id of [...state.ssChecked]) if (mine(id)) state.ssChecked.delete(id);
+  clearPrintsOf(state.ssPrints, mine);
   saveSsPrints(); saveSetChk();
   app()?.querySelectorAll('.card[data-id]').forEach(syncSetTile);
   renderSetStats();

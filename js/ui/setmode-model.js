@@ -19,9 +19,12 @@ import {
  * state.ssChecked holds ids for EVERY set ever ticked, not just the open one, so every
  * consumer — progress, select-all, clear, print — has to filter. One predicate rather
  * than four copies of the same slice-and-compare.
+ *
+ * @param {string|null} [badge] only this language's tick of the card
  */
-export function belongsToSet(id, setId) {
-  return !!setId && parseCardId(id).setId === setId;
+export function belongsToSet(id, setId, badge = null) {
+  const card = parseCardId(id);
+  return !!setId && card.setId === setId && (!badge || card.badge === badge);
 }
 
 /**
