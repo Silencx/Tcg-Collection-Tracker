@@ -26,6 +26,7 @@ import { el } from './dom.js';
 
 // Docked at this width and above; a drawer over the content below it.
 const DOCK_MIN_PX = 1000;
+const BESIDE_MIN_PX = 1708;   // from here the panel stands beside the page, covering no card (style.css, .set-nav)
 
 // Row state lives here, NOT on the shared `state` object: it is owned by exactly
 // this module, and every key added to that object is added to the name list
@@ -475,7 +476,7 @@ export function initSetNav() {
   // Default when never set: open where it fits, closed where it would cover the
   // content. The feature has to be discoverable, but not in the way on a phone.
   const saved = storage.get(SETNAVSTORE);
-  open = saved === null ? docked() : saved === '1';
+  open = saved === null ? window.innerWidth >= BESIDE_MIN_PX : saved === '1';
 
   watchStickyHeight();
   applyOpenState();

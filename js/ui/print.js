@@ -74,7 +74,7 @@ const CHECKLIST_CSS = [
   'vertical-align:middle;line-height:1.3;}',
   '.chk-col{width:4mm;text-align:center;}.sep{width:1.5mm;border-left:.2mm solid #ddd;}',
   '.lang-col{width:9mm;text-align:center;}',
-  '.num-col{width:9mm;text-align:right;color:#999;}',
+  '.num-col{width:9mm;text-align:right;color:#666;}',
   '.badge{color:white;padding:0 2px;border-radius:2px;font-size:6pt;font-weight:bold;}',
   '@media print{@page{size:A4 portrait;margin:5mm;}-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
 ].join('');
@@ -186,7 +186,7 @@ function groupBySet(metas) {
 function buildChecklistDoc(metas, heading, title) {
   const cell = m => {
     if (!m) return '<td colspan="3"></td>';
-    const nat = natNameOf(m) ? ` <span style="color:#999">${escapeHtml(natNameOf(m))}</span>` : '';
+    const nat = natNameOf(m) ? ` <span style="color:#666">${escapeHtml(natNameOf(m))}</span>` : '';
     return '<td class="chk-col"><input type="checkbox" disabled></td>'
          + `<td class="name-col">${escapeHtml(enNameOf(m))}${nat} `
          + `<span class="badge" style="background:${escapeHtml(m.langColor)}">${escapeHtml(m.lang)}</span>`

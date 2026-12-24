@@ -65,8 +65,9 @@ const PALETTES = ['palette-ocean', 'palette-dusk', 'palette-fire', 'palette-mono
  * rather than on `this` survives either arrangement.
  */
 function markPaletteActive(cls) {
-  document.querySelectorAll('.theme-opt').forEach(b => {
-    b.classList.toggle('active', (b.dataset.palette || '') === cls);
+  document.querySelectorAll('.theme-opt[data-palette]').forEach(b => {
+    b.classList.toggle('active', b.dataset.palette === cls);
+    b.setAttribute('aria-pressed', b.dataset.palette === cls);
   });
 }
 

@@ -407,6 +407,11 @@ function cardTile(card, badge, color, code, pr = null) {
     beforeClick = readTicks(state.ssChecked, state.ssPrints, cardId);
     toggleSetTile(tile);
   });
+  tile.addEventListener('keydown', e => {
+    if (e.target !== tile || (e.key !== ' ' && e.key !== 'Enter')) return;
+    e.preventDefault();                       // or Space scrolls the page
+    toggleSetTile(tile);
+  });
   tile.addEventListener('dblclick', e => {
     if (e.target.closest('.pchip')) return;
     if (beforeClick) {
@@ -681,7 +686,7 @@ export async function renderSetMode() {
     root.textContent = '';
     const fail = el('div', 'set-loading');
     fail.appendChild(document.createTextNode(`Could not load ${state.ssTarget}: ${err.message} `));
-    const retry = el('button', 'btn btn-secondary', '↺ Retry');
+    const retry = el('button', 'banner-retry-btn', '↺ Retry');
     retry.addEventListener('click', () => renderSetMode());
     fail.appendChild(retry);
     root.appendChild(fail);
