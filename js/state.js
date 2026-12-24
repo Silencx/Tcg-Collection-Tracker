@@ -120,7 +120,6 @@ export const state = {
   tmsSearchQ:       '',
   _tmsOpenPoke:     null,
   _tmsPopupAllCards: [],
-  _tmsPopupActive:  new Set(),
 };
 
 // Restore the three print sets. prunePrints keeps the first rule true on load: a print

@@ -21,7 +21,7 @@ import {
 } from './ui/masterset.js';
 import { closePreview } from './ui/preview.js';
 import {
-  renderTMS, buildTmsPillsTms, updateTmsPrintSelBtn,
+  renderTMS, updateTmsPrintSelBtn,
   resetTms, clearTmsCache, closeTmsPopup, syncTmsTicks,
 } from './ui/tms.js';
 import {
@@ -229,11 +229,10 @@ function applyModeUI(mode) {
     if (el) el.style.display = visible.includes(id) ? shown : 'none';
   }
   for (const [id, m] of Object.entries(MODE_BUTTONS)) {
-    document.getElementById(id)?.classList.toggle('active', mode === m);
+    const btn = document.getElementById(id);
+    btn.classList.toggle('active', mode === m);
+    btn.setAttribute('aria-pressed', mode === m);
   }
-  // TMS's pills are built from state rather than from the DOM, so they need a rebuild
-  // on entry; Master's are built by buildPills at the end of its render.
-  if (mode === 'tms') buildTmsPillsTms();
   setNavApplyMode(mode);
   syncPrintViewUI();   // the chips/tiles switch belongs to the three checklist modes only
   syncPriceUI();       // and so does the € / $ one

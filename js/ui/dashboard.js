@@ -169,13 +169,13 @@ export function expansionCard(r, { onPick, inert = false } = {}) {
     r.total ? `${r.owned} of ${r.total}` : plural(r.owned, 'card')));
   // The symbol goes here rather than in the art box when the logo already occupies it —
   // the two are different marks and the set is identified by both.
+  if (r.pct !== null) foot.appendChild(el('span', 'dash-exp-pct', `${r.pct}%`));
+  // Next to the logo only: without one the symbol is the art already.
   if (r.symbol && r.logo) {
     const sym = el('img', 'dash-exp-foot-sym');
     sym.src = r.symbol; sym.alt = ''; sym.loading = 'lazy';
     sym.onerror = () => sym.remove();
     foot.appendChild(sym);
-  } else if (r.pct !== null) {
-    foot.appendChild(el('span', 'dash-exp-pct', `${r.pct}%`));
   }
   body.appendChild(foot);
   card.appendChild(body);
@@ -200,6 +200,8 @@ function openSet(setId) {
   document.dispatchEvent(new CustomEvent('tcg:set-mode', { detail: { mode: 'set' } }));
 }
 
+const FIRST_SETS = 6;
+
 /**
  * "Expansions": one card per set you hold, with its symbol, release date and progress
  * against the set's official size.
@@ -211,9 +213,8 @@ function openSet(setId) {
 function expansionsSection(sum, meta) {
   const wrap = el('section', 'dash-section');
   const head = el('div', 'dash-section-head');
-  head.appendChild(el('h2', 'dash-section-title', 'Expansions'));
-  head.appendChild(el('span', 'dash-section-count',
-    `${sum.setsTouched} ${sum.setsTouched === 1 ? 'set' : 'sets'}`));
+  head.appendChild(el('h2', 'dash-section-title', 'Expansions in your Master set'));
+  head.appendChild(el('span', 'dash-section-count', plural(sum.setsTouched, 'set')));
   wrap.appendChild(head);
 
   if (!sum.sets.length) {
@@ -222,10 +223,16 @@ function expansionsSection(sum, meta) {
   }
 
   const grid = el('div', 'dash-exp-grid');
-  for (const r of expansionRows(sum.setsByDate, meta, 6)) {
-    grid.appendChild(expansionCard(r, { onPick: openSet }));
-  }
+  const show = limit => grid.replaceChildren(
+    ...expansionRows(sum.setsByDate, meta, limit).map(r => expansionCard(r, { onPick: openSet })));
+  show(FIRST_SETS);
   wrap.appendChild(grid);
+  if (sum.sets.length > FIRST_SETS) {
+    const all = el('button', 'btn-plain', `Show all ${sum.sets.length} sets`);
+    all.type = 'button';
+    all.addEventListener('click', () => { show(Infinity); all.remove(); });
+    wrap.appendChild(all);
+  }
   return wrap;
 }
 
