@@ -1,7 +1,7 @@
 // =============================================================================
 // ui/collapse-model.js — the collapse rules, DOM-free.
 //
-// Same split as filter-pass.js and setnav-index.js: the decisions live here so
+// Same split as grid-height.js and setnav-index.js: the decisions live here so
 // `node --test` can cover them without a jsdom dependency, and ui/collapse.js is
 // left holding nothing but classList calls.
 // =============================================================================

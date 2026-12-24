@@ -83,9 +83,8 @@ export function toggleCollapseAll() {
 /**
  * Stamp the current all-collapsed state onto blocks that arrived after the fact.
  *
- * Not redundant with resetCollapse below: fetchAndInjectJPCards is kicked off without
- * `await`, so a user can hit "Collapse all" during the second or so it is in flight,
- * and the JP blocks it appends would otherwise land expanded into a collapsed page.
+ * The Japanese sets arrive after the others, and another choice of languages draws every
+ * block again: both must match a page the user collapsed.
  */
 export function applyCollapseState(container) {
   if (!allCollapsed) return;
@@ -93,12 +92,8 @@ export function applyCollapseState(container) {
 }
 
 /**
- * A fresh render starts fully expanded.
- *
- * Called wherever #dyn is wiped. Re-applying the old state instead would hide the
- * result of the action the user just took (Refresh, add a Pokémon, flip the sort),
- * and the blocks are different DOM nodes anyway. Does NOT recompute from the DOM —
- * callers invoke it around the wipe, when what is in the document is meaningless.
+ * A newly loaded list starts expanded: collapsed, it would hide the result of the Refresh
+ * or the added Pokémon.
  */
 export function resetCollapse() {
   allCollapsed = false;

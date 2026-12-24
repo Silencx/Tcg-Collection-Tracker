@@ -57,7 +57,7 @@ function track(el) {
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(() => sync(el)).observe(el);
   }
-  // Its CONTENT changing without its box changing — buildPills rebuilding the language
+  // Its CONTENT changing without its box changing — another summary in the language
   // row, a Pokémon chip added or removed, applyModeUI swapping the visible control row.
   // Only the fades are written back, and they are attribute changes on `el` itself,
   // which this observer is not watching — so there is no feedback loop.

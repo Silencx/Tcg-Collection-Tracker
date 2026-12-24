@@ -1,7 +1,7 @@
 // =============================================================================
 // ui/setmode-model.js — single-set mode's countable half, DOM-free.
 //
-// Same split as filter-pass.js / setnav-index.js / dashboard-model.js etc.
+// Same split as grid-height.js / setnav-index.js / dashboard-model.js etc.
 //
 // parseCardId is IMPORTED from dashboard-model rather than re-derived: both modules
 // read the same `${badge}_${setId}-${localId}` checklist ids, and a second copy of that

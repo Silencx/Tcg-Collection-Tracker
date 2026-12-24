@@ -173,9 +173,10 @@ function mkFooter({ localId, badge, color, variants, print, note }) {
  * @param {object} [t.print] the one print this tile stands for (tiles view)
  * @param {object[]} [t.chips] the prints to give a chip each (chips view)
  * @param {string} [t.note] why the card is marked "copy"
+ * @param {string} [t.label] a line under the art, `labelTitle` in full when hovered
  * @param {string} [t.cls]
  */
-export function mkTile({ cardId, name, localId, badge, color, art, variants, print, chips, note, cls = 'card' }) {
+export function mkTile({ cardId, name, localId, badge, color, art, variants, print, chips, note, label, labelTitle, cls = 'card' }) {
   const tile = el('div', cls + (print ? ' card-print' : ''));
   tile.dataset.id = print ? printId(cardId, print.key) : cardId;
   tile.dataset.lang = badge;
@@ -186,6 +187,7 @@ export function mkTile({ cardId, name, localId, badge, color, art, variants, pri
   tile.tabIndex = 0;
   tile.setAttribute('aria-label', `${name} #${localId} ${badge}${print ? `, ${print.label}` : ''}`);
   tile.append(art);
+  if (label) { const line = el('div', 'card-name', label); line.title = labelTitle || label; tile.append(line); }
   if (chips) tile.append(mkPrintChips(chips));
   // With prints tracked, the chips or the print tag say what the badges did.
   tile.append(mkFooter({ localId, badge, color, print, note, variants: print || chips ? null : variants }));

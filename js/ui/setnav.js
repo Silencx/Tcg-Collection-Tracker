@@ -188,15 +188,12 @@ function mkRow(entry, block) {
  * This walk (~40 elements for the default list) is the only representation that
  * is correct after fetchAndInjectJPCards splices JP blocks into computed
  * positions inside existing eras — reproducing that order from the card data
- * would mean duplicating the insertion logic. It is also why the display name
- * comes from setBlockNamesMap's `enName` rather than the live .set-name-en text,
- * which applyFilter rewrites per active language and would churn on every pill
- * click.
+ * would mean duplicating the insertion logic. The name is the block's
+ * data-name: its heading lists the set's names in the languages shown.
  *
  * @param {HTMLElement} container #dyn
- * @param {Map} namesMap state.setBlockNamesMap
  */
-export function setNavRebuild(container, namesMap) {
+export function setNavRebuild(container) {
   const list = listEl();
   if (!list || !container) return;
 
@@ -207,9 +204,7 @@ export function setNavRebuild(container, namesMap) {
     if (cl.contains('era-label')) {
       descriptors.push({ kind: 'era', label: node.textContent || '', series: node.dataset.series || null });
     } else if (cl.contains('set-block')) {
-      const info = namesMap?.get(node);
-      const name = info?.enName || node.querySelector('.set-name-en')?.textContent?.trim() || 'Set';
-      descriptors.push({ kind: 'set', name, isJp: !!node.querySelector('.set-head.c-orange') });
+      descriptors.push({ kind: 'set', name: node.dataset.name, isJp: !!node.querySelector('.set-head.c-orange') });
       blocks.push(node);
     }
   }
@@ -250,26 +245,17 @@ export function setNavReset() {
   syncToggleVisibility();   // back to 0 rows ⇒ un-hide, ready for the coming rebuild
 }
 
-/**
- * One set block's tallies changed. Called from applyFilter's per-block loop (which
- * already holds the block, so this costs no traversal) and from a single card
- * toggle. A block hidden by the language filter has its row removed from the list
- * outright, along with its era heading once nothing is left under it.
- */
-export function setNavSync(block, vis, done, allHidden) {
+/** One set block's tallies changed: after a count of the page, or one tick. */
+export function setNavSync(block, vis, done) {
   const r = rows.find(x => x.block === block);
   if (!r) return;
   r.countEl.textContent = vis ? `${done}/${vis}` : '';
   r.row.style.setProperty('--p', vis ? (done / vis).toFixed(3) : '0');
   r.row.classList.toggle('complete', vis > 0 && done === vis);
-  r.filtered = !!allHidden;
-  applyRowVisibility(r);
-  updateSectionVisibility(r.section);
-  updateEmpty();
 }
 
 function applyRowVisibility(r) {
-  const hidden = r.filtered || !matchesNavQuery(r.name, r.eraLabel, query);
+  const hidden = !matchesNavQuery(r.name, r.eraLabel, query);
   r.row.hidden = hidden;
   return !hidden;
 }
@@ -343,8 +329,7 @@ function markCurrent(r) {
 // only renders the button and keeps its label in step.
 //
 // Collapsing is an EXPLICIT user action, never a default: the DOM is left fully intact
-// (the grids are only display:none) so applyFilter, buildPills' DOM-derived language
-// list, the stats totals and print's state._meta all stay correct — but display:none
+// (the grids are only display:none) so the totals and print stay correct — but display:none
 // content is not findable with Ctrl+F, which is why it is opt-in and the button says so.
 
 // ── MODE ──────────────────────────────────────────────────────────────────────

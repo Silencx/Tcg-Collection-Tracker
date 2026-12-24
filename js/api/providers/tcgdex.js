@@ -193,7 +193,7 @@ const asList = data => (Array.isArray(data) ? data : (data?.data || []));
 /**
  * EN master card index for the given Pokémon names.
  * @returns {Promise<Array<{id:string,name:string,species:string,image:string,localId:string}>>}
- *   `name` is the card's REAL printed name (drives the poke-divider grouping);
+ *   `name` is the card's REAL printed name (shown under the art);
  *   `species` is the queried Pokémon it matched (keys the native-name tables and
  *   the snapshot's coverage filter). `image` is ALWAYS a valid asset base url
  *   (filled from the id if the list omits it), so no card is ever dropped for a

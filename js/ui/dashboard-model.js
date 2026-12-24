@@ -1,7 +1,7 @@
 // =============================================================================
 // ui/dashboard-model.js — everything the start page counts, DOM-free.
 //
-// Same split as filter-pass.js / setnav-index.js / collapse-model.js / notify-model.js
+// Same split as grid-height.js / setnav-index.js / collapse-model.js / notify-model.js
 // / hscroll-model.js: the arithmetic lives here so `node --test` can cover it.
 //
 // WHERE THE NUMBERS COME FROM, and what they deliberately do NOT come from:
@@ -14,8 +14,7 @@
 //
 // NOT statChecked/statVisible (module-private to masterset.js and FILTER-scoped —
 // they answer "how much of what is on screen right now", not "how much do I own"),
-// NOT state.totalCards (counts rendered tiles including hidden ones), and NOT
-// state._meta (runtime-only, cleared on every render, and only ever holds the
+// and NOT state._meta (runtime-only, cleared on every render, and only ever holds the
 // currently-rendered Pokémon).
 // =============================================================================
 

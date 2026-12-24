@@ -1,7 +1,7 @@
 // =============================================================================
 // ui/notify-model.js — notification rules and relative times, DOM-free.
 //
-// Same split as filter-pass.js / setnav-index.js / collapse-model.js: the decisions
+// Same split as grid-height.js / setnav-index.js / collapse-model.js: the decisions
 // live here so `node --test` can cover them without jsdom.
 //
 // cacheAge moved here from masterset.js. It was untested and unreachable from

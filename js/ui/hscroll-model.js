@@ -1,7 +1,7 @@
 // =============================================================================
 // ui/hscroll-model.js — which edges of a sideways-scrolling row have more content.
 //
-// Same split as filter-pass.js / setnav-index.js / collapse-model.js / notify-model.js:
+// Same split as grid-height.js / setnav-index.js / collapse-model.js / notify-model.js:
 // the arithmetic lives here so `node --test` can cover it without a browser.
 // =============================================================================
 

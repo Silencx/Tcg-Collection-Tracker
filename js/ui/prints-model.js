@@ -1,7 +1,7 @@
 // =============================================================================
 // ui/prints-model.js — per-print tracking, DOM-free.
 //
-// Same split as filter-pass.js / setmode-model.js / dashboard-model.js: the rules live
+// Same split as grid-height.js / setmode-model.js / dashboard-model.js: the rules live
 // here so `node --test` can cover them without a DOM or localStorage.
 //
 // THE MODEL. The three card checklists (state.checked / ssChecked / tmsIncluded) are

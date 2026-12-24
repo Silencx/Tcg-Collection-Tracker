@@ -1,7 +1,7 @@
 // =============================================================================
 // ui/era-model.js — Master Set's era headings, DOM-free.
 //
-// Same split as filter-pass.js / setnav-index.js / setmode-model.js etc.
+// Same split as grid-height.js / setnav-index.js / setmode-model.js etc.
 //
 // renderBySet puts one .era-label above each TCGdex SERIES. The group key doubles as
 // that label's data-series, which fetchAndInjectJPCards looks up with jpEra's ids
