@@ -185,8 +185,7 @@ const MODE_VISIBLE = {
   tms:    ['tms-header-controls', 'settings-tms-only', 'tms-filter-bar', 'tms-app', 'stats'],
   // #set-controls and #set-status-bar are listed here but renderSetMode hides them again
   // while the PICKER is showing — there is nothing to print, clear or report progress on
-  // until a set is chosen. Conversely #set-bar is the PICKER's row, and renderSetMode
-  // hides that one once a set IS open.
+  // until a set is chosen. #set-bar holds the picker's controls, then the open set's name.
   set:    ['set-controls', 'set-bar', 'set-status-bar', 'set-app', 'stats'],
 };
 

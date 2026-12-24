@@ -234,7 +234,7 @@ can't be reassigned across files). The markup uses inline `onclick="fn()"` handl
 | `tools/jp-check.mjs` (by hand) | TCGdex's Japanese card list, `data/jp-cat/`, `data/species.json` | report (local); `data/overrides.json` with `--issue`, `data/jp-extra.json` with `--sets` | none |
 | `tools/gap-report.mjs` (`npm run gap-report`; by hand) | `data/`, TCGdex GraphQL (cached), the TCGCSV, pokemon-tcg-data and Japanese TCGdex caches if present | `tools/gap-report.md` (local): every gap in the snapshot, ranked | none |
 | `tools/check.mjs` | `js/`, `tools/` | — | none |
-| `tools/apitcg-probe.mjs`, `tools/pokewallet-probe.mjs`, `tools/tcgdex-catalog-probe.mjs`, `tools/tcgdex-dexid-probe.mjs`, `tools/ptcg-data-probe.mjs`, `tools/cardmarket-probe.mjs`, `tools/pokemonkorea-probe.mjs`, `tools/jp-gap-size.mjs` | research probes; reports stay local | — | their own |
+| `tools/ptcg-data-probe.mjs`, `tools/pokemonkorea-probe.mjs`, `tools/jp-gap-size.mjs` | research probes; reports stay local | — | their own |
 
 `.github/workflows/refresh-data.yml` runs build-data, build-catalog, the TCGplayer check,
 build-jp-catalog and build-images every Monday, and the two PokéWallet steps alone on the other days (see
@@ -350,7 +350,7 @@ data/cat/{lang}/cards-{a-z,0}.json   # [set, number, name, category, [dex…]?, 
 data/cat/{lang}/copied.json          # sets with no list of their own, copied from English or Japanese
 ```
 
-About 126,000 cards and 5 MB in all; English is 23,900 cards in 993 KB, and no shard is
+About 128,000 cards and 5 MB in all; English is 23,900 cards in 993 KB, and no shard is
 over 115 KB before gzip except the one `cards-0.json` of Traditional Chinese (247 KB) and
 of Thai (146 KB). A card is filed under the first letter of every word in its name, as in
 `data/jp-cat/`, so the master set loads one shard per Pokémon; a name with no Latin letter
@@ -719,7 +719,7 @@ node tools/build-jp-catalog.mjs --emit-only    # rebuild data/jp-cat/ from the l
 About 10,000 Japanese cards are in sets the Limitless CDN has no scans for.
 `tools/build-images.mjs` fills exactly that gap from PokéWallet into
 `img/jp/<set>/<number>-low.<ext>` (low-res: 200×280 for most, about 255×361 for some;
-~20 KB each, ~190 MB in all) plus a manifest, `data/img-index.json`, both committed and
+~20 KB each, ~220 MB in all) plus a manifest, `data/img-index.json`, both committed and
 served by Pages. It works from the build-side catalogue, so run build-jp-catalog first.
 The daily job fetches only cards that are new.
 
@@ -727,7 +727,7 @@ The daily job fetches only cards that are new.
   a file that exists is never fetched again, so a normal run costs 0 requests.
 - **Low only.** The preview reuses the grid image. `--sizes low,high` adds the 500×699
   scan, but all of them would pass a gigabyte, more than a Pages repo should carry.
-- **Not every card gets one.** About 560 cards answer 404 (PokéWallet lists the card but
+- **Not every card gets one.** About 700 cards answer 404 (PokéWallet lists the card but
   has no scan), and a few come back far larger than low-res (748×536, 1024×734). Both are
   recorded in the manifest as `unavailable`, keep their placeholder, and are not asked
   for again. Delete a card's manifest entry to retry it.
@@ -810,9 +810,9 @@ footer. To drop one market, do the same for its value and buttons.
 
 Keys are only ever read by `tools/`, never shipped in `js/`. Locally they go in
 `.env.local` (gitignored); in CI they are repository secrets.
-`POKEWALLET_IO_PROD_KEY` serves the catalogue, image and PokéWallet probe tools (use a
+`POKEWALLET_IO_PROD_KEY` serves the catalogue and image tools (use a
 separate development key locally; the production key lives only in the repository
-secret). `APITCG_KEY` is read only by the retired `tools/apitcg-probe.mjs`. Without a key, the build
+secret). Without a key, the build
 scripts skip their API steps and exit cleanly, so a fork's refresh job still succeeds.
 
 ### Deploy (GitHub Pages)
