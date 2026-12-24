@@ -116,7 +116,8 @@ or 🔍), which also works on a phone in Master set. **Prices in €** next to *
 between euros (Cardmarket) and dollars (TCGplayer); ⚙ → **Prices** can also turn them off.
 These are two markets, not one price converted, so they can be far apart.
 
-A print with no price says so. English cards and their translations share a price, as the
+With **Prints as tiles**, each tile and its preview show that print's price only. A print
+with no price says so. English cards and their translations share a price, as the
 markets do not split them by language. Most Japanese cards of older sets, Pokémon TCG
 Pocket and many special prints have none, and only English cards have dollar prices.
 

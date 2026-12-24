@@ -43,9 +43,12 @@ function priceNodes(detail, { cardId, print = null, max = Infinity }) {
   const shown = mine.length > max ? priced.slice(0, max) : mine;
   for (const r of shown) {
     const row = el('div', 'price-row');
-    row.append(el('span', 'price-print', r.label),
+    row.append(el('span', 'price-print', r.labels.join(' / ')),
       el('span', 'price-amount', r.price === null ? 'no price' : formatPrice(r.price, state.priceCur)));
     out.push(row);
+    if (r.price !== null && r.sharedWith?.length) {
+      out.push(el('div', 'price-note', `${market.name} has one price for this and ${r.sharedWith.join(', ')}`));
+    }
   }
   if (shown.length < mine.length) out.push(el('div', 'price-note', `+${mine.length - shown.length} more`));
   const when = updated ? new Date(updated) : null;
@@ -161,7 +164,7 @@ let previewTarget = null, previewPriceToken = 0;
 
 /**
  * Show a card's prices under the preview.
- * @param {{cardId:string, ownSet?:boolean}|null} target
+ * @param {{cardId:string, ownSet?:boolean, print?:string}|null} target `print`: only that one
  */
 export function showPreviewPrice(target) {
   previewTarget = target;
