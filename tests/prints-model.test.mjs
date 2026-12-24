@@ -10,7 +10,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   printsOf, printKey, printId, splitPrintId, tracksPrints, ticked,
-  applyPrint, applyCard, clearPrintsOf, printTotals, printUnset, slotCount, expandMeta,
+  applyPrint, applyCard, clearPrintsOf, printTotals, printUnset, slotCount, expandMeta, readTicks, writeTicks,
   migratePrintId, prunePrints,
 } from '../js/ui/prints-model.js';
 import { normalizeVariants } from '../js/api/variants.js';
@@ -238,5 +238,21 @@ test('every print store is exported (tcg* prefix)', () => {
     const m = new RegExp(`export const ${k}\\s*=\\s*'([^']+)'`).exec(config);
     assert.ok(m, `${k} not declared`);
     assert.ok(m[1].startsWith('tcg'), `${k} must start with tcg or exportData skips it`);
+  }
+});
+
+test('a double-click puts a card back with its prints: readTicks, change, writeTicks', () => {
+  const other = 'EN_sv05-011#holo';
+  for (const [cards, prints] of [
+    [['EN_sv05-010'], ['EN_sv05-010#reverse', 'EN_sv05-010#normal', other]],
+    [['EN_sv05-010'], [other]],
+    [[], [other]],
+  ]) {
+    const c = new Set(cards), p = new Set(prints);
+    const ticks = readTicks(c, p, 'EN_sv05-010');
+    applyCard(c, p, 'EN_sv05-010', !c.has('EN_sv05-010'));
+    writeTicks(c, p, 'EN_sv05-010', ticks);
+    assert.deepEqual([...c], cards);
+    assert.deepEqual([...p].sort(), [...prints].sort());
   }
 });

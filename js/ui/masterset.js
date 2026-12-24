@@ -23,7 +23,7 @@ import { loadImageIndex, localImage } from '../api/local-images.js';
 import { getJpCards } from '../api/jp-source.js';
 import { jpImageKeyFor } from '../api/jp-model.js';
 import {
-  printsOf, tracksPrints, printId, splitPrintId, applyPrint, applyCard, clearPrintsOf,
+  printsOf, tracksPrints, printId, splitPrintId, applyPrint, applyCard, clearPrintsOf, readTicks, writeTicks,
   printTotals, printUnset, slotCount,
 } from './prints-model.js';
 import { mkPrintChips, syncChips, markUnset, mkPrintTag } from './prints-ui.js';
@@ -177,21 +177,24 @@ function rerenderMaster(){
 // listeners); a popular Pokémon renders tens of thousands. Cards are identified
 // by their data-id, which renderBySet already sets, so nothing has to be
 // re-bound when the grid re-renders.
-function setCardChecked(el,id,on){
-  const before=tilePrints(el);
-  // applyCard, not a bare add/delete: unticking a card also clears its prints, even
-  // with tracking switched off (they are hidden then, not gone).
-  applyCard(state.checked,state.msPrints,id,on);
-  syncTile(el);
+
+/**
+ * Change one card's ticks through `mutate`, then bring its tiles, the header totals and
+ * the set's sidebar tally in line by delta. Every single-card tick goes through here.
+ */
+function changeCard(el,cardId,mutate){
+  const tiles=el.dataset.print?printTilesOf(el):[el];
+  const prints=()=>tiles.reduce((n,t)=>n+tilePrints(t)[1],0);
+  const wasCard=state.checked.has(cardId), before=prints();
+  mutate();
+  tiles.forEach(syncTile);
   // Only count it if the card is currently visible, so the running total keeps
   // matching the "N / M" denominator, which excludes lang-hidden cards.
   if(!el.classList.contains('lang-hidden')){
-    const delta=on?1:-1;
-    statPrintsDone+=tilePrints(el)[1]-before[1];
+    const delta=(state.checked.has(cardId)?1:0)-(wasCard?1:0);
+    statPrintsDone+=prints()-before;
     bumpStats(delta);
-    // Bounded walk (card → grid → block), not a document query, so the sidebar's
-    // per-set progress stays live at the cost of three parentNode hops.
-    bumpBlock(el.closest('.set-block'),delta);
+    if(delta) bumpBlock(el.closest('.set-block'),delta);
   }
   saveChk(); saveMsPrints();
 }
@@ -236,23 +239,10 @@ function printTilesOf(el){
   return [...grid.querySelectorAll(`.card[data-card="${CSS.escape(el.dataset.card)}"]`)];
 }
 
-/**
- * Tick/untick one print — a chip on a card tile, or a print tile. Keeps the card stats,
- * the set's sidebar tally and the prints figure in step by delta, like setCardChecked.
- */
+/** Tick/untick one print — a chip on a card tile, or a print tile. */
 function togglePrint(el,cardId,printKey){
-  const tiles=el.dataset.print?printTilesOf(el):[el];
-  const wasCard=state.checked.has(cardId);
-  const before=tilePrints(el);
-  applyPrint(state.checked,state.msPrints,cardId,printKey,!state.msPrints.has(printId(cardId,printKey)),keysOf(cardId));
-  tiles.forEach(syncTile);
-  if(!el.classList.contains('lang-hidden')){
-    const delta=(state.checked.has(cardId)?1:0)-(wasCard?1:0);
-    statPrintsDone+=tilePrints(el)[1]-before[1];
-    bumpStats(delta);
-    if(delta) bumpBlock(el.closest('.set-block'),delta);
-  }
-  saveChk(); saveMsPrints();
+  const on=!state.msPrints.has(printId(cardId,printKey));
+  changeCard(el,cardId,()=>applyPrint(state.checked,state.msPrints,cardId,printKey,on,keysOf(cardId)));
 }
 
 /**
@@ -274,6 +264,7 @@ function setTilesBulk(tiles,on){
 function installCardDelegation(container){
   if(!container||container.dataset.delegated) return;
   container.dataset.delegated='1';
+  let beforeClick=null;   // the clicked card's ticks, for a double-click to put back
 
   container.addEventListener('click',e=>{
     // Set head → collapse/expand just that set. Delegated like everything else here,
@@ -294,15 +285,11 @@ function installCardDelegation(container){
     // double-click is dropped here too, so a double-tap on a chip is one toggle.
     const chip=e.target.closest('.pchip');
     if(chip&&card.contains(chip)){ if(e.detail<=1) togglePrint(card,id,chip.dataset.key); return; }
-    // (The per-card checkbox is gone — the tile itself is the toggle, and owning a card
-    // is shown by the artwork being in full colour. The two LOAD-BEARING notes that used
-    // to live here were both about stopping the checkbox and this handler from toggling
-    // the same card twice; with one control there is nothing left to disambiguate.)
-    //
-    // The second click of a double-click must not toggle: MouseEvent.detail is 2 there.
-    // The dblclick listener below undoes the FIRST click's toggle, so a double-click is
-    // net-zero on the checklist and just opens the preview.
+    // The second click of a double-click must not toggle (MouseEvent.detail is 2 there):
+    // the dblclick listener below puts the card back as it was before the first.
     if(e.detail>1) return;
+    const cardId=card.dataset.card||id;
+    beforeClick={cardId,ticks:readTicks(state.checked,state.msPrints,cardId)};
     toggleTile(card);
   });
 
@@ -316,9 +303,9 @@ function installCardDelegation(container){
     if(!card||!container.contains(card)) return;
     if(e.target.classList.contains('preview-btn')||e.target.classList.contains('img-retry-btn')) return;
     if(e.target.closest('.pchip')) return;
-    // Revert the toggle the first click of this double already applied.
-    toggleTile(card);
-    openPreview(card.dataset.card||card.dataset.id,card.dataset.print);
+    const cardId=card.dataset.card||card.dataset.id;
+    if(beforeClick?.cardId===cardId) changeCard(card,cardId,()=>writeTicks(state.checked,state.msPrints,cardId,beforeClick.ticks));
+    openPreview(cardId,card.dataset.print);
   });
 
   // Keyboard. The tile is role=checkbox now that the real one is gone, so it owes the
@@ -337,7 +324,7 @@ function installCardDelegation(container){
 /** One click on a tile: a print tile toggles its print, a card tile its card. */
 function toggleTile(card){
   if(card.dataset.print) togglePrint(card,card.dataset.card,card.dataset.print);
-  else setCardChecked(card,card.dataset.id,!card.classList.contains('done'));
+  else changeCard(card,card.dataset.id,()=>applyCard(state.checked,state.msPrints,card.dataset.id,!card.classList.contains('done')));
 }
 
 // ── SELECT ALL / SET ──────────────────────────────────────────────────────────

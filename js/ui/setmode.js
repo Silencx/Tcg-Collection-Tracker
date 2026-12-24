@@ -37,7 +37,7 @@ import {
 } from './setmode-model.js';
 import { formatSetDate } from './dashboard-model.js';
 import {
-  printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, printTotals,
+  printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, printTotals, readTicks, writeTicks,
   printUnset, expandMeta, splitPrintId,
 } from './prints-model.js';
 import { mkPrintChips, syncChips, markUnset, mkPrintTag } from './prints-ui.js';
@@ -394,20 +394,25 @@ function cardTile(card, badge, color, code, pr = null) {
   if (chips) tile.append(mkPrintChips(list));
   tile.append(footer);
   syncSetTile(tile);
-  // Single click ticks; double click opens the preview and UNDOES the first click's
-  // tick, so a double-click is net-zero on the checklist. Same contract as Master Set's
-  // delegated handler — see installCardDelegation — including why this is not done by
-  // delaying the single click: the core loop here is ticking a whole set.
+  // Single click ticks; double click opens the preview and puts the card back as it was
+  // before the first click. Same contract as Master Set's delegated handler — see
+  // installCardDelegation — including why this is not done by delaying the single click:
+  // the core loop here is ticking a whole set.
+  let beforeClick = null;
   tile.addEventListener('click', e => {
     // A chip ticks its print, never the card under it; a double-tap on one is one toggle.
     const chip = e.target.closest('.pchip');
     if (chip) { if (e.detail <= 1) toggleSetPrint(tile, cardId, chip.dataset.key); return; }
     if (e.detail > 1) return;                 // second click of a double-click
+    beforeClick = readTicks(state.ssChecked, state.ssPrints, cardId);
     toggleSetTile(tile);
   });
   tile.addEventListener('dblclick', e => {
     if (e.target.closest('.pchip')) return;
-    toggleSetTile(tile);                      // revert the first click of this double
+    if (beforeClick) {
+      writeTicks(state.ssChecked, state.ssPrints, cardId, beforeClick);
+      afterSetTick(tile, cardId);
+    }
     openPreviewMeta(cardMeta(card, { badge, color, code }), { cardId, ownSet: true, print: pr?.key });
   });
   return tile;
@@ -418,9 +423,7 @@ function toggleSetTile(tile) {
   if (tile.dataset.print) { toggleSetPrint(tile, tile.dataset.card, tile.dataset.print); return; }
   const id = tile.dataset.id;
   applyCard(state.ssChecked, state.ssPrints, id, !state.ssChecked.has(id));
-  syncSetTile(tile);
-  saveSsPrints(); saveSetChk();
-  renderSetStats();
+  afterSetTick(tile, id);
 }
 
 /** Tick/untick one print (chip or print tile); prints-model.js has the rules. */
@@ -428,6 +431,11 @@ function toggleSetPrint(tile, cardId, printKey) {
   const keys = keysFor(cardId);
   applyPrint(state.ssChecked, state.ssPrints, cardId, printKey,
     !state.ssPrints.has(printId(cardId, printKey)), keys);
+  afterSetTick(tile, cardId);
+}
+
+/** Repaint, save and recount after one card's ticks changed. */
+function afterSetTick(tile, cardId) {
   // In the tiles view one tick can change a sibling's "which print?" hint.
   const tiles = tile.dataset.print
     ? [...tile.parentNode.querySelectorAll(`.card[data-card="${CSS.escape(cardId)}"]`)]
