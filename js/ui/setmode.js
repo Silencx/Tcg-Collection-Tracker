@@ -43,7 +43,7 @@ import {
 import { mkPrintChips, syncChips, markUnset, mkPrintTag } from './prints-ui.js';
 import { setTotalTarget, syncSetTotal } from './set-total.js';
 
-// Cards for the currently-open set, so a language-pill click re-filters without refetching.
+// Cards for the currently-open set, so a print-view change repaints without refetching.
 let openSet = null;      // { id, name, releaseDate, symbol, serie, count, lang }
 let openCards = [];      // the provider's card array
 let pickerMeta = null;   // data/sets.json, loaded once
@@ -75,7 +75,7 @@ async function loadPickerMeta() {
   return pickerMeta;
 }
 
-/** Rows for the current language + digital setting, memoised until either changes. */
+/** Rows for the current language, memoised until it changes. */
 function currentRows() {
   const key = state.ssPickerLang;
   if (rowsCacheKey !== key) {

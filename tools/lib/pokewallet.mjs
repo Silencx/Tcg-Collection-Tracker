@@ -5,7 +5,7 @@
 // image endpoint needs it in a header, so a plain <img> could not use it anyway). This
 // module is only imported from tools/.
 //
-// Facts it rests on (tools/pokewallet-probe.mjs, runs of 2026-10-30):
+// Facts it rests on (measured 2026-10-30):
 //   · /sets lists 853 sets; set codes are NOT unique (40 shared, e.g. BLW), so sets are
 //     addressed by `set_id`. `language` is "jap" / "eng" / "chn".
 //   · Card names are ENGLISH even on Japanese cards; card_number is "001/053".

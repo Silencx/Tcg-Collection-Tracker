@@ -120,7 +120,7 @@ name search.
 
 Notes from building it:
 
-- VERIFY held (2026-11-25, `tools/tcgdex-catalog-probe.mjs`): `/{lang}/cards` answers with
+- VERIFY held (2026-11-25): `/{lang}/cards` answers with
   every card in one request in all nine languages (English: 23,912 cards, 2.3 MB, 0.6 s).
   In English and Traditional Chinese it matched a full set walk card for card; in German
   it has 262 cards more than the walk, from sets missing from `/de/sets` (POP Series,
@@ -168,8 +168,7 @@ Done when: those edge cases come out right without special-case regex.
 
 Notes from building it:
 
-- VERIFY held, and older cards are not the gap (2026-11-26,
-  `tools/tcgdex-dexid-probe.mjs`): 114 of 20,246 English Pokémon cards lack `dexId`, all
+- VERIFY held, and older cards are not the gap (2026-11-26): 114 of 20,246 English Pokémon cards lack `dexId`, all
   in the newest set (me06); 129 have several. One Trainer has some (Tropical Tidal Wave),
   no Energy does. GraphQL gives every card's numbers in bulk when filtered by category
   (5 pages of 5,000 for Pokémon, 0.7 s); REST lists carry none. For the live path,
@@ -378,7 +377,7 @@ Research (2026-11-27), reading only:
 
 - **TCGdex now has both languages**, keyless, on the API we already use (`zh-cn`, `ko`):
   set lists with names and official counts, but cards for only a few sets so far, and no
-  images (`tools/tcgdex-catalog-probe.mjs zh-cn ko`, about 7 requests each):
+  images:
 
   | | Sets listed | Cards by set count | Sets with cards | Cards listed |
   |---|---|---|---|---|
@@ -412,8 +411,7 @@ Research (2026-11-27), reading only:
 Owner decisions (2026-11-27):
 
 1. Simplified Chinese: TCGdex, and try Cardmarket. The owner reads Cardmarket's terms
-   for the download first; then `tools/cardmarket-probe.mjs` fetches the one file (a
-   HEAD for its size, then one GET, cached) and reports its fields.
+   for the download first.
 2. Korean: TCGdex, and the official site after the owner reads Pokémon Korea's terms.
    The search page loads a product's cards from a JSON endpoint it calls itself (internal
    id, image and title per card); number, rarity and set are on each card's page.
@@ -441,8 +439,7 @@ Terms (read 2026-11-27):
   Cloudflare's bot check, which the assistant does not get past, so the owner opens them.
 
 Cardmarket's files (2026-11-26 build, downloaded by the owner from the Product-List
-page; `node tools/cardmarket-probe.mjs --file … --nonsingles …`, no request to
-Cardmarket):
+page):
 
 - 75,928 singles and 5,199 sealed products. Each has a product id, an English name with
   the attacks in brackets ("Kakuna [Bug Bite | Primal Clash]"), a category, an expansion

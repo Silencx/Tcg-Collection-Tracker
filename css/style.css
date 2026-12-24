@@ -55,7 +55,7 @@ body{font-family:Arial,Helvetica,sans-serif;background:var(--c-body-bg,#ecf5ec);
 
   /* Banner triples (the loading and the failure banner). Pale pastels are unreadable
      on a dark surface, so each variant needs a real per-theme value rather than a
-     shared neutral. Only the dark palette overrides them; the four light palettes
+     shared neutral. Only the dark palette overrides them; the five light palettes
      inherit these and are unaffected. */
   --c-bn-load-bg:#f3e5f5;--c-bn-load-bd:#ce93d8;--c-bn-load-fg:#4a148c;
   --c-bn-error-bg:#fce4ec;--c-bn-error-bd:#f48fb1;--c-bn-error-fg:#880e4f;
@@ -161,23 +161,8 @@ body.palette-dark{
 /* color-scheme has to reach the ROOT element to flip the page canvas and the native
    scrollbar; the palette class only ever lands on <body>. */
 :root:has(body.palette-dark){color-scheme:dark;}
-/* (The .chk accent-color override that lived here went with the per-card checkbox. Its
-   reasoning survives in --c-accent-ink above, which exists for the same reason: Dark's
-   accents are near-black by the constraint above and unusable as foreground.) */
 
-/* Apply page-wide variables */
 body{background:var(--c-body-bg);}
-.header{background:linear-gradient(135deg,var(--c-accent1) 0%,var(--c-accent2) 60%,var(--c-accent3) 100%);}
-.era-label{color:var(--c-era);}
-.card.done{background:var(--c-card-done-bg);border-color:var(--c-card-done-border);}
-.poke-divider{color:var(--c-divider-text);border-top-color:var(--c-divider);}
-/* placeholder card colours */
-.custom-placeholder{background:linear-gradient(160deg,var(--ph-bg1) 0%,var(--ph-bg2) 50%,var(--ph-bg1) 100%)!important;border-color:var(--ph-border)!important;}
-.custom-placeholder::before{border-color:var(--ph-inner)!important;}
-.cp-name{color:var(--ph-name)!important;}
-.cp-native{color:var(--ph-native)!important;}
-.cp-set{color:var(--ph-set)!important;}
-.cp-num{color:var(--ph-num)!important;}
 /* ── HEADER ── */
 /* min-height reserves the control row in EVERY mode. Home and the set picker have no
    control row (or hide it), and without this the header collapsed to one row there —
@@ -246,16 +231,16 @@ body{background:var(--c-body-bg);}
    Every horizontal run of chips, pills and buttons now scrolls sideways instead of
    wrapping. overflow-x:auto means the scrollbar only appears when it is actually
    needed, so nothing changes on a desktop where the row already fits. */
-.hscroll{
+.hscroll,.poke-chips,.filter-pills{
   display:flex;flex-wrap:nowrap;align-items:center;
   overflow-x:auto;overscroll-behavior-x:contain;
   min-width:0;flex:1;
   scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent;
 }
-.hscroll::-webkit-scrollbar{height:6px;}
-.hscroll::-webkit-scrollbar-track{background:transparent;}
-.hscroll::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border-radius:3px;}
-.hscroll>*{flex-shrink:0;}
+.hscroll::-webkit-scrollbar,.poke-chips::-webkit-scrollbar,.filter-pills::-webkit-scrollbar{height:6px;}
+.hscroll::-webkit-scrollbar-track,.poke-chips::-webkit-scrollbar-track,.filter-pills::-webkit-scrollbar-track{background:transparent;}
+.hscroll::-webkit-scrollbar-thumb,.poke-chips::-webkit-scrollbar-thumb,.filter-pills::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border-radius:3px;}
+.hscroll>*,.poke-chips>*,.filter-pills>*{flex-shrink:0;}
 
 /* ── "THERE IS MORE THIS WAY" ──
    overflow-x:auto reserves NO gutter under the overlay scrollbars Windows 11 and macOS
@@ -306,9 +291,7 @@ body{background:var(--c-body-bg);}
    own contents, so nothing under it can move while you are in a mode. Everything inside
    scrolls sideways rather than wrapping.
 
-   overflow-x:clip, NOT overflow:hidden — the Pokémon suggestions dropdown is
-   absolutely positioned inside this bar and hangs ~60px below it. `hidden` clipped it
-   to the bar's 34px, so typing a Pokémon showed a sliver of the first suggestion.
+   overflow-x:clip, NOT overflow:hidden: anything that hangs below the bar must stay visible.
    `clip` on one axis leaves the other genuinely visible, which `hidden` does not
    (hidden on one axis coerces the other to auto). */
 .mode-bar{height:34px;flex-wrap:nowrap;overflow-x:clip;overflow-y:visible;border-radius:0 0 12px 12px;box-shadow:0 4px 16px rgba(0,0,0,.18);}
@@ -342,11 +325,7 @@ body{background:var(--c-body-bg);}
 }
 /* Scrolls sideways rather than wrapping — see .hscroll. A long Pokémon list used to
    push the poke bar to three or four rows. */
-.poke-chips{display:flex;flex-wrap:nowrap;gap:4px;flex:1;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent;}
-.poke-chips::-webkit-scrollbar{height:6px;}
-.poke-chips::-webkit-scrollbar-track{background:transparent;}
-.poke-chips::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border-radius:3px;}
-.poke-chips>*{flex-shrink:0;}
+.poke-chips{gap:4px;}
 /* The same surface treatment as every other .filter-bar control. */
 .poke-chip{display:inline-flex;align-items:center;gap:4px;background:var(--c-era-bg,#f0f8f0);border:1px solid var(--c-border-strong,#ccc);color:var(--c-text,#1a1a1a);border-radius:20px;padding:2px 4px 2px 9px;font-size:var(--fs-base);font-weight:bold;}
 .poke-chip-remove{background:none;border:none;color:var(--c-text-muted,#6b6b6b);cursor:pointer;font-size:var(--fs-lg);line-height:1;padding:0 3px;}
@@ -361,11 +340,7 @@ body{background:var(--c-body-bg);}
 /* Still a scroller: the TMS card popup's pill row lives in here too, and .filter-pills is
    the shared style class. Master Set's and TMS's sticky copies now hold ONE summary
    button — see .lang-summary. */
-.filter-pills{display:flex;flex-wrap:nowrap;gap:4px;flex:1;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent;}
-.filter-pills::-webkit-scrollbar{height:6px;}
-.filter-pills::-webkit-scrollbar-track{background:transparent;}
-.filter-pills::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border-radius:3px;}
-.filter-pills>*{flex-shrink:0;}
+.filter-pills{gap:4px;}
 .filter-pill{font-size:var(--fs-base);font-weight:bold;padding:2px 8px;border-radius:20px;border:1.5px solid transparent;cursor:pointer;color:white;opacity:.38;transition:opacity .12s,transform .08s;user-select:none;}
 .filter-pill:hover{opacity:.7;transform:scale(1.05);}
 .filter-pill.active{opacity:1;border-color:rgba(0,0,0,.2);transform:scale(1.05);}
@@ -600,7 +575,7 @@ body{background:var(--c-body-bg);}
   transition:opacity var(--sb-anim) linear, visibility 0s linear var(--sb-anim);
 }
 /* Drawer below the dock breakpoint: it must cover .sticky-top (z 20) and the
-   Pokémon suggestion dropdown (z 100), while staying under preview (200),
+   rest of the page, while staying under preview (200),
    TMS (300), first-run (400) and the quota banner (99999). */
 @media (max-width:999px){
   body.sb-open{overflow:hidden;}
@@ -609,11 +584,6 @@ body{background:var(--c-body-bg);}
     transition:opacity var(--sb-anim) linear, visibility 0s;
   }
 }
-/* (Removed: a duplicate of the .set-nav.open phone-width rule above that was missing its
-   `.open`. Targeting .set-nav outright overrode the closed state's width:0, so below
-   600px the panel sat at full width whether open or not — never unrolling, with
-   visibility alone hiding it. The correct rule is beside .set-nav.open.) */
-
 /* ── THEMED SCROLLBARS ──
    The panel is dark chrome, so a default light OS scrollbar sat on it like a sticker.
    --scroll-thumb INHERITS, which is the whole trick: declaring it once on the dark
@@ -834,8 +804,7 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 }
 .set-picker-search:focus{border-color:var(--c-accent-ink);}
 /* Search / language / sort. This row is NOT page content — it is injected into #set-bar,
-   a .mode-bar, which is 34px tall with overflow-x:clip and overflow-y:VISIBLE (the
-   Pokémon suggestions dropdown in Master Set's copy has to hang below it).
+   a .mode-bar, which is 34px tall with overflow-x:clip and overflow-y:VISIBLE.
 
    So the old `flex-wrap:wrap` here overrode .mode-bar's nowrap and broke out of the bar
    in both directions: on a phone the sort button wrapped onto a second row that the bar
@@ -1158,21 +1127,21 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
   width:100%;
   aspect-ratio:63.5/88.9;
   border-radius:6px;
-  background:linear-gradient(160deg,#1a3a2a 0%,#2d5a3d 50%,#1a3a2a 100%);
-  border:2px solid #c8a400;
+  background:linear-gradient(160deg,var(--ph-bg1) 0%,var(--ph-bg2) 50%,var(--ph-bg1) 100%);
+  border:2px solid var(--ph-border);
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:2px;padding:5px 3px;text-align:center;position:relative;overflow:hidden;
 }
-.custom-placeholder::before{content:'';position:absolute;inset:2px;border-radius:4px;border:1px solid rgba(200,164,0,.35);pointer-events:none;}
+.custom-placeholder::before{content:'';position:absolute;inset:2px;border-radius:4px;border:1px solid var(--ph-inner);pointer-events:none;}
 /* Placeholder text also scales with the tile — it stands in for card artwork, so it has
    to stay readable at both ends of the tile range. The preview modal overrides these
    with its own clamp()s further down. */
 .cp-symbol{width:clamp(16px,13cqw,30px);height:clamp(16px,13cqw,30px);object-fit:contain;opacity:.5;filter:brightness(0) invert(1);margin-bottom:1px;}
 .cp-lang{font-size:clamp(6.5px,4.4cqw,11px);font-weight:bold;color:white;padding:1px clamp(3px,2.4cqw,6px);border-radius:2px;}
-.cp-name{font-size:clamp(7.5px,5.2cqw,13px);font-weight:bold;color:#ffd54f;line-height:1.2;word-break:break-word;text-shadow:0 1px 2px rgba(0,0,0,.5);}
-.cp-native{font-size:clamp(7.5px,5.2cqw,13px);font-weight:bold;color:#ffe082;line-height:1.2;word-break:break-word;}
-.cp-set{font-size:clamp(6.5px,4.4cqw,11px);color:#a5d6a7;line-height:1.2;word-break:break-word;}
-.cp-num{font-size:clamp(6px,4cqw,10px);color:#81c784;font-style:italic;}
+.cp-name{font-size:clamp(7.5px,5.2cqw,13px);font-weight:bold;color:var(--ph-name);line-height:1.2;word-break:break-word;text-shadow:0 1px 2px rgba(0,0,0,.5);}
+.cp-native{font-size:clamp(7.5px,5.2cqw,13px);font-weight:bold;color:var(--ph-native);line-height:1.2;word-break:break-word;}
+.cp-set{font-size:clamp(6.5px,4.4cqw,11px);color:var(--ph-set);line-height:1.2;word-break:break-word;}
+.cp-num{font-size:clamp(6px,4cqw,10px);color:var(--ph-num);font-style:italic;}
 .img-retry-btn{margin-top:3px;padding:2px clamp(4px,3cqw,8px);font-size:clamp(6px,4cqw,10px);border:1px solid var(--ph-inner,rgba(200,164,0,.35));border-radius:3px;background:rgba(0,0,0,.2);color:var(--ph-set,#a5d6a7);cursor:pointer;}
 .img-retry-btn:hover{background:rgba(0,0,0,.35);}
 @media print{.img-retry-btn{display:none!important;}}
@@ -1462,22 +1431,22 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 .tms-act-btn:disabled{opacity:.4;cursor:not-allowed;}
 
 /* ── FIRST-RUN MODAL ── */
-.first-run-overlay{display:none;position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.72);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;}
-.first-run-overlay.open{display:flex;}
+.first-run-overlay,.picker-overlay{display:none;position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.72);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;}
+.first-run-overlay.open,.picker-overlay.open{display:flex;}
 .first-run-modal{background:var(--c-surface,#fff);border-radius:12px;width:min(94vw,560px);max-height:88vh;box-shadow:0 12px 60px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden;}
 .first-run-head{position:relative;background:linear-gradient(135deg,var(--c-accent1,#1b5e20),var(--c-accent2,#2e7d32));color:white;padding:16px 18px;flex-shrink:0;}
 /* Only rendered when there is somewhere to go back to — the picker is now reached by
    clicking into Master set, not by loading the app, so backing out has to be possible. */
-.first-run-close{
+.first-run-close,.picker-close{
   position:absolute;top:8px;right:10px;background:none;border:none;line-height:1;
   color:rgba(255,255,255,.6);font-size:var(--fs-2xl);cursor:pointer;padding:0 4px;
 }
-.first-run-close:hover{color:#fff;}
-.first-run-title{font-size:var(--fs-xl);font-weight:bold;}
+.first-run-close:hover,.picker-close:hover{color:#fff;}
+.first-run-title,.picker-title{font-size:var(--fs-xl);font-weight:bold;}
 .first-run-sub{font-size:var(--fs-md);opacity:.85;margin-top:4px;}
-.first-run-body{padding:12px 18px;overflow-y:auto;flex:1;}
-.first-run-search{width:100%;padding:6px 12px;border-radius:20px;border:1.5px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);color:var(--c-text,#1a1a1a);font-size:var(--fs-md);outline:none;box-sizing:border-box;margin-bottom:10px;}
-.first-run-search:focus{border-color:var(--c-accent2,#2e7d32);}
+.first-run-body,.picker-body{padding:12px 18px;overflow-y:auto;flex:1;}
+.first-run-search,.picker-search{width:100%;padding:6px 12px;border-radius:20px;border:1.5px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);color:var(--c-text,#1a1a1a);font-size:var(--fs-md);outline:none;box-sizing:border-box;margin-bottom:10px;}
+.first-run-search:focus,.picker-search:focus{border-color:var(--c-accent-ink);}
 .first-run-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(95px,100%),1fr));gap:7px;}
 .first-run-tile{background:var(--c-surface-2,#fafafa);border:2px solid var(--c-border,#e0e0e0);border-radius:8px;padding:7px 5px;cursor:pointer;text-align:center;transition:border-color .12s,background .12s,transform .08s;user-select:none;}
 .first-run-tile:hover{border-color:var(--c-card-hover-border,#81c784);background:var(--c-card-hover,#f0f8f0);transform:translateY(-1px);}
@@ -1493,21 +1462,11 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 .first-run-actions{display:flex;justify-content:flex-end;gap:8px;}
 
 /* ── PICKER MODALS (js/ui/pickers.js) ──
-   The Pokémon add/remove list and the language list. Same shell as the first-run modal
-   above and deliberately NOT sharing its classes: that one is a one-shot with its own
-   footer semantics, and merging them would mean one shell with two exclusive modes.
+   The Pokémon add/remove list and the language list, in the first-run modal's shell.
    z-index 400 is the modal tier, matching .first-run-overlay and above .tms-overlay. */
-.picker-overlay{display:none;position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.72);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;}
-.picker-overlay.open{display:flex;}
 .picker-modal{background:var(--c-surface,#fff);border-radius:12px;width:min(94vw,560px);max-height:86vh;box-shadow:0 12px 60px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden;}
 .picker-head{position:relative;background:linear-gradient(135deg,var(--c-accent1,#1b5e20),var(--c-accent2,#2e7d32));color:#fff;padding:14px 18px;flex-shrink:0;}
-.picker-title{font-size:var(--fs-xl);font-weight:bold;}
 .picker-sub{font-size:var(--fs-md);opacity:.85;margin-top:3px;padding-right:22px;}
-.picker-close{position:absolute;top:8px;right:10px;background:none;border:none;line-height:1;color:rgba(255,255,255,.6);font-size:var(--fs-2xl);cursor:pointer;padding:0 4px;}
-.picker-close:hover{color:#fff;}
-.picker-body{padding:12px 18px;overflow-y:auto;flex:1;}
-.picker-search{width:100%;padding:6px 12px;border-radius:20px;border:1.5px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);color:var(--c-text,#1a1a1a);font-size:var(--fs-md);outline:none;margin-bottom:10px;}
-.picker-search:focus{border-color:var(--c-accent-ink);}
 .picker-section{font-size:var(--fs-sm);font-weight:bold;text-transform:uppercase;letter-spacing:.6px;color:var(--c-text-muted,#6b6b6b);margin:10px 0 6px;}
 .picker-section:first-child{margin-top:0;}
 .picker-hint{font-size:var(--fs-md);color:var(--c-text-muted,#6b6b6b);padding:18px 4px;text-align:center;}

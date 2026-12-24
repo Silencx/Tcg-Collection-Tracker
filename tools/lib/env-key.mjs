@@ -1,6 +1,6 @@
 // =============================================================================
 // tools/lib/env-key.mjs — resolve a build-time API key (POKEWALLET_IO_PROD_KEY for the
-// catalogue, image and probe tools; APITCG_KEY for tools/apitcg-probe.mjs).
+// catalogue and image tools).
 //
 // Keys must never reach the browser. This app is static files on GitHub Pages, so
 // anything shipped in js/ is readable by anyone who views source; keyed APIs are
@@ -62,13 +62,3 @@ export function loadEnvKey(name) {
   if (fromEnv) return fromEnv;
   return fromEnvFile(name);
 }
-
-/** @returns {string|null} the API TCG key, or null when it is not configured. */
-export function loadApiTcgKey() {
-  return loadEnvKey('APITCG_KEY');
-}
-
-/** Where a human should put the API TCG key. Safe to print — names the file, never its contents. */
-export const KEY_HELP =
-  'Set APITCG_KEY in .env.local (gitignored) or in the environment. Only ' +
-  'tools/apitcg-probe.mjs reads it; no build step or repository secret needs it.';

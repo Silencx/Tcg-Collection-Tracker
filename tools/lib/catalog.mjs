@@ -50,7 +50,6 @@ const CATEGORY_WORDS = {
   trainer: 'T', dresseur: 'T', entrenador: 'T', allenatore: 'T', treinador: 'T',
   energy: 'E', energie: 'E', energia: 'E',
 };
-export const CATEGORY_NAMES = { P: 'Pokemon', T: 'Trainer', E: 'Energy' };
 
 const fold = s => String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
