@@ -43,12 +43,12 @@ function isJsonObject(raw) {
   try { const v = JSON.parse(raw); return !!v && typeof v === 'object' && !Array.isArray(v); } catch { return false; }
 }
 
-/** The True master set card cache: [[pokeName, cards[]], …], entries of another shape left out. */
+/** The True master set card cache: [[pokeName, cards[], readAt], …], entries of another shape left out. */
 function readCardCache(raw) {
   const pairs = (parseArray(raw) || []).filter(p => Array.isArray(p) && typeof p[0] === 'string' && Array.isArray(p[1]));
-  return pairs.map(([name, cards]) => [name, cards
+  return pairs.map(([name, cards, readAt]) => [name, cards
     .filter(c => c && typeof c.id === 'string')
-    .map(c => ({ ...c, id: migrateIdToken(c.id) }))]);
+    .map(c => ({ ...c, id: migrateIdToken(c.id) })), Number(readAt) || 0]);
 }
 
 /**

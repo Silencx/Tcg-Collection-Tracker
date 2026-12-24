@@ -10,20 +10,11 @@
 import {
   readCatalogIndex, readCatalogShard, shardLettersFor, matchCatalog, catalogSetCards,
 } from './catalog-model.js';
+import { jsonFiles } from './json-files.js';
 
 const CAT_BASE = new URL('../../data/cat/', import.meta.url);
 
-// Session memo of promises, like jp-source.js: concurrent reads share one request, and a
-// missing catalogue is asked for once. clearCache() reloads the page, which empties it.
-const memo = new Map();
-function load(file) {
-  if (!memo.has(file)) {
-    memo.set(file, fetch(new URL(file, CAT_BASE), { cache: 'no-cache' })
-      .then(r => (r.ok ? r.json() : null))
-      .catch(() => null));
-  }
-  return memo.get(file);
-}
+const load = jsonFiles(CAT_BASE);
 
 /** The catalogue's index, or null when there is none. */
 export async function catalogIndex() {

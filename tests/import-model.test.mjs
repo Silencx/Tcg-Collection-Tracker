@@ -46,7 +46,7 @@ test('unknown keys, wrong types and the big card cache are not written', () => {
   }));
   assert.deepEqual(r.writes.map(([k]) => k), [config.CHKSTORE, config.TMSCACHESTORE]);
   assert.deepEqual(written(r, config.CHKSTORE), ['EN_sv05-001']);
-  assert.deepEqual(written(r, config.TMSCACHESTORE), [['Pikachu', [{ id: 'EN_sv05-001' }]]]);
+  assert.deepEqual(written(r, config.TMSCACHESTORE), [['Pikachu', [{ id: 'EN_sv05-001' }], 0]]);
 });
 
 test('every stored key in config.js is one an import knows', () => {

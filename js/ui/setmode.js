@@ -596,6 +596,8 @@ function setLanguage(setId) {
   return owner?.code || 'en';
 }
 
+let openRun = 0;   // counts renderSetMode calls, see isCurrent there
+
 /** Entry point, called by main.js's MODE_ENTER. Idempotent. */
 export async function renderSetMode() {
   const root = app();
@@ -603,6 +605,11 @@ export async function renderSetMode() {
   const controls = document.getElementById('set-controls');
 
   const stickyBar = document.getElementById('set-bar');
+
+  // A mode switch or another set can land while this one is loading. Its answer is then
+  // dropped: painted, it would show one set while Clear and the progress act on another.
+  const run = ++openRun;
+  const isCurrent = () => run === openRun && state.appMode === 'set';
 
   if (!state.ssTarget) {
     // Picker: no set chosen, so this mode's chrome has nothing to act on. applyModeUI
@@ -620,11 +627,12 @@ export async function renderSetMode() {
     try {
       await loadPickerMeta();
     } catch (err) {
+      if (!isCurrent()) return;
       root.textContent = '';
       root.appendChild(el('p', 'set-loading', `Could not load the set list: ${err.message}`));
       return;
     }
-    if (state.ssTarget) return;   // a click landed while the list was loading
+    if (!isCurrent()) return;     // a click landed while the list was loading
     renderPicker(root);
     return;
   }
@@ -646,6 +654,7 @@ export async function renderSetMode() {
 
   root.textContent = '';
   root.appendChild(el('p', 'set-loading', 'Loading cards…'));
+  openSet = null; openCards = [];   // or Clear would name the last set
   setTotalTarget(null);   // the last set's prices stop loading
 
   let res;
@@ -653,15 +662,15 @@ export async function renderSetMode() {
     // setLanguage reads the set list. After a reload the picker has not loaded it yet, and
     // without it every set opened in English, ticks included. Without a list at all, the
     // English set is still the best guess.
-    const target = state.ssTarget;
     await loadPickerMeta().catch(() => {});
-    if (state.appMode !== 'set' || state.ssTarget !== target) return;
+    if (!isCurrent()) return;
     // LOAD-BEARING: the fetch language comes from the SET's own namespace, never from
     // the picker's current language. zh-Hant/th/id sets share no ids with English, so
     // /en/sets/SC2b is a 404 — and browsing the picker in Thai while sv05 is the chosen
     // set must not make sv05 suddenly unfetchable.
     res = await router.getSetCards(state.ssTarget, { lang: setLanguage(state.ssTarget) });
   } catch (err) {
+    if (!isCurrent()) return;
     root.textContent = '';
     const fail = el('div', 'set-loading');
     fail.appendChild(document.createTextNode(`Could not load ${state.ssTarget}: ${err.message} `));
@@ -673,8 +682,7 @@ export async function renderSetMode() {
   }
   // Only a set with a card TCGdex has no scan for needs the list of hosted ones.
   if (res.cards?.some(c => !assetBaseFor(c))) await loadImageIndex();
-  // A mode switch or a different set can land while the fetch is in flight.
-  if (state.appMode !== 'set' || !state.ssTarget) return;
+  if (!isCurrent()) return;
 
   openCards = res.cards || [];
   openSet = {

@@ -23,6 +23,7 @@
 import { JP_BULBA_SET_MAP } from './bulba-jp.js';
 import { router, dexByName } from './router.js';
 import { snapshot } from './providers/snapshot.js';
+import { jsonFiles } from './json-files.js';
 import { loadOverrides } from './overrides.js';
 import { overrideJpRows } from './overrides-model.js';
 import { namesSpecies } from './providers/tcgdex.js';
@@ -32,15 +33,7 @@ import { jpCardId, jpCardRows, jpNumKey, readJpExtra, speciesShardLetter } from 
 const CAT_BASE = new URL('../../data/jp-cat/', import.meta.url);
 
 // Session memo of promises, like snapshot.js: a missing catalogue is answered once.
-const memo = new Map();
-function loadCat(file) {
-  if (!memo.has(file)) {
-    memo.set(file, fetch(new URL(file, CAT_BASE), { cache: 'no-cache' })
-      .then(r => (r.ok ? r.json() : null))
-      .catch(() => null));
-  }
-  return memo.get(file);
-}
+const loadCat = jsonFiles(CAT_BASE);
 
 /** The catalogue's set table, or null when there is no catalogue. */
 export async function catalogueSets() {
