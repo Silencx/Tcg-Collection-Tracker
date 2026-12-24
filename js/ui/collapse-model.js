@@ -19,7 +19,7 @@
  * @returns {boolean} true = collapse everything, false = expand everything
  */
 export function nextAllCollapsed(total, collapsedCount) {
-  if (!total) return false;                 // nothing to collapse
+  if (!total) return false; // nothing to collapse
   return collapsedCount < total;
 }
 

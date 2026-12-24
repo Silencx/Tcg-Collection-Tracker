@@ -45,9 +45,11 @@ async function main() {
   const json = before ? JSON.parse(before) : { prints: [] };
   const existing = readPrintOverrides(json);
   if (existing.length !== (json.prints || []).length) throw new Error('data/print-overrides.json has rows the app skips: fix them first');
-  if (existing.some(r => r.issue === issue && (r.size || r.stamp))) throw new Error(`issue #${issue} holds another import: give the reverse holos their own issue`);
+  if (existing.some(r => r.issue === issue && (r.size || r.stamp)))
+    throw new Error(`issue #${issue} holds another import: give the reverse holos their own issue`);
 
-  const rows = readdirSync(resolve(DATA, 'cat/en')).filter(f => /^cards-[a-z0]\.json$/.test(f))
+  const rows = readdirSync(resolve(DATA, 'cat/en'))
+    .filter(f => /^cards-[a-z0]\.json$/.test(f))
     .flatMap(f => readJSON(resolve(DATA, 'cat/en', f)).rows || []);
   const tp = cachedTcgplayer(ROOT);
   const bySet = reverseGroups(tp.groups, ourSets('en', { sets: readJSON(resolve(DATA, 'sets.json')), rows }));
@@ -58,7 +60,9 @@ async function main() {
   const res = checkReverses(td.cards, bySet, pr.printings);
 
   const total = res.confirmed.length + res.absent.length + res.unchecked.length;
-  log(`TCGCSV build ${tp.build}, ${bySet.size} sets: of ${total} inferred reverse holos, ${res.confirmed.length} confirmed, ${res.absent.length} absent, ${res.unchecked.length} unchecked; ${res.extra.length} more that the rule does not give; ${res.agreed} cards without one on both sides`);
+  log(
+    `TCGCSV build ${tp.build}, ${bySet.size} sets: of ${total} inferred reverse holos, ${res.confirmed.length} confirmed, ${res.absent.length} absent, ${res.unchecked.length} unchecked; ${res.extra.length} more that the rule does not give; ${res.agreed} cards without one on both sides`,
+  );
   for (const k of ['absent', 'unchecked', 'extra']) if (res[k].length) log(`${k}: ${list(res[k])}`);
   // An answer this far from the rule (99.9% in October) is a broken read, not news.
   if (res.confirmed.length < total * 0.9) throw new Error('under 90% confirmed: nothing written');
@@ -69,8 +73,10 @@ async function main() {
     return changed ? (dryRun ? 'would change (dry run)' : 'written') : 'unchanged';
   };
   log(`data/reverse-check.json ${save(CONFIRMED, text(CONFIRMED), formatConfirmed(res.confirmed))}`);
-  if (issue) log(`data/print-overrides.json ${save(OVERRIDES, before, formatPrintOverrides(withImport(existing, reverseRows(res, issue), issue)))}`);
-  else if (res.absent.length + res.extra.length) log('no --issue N: the absent and extra ones were not written to data/print-overrides.json');
+  if (issue)
+    log(`data/print-overrides.json ${save(OVERRIDES, before, formatPrintOverrides(withImport(existing, reverseRows(res, issue), issue)))}`);
+  else if (res.absent.length + res.extra.length)
+    log('no --issue N: the absent and extra ones were not written to data/print-overrides.json');
   log(`requests: TCGCSV ${pr.requests}, TCGdex ${td.requests}`);
   writeConflicts(resolve(ROOT, 'tools/conflicts.json'), 'reverse-check', res.conflicts);
   for (const line of conflictLines(res.conflicts, '[reverse]')) console.log(line);

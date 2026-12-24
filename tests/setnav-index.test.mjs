@@ -11,21 +11,33 @@ const set = (name, isJp) => ({ kind: 'set', name, isJp });
 
 test('sets are grouped under the era label that precedes them', () => {
   const out = buildSetNavIndex([
-    era('Scarlet & Violet', 'sv'), set('Paldea Evolved'), set('Obsidian Flames'),
-    era('Sword & Shield', 'swsh'), set('Evolving Skies'),
+    era('Scarlet & Violet', 'sv'),
+    set('Paldea Evolved'),
+    set('Obsidian Flames'),
+    era('Sword & Shield', 'swsh'),
+    set('Evolving Skies'),
   ]);
   assert.equal(out.length, 2);
   assert.equal(out[0].era.label, 'Scarlet & Violet');
   assert.equal(out[0].era.series, 'sv');
-  assert.deepEqual(out[0].sets.map(s => s.name), ['Paldea Evolved', 'Obsidian Flames']);
-  assert.deepEqual(out[1].sets.map(s => s.name), ['Evolving Skies']);
+  assert.deepEqual(
+    out[0].sets.map(s => s.name),
+    ['Paldea Evolved', 'Obsidian Flames'],
+  );
+  assert.deepEqual(
+    out[1].sets.map(s => s.name),
+    ['Evolving Skies'],
+  );
 });
 
 test('sets appearing before any era label land in a leading null-era section', () => {
   const out = buildSetNavIndex([set('Orphan Set'), era('XY', 'xy'), set('Evolutions')]);
   assert.equal(out.length, 2);
   assert.equal(out[0].era, null);
-  assert.deepEqual(out[0].sets.map(s => s.name), ['Orphan Set']);
+  assert.deepEqual(
+    out[0].sets.map(s => s.name),
+    ['Orphan Set'],
+  );
   assert.equal(out[1].era.label, 'XY');
 });
 
@@ -38,7 +50,10 @@ test('an era with no sets is kept as an empty section', () => {
 
 test('index counts SETS only, so rows pair with set-block elements', () => {
   const out = buildSetNavIndex([era('A'), set('one'), set('two'), era('B'), set('three')]);
-  assert.deepEqual(out.flatMap(s => s.sets).map(s => s.index), [0, 1, 2]);
+  assert.deepEqual(
+    out.flatMap(s => s.sets).map(s => s.index),
+    [0, 1, 2],
+  );
 });
 
 test('the JP flag survives grouping', () => {

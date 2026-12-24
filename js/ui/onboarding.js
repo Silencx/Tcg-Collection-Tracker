@@ -66,11 +66,17 @@ export function showFirstRunModal(onDone, onCancel) {
   function renderGrid() {
     // Names come from data/species.json, so they are escaped like any other data.
     const matches = searchSpecies(state.speciesCatalog, search.value, { native: state.nativeNames });
-    grid.innerHTML = matches.length ? matches.map(p => `
+    grid.innerHTML = matches.length
+      ? matches
+          .map(
+            p => `
       <button type="button" class="first-run-tile${selected.has(p.name) ? ' selected' : ''}" aria-pressed="${selected.has(p.name)}" data-name="${escapeHtml(p.name)}">
         <span class="first-run-tile-name">${escapeHtml(p.name)}</span>
         <span class="first-run-tile-dex">#${p.dex}</span>
-      </button>`).join('') : '<p class="first-run-empty">No matches.</p>';
+      </button>`,
+          )
+          .join('')
+      : '<p class="first-run-empty">No matches.</p>';
   }
 
   function updateStartBtn() {
@@ -82,7 +88,8 @@ export function showFirstRunModal(onDone, onCancel) {
     const tile = e.target.closest('.first-run-tile');
     if (!tile) return;
     const name = tile.dataset.name;
-    if (selected.has(name)) selected.delete(name); else selected.add(name);
+    if (selected.has(name)) selected.delete(name);
+    else selected.add(name);
     tile.classList.toggle('selected');
     tile.setAttribute('aria-pressed', selected.has(name));
     updateStartBtn();
@@ -107,7 +114,9 @@ export function showFirstRunModal(onDone, onCancel) {
   overlay.querySelector('.first-run-close').addEventListener('click', cancel);
 
   overlay.querySelector('.first-run-demo').addEventListener('click', () => finish([...DEFAULT_POKEMON]));
-  startBtn.addEventListener('click', () => { if (selected.size) finish([...selected]); });
+  startBtn.addEventListener('click', () => {
+    if (selected.size) finish([...selected]);
+  });
 
   renderGrid();
   enterDialog(box, cancel, search);

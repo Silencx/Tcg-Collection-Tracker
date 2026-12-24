@@ -33,10 +33,12 @@ const LETTER = /^[a-z0]$/;
 // whose order depends on the ICU build; tools/lib/catalog.mjs sorts the files with it.
 const chunks = s => String(s).match(/\d+|\D+/g) || [];
 export function naturalCompare(a, b) {
-  const x = chunks(a), y = chunks(b);
+  const x = chunks(a),
+    y = chunks(b);
   for (let i = 0; i < Math.min(x.length, y.length); i++) {
     if (x[i] === y[i]) continue;
-    const dx = /^\d/.test(x[i]), dy = /^\d/.test(y[i]);
+    const dx = /^\d/.test(x[i]),
+      dy = /^\d/.test(y[i]);
     if (dx && dy && Number(x[i]) !== Number(y[i])) return Number(x[i]) - Number(y[i]);
     return x[i] < y[i] ? -1 : 1;
   }
@@ -57,9 +59,15 @@ export function readCatalogIndex(json) {
   return Object.keys(langs).length ? { builtAt: json.builtAt, langs } : null;
 }
 
-const isRow = r => Array.isArray(r) && r.length >= 3
-  && typeof r[0] === 'string' && r[0] && typeof r[1] === 'string' && r[1]
-  && typeof r[2] === 'string' && r[2];
+const isRow = r =>
+  Array.isArray(r) &&
+  r.length >= 3 &&
+  typeof r[0] === 'string' &&
+  r[0] &&
+  typeof r[1] === 'string' &&
+  r[1] &&
+  typeof r[2] === 'string' &&
+  r[2];
 
 /** One shard file → its rows (malformed rows dropped), or null when it is not a built shard. */
 export function readCatalogShard(json) {
@@ -115,7 +123,9 @@ export function shardLettersFor(names, available) {
  * @returns {{ cards: Array, empty: string[] }} `empty`: names that matched no card
  */
 export function matchCatalog(shards, names, { setSeries = null, dexByName = null } = {}) {
-  const cards = [], empty = [], seen = new Set();
+  const cards = [],
+    empty = [],
+    seen = new Set();
   for (const name of names || []) {
     let found = 0;
     for (const row of shards.get(speciesShardLetter(name)) || []) {

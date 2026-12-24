@@ -11,9 +11,7 @@ import { printId, ticked } from './prints-model.js';
 
 /** Hover / screen-reader text for one print. */
 export function printTitle(p) {
-  return p.inferred
-    ? `${p.label} — very likely exists (TCGdex has no reverse-holo data for this era; inferred from rarity)`
-    : p.label;
+  return p.inferred ? `${p.label} — very likely exists (TCGdex has no reverse-holo data for this era; inferred from rarity)` : p.label;
 }
 
 /**

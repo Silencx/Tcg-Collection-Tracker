@@ -16,23 +16,50 @@ import { naturalCompare } from '../../js/api/catalog-model.js';
 
 /** TCGdex set id → our set key, where the two write no common code. */
 export const SET_KEYS = Object.freeze({
-  PMCG1: 'expansion-pack', PMCG2: 'pokemon-jungle', PMCG3: 'mystery-of-the-fossils', PMCG4: 'rocket-gang',
-  PMCG5: 'leaders-stadium', PMCG6: 'challenge-from-the-darkness',
-  neo1: 'gold-silver-to-a-new-world', neo2: 'crossing-the-ruins', neo3: 'awakening-legends', neo4: 'darkness-and-to-light',
-  VS1: 'pokemon-vs', web1: 'pokemon-web', E1: 'base-expansion-pack', E2: 'the-town-on-no-map',
-  E3: 'wind-from-the-sea', E4: 'split-earth', E5: 'mysterious-mountains', BW8a: 'spiral-force',
-  SM1p: 'enhanced-expansion-pack-sun-moon', SM2p: 'facing-a-new-trial', SM3p: 'shining-legends',
-  SM4p: 'gx-battle-boost', SM5p: 'ultra-force', SVLS: 'ceruledge-ex-stellar-tera-type-starter-set',
+  PMCG1: 'expansion-pack',
+  PMCG2: 'pokemon-jungle',
+  PMCG3: 'mystery-of-the-fossils',
+  PMCG4: 'rocket-gang',
+  PMCG5: 'leaders-stadium',
+  PMCG6: 'challenge-from-the-darkness',
+  neo1: 'gold-silver-to-a-new-world',
+  neo2: 'crossing-the-ruins',
+  neo3: 'awakening-legends',
+  neo4: 'darkness-and-to-light',
+  VS1: 'pokemon-vs',
+  web1: 'pokemon-web',
+  E1: 'base-expansion-pack',
+  E2: 'the-town-on-no-map',
+  E3: 'wind-from-the-sea',
+  E4: 'split-earth',
+  E5: 'mysterious-mountains',
+  BW8a: 'spiral-force',
+  SM1p: 'enhanced-expansion-pack-sun-moon',
+  SM2p: 'facing-a-new-trial',
+  SM3p: 'shining-legends',
+  SM4p: 'gx-battle-boost',
+  SM5p: 'ultra-force',
+  SVLS: 'ceruledge-ex-stellar-tera-type-starter-set',
 });
 
 /** TCGdex sets PokéWallet does not list, shown from data/jp-extra.json. `name` is ours:
  *  TCGdex has the Japanese one. `limitless` as in data/jp-cat/sets.json; `printed` is the number
  *  after the slash on its cards. */
 export const EXTRA_SETS = Object.freeze({
-  MC: { key: 'start-deck-100-battle-collection', name: 'Start Deck 100 Battle Collection', code: 'MC', date: '2025-12-19', limitless: 'MC', printed: 742 },
+  MC: {
+    key: 'start-deck-100-battle-collection',
+    name: 'Start Deck 100 Battle Collection',
+    code: 'MC',
+    date: '2025-12-19',
+    limitless: 'MC',
+    printed: 742,
+  },
 });
 
-const code = c => String(c || '').toLowerCase().replace(/[^a-z0-9+]/g, '');
+const code = c =>
+  String(c || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9+]/g, '');
 
 /** Our set for a TCGdex set id: by the table, else the one set with that code; or null. */
 export function jpSetFor(id, sets) {
@@ -68,11 +95,13 @@ export function nameReader(pairs, speciesJa) {
   const species = new Map(Object.entries(speciesJa).map(([en, ja]) => [ja, en]));
   const owners = new Map(OWNERS);
   for (const [ja, en] of learned) {
-    const m = JA_NAME.exec(ja), o = /^(.+?['’]s) /.exec(en);
+    const m = JA_NAME.exec(ja),
+      o = /^(.+?['’]s) /.exec(en);
     if (m?.[2] && o && species.has(m[4])) owners.set(m[2], o[1]);
   }
   return ja => {
-    const m = JA_NAME.exec(ja), spelled = m && species.get(m[4]);
+    const m = JA_NAME.exec(ja),
+      spelled = m && species.get(m[4]);
     // A name seen only on a misnumbered card is another card's: it must name the species.
     if (learned.has(ja) && (!spelled || namesSpecies(learned.get(ja), spelled))) return learned.get(ja);
     if (!m || !spelled || (m[2] && !owners.has(m[2]))) return null;
@@ -112,10 +141,15 @@ export function compareJapanese({ cards, sets, rows, catalog, speciesJa }) {
     if (!bySet.has(setIdOf(c))) bySet.set(setIdOf(c), []);
     bySet.get(setIdOf(c)).push(c);
   }
-  const matched = [], unmatched = [], pairs = [];
+  const matched = [],
+    unmatched = [],
+    pairs = [];
   for (const [id, theirs] of bySet) {
     const set = jpSetFor(id, sets);
-    if (!set) { unmatched.push({ id, cards: theirs.length }); continue; }
+    if (!set) {
+      unmatched.push({ id, cards: theirs.length });
+      continue;
+    }
     const ours = new Map(mine.get(set.key).map(r => [r[4], r]));
     const numbers = [...ours.values()].filter(r => !r[4].startsWith('n-'));
     const numbered = numbers.length * 2 > ours.size;
@@ -132,23 +166,43 @@ export function compareJapanese({ cards, sets, rows, catalog, speciesJa }) {
   const names = { agree: 0, differ: 0 };
 
   const out = matched.map(({ id, set, theirs, ours, numbers, numbered }) => {
-    const res = { id, key: set.key, theirs: theirs.length, ours: ours.size, numbered,
-      pokemon: [], unnamed: [], other: [], misfiled: [], onlyOurs: [], differ: [] };
+    const res = {
+      id,
+      key: set.key,
+      theirs: theirs.length,
+      ours: ours.size,
+      numbered,
+      pokemon: [],
+      unnamed: [],
+      other: [],
+      misfiled: [],
+      onlyOurs: [],
+      differ: [],
+    };
     if (!numbered) return res;
     const byKey = new Map(theirs.map(c => [jpNumKey(c.localId), c]));
     // A number our list gives to two cards ("11", "11-2"): the one TCGdex does not have
     // there belongs to a neighbour.
     const doubled = new Set(numbers.filter(r => /^\d+-\d+$/.test(r[4])).map(r => r[4].split('-')[0]));
-    const strays = new Set(numbers.filter(r => doubled.has(r[4].split('-')[0]))
-      .filter(r => english(byKey.get(r[4].split('-')[0])?.name ?? '') !== r[2]).map(r => r[2]));
+    const strays = new Set(
+      numbers
+        .filter(r => doubled.has(r[4].split('-')[0]))
+        .filter(r => english(byKey.get(r[4].split('-')[0])?.name ?? '') !== r[2])
+        .map(r => r[2]),
+    );
     const tail = numberTail(numbers);
     for (const c of theirs) {
-      const row = ours.get(jpNumKey(c.localId)), en = english(c.name);
+      const row = ours.get(jpNumKey(c.localId)),
+        en = english(c.name);
       if (row) {
-        const a = en && speciesIn(en)[0], b = speciesIn(row[2])[0];
+        const a = en && speciesIn(en)[0],
+          b = speciesIn(row[2])[0];
         if (!a || !b) continue;
         if (a === b) names.agree++;
-        else { names.differ++; res.differ.push({ number: c.localId, theirs: en, ours: row[2] }); }
+        else {
+          names.differ++;
+          res.differ.push({ number: c.localId, theirs: en, ours: row[2] });
+        }
         continue;
       }
       const found = en ? speciesIn(en) : [];
@@ -173,15 +227,26 @@ export function compareJapanese({ cards, sets, rows, catalog, speciesJa }) {
  */
 export function extraSets(cards, english, { catalog, speciesJa }) {
   const jaNames = Object.values(speciesJa).filter(n => n.length > 1);
-  const file = { schemaVersion: 1, source: 'tcgdex', sets: [], rows: [] }, unnamed = [], other = [];
+  const file = { schemaVersion: 1, source: 'tcgdex', sets: [], rows: [] },
+    unnamed = [],
+    other = [];
   for (const [id, set] of Object.entries(EXTRA_SETS)) {
     const mine = cards.filter(c => setIdOf(c) === id).sort((a, b) => naturalCompare(a.localId, b.localId));
     if (!mine.length) continue;
-    file.sets.push({ key: set.key, name: set.name, code: set.code, date: set.date, era: jpEra(set.code, set.date),
-      limitless: set.limitless, sym: null, cards: mine.length });
+    file.sets.push({
+      key: set.key,
+      name: set.name,
+      code: set.code,
+      date: set.date,
+      era: jpEra(set.code, set.date),
+      limitless: set.limitless,
+      sym: null,
+      cards: mine.length,
+    });
     for (const c of mine) {
       const en = english(c.name);
-      if (en && catalog.some(p => namesSpecies(en, p.name))) file.rows.push([set.key, `${c.localId}/${set.printed}`, en, null, jpNumKey(c.localId, en)]);
+      if (en && catalog.some(p => namesSpecies(en, p.name)))
+        file.rows.push([set.key, `${c.localId}/${set.printed}`, en, null, jpNumKey(c.localId, en)]);
       else (!en && jaNames.some(n => c.name.includes(n)) ? unnamed : other).push({ set: set.key, number: c.localId, ja: c.name });
     }
   }
@@ -196,8 +261,17 @@ export function formatExtra({ schemaVersion, source, sets, rows }) {
 
 /** data/overrides.json rows for the Pokémon cards only TCGdex lists. */
 export function jpOverrideRows(res, issue) {
-  return res.sets.flatMap(s => s.pokemon.map(c => ({
-    lang: 'ja', set: s.key, number: c.number, name: c.name, dexId: c.dexId,
-    source: `https://api.tcgdex.net/v2/ja/cards/${c.id}`, issue,
-  }))).sort((a, b) => (a.set < b.set ? -1 : a.set > b.set ? 1 : naturalCompare(a.number, b.number)));
+  return res.sets
+    .flatMap(s =>
+      s.pokemon.map(c => ({
+        lang: 'ja',
+        set: s.key,
+        number: c.number,
+        name: c.name,
+        dexId: c.dexId,
+        source: `https://api.tcgdex.net/v2/ja/cards/${c.id}`,
+        issue,
+      })),
+    )
+    .sort((a, b) => (a.set < b.set ? -1 : a.set > b.set ? 1 : naturalCompare(a.number, b.number)));
 }

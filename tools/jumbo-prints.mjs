@@ -35,7 +35,8 @@ const SOURCE = 'https://www.tcgplayer.com/categories/trading-and-collectible-car
 // TCGCSV asks for a User-Agent of the tool's own (its usage guidelines), as the probe sends.
 const USER_AGENT = process.env.TCGCSV_USER_AGENT || 'CardCoverageProbe/0.1';
 const GQL = 'https://api.tcgdex.net/v2/graphql';
-const GQL_QUERY = 'query($f:CardsFilters,$p:Int!,$k:Int){ cards(filters:$f, pagination:{page:$p,itemsPerPage:$k}){ id variants{normal holo reverse} variants_detailed{size} } }';
+const GQL_QUERY =
+  'query($f:CardsFilters,$p:Int!,$k:Int){ cards(filters:$f, pagination:{page:$p,itemsPerPage:$k}){ id variants{normal holo reverse} variants_detailed{size} } }';
 const GQL_PAGE = 5000;
 
 const readJSON = p => JSON.parse(readFileSync(p, 'utf8'));
@@ -115,7 +116,11 @@ async function main() {
   const td = await tcgdexPrints();
   const index = catalogueIndex(catRows, { setSeries: sets.setSeries || {} });
   const { rows, covered, left, conflicts } = jumboPrintRows(tp.products, index, {
-    counts: sets.counts || {}, printings: tp.printings, tcgdex: td.prints, source: SOURCE, issue,
+    counts: sets.counts || {},
+    printings: tp.printings,
+    tcgdex: td.prints,
+    source: SOURCE,
+    issue,
   });
   const next = formatPrintOverrides(withImport(existing, rows, issue));
   const changed = next !== before;
@@ -126,16 +131,32 @@ async function main() {
   for (const l of left) reasons[reason(l)] = (reasons[reason(l)] || 0) + 1;
   const types = {};
   for (const r of rows) types[r.type] = (types[r.type] || 0) + 1;
-  writeFileSync(REPORT, [
-    '# Jumbo prints', '',
-    `TCGCSV build ${tp.build}: ${tp.products.length} Jumbo products. ${covered.length} trace to a card TCGdex already gives a Jumbo print, ${rows.length} to one it does not (rows for #${issue}: ${Object.entries(types).map(([k, v]) => `${k} ${v}`).join(', ')}), ${left.length} left out.`, '',
-    ...Object.entries(reasons).map(([k, v]) => `- ${k}: ${v}`), '',
-    '| Number | TCGplayer name | Why |', '|---|---|---|',
-    ...left.map(l => `| ${l.number || '—'} | ${l.name.replace(/\|/g, '/')} | ${l.reason} |`), '',
-  ].join('\n'));
+  writeFileSync(
+    REPORT,
+    [
+      '# Jumbo prints',
+      '',
+      `TCGCSV build ${tp.build}: ${tp.products.length} Jumbo products. ${covered.length} trace to a card TCGdex already gives a Jumbo print, ${rows.length} to one it does not (rows for #${issue}: ${Object.entries(
+        types,
+      )
+        .map(([k, v]) => `${k} ${v}`)
+        .join(', ')}), ${left.length} left out.`,
+      '',
+      ...Object.entries(reasons).map(([k, v]) => `- ${k}: ${v}`),
+      '',
+      '| Number | TCGplayer name | Why |',
+      '|---|---|---|',
+      ...left.map(l => `| ${l.number || '—'} | ${l.name.replace(/\|/g, '/')} | ${l.reason} |`),
+      '',
+    ].join('\n'),
+  );
 
-  console.log(`[jumbo] ${tp.products.length} TCGplayer Jumbo product(s): ${covered.length} covered by TCGdex, ${rows.length} row(s) for #${issue}, ${left.length} left out (tools/jumbo-prints-report.md)`);
-  console.log(`[jumbo] requests: TCGCSV ${tp.requests}, TCGdex ${td.requests}; data/print-overrides.json ${changed ? (dryRun ? 'would change (dry run)' : 'written') : 'unchanged'}`);
+  console.log(
+    `[jumbo] ${tp.products.length} TCGplayer Jumbo product(s): ${covered.length} covered by TCGdex, ${rows.length} row(s) for #${issue}, ${left.length} left out (tools/jumbo-prints-report.md)`,
+  );
+  console.log(
+    `[jumbo] requests: TCGCSV ${tp.requests}, TCGdex ${td.requests}; data/print-overrides.json ${changed ? (dryRun ? 'would change (dry run)' : 'written') : 'unchanged'}`,
+  );
   writeConflicts(CONFLICTS, 'jumbo-prints', conflicts);
   for (const line of conflictLines(conflicts, '[jumbo]')) console.log(line);
 }

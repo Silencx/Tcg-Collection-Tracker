@@ -21,9 +21,7 @@
 // =============================================================================
 
 import { loose } from './tcgcsv.mjs';
-import {
-  JUMBO_GROUP, bareName, looseName, productFacts, traceOriginal, nameConflict, printingType, flagType,
-} from './jumbo.mjs';
+import { JUMBO_GROUP, bareName, looseName, productFacts, traceOriginal, nameConflict, printingType, flagType } from './jumbo.mjs';
 import { playerStamp, productLine } from './product-lines.mjs';
 import { printKind } from '../../js/api/print-overrides-model.js';
 import { numberKey } from '../../js/api/overrides-model.js';
@@ -32,8 +30,12 @@ import { naturalCompare } from '../../js/api/catalog-model.js';
 /** TCGplayer's public price guide of a group: the proof link a row carries. */
 export const PRICE_GUIDES = 'https://www.tcgplayer.com/categories/trading-and-collectible-card-games/pokemon/price-guides/';
 export function priceGuide(groupName) {
-  const slug = String(groupName || '').toLowerCase().replace(/&/g, ' and ').replace(/['’]/g, '')
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const slug = String(groupName || '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
   return PRICE_GUIDES + slug;
 }
 
@@ -66,7 +68,10 @@ const NOTES = [
   [/^top (?:8|eight)$/i, 'top-eight'],
   [/^top (?:16|sixteen)$/i, 'top-sixteen'],
   [/^top (?:32|thirty-two)$/i, 'top-thirty-two'],
-  [/^(north america|latin america|europe) international championships?$/i, m => `international-championship-${m[1].toLowerCase().replace(' ', '-')}`],
+  [
+    /^(north america|latin america|europe) international championships?$/i,
+    m => `international-championship-${m[1].toLowerCase().replace(' ', '-')}`,
+  ],
 ];
 // Notes that name a foil: TCGdex's word (variants_detailed `foil`), and the print's type
 // where the note gives it.
@@ -77,11 +82,29 @@ const FOILS = [
 ];
 // Notes that are part of the card's name, or add nothing to its stamps ("Participation"
 // is the plain Worlds print).
-const NAME_NOTES = [/^delta species$/i, /^team plasma$/i, /^participation$/i,
-  /^(?:ghetsis|cyrus|lysandre|giovanni|corbeau)$/i, /^professor (?!program)\p{L}+$/iu];
+const NAME_NOTES = [
+  /^delta species$/i,
+  /^team plasma$/i,
+  /^participation$/i,
+  /^(?:ghetsis|cyrus|lysandre|giovanni|corbeau)$/i,
+  /^professor (?!program)\p{L}+$/iu,
+];
 const WORLDS = /^worlds-\d{4}$/;
 // Stamps that say who got the card, not at which event: alone, they name no print.
-const ONLY_WHO = new Set(['staff', '1st-place', '2nd-place', '3rd-place', '4th-place', 'champion', 'finalist', 'semi-finalist', 'quarter-finalist', 'top-eight', 'top-sixteen', 'top-thirty-two']);
+const ONLY_WHO = new Set([
+  'staff',
+  '1st-place',
+  '2nd-place',
+  '3rd-place',
+  '4th-place',
+  'champion',
+  'finalist',
+  'semi-finalist',
+  'quarter-finalist',
+  'top-eight',
+  'top-sixteen',
+  'top-thirty-two',
+]);
 // TCGplayer's "Prerelease" is TCGdex's `set-logo` on many cards (the prerelease promo of
 // the Sword & Shield and Scarlet & Violet eras bears the set's logo): a print TCGdex lists
 // that way is the same print.
@@ -123,7 +146,9 @@ export function stampsOf(name, setNames = new Set(), line = null, set = '') {
   const stamps = [...(line?.stamp || [])];
   const extra = line?.size ? { size: line.size } : {};
   let unknown = null;
-  const add = s => { if (!stamps.includes(s)) stamps.push(s); };
+  const add = s => {
+    if (!stamps.includes(s)) stamps.push(s);
+  };
   if (line?.player) {
     if (!notes.length) return { unknown: 'no player' };
     add(playerStamp(notes.at(-1)));
@@ -142,9 +167,13 @@ export function stampsOf(name, setNames = new Set(), line = null, set = '') {
     }
     if (line?.deck && deckNote(n, setNames)) continue;
     const foil = FOILS.find(([re]) => re.test(n))?.[1];
-    if (foil) { Object.assign(extra, foil); continue; }
+    if (foil) {
+      Object.assign(extra, foil);
+      continue;
+    }
     const s = line?.closed ? null : noteStamp(n, setNames);
-    if (s) add(s); else unknown ??= n;
+    if (s) add(s);
+    else unknown ??= n;
   }
   if (!stamps.length && !extra.foil) return null;
   if (needsPlace && !stamps.some(s => /-place$/.test(s))) unknown ??= 'League Challenge';
@@ -153,14 +182,18 @@ export function stampsOf(name, setNames = new Set(), line = null, set = '') {
 }
 
 /** Does a theme deck product's note say no more than "Non-Holo" or its set ("XY BREAKthrough")? */
-const deckNote = (n, setNames) => /^non-holo$/i.test(n) || NAME_NOTES.some(re => re.test(n))
-  || setNames.has(loose(n)) || setNames.has(loose(n.replace(ERA, '')));
-const plainDeckCard = (name, setNames) => [...name.matchAll(/\(([^)]*)\)|\[([^\]]*)\]/g)]
-  .every(m => deckNote((m[1] ?? m[2]).trim(), setNames));
+const deckNote = (n, setNames) =>
+  /^non-holo$/i.test(n) || NAME_NOTES.some(re => re.test(n)) || setNames.has(loose(n)) || setNames.has(loose(n.replace(ERA, '')));
+const plainDeckCard = (name, setNames) =>
+  [...name.matchAll(/\(([^)]*)\)|\[([^\]]*)\]/g)].every(m => deckNote((m[1] ?? m[2]).trim(), setNames));
 
 /** Our promo sets ("SVP Black Star Promos"), from data/sets.json `names.en`. */
 export function promoSetsOf(names = {}) {
-  return new Set(Object.entries(names).filter(([, n]) => /\bpromos?\b/i.test(n)).map(([id]) => id));
+  return new Set(
+    Object.entries(names)
+      .filter(([, n]) => /\bpromos?\b/i.test(n))
+      .map(([id]) => id),
+  );
 }
 
 const ORIGINAL = /^[A-Za-z0-9]+\/\d+$/;
@@ -169,8 +202,7 @@ const PROMO_NUMBER = /^[A-Za-z]{0,6}\d+[A-Za-z]?$/;
 /** The one card of our promo sets with this number and name, or why there is none. */
 function tracePromo({ number, name }, index, promoSets) {
   const want = looseName(bareName(name));
-  const named = (index.get(numberKey('en', number)) || [])
-    .filter(c => promoSets.has(c.set) && want && looseName(c.name) === want);
+  const named = (index.get(numberKey('en', number)) || []).filter(c => promoSets.has(c.set) && want && looseName(c.name) === want);
   if (named.length === 1) return { card: named[0] };
   return { reason: named.length ? `${named.length} promo cards of ours match` : 'no promo card of ours with this number and name' };
 }
@@ -198,7 +230,12 @@ const cleanName = name => name.replace(/\s+\d+\/\d+(?=\s*(?:[([]|$))/, '');
  *   card, a print only if it lacks the card's holo foil. `own`: the card itself.
  *   `viaLine`: a line's rule read a note, which is weaker evidence than the note itself.
  */
-export function stampedPrintOf(product, groupName, index, { counts = {}, setNames = new Set(), promoSets = new Set(), linePromos = promoSets, words = null } = {}) {
+export function stampedPrintOf(
+  product,
+  groupName,
+  index,
+  { counts = {}, setNames = new Set(), promoSets = new Set(), linePromos = promoSets, words = null } = {},
+) {
   if (groupName === JUMBO_GROUP) return null;
   const f = productFacts(product);
   const line = productLine(groupName);
@@ -230,7 +267,8 @@ export function stampedPrintOf(product, groupName, index, { counts = {}, setName
   if (/alternate art/i.test(`${groupName} ${f.name}`)) return { reason: 'alternate art: a card of its own, not a print' };
   if (st.unknown) return { reason: `"${st.unknown}" is no TCGdex stamp we know` };
   if (line?.player && words && !st.stamps.every(s => words.has(s))) return { reason: 'a player TCGdex has no word for' };
-  if (st.stamps.length && st.stamps.every(s => ONLY_WHO.has(s))) return { reason: `${st.stamps.join(' and ')} alone: the event it is for is not in the name` };
+  if (st.stamps.length && st.stamps.every(s => ONLY_WHO.has(s)))
+    return { reason: `${st.stamps.join(' and ')} alone: the event it is for is not in the name` };
   t ??= trace();
   if (!t.card) return original ? t : { reason: t.reason };
   const { stamps, ...print } = st;
@@ -238,10 +276,13 @@ export function stampedPrintOf(product, groupName, index, { counts = {}, setName
 }
 
 /** A TCGdex print's kind, as print-overrides-model compares them. */
-const tcgdexKind = v => printKind({
-  subtype: v?.subtype || undefined, foil: v?.foil || undefined,
-  size: v?.size && v.size !== 'standard' ? v.size : undefined, stamp: v?.stamp || undefined,
-});
+const tcgdexKind = v =>
+  printKind({
+    subtype: v?.subtype || undefined,
+    foil: v?.foil || undefined,
+    size: v?.size && v.size !== 'standard' ? v.size : undefined,
+    stamp: v?.stamp || undefined,
+  });
 
 // Stamps a card has whatever else TCGplayer sells of it: no sign that TCGdex spells a
 // product another way. World Championship players are the ones a deck line sells.
@@ -264,7 +305,20 @@ const EVERYDAY = v => !v?.stamp?.length || v.stamp.some(s => s === 'player-rewar
  *   `conflicts`: entries for tools/lib/conflicts.mjs; `lines`: per product line, its
  *   products by outcome (products no rule reads are not counted)
  */
-export function stampedPrintRows(groups, index, { counts = {}, setNames = new Set(), promoSets = new Set(), words = null, printings = new Map(), tcgdex = new Map(), was = new Map(), issue } = {}) {
+export function stampedPrintRows(
+  groups,
+  index,
+  {
+    counts = {},
+    setNames = new Set(),
+    promoSets = new Set(),
+    words = null,
+    printings = new Map(),
+    tcgdex = new Map(),
+    was = new Map(),
+    issue,
+  } = {},
+) {
   const found = [];
   for (const g of groups || []) {
     for (const p of g.products || []) {
@@ -272,14 +326,24 @@ export function stampedPrintRows(groups, index, { counts = {}, setNames = new Se
       if (s) found.push({ group: g.name, facts: productFacts(p), ...s });
     }
   }
-  found.sort((a, b) => naturalCompare(a.facts.number, b.facts.number) || (a.facts.name < b.facts.name ? -1 : a.facts.name > b.facts.name ? 1 : 0));
-  const rows = [], left = [], conflicts = [], covered = new Set(), done = new Set(), lines = new Map();
+  found.sort(
+    (a, b) => naturalCompare(a.facts.number, b.facts.number) || (a.facts.name < b.facts.name ? -1 : a.facts.name > b.facts.name ? 1 : 0),
+  );
+  const rows = [],
+    left = [],
+    conflicts = [],
+    covered = new Set(),
+    done = new Set(),
+    lines = new Map();
   const count = (x, what) => {
     if (!productLine(x.group)) return;
     if (!lines.has(x.group)) lines.set(x.group, { listed: 0, added: 0, left: 0 });
     lines.get(x.group)[what]++;
   };
-  const leave = (x, reason) => { left.push({ group: x.group, number: x.facts.number, name: x.facts.name, reason }); count(x, 'left'); };
+  const leave = (x, reason) => {
+    left.push({ group: x.group, number: x.facts.number, name: x.facts.name, reason });
+    count(x, 'left');
+  };
 
   // What TCGplayer sells of each card: a stamp sold both with a foil and without is two
   // prints, and one TCGdex lists is explained by the product that names it.
@@ -295,7 +359,8 @@ export function stampedPrintRows(groups, index, { counts = {}, setNames = new Se
   for (const x of found) {
     if (!x.card || !x.stamp.length) continue;
     if (!sold.has(x.card)) sold.set(x.card, { kinds: new Set(), foils: new Map() });
-    const c = sold.get(x.card), k = printKind({ stamp: x.stamp });
+    const c = sold.get(x.card),
+      k = printKind({ stamp: x.stamp });
     for (const kind of stampKinds(x.stamp)) c.kinds.add(kind);
     c.foils.set(k, new Set([...(c.foils.get(k) || []), x.foil || '']));
   }
@@ -306,15 +371,28 @@ export function stampedPrintRows(groups, index, { counts = {}, setNames = new Se
       if (x.near) conflicts.push(nameConflict(x.near, cleanName(x.facts.name)));
       continue;
     }
-    if (x.own) { count(x, 'listed'); continue; }
+    if (x.own) {
+      count(x, 'listed');
+      continue;
+    }
     const td = tcgdex.get(x.card);
-    if (!td) { leave(x, `TCGdex did not answer for ${x.card}`); continue; }
+    if (!td) {
+      leave(x, `TCGdex did not answer for ${x.card}`);
+      continue;
+    }
     const sells = printings.get(x.facts.id) || [];
     const source = priceGuide(x.group);
     if (x.plain) {
-      if (sells.join() !== 'Normal') { leave(x, 'a theme deck card with a holo finish TCGplayer does not name'); continue; }
+      if (sells.join() !== 'Normal') {
+        leave(x, 'a theme deck card with a holo finish TCGplayer does not name');
+        continue;
+      }
       const key = `${x.card}|normal`;
-      if (td.flags?.normal || !td.flags?.holo) { count(x, 'listed'); if (td.flags?.normal) covered.add(key); continue; }
+      if (td.flags?.normal || !td.flags?.holo) {
+        count(x, 'listed');
+        if (td.flags?.normal) covered.add(key);
+        continue;
+      }
       count(x, 'added');
       if (!done.has(key)) rows.push({ lang: 'en', card: x.card, type: 'normal', source, issue });
       done.add(key);
@@ -329,36 +407,63 @@ export function stampedPrintRows(groups, index, { counts = {}, setNames = new Se
     const split = sold.get(x.card)?.foils.get(printKind({ stamp: x.stamp }))?.size > 1;
     const stampOnly = v => printKind({ stamp: v?.stamp || undefined });
     const size = v => (v?.size && v.size !== 'standard' ? v.size : '');
-    const same = v => (x.size
-      // A First Partner Jumbo card, whichever name TCGdex gives its logo.
-      ? size(v) === x.size && !!v?.stamp?.length
-      : x.stamp.length
-        ? !size(v) && kinds.has(stampOnly(v)) && (!split || (v?.foil || '') === (x.foil || ''))
-        : tcgdexKind(v) === kind);
-    if (prints.some(same)) { covered.add(key); count(x, 'listed'); continue; }
+    const same = v =>
+      x.size
+        ? // A First Partner Jumbo card, whichever name TCGdex gives its logo.
+          size(v) === x.size && !!v?.stamp?.length
+        : x.stamp.length
+          ? !size(v) && kinds.has(stampOnly(v)) && (!split || (v?.foil || '') === (x.foil || ''))
+          : tcgdexKind(v) === kind;
+    if (prints.some(same)) {
+      covered.add(key);
+      count(x, 'listed');
+      continue;
+    }
     // The same foil with a stamp TCGplayer's name does not mention.
     if (!x.stamp.length && prints.some(v => v?.foil === x.foil && !size(v) && !EVERYDAY(v) && !sold.get(x.card)?.kinds.has(stampOnly(v)))) {
-      leave(x, `TCGdex lists this foil of ${x.card} with a stamp`); continue;
+      leave(x, `TCGdex lists this foil of ${x.card} with a stamp`);
+      continue;
     }
     // TCGdex and TCGplayer do not always agree on a Worlds card's year: where TCGdex lists
     // stamped prints of the card, it spells them its own way, and we add none. The same for
     // a note only a line's rule reads, when no product explains a print TCGdex lists.
     const other = x.stamp.some(s => WORLDS.test(s))
       ? prints.filter(v => v?.stamp?.length)
-      : x.viaLine ? prints.filter(v => !size(v) && ((x.foil && LEAGUE_FOILS.has(v?.foil)) || !EVERYDAY(v)) && !sold.get(x.card)?.kinds.has(stampOnly(v))) : [];
+      : x.viaLine
+        ? prints.filter(
+            v => !size(v) && ((x.foil && LEAGUE_FOILS.has(v?.foil)) || !EVERYDAY(v)) && !sold.get(x.card)?.kinds.has(stampOnly(v)),
+          )
+        : [];
     if (other.length) {
       const at = x.card.lastIndexOf('-');
-      conflicts.push({ lang: 'en', set: x.card.slice(0, at), number: x.card.slice(at + 1), what: 'stamp',
-        ours: other.map(v => [v.foil, ...(v.stamp || [])].filter(Boolean).join('+')), theirs: [x.foil, ...x.stamp].filter(Boolean).join('+') });
-      leave(x, `TCGdex lists other stamped prints of ${x.card}`); continue;
+      conflicts.push({
+        lang: 'en',
+        set: x.card.slice(0, at),
+        number: x.card.slice(at + 1),
+        what: 'stamp',
+        ours: other.map(v => [v.foil, ...(v.stamp || [])].filter(Boolean).join('+')),
+        theirs: [x.foil, ...x.stamp].filter(Boolean).join('+'),
+      });
+      leave(x, `TCGdex lists other stamped prints of ${x.card}`);
+      continue;
     }
     count(x, 'added');
-    if (done.has(key)) continue;   // a second product of one print (another printing)
+    if (done.has(key)) continue; // a second product of one print (another printing)
     done.add(key);
     // A Prize Pack product with both printings: the holo one is the Cosmos print's.
     const plainToo = productLine(x.group)?.closed && !x.foil && sells.includes('Normal') && sells.includes('Holofoil');
-    const type = was.get(key) || x.type || (plainToo ? 'normal' : printingType(sells)) || (x.foil ? 'holo' : flagType(td.flags)) || 'normal';
-    rows.push({ lang: 'en', card: x.card, type, ...(x.foil && { foil: x.foil }), ...(x.size && { size: x.size }), ...(x.stamp.length && { stamp: x.stamp }), source, issue });
+    const type =
+      was.get(key) || x.type || (plainToo ? 'normal' : printingType(sells)) || (x.foil ? 'holo' : flagType(td.flags)) || 'normal';
+    rows.push({
+      lang: 'en',
+      card: x.card,
+      type,
+      ...(x.foil && { foil: x.foil }),
+      ...(x.size && { size: x.size }),
+      ...(x.stamp.length && { stamp: x.stamp }),
+      source,
+      issue,
+    });
   }
   return { rows, covered: [...covered].sort(), left, conflicts, lines };
 }

@@ -1,8 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  setProgress, percentComplete, buildSetList, matchesSetQuery, groupSetsBySeries,
-  sortSetRows, pickerLanguages, isDigitalOnly, dateFor, countFor, belongsToSet,
+  setProgress,
+  percentComplete,
+  buildSetList,
+  matchesSetQuery,
+  groupSetsBySeries,
+  sortSetRows,
+  pickerLanguages,
+  isDigitalOnly,
+  dateFor,
+  countFor,
+  belongsToSet,
 } from '../js/ui/setmode-model.js';
 import { SETTARGETSTORE, SETCHKSTORE, SETPICKERSTORE, CHKSTORE, TMSSTORE } from '../js/config.js';
 import { readCardCount } from '../js/api/providers/tcgdex.js';
@@ -29,9 +38,9 @@ test('belongsToSet: the whole set id, never a prefix of another (Clear this set 
   assert.equal(belongsToSet('EN_sv05-163', 'sv05'), true);
   assert.equal(belongsToSet('DE_sv05-1', 'sv05'), true);
   assert.equal(belongsToSet('EN_sv05a-1', 'sv05'), false);
-  assert.equal(belongsToSet('EN_tk-ex-latia-3', 'tk-ex-latia'), true);   // ids with hyphens
+  assert.equal(belongsToSet('EN_tk-ex-latia-3', 'tk-ex-latia'), true); // ids with hyphens
   assert.equal(belongsToSet('DE_sv05-1', 'sv05', 'DE'), true);
-  assert.equal(belongsToSet('DE_sv05-1', 'sv05', 'EN'), false);           // its own goal
+  assert.equal(belongsToSet('DE_sv05-1', 'sv05', 'EN'), false); // its own goal
   assert.equal(belongsToSet('EN_sv05-163', ''), false);
   assert.equal(belongsToSet('EN_sv05-163', null), false);
   assert.equal(belongsToSet('JP_cyber-judge_1', 'cyber-judge'), false); // JP ids never parse
@@ -43,8 +52,7 @@ test('progress with no set chosen is zero, not a crash', () => {
 });
 
 test('a Set is accepted, since state.ssChecked is one', () => {
-  assert.deepEqual(setProgress(new Set(['EN_sv05-003', 'DE_sv05-003']), 'sv05'),
-    { printings: 2, cards: 1 });
+  assert.deepEqual(setProgress(new Set(['EN_sv05-003', 'DE_sv05-003']), 'sv05'), { printings: 2, cards: 1 });
 });
 
 test('a badge scopes progress to ONE language', () => {
@@ -102,28 +110,35 @@ const META = {
   counts: { sv05: { official: 162, total: 218 }, A1: { official: 226, total: 286 } },
   setSeries: { sv05: 'sv', base1: 'base', bw4: 'bw', A1: 'tcgp', CS1a: 'S' },
   series: {
-    en: [{ id: 'sv', name: 'Scarlet & Violet', date: '2023-03-31' },
-         { id: 'bw', name: 'Black & White', date: '2011-04-25' },
-         { id: 'base', name: 'Base', date: '1999-01-09' }],
+    en: [
+      { id: 'sv', name: 'Scarlet & Violet', date: '2023-03-31' },
+      { id: 'bw', name: 'Black & White', date: '2011-04-25' },
+      { id: 'base', name: 'Base', date: '1999-01-09' },
+    ],
     th: [{ id: 'S', name: 'ซอร์ด', date: '2020-01-01' }],
   },
-  lang: {
-    de: { counts: { A1: { official: 226, total: 226 } } },
-    th: { dates: { CS1a: '2021-06-01' }, noCards: ['CS1a'] },
-  },
+  lang: { de: { counts: { A1: { official: 226, total: 226 } } }, th: { dates: { CS1a: '2021-06-01' }, noCards: ['CS1a'] } },
 };
 
 test('the picker list is newest first, with undated sets last', () => {
   // A1 is TCG Pocket and excluded by default, so it is absent even though it is newest.
-  assert.deepEqual(buildSetList(META).map(r => r.id), ['sv05', 'bw4', 'base1', 'odd']);
+  assert.deepEqual(
+    buildSetList(META).map(r => r.id),
+    ['sv05', 'bw4', 'base1', 'odd'],
+  );
 });
 
 test('each picker row carries everything the card renders', () => {
   const [first] = buildSetList(META);
   assert.deepEqual(first, {
-    id: 'sv05', name: 'Temporal Forces', date: '2024-03-22',
-    symbol: 'https://x/sv05.webp', logo: 'https://x/sv05-logo.webp',
-    count: { official: 162, total: 218 }, serie: 'sv', empty: false,
+    id: 'sv05',
+    name: 'Temporal Forces',
+    date: '2024-03-22',
+    symbol: 'https://x/sv05.webp',
+    logo: 'https://x/sv05-logo.webp',
+    count: { official: 162, total: 218 },
+    serie: 'sv',
+    empty: false,
   });
 });
 
@@ -137,10 +152,7 @@ test('buildSetList survives a PRE-UPGRADE sets.json with none of the new keys', 
   // Every snapshot built before the picker lacks setSeries/series/lang entirely, and a
   // deployment serving one must keep working rather than throwing on boot.
   const rows = buildSetList({ names: { en: { a: 'A' } }, dates: {}, symbols: {} });
-  assert.deepEqual(rows, [{
-    id: 'a', name: 'A', date: null, symbol: null, logo: null,
-    count: null, serie: 'other', empty: false,
-  }]);
+  assert.deepEqual(rows, [{ id: 'a', name: 'A', date: null, symbol: null, logo: null, count: null, serie: 'other', empty: false }]);
   assert.deepEqual(buildSetList({}), []);
   assert.deepEqual(buildSetList(), []);
 });
@@ -148,14 +160,21 @@ test('buildSetList survives a PRE-UPGRADE sets.json with none of the new keys', 
 // ── language filtering ────────────────────────────────────────────────────────
 test('a language returns only its own sets, named in it', () => {
   const de = buildSetList(META, { lang: 'de' });
-  assert.deepEqual(de.map(r => r.id), ['sv05', 'base1'], 'A1 is digital, bw4 has no German name');
+  assert.deepEqual(
+    de.map(r => r.id),
+    ['sv05', 'base1'],
+    'A1 is digital, bw4 has no German name',
+  );
   assert.equal(de[0].name, 'Temporalkräfte');
 });
 
 test('a disjoint namespace lists its own sets only', () => {
   // Thai sets share no ids with English — they are different products, not translations.
   const th = buildSetList(META, { lang: 'th' });
-  assert.deepEqual(th.map(r => r.id), ['CS1a']);
+  assert.deepEqual(
+    th.map(r => r.id),
+    ['CS1a'],
+  );
   assert.equal(th[0].name, 'ชุดไทย');
 });
 
@@ -194,8 +213,14 @@ test('sets with no card list in this language are flagged empty', () => {
 
 // ── digital exclusion ─────────────────────────────────────────────────────────
 test('TCG Pocket sets are excluded by default and included on request', () => {
-  assert.equal(buildSetList(META).some(r => r.id === 'A1'), false);
-  assert.equal(buildSetList(META, { includeDigital: true }).some(r => r.id === 'A1'), true);
+  assert.equal(
+    buildSetList(META).some(r => r.id === 'A1'),
+    false,
+  );
+  assert.equal(
+    buildSetList(META, { includeDigital: true }).some(r => r.id === 'A1'),
+    true,
+  );
 });
 
 test('isDigitalOnly identifies the tcgp series and nothing else', () => {
@@ -210,7 +235,14 @@ test('isDigitalOnly identifies the tcgp series and nothing else', () => {
 // ── picker languages ──────────────────────────────────────────────────────────
 test('pickerLanguages reports each language with its set count, digital excluded', () => {
   const langs = pickerLanguages(META);
-  assert.deepEqual(langs.map(l => [l.code, l.count]), [['en', 4], ['de', 2], ['th', 1]]);
+  assert.deepEqual(
+    langs.map(l => [l.code, l.count]),
+    [
+      ['en', 4],
+      ['de', 2],
+      ['th', 1],
+    ],
+  );
   assert.equal(langs[0].badge, 'EN');
 });
 
@@ -222,23 +254,41 @@ test('pickerLanguages skips languages the snapshot has nothing for', () => {
 // ── sorting ───────────────────────────────────────────────────────────────────
 test('sortSetRows flips direction but keeps undated LAST either way', () => {
   const rows = buildSetList(META);
-  assert.deepEqual(sortSetRows(rows).map(r => r.id), ['sv05', 'bw4', 'base1', 'odd']);
-  assert.deepEqual(sortSetRows(rows, { asc: true }).map(r => r.id), ['base1', 'bw4', 'sv05', 'odd']);
+  assert.deepEqual(
+    sortSetRows(rows).map(r => r.id),
+    ['sv05', 'bw4', 'base1', 'odd'],
+  );
+  assert.deepEqual(
+    sortSetRows(rows, { asc: true }).map(r => r.id),
+    ['base1', 'bw4', 'sv05', 'odd'],
+  );
 });
 
 // ── series grouping ───────────────────────────────────────────────────────────
 test('groups are ordered newest series first, with names from the series list', () => {
   const groups = groupSetsBySeries(buildSetList(META), META.series.en);
-  assert.deepEqual(groups.map(g => [g.id, g.name]), [
-    ['sv', 'Scarlet & Violet'], ['bw', 'Black & White'], ['base', 'Base'], ['other', 'Other sets'],
-  ]);
-  assert.deepEqual(groups[0].rows.map(r => r.id), ['sv05']);
+  assert.deepEqual(
+    groups.map(g => [g.id, g.name]),
+    [
+      ['sv', 'Scarlet & Violet'],
+      ['bw', 'Black & White'],
+      ['base', 'Base'],
+      ['other', 'Other sets'],
+    ],
+  );
+  assert.deepEqual(
+    groups[0].rows.map(r => r.id),
+    ['sv05'],
+  );
 });
 
 test('a set whose series is unknown lands in "Other sets", never dropped', () => {
   const groups = groupSetsBySeries(buildSetList(META), META.series.en);
   const other = groups.find(g => g.id === 'other');
-  assert.deepEqual(other.rows.map(r => r.id), ['odd']);
+  assert.deepEqual(
+    other.rows.map(r => r.id),
+    ['odd'],
+  );
 });
 
 test('asc flips BOTH the group order and the rows inside each group', () => {
@@ -249,16 +299,32 @@ test('asc flips BOTH the group order and the rows inside each group', () => {
   ];
   const desc = groupSetsBySeries(rows, META.series.en);
   const asc = groupSetsBySeries(rows, META.series.en, { asc: true });
-  assert.deepEqual(desc.map(g => g.id), ['sv', 'bw']);
-  assert.deepEqual(desc[0].rows.map(r => r.id), ['sv05', 'sv01']);
-  assert.deepEqual(asc.map(g => g.id), ['bw', 'sv'], 'group order flips');
-  assert.deepEqual(asc[1].rows.map(r => r.id), ['sv01', 'sv05'], 'row order flips too');
+  assert.deepEqual(
+    desc.map(g => g.id),
+    ['sv', 'bw'],
+  );
+  assert.deepEqual(
+    desc[0].rows.map(r => r.id),
+    ['sv05', 'sv01'],
+  );
+  assert.deepEqual(
+    asc.map(g => g.id),
+    ['bw', 'sv'],
+    'group order flips',
+  );
+  assert.deepEqual(
+    asc[1].rows.map(r => r.id),
+    ['sv01', 'sv05'],
+    'row order flips too',
+  );
 });
 
 test('a series with no matching rows produces no empty group', () => {
-  const groups = groupSetsBySeries(
-    [{ id: 'sv05', name: 'a', date: '2024-03-22', serie: 'sv' }], META.series.en);
-  assert.deepEqual(groups.map(g => g.id), ['sv']);
+  const groups = groupSetsBySeries([{ id: 'sv05', name: 'a', date: '2024-03-22', serie: 'sv' }], META.series.en);
+  assert.deepEqual(
+    groups.map(g => g.id),
+    ['sv'],
+  );
 });
 
 test('grouping an empty list gives an empty list', () => {
@@ -268,7 +334,10 @@ test('grouping an empty list gives an empty list', () => {
 
 test('a disjoint namespace groups by its OWN series list', () => {
   const groups = groupSetsBySeries(buildSetList(META, { lang: 'th' }), META.series.th);
-  assert.deepEqual(groups.map(g => [g.id, g.name]), [['S', 'ซอร์ด']]);
+  assert.deepEqual(
+    groups.map(g => [g.id, g.name]),
+    [['S', 'ซอร์ด']],
+  );
 });
 
 // ── search ────────────────────────────────────────────────────────────────────

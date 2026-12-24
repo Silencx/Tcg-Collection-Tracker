@@ -13,7 +13,8 @@ const FILE = new URL('../../data/print-overrides.json', import.meta.url);
 
 const CONFIRMED = new URL('../../data/reverse-check.json', import.meta.url);
 
-let memo = null, confirmed = null;
+let memo = null,
+  confirmed = null;
 
 /** The valid print-override rows, or [] when there are none. */
 export function loadPrintOverrides() {

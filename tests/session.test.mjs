@@ -57,13 +57,27 @@ test('the default mode is one of the declared modes', () => {
 // (ssTarget became null), so nothing broke visibly; the set just was not there.
 test('every shipped set id survives a shared link', () => {
   const ids = Object.keys(JSON.parse(readFileSync(resolve(ROOT, 'data/sets.json'), 'utf8')).names.en);
-  const rejected = ids.filter((id) => !safeSetId(id));
+  const rejected = ids.filter(id => !safeSetId(id));
   assert.deepEqual(rejected, [], 'these set ids would be dropped from a shared view link');
 });
 
 test('set ids that could escape a URL path are still rejected', () => {
-  for (const bad of ['../x', 'a/b', '..', 'a//b', '<script>', 'javascript:alert(1)',
-    '', ' ', '.leading', 'a'.repeat(40), null, undefined, 42, {}]) {
+  for (const bad of [
+    '../x',
+    'a/b',
+    '..',
+    'a//b',
+    '<script>',
+    'javascript:alert(1)',
+    '',
+    ' ',
+    '.leading',
+    'a'.repeat(40),
+    null,
+    undefined,
+    42,
+    {},
+  ]) {
     assert.equal(safeSetId(bad), false, `accepted ${JSON.stringify(bad)}`);
   }
 });
@@ -80,7 +94,7 @@ test('no module hard-codes a mode whitelist any more', () => {
   const offenders = [];
   for (const rel of ['js/state.js', 'js/ui/io.js', 'js/main.js']) {
     const src = readFileSync(resolve(ROOT, rel), 'utf8')
-      .replace(/\/\/[^\n]*/g, '')              // line comments quote the old code
+      .replace(/\/\/[^\n]*/g, '') // line comments quote the old code
       .replace(/\/\*[\s\S]*?\*\//g, '');
     if (/===\s*'tms'\s*\?\s*'tms'\s*:\s*'master'/.test(src)) offenders.push(`${rel}: ternary whitelist`);
     if (/mode\s*===\s*'master'\s*\|\|\s*.*===\s*'tms'/.test(src)) offenders.push(`${rel}: or-chain whitelist`);

@@ -1,14 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  cacheAge, pushNotice, unreadCount, bellLabel, toPlainText,
-  nextNoticeId, dropNotice,
-} from '../js/ui/notify-model.js';
+import { cacheAge, pushNotice, unreadCount, bellLabel, toPlainText, nextNoticeId, dropNotice } from '../js/ui/notify-model.js';
 
 // ── cacheAge (moved here from masterset.js, untested until now) ───────────────
 test('cacheAge picks the coarsest unit that applies', () => {
   const now = Date.parse('2026-07-30T12:00:00Z');
-  const ago = (ms) => cacheAge(now - ms, now);
+  const ago = ms => cacheAge(now - ms, now);
   assert.equal(ago(0), 'just now');
   assert.equal(ago(59 * 1000), 'just now');
   assert.equal(ago(60 * 1000), '1m ago');
@@ -24,7 +21,10 @@ test('pushNotice appends without mutating and caps the oldest away', () => {
   const a = [{ ts: 1, text: 'a' }];
   const b = pushNotice(a, { ts: 2, text: 'b' }, 30);
   assert.equal(a.length, 1, 'input array must not be mutated');
-  assert.deepEqual(b.map(n => n.text), ['a', 'b']);
+  assert.deepEqual(
+    b.map(n => n.text),
+    ['a', 'b'],
+  );
 
   let list = [];
   for (let i = 0; i < 35; i++) list = pushNotice(list, { ts: i, text: `n${i}` }, 30);
@@ -51,19 +51,36 @@ test('ids are unique even for entries recorded in the same tick', () => {
   assert.notEqual(a.id, b.id);
 
   const left = dropNotice([a, b], a.id);
-  assert.deepEqual(left.map(n => n.id), [b.id], 'only the clicked row goes');
+  assert.deepEqual(
+    left.map(n => n.id),
+    [b.id],
+    'only the clicked row goes',
+  );
 });
 
 test('dropNotice removes one entry without mutating, and ignores unknown ids', () => {
-  const list = [{ id: 1, ts: 10 }, { id: 2, ts: 20 }, { id: 3, ts: 30 }];
-  assert.deepEqual(dropNotice(list, 2).map(n => n.id), [1, 3]);
+  const list = [
+    { id: 1, ts: 10 },
+    { id: 2, ts: 20 },
+    { id: 3, ts: 30 },
+  ];
+  assert.deepEqual(
+    dropNotice(list, 2).map(n => n.id),
+    [1, 3],
+  );
   assert.equal(list.length, 3, 'input array must not be mutated');
-  assert.deepEqual(dropNotice(list, 99).map(n => n.id), [1, 2, 3]);
+  assert.deepEqual(
+    dropNotice(list, 99).map(n => n.id),
+    [1, 2, 3],
+  );
 });
 
 test('dismissing an unread entry decrements the badge', () => {
   // renderBadge recomputes from unreadCount(log, lastSeenTs), so this falls out for free.
-  const list = [{ id: 1, ts: 10 }, { id: 2, ts: 20 }];
+  const list = [
+    { id: 1, ts: 10 },
+    { id: 2, ts: 20 },
+  ];
   assert.equal(unreadCount(list, 5), 2);
   assert.equal(unreadCount(dropNotice(list, 2), 5), 1);
 });
@@ -75,10 +92,7 @@ test('the bell label carries the count, so it is not visual-only', () => {
 
 // ── text extraction ───────────────────────────────────────────────────────────
 test('toPlainText strips the markup banners are written in', () => {
-  assert.equal(
-    toPlainText('🆕 <strong>2 new card(s) found</strong>: Seedot, Shiftry'),
-    '🆕 2 new card(s) found: Seedot, Shiftry',
-  );
+  assert.equal(toPlainText('🆕 <strong>2 new card(s) found</strong>: Seedot, Shiftry'), '🆕 2 new card(s) found: Seedot, Shiftry');
   assert.equal(toPlainText('a &amp; b &lt;c&gt;'), 'a & b <c>');
   assert.equal(toPlainText('  spaced   out \n text '), 'spaced out text');
   assert.equal(toPlainText(''), '');

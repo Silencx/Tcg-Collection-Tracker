@@ -33,17 +33,27 @@ export function jpNumKey(number, name) {
   if (blank(number)) return `n-${setSlug(name)}`;
   const k = cardNumber(number).toLowerCase();
   if (/^[a-z0-9-]+$/.test(k)) return k;
-  const s = k.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const s = k
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
   return s || `n-${setSlug(name)}`;
 }
 
-export function jpCardId(setKey, numKey) { return `JP_${setKey}_${numKey}`; }
+export function jpCardId(setKey, numKey) {
+  return `JP_${setKey}_${numKey}`;
+}
 
 /** The hosted-image key for the same card (api/local-images.js layout). */
-export function jpImageKeyFor(setKey, numKey) { return `jp/${setKey}/${numKey}`; }
+export function jpImageKeyFor(setKey, numKey) {
+  return `jp/${setKey}/${numKey}`;
+}
 
 /** An id already in the new format — lower case, two slug segments. */
-export function isStableJpId(id) { return /^JP_[a-z0-9-]+_[a-z0-9-]+$/.test(String(id)); }
+export function isStableJpId(id) {
+  return /^JP_[a-z0-9-]+_[a-z0-9-]+$/.test(String(id));
+}
 
 /**
  * A card saved in the TMS card cache, brought in line with its id; null when it already
@@ -80,7 +90,7 @@ export const jpSetIdentity = s => `${s.name}\u0000${s.code ?? ''}`;
 export function assignJpKeys(sets, cards, prior = []) {
   const counts = new Map();
   for (const s of sets) counts.set(s.name, (counts.get(s.name) || 0) + 1);
-  const published = new Map();                       // identity → its keys, in order
+  const published = new Map(); // identity → its keys, in order
   for (const p of prior) (published.get(jpSetIdentity(p)) || published.set(jpSetIdentity(p), []).get(jpSetIdentity(p))).push(p.key);
   const held = new Set(prior.map(p => p.key));
   const used = new Set();
@@ -129,7 +139,10 @@ export function jpCardRows(rows) {
   const taken = new Set((rows || []).filter(r => !r[3]).map(r => `${r[0]}|${r[4]}`));
   const out = [];
   for (const r of rows || []) {
-    if (!r[3]) { out.push(r); continue; }
+    if (!r[3]) {
+      out.push(r);
+      continue;
+    }
     if (taken.has(at(r))) continue;
     const base = r[4].split('--')[0];
     if (blank(r[1])) out.push([r[0], r[1], `${r[2]} (${r[3]})`, null, r[4]]);
@@ -142,15 +155,20 @@ export function jpCardRows(rows) {
 }
 
 // ── sets PokéWallet does not list (data/jp-extra.json) ────────────────────────
-const codeOf = c => String(c || '').toLowerCase().replace(/[^a-z0-9+]/g, '');
+const codeOf = c =>
+  String(c || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9+]/g, '');
 
 /** data/jp-extra.json as {sets, rows}, less anything malformed; empty when it is missing. */
 export function readJpExtra(json) {
-  const sets = (Array.isArray(json?.sets) ? json.sets : [])
-    .filter(s => s && /^[a-z0-9-]+$/.test(s.key) && typeof s.name === 'string' && s.name);
+  const sets = (Array.isArray(json?.sets) ? json.sets : []).filter(
+    s => s && /^[a-z0-9-]+$/.test(s.key) && typeof s.name === 'string' && s.name,
+  );
   const keys = new Set(sets.map(s => s.key));
-  const rows = (Array.isArray(json?.rows) ? json.rows : []).filter(r => Array.isArray(r) && keys.has(r[0])
-    && typeof r[1] === 'string' && typeof r[2] === 'string' && r[4] === jpNumKey(r[1], r[2]));
+  const rows = (Array.isArray(json?.rows) ? json.rows : []).filter(
+    r => Array.isArray(r) && keys.has(r[0]) && typeof r[1] === 'string' && typeof r[2] === 'string' && r[4] === jpNumKey(r[1], r[2]),
+  );
   return { sets, rows };
 }
 
@@ -160,7 +178,8 @@ export function readJpExtra(json) {
  * its cards already have, so their ticks stay.
  */
 export function withExtraKeys(prior, sets, extraSets) {
-  const held = new Set(prior.map(p => p.key)), known = new Set(prior.map(jpSetIdentity));
+  const held = new Set(prior.map(p => p.key)),
+    known = new Set(prior.map(jpSetIdentity));
   const add = [];
   for (const x of extraSets) {
     const hits = sets.filter(s => codeOf(x.code) && codeOf(s.code) === codeOf(x.code));
@@ -176,37 +195,88 @@ export function withExtraKeys(prior, sets, extraSets) {
 // rows. A card is filed under each of its words' letters — "Pikachu & Zekrom-GX" sits in
 // p, z and g — and a Pokémon is looked up under its FIRST word's letter, which is always
 // one of its cards' words because matching is whole-word (tcgdex.namesSpecies).
-const words = s => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
-  .toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const words = s =>
+  String(s || '')
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
 const letterOf = w => (/^[a-z]/.test(w) ? w[0] : '0');
 // Words that are never the FIRST word of a Pokémon's name, so filing under them only
 // bloats a shard ("ex" and "Energy" alone made cards-e 9,440 rows). Single letters too
 // ("Team Aqua's" → "s"). A card is still filed under every other word it has.
-const NOT_A_SPECIES_WORD = new Set(['ex', 'gx', 'vmax', 'vstar', 'lv', 'break', 'prime', 'legend',
-  'tag', 'team', 'energy', 'dark', 'light', 'shining', 'radiant', 'alolan', 'galarian', 'hisuian',
-  'paldean', 'mega', 'rocket', 'trainer', 'the', 'of', 'and', 'box', 'star']);
+const NOT_A_SPECIES_WORD = new Set([
+  'ex',
+  'gx',
+  'vmax',
+  'vstar',
+  'lv',
+  'break',
+  'prime',
+  'legend',
+  'tag',
+  'team',
+  'energy',
+  'dark',
+  'light',
+  'shining',
+  'radiant',
+  'alolan',
+  'galarian',
+  'hisuian',
+  'paldean',
+  'mega',
+  'rocket',
+  'trainer',
+  'the',
+  'of',
+  'and',
+  'box',
+  'star',
+]);
 
 export function nameShardLetters(cardName) {
   const keep = words(cardName).filter(w => w.length > 1 && !NOT_A_SPECIES_WORD.has(w));
   return [...new Set(keep.map(letterOf))];
 }
-export function speciesShardLetter(species) { const w = words(species)[0]; return w ? letterOf(w) : null; }
+export function speciesShardLetter(species) {
+  const w = words(species)[0];
+  return w ? letterOf(w) : null;
+}
 
 // ── eras ──────────────────────────────────────────────────────────────────────
 // A JP set block is spliced into the Master Set page under the EN era it belongs to
 // (the page's .era-label[data-series]). Japanese release dates, by era start.
 const ERA_STARTS = [
-  ['1996-01-01', 'base'], ['1998-10-01', 'gym'], ['1999-07-01', 'neo'],
-  ['2001-10-01', 'ecard'], ['2003-07-01', 'ex'], ['2006-12-01', 'dp'],
-  ['2008-09-01', 'pl'], ['2009-12-01', 'hgss'], ['2010-12-01', 'bw'],
-  ['2013-12-01', 'xy'], ['2016-12-01', 'sm'], ['2019-12-01', 'swsh'],
-  ['2023-01-01', 'sv'], ['2025-08-01', 'me'],
+  ['1996-01-01', 'base'],
+  ['1998-10-01', 'gym'],
+  ['1999-07-01', 'neo'],
+  ['2001-10-01', 'ecard'],
+  ['2003-07-01', 'ex'],
+  ['2006-12-01', 'dp'],
+  ['2008-09-01', 'pl'],
+  ['2009-12-01', 'hgss'],
+  ['2010-12-01', 'bw'],
+  ['2013-12-01', 'xy'],
+  ['2016-12-01', 'sm'],
+  ['2019-12-01', 'swsh'],
+  ['2023-01-01', 'sv'],
+  ['2025-08-01', 'me'],
 ];
 // For the sets PokéWallet gives no date. Order matters: SM/SV before plain S.
 const ERA_CODES = [
-  [/^(sv|svm|svi)/i, 'sv'], [/^sm/i, 'sm'], [/^m\d/i, 'me'], [/^s(\d|[a-z]\b|-p)/i, 'swsh'],
-  [/^xy/i, 'xy'], [/^bw/i, 'bw'], [/^(l\d|hs|ll)/i, 'hgss'], [/^pt/i, 'pl'], [/^dp/i, 'dp'],
-  [/^(adv|pcg)/i, 'ex'], [/^(e\d|vs|web)/i, 'ecard'],
+  [/^(sv|svm|svi)/i, 'sv'],
+  [/^sm/i, 'sm'],
+  [/^m\d/i, 'me'],
+  [/^s(\d|[a-z]\b|-p)/i, 'swsh'],
+  [/^xy/i, 'xy'],
+  [/^bw/i, 'bw'],
+  [/^(l\d|hs|ll)/i, 'hgss'],
+  [/^pt/i, 'pl'],
+  [/^dp/i, 'dp'],
+  [/^(adv|pcg)/i, 'ex'],
+  [/^(e\d|vs|web)/i, 'ecard'],
 ];
 
 /** EN series id for a JP set, or null when neither its date nor its code says. */

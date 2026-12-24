@@ -9,15 +9,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const files = {
-  'sets.json': { builtAt: '2026-10-30', names: { en: {} }, setSeries: { xyp: 'xy', cel25: 'swsh' } },
-};
+const files = { 'sets.json': { builtAt: '2026-10-30', names: { en: {} }, setSeries: { xyp: 'xy', cel25: 'swsh' } } };
 const lists = {
   Seedot: [{ id: 'xyp-XY123', localId: 'XY123', name: 'Seedot' }],
   Shiftry: [{ id: 'cel25-1', localId: '1', name: 'Shiftry' }],
 };
 
-globalThis.fetch = async (url) => {
+globalThis.fetch = async url => {
   const u = String(url);
   if (u.startsWith('file:')) {
     const key = Object.keys(files).find(k => u.endsWith(`/data/${k}`));
@@ -42,7 +40,7 @@ test('without a map it still falls back to the id-slicing guess', async () => {
   assert.equal(card.image, 'https://assets.tcgdex.net/en/xyp/xyp/XY123');
 });
 
-test('the router hands the snapshot\'s series map to the live card index', async () => {
+test("the router hands the snapshot's series map to the live card index", async () => {
   router.resetHealth();
   const res = await router.getCards(['Shiftry']);
   assert.equal(res.source, 'tcgdex');

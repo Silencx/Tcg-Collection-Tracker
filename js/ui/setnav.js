@@ -26,30 +26,35 @@ import { el } from './dom.js';
 
 // Docked at this width and above; a drawer over the content below it.
 const DOCK_MIN_PX = 1000;
-const BESIDE_MIN_PX = 1708;   // from here the panel stands beside the page, covering no card (style.css, .set-nav)
+const BESIDE_MIN_PX = 1708; // from here the panel stands beside the page, covering no card (style.css, .set-nav)
 
 // Row state lives here, NOT on the shared `state` object: it is owned by exactly
 // this module, and every key added to that object is added to the name list
 // tools/state-prefix-scan.mjs derives, which then fails the build on any bare
 // identifier of the same name anywhere in js/**.
-let rows = [];              // [{ row, block, name, eraLabel, countEl, section }]
-let sections = [];          // [{ el, sets:number, shown:number }]
+let rows = []; // [{ row, block, name, eraLabel, countEl, section }]
+let sections = []; // [{ el, sets:number, shown:number }]
 let query = '';
 let open = false;
-let spy = null;             // IntersectionObserver over .set-head
+let spy = null; // IntersectionObserver over .set-head
 let pointerInPanel = false;
-let animating = false;      // true while the panel is mid-slide (see beginAnim)
-let animEnd = null;         // the transitionend handler currently attached, if any
+let animating = false; // true while the panel is mid-slide (see beginAnim)
+let animEnd = null; // the transitionend handler currently attached, if any
 let animTimer = 0;
-let lastStickyH = -1;       // last value published to --sticky-h, to skip no-op republishes
+let lastStickyH = -1; // last value published to --sticky-h, to skip no-op republishes
 let stickyRaf = 0;
 
 // ── SHELL ─────────────────────────────────────────────────────────────────────
 
-
-function panel()   { return document.getElementById('set-nav'); }
-function listEl()  { return document.getElementById('set-nav-list'); }
-function scrimEl() { return document.getElementById('set-nav-scrim'); }
+function panel() {
+  return document.getElementById('set-nav');
+}
+function listEl() {
+  return document.getElementById('set-nav-list');
+}
+function scrimEl() {
+  return document.getElementById('set-nav-scrim');
+}
 
 /**
  * The sticky header wraps to several rows and its height changes with the
@@ -73,13 +78,16 @@ function watchStickyHeight() {
     if (px === lastStickyH) return;
     lastStickyH = px;
     document.documentElement.style.setProperty('--sticky-h', px + 'px');
-    if (spy) installSpy();   // rootMargin is derived from it
+    if (spy) installSpy(); // rootMargin is derived from it
   };
   publish(top.offsetHeight);
   new ResizeObserver(() => {
     // ResizeObserver can deliver several callbacks per frame; collapse them into one.
     if (stickyRaf) return;
-    stickyRaf = requestAnimationFrame(() => { stickyRaf = 0; publish(top.offsetHeight); });
+    stickyRaf = requestAnimationFrame(() => {
+      stickyRaf = 0;
+      publish(top.offsetHeight);
+    });
   }).observe(top);
 }
 
@@ -89,10 +97,13 @@ function stickyH() {
 
 // ── OPEN / CLOSED ─────────────────────────────────────────────────────────────
 
-function docked() { return window.innerWidth >= DOCK_MIN_PX; }
+function docked() {
+  return window.innerWidth >= DOCK_MIN_PX;
+}
 
 function applyOpenState() {
-  const p = panel(); if (!p) return;
+  const p = panel();
+  if (!p) return;
   const isDocked = docked();
   document.body.classList.toggle('sb-docked', open && isDocked);
   document.body.classList.toggle('sb-open', open && !isDocked);
@@ -120,15 +131,23 @@ function applyOpenState() {
 function beginAnim() {
   const p = panel();
   clearTimeout(animTimer);
-  if (animEnd) { p?.removeEventListener('transitionend', animEnd); animEnd = null; }
+  if (animEnd) {
+    p?.removeEventListener('transitionend', animEnd);
+    animEnd = null;
+  }
   animating = true;
 
   const stop = () => {
     animating = false;
     clearTimeout(animTimer);
-    if (animEnd) { p?.removeEventListener('transitionend', animEnd); animEnd = null; }
+    if (animEnd) {
+      p?.removeEventListener('transitionend', animEnd);
+      animEnd = null;
+    }
   };
-  animEnd = e => { if (e.target === p && e.propertyName === 'transform') stop(); };
+  animEnd = e => {
+    if (e.target === p && e.propertyName === 'transform') stop();
+  };
   p?.addEventListener('transitionend', animEnd);
   // Backstop. transitionend never arrives when the transition is zero-length
   // (prefers-reduced-motion) or the panel is display:none (TMS mode).
@@ -143,7 +162,9 @@ function setOpen(next) {
 }
 
 /** Inline-onclick target, published on window by main.js. */
-export function toggleSetNav() { setOpen(!open); }
+export function toggleSetNav() {
+  setOpen(!open);
+}
 
 // ── ROW RENDERING ─────────────────────────────────────────────────────────────
 
@@ -154,15 +175,17 @@ function jumpTo(block) {
   // estimated height, not their real one, so a long jump lands short and then
   // shifts as the newly-relevant grids lay out for real. Re-scroll once the
   // layout has settled, and flash the head so a residual few pixels don't matter.
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    block.scrollIntoView({ block: 'start', behavior: 'auto' });
-    const head = block.querySelector('.set-head');
-    if (!head) return;
-    head.classList.remove('sb-flash');
-    void head.offsetWidth;                 // restart the animation
-    head.classList.add('sb-flash');
-  }));
-  if (!docked()) setOpen(false);           // a drawer covers what you jumped to
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      block.scrollIntoView({ block: 'start', behavior: 'auto' });
+      const head = block.querySelector('.set-head');
+      if (!head) return;
+      head.classList.remove('sb-flash');
+      void head.offsetWidth; // restart the animation
+      head.classList.add('sb-flash');
+    }),
+  );
+  if (!docked()) setOpen(false); // a drawer covers what you jumped to
 }
 
 function mkRow(entry, block) {
@@ -175,10 +198,14 @@ function mkRow(entry, block) {
   row.addEventListener('click', () => jumpTo(block));
   // Shift-click selects/deselects the set instead of navigating to it, by
   // clicking the set head's own button — no duplicated selection logic here.
-  row.addEventListener('click', e => {
-    if (!e.shiftKey) return;
-    block.querySelector('.set-select-btn')?.click();
-  }, true);
+  row.addEventListener(
+    'click',
+    e => {
+      if (!e.shiftKey) return;
+      block.querySelector('.set-select-btn')?.click();
+    },
+    true,
+  );
   return { row, count };
 }
 
@@ -242,7 +269,7 @@ export function setNavReset() {
   const list = listEl();
   if (list) list.textContent = '';
   updateEmpty();
-  syncToggleVisibility();   // back to 0 rows ⇒ un-hide, ready for the coming rebuild
+  syncToggleVisibility(); // back to 0 rows ⇒ un-hide, ready for the coming rebuild
 }
 
 /** One set block's tallies changed: after a count of the page, or one tick. */
@@ -292,14 +319,20 @@ function updateEmpty() {
  */
 function installSpy() {
   spy?.disconnect();
-  if (!rows.length || typeof IntersectionObserver === 'undefined') { spy = null; return; }
-  spy = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      const block = entry.target.closest('.set-block');
-      markCurrent(rows.find(r => r.block === block));
-    }
-  }, { rootMargin: `-${stickyH()}px 0px -65% 0px`, threshold: 0 });
+  if (!rows.length || typeof IntersectionObserver === 'undefined') {
+    spy = null;
+    return;
+  }
+  spy = new IntersectionObserver(
+    entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const block = entry.target.closest('.set-block');
+        markCurrent(rows.find(r => r.block === block));
+      }
+    },
+    { rootMargin: `-${stickyH()}px 0px -65% 0px`, threshold: 0 },
+  );
   for (const r of rows) {
     const head = r.block?.querySelector('.set-head');
     if (head) spy.observe(head);
@@ -357,7 +390,9 @@ let hiddenForOneSet = false;
  */
 function applyPanelVisibility() {
   const hide = hiddenForMode || hiddenForOneSet;
-  const p = panel(), s = scrimEl(), t = document.getElementById('set-nav-toggle');
+  const p = panel(),
+    s = scrimEl(),
+    t = document.getElementById('set-nav-toggle');
   if (t) t.style.display = hide ? 'none' : '';
   if (p) p.style.display = hide ? 'none' : '';
   if (s) s.style.display = hide ? 'none' : '';
@@ -424,7 +459,10 @@ export function initSetNav() {
   search.type = 'search';
   search.placeholder = 'Filter sets…';
   search.setAttribute('aria-label', 'Filter sets');
-  search.addEventListener('input', e => { query = e.target.value; applyQuery(); });
+  search.addEventListener('input', e => {
+    query = e.target.value;
+    applyQuery();
+  });
   const collapseBtn = el('button', 'sb-collapse', '▾ Collapse all');
   collapseBtn.type = 'button';
   collapseBtn.id = 'set-nav-collapse';
@@ -445,8 +483,12 @@ export function initSetNav() {
   empty.id = 'set-nav-empty';
 
   p.append(head, list, empty);
-  p.addEventListener('pointerenter', () => { pointerInPanel = true; });
-  p.addEventListener('pointerleave', () => { pointerInPanel = false; });
+  p.addEventListener('pointerenter', () => {
+    pointerInPanel = true;
+  });
+  p.addEventListener('pointerleave', () => {
+    pointerInPanel = false;
+  });
 
   scrimEl()?.addEventListener('click', () => setOpen(false));
   // Escape closes in BOTH modes. It used to be drawer-only, on the reasoning that a

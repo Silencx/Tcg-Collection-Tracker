@@ -28,7 +28,10 @@ const ZH_CN = [
 
 test('zh-cn: the Traditional Chinese copies, the twins and the repeat are left out', () => {
   const r = cleanSetList(ZH_CN, { copyOf: ZH_TW, twins: true });
-  assert.deepEqual(r.sets.map(s => s.id), ['CSM1aC', 'CSM1.5C', 'CSV1C', 'CBB2C']);
+  assert.deepEqual(
+    r.sets.map(s => s.id),
+    ['CSM1aC', 'CSM1.5C', 'CSV1C', 'CBB2C'],
+  );
   assert.deepEqual(r.copies, ['SV7a', 'SV8']);
   assert.deepEqual(r.twins, ['csm1a', 'csm1.5']);
   assert.deepEqual(r.repeats, ['CSV1C']);
@@ -36,24 +39,41 @@ test('zh-cn: the Traditional Chinese copies, the twins and the repeat are left o
 
 test('a repeated id keeps the entry with more cards, in its first place', () => {
   const r = cleanSetList([
-    { id: 'A', cardCount: count(9) }, { id: 'B', cardCount: count(5) }, { id: 'A', cardCount: count(127) },
+    { id: 'A', cardCount: count(9) },
+    { id: 'B', cardCount: count(5) },
+    { id: 'A', cardCount: count(127) },
   ]);
-  assert.deepEqual(r.sets.map(s => [s.id, s.cardCount.total]), [['A', 127], ['B', 5]]);
+  assert.deepEqual(
+    r.sets.map(s => [s.id, s.cardCount.total]),
+    [
+      ['A', 127],
+      ['B', 5],
+    ],
+  );
   // On a tie the first listed stays.
-  const tie = cleanSetList([{ id: 'A', name: 'one', cardCount: count(3) }, { id: 'A', name: 'two', cardCount: count(3) }]);
+  const tie = cleanSetList([
+    { id: 'A', name: 'one', cardCount: count(3) },
+    { id: 'A', name: 'two', cardCount: count(3) },
+  ]);
   assert.equal(tie.sets[0].name, 'one');
 });
 
 test('a shared id with its own name is not a copy', () => {
   // SV4M is a Korean set too, under the same id: the name tells them apart.
   const r = cleanSetList([{ id: 'SV4M', name: '퓨처 플래시' }], { copyOf: ZH_TW });
-  assert.deepEqual(r.sets.map(s => s.id), ['SV4M']);
+  assert.deepEqual(
+    r.sets.map(s => s.id),
+    ['SV4M'],
+  );
   assert.deepEqual(r.copies, []);
 });
 
 test('only an all-lowercase id is a twin, and only with twins on', () => {
   const sets = [{ id: 'CSM1aC' }, { id: 'csm1a' }, { id: 'CSV1' }, { id: 'CSV1C' }];
-  assert.deepEqual(cleanSetList(sets, { twins: true }).sets.map(s => s.id), ['CSM1aC', 'CSV1', 'CSV1C']);
+  assert.deepEqual(
+    cleanSetList(sets, { twins: true }).sets.map(s => s.id),
+    ['CSM1aC', 'CSV1', 'CSV1C'],
+  );
   assert.equal(cleanSetList(sets).sets.length, 4);
 });
 
@@ -64,7 +84,10 @@ test('junk entries are dropped without a throw', () => {
 });
 
 test('a language with no quirks gets its list exactly as TCGdex sent it', () => {
-  const de = [{ id: 'SV4M', name: '퓨처 플래시' }, { id: 'SV4M', name: 'again' }];
+  const de = [
+    { id: 'SV4M', name: '퓨처 플래시' },
+    { id: 'SV4M', name: 'again' },
+  ];
   const r = setListFor('de', c => (c === 'de' ? de : null));
   assert.equal(r.sets, de);
   assert.equal(r.missing, null);
@@ -72,23 +95,46 @@ test('a language with no quirks gets its list exactly as TCGdex sent it', () => 
 });
 
 test('Simplified Chinese sets are left out of the four lists that hold them, and only there', () => {
-  const list = [{ id: 'SV1a', name: '트리플렛비트' }, { id: 'CS1a', name: '트리플렛비트' }, { id: 'CSA', name: '트리플렛비트' }, { id: 'SC1a', name: 'x' }];
+  const list = [
+    { id: 'SV1a', name: '트리플렛비트' },
+    { id: 'CS1a', name: '트리플렛비트' },
+    { id: 'CSA', name: '트리플렛비트' },
+    { id: 'SC1a', name: 'x' },
+  ];
   for (const code of ['zh-tw', 'th', 'id', 'ko']) {
     const r = setListFor(code, c => (c === code ? list : null));
-    assert.deepEqual([r.sets.map(s => s.id), r.foreign], [['SV1a', 'SC1a'], ['CS1a', 'CSA']], code);
+    assert.deepEqual(
+      [r.sets.map(s => s.id), r.foreign],
+      [
+        ['SV1a', 'SC1a'],
+        ['CS1a', 'CSA'],
+      ],
+      code,
+    );
   }
   assert.ok(setListFor('zh-cn', c => ({ 'zh-cn': ZH_CN, 'zh-tw': ZH_TW })[c]).sets.some(s => s.id === 'CSV1C'));
 });
 
 test('S11 gets its own name back, until TCGdex gives it one', () => {
-  const named = (code, name) => setListFor(code, c => (c === code ? [{ id: 'S11', name }, { id: 'SV1a', name }] : null)).sets.map(s => s.name);
+  const named = (code, name) =>
+    setListFor(code, c =>
+      c === code
+        ? [
+            { id: 'S11', name },
+            { id: 'SV1a', name },
+          ]
+        : null,
+    ).sets.map(s => s.name);
   for (const [code, { S11 }] of Object.entries(SET_NAMES)) {
     assert.deepEqual(named(code, S11.wrong), [S11.name, S11.wrong], `${code}: Triplet Beat itself keeps its name`);
     assert.deepEqual(named(code, 'corrected'), ['corrected', 'corrected']);
     assert.ok(SET_LIST_QUIRKS[code], `${code} is a cleaned language, so the names are applied`);
   }
   const { names } = JSON.parse(readFileSync(new URL('../data/sets.json', import.meta.url), 'utf8'));
-  assert.deepEqual(['zh-Hant', 'th', 'id', 'ko'].map(l => names[l].S11), ['zh-tw', 'th', 'id', 'ko'].map(c => SET_NAMES[c].S11.name));
+  assert.deepEqual(
+    ['zh-Hant', 'th', 'id', 'ko'].map(l => names[l].S11),
+    ['zh-tw', 'th', 'id', 'ko'].map(c => SET_NAMES[c].S11.name),
+  );
 });
 
 test('the committed set list has them in Simplified Chinese only', () => {
@@ -100,7 +146,10 @@ test('the committed set list has them in Simplified Chinese only', () => {
 test('zh-cn is cleaned against zh-tw, and dropped whole when zh-tw is not there', () => {
   assert.deepEqual(SET_LIST_QUIRKS['zh-cn'], { copyOf: 'zh-tw', twins: true });
   const both = setListFor('zh-cn', c => ({ 'zh-cn': ZH_CN, 'zh-tw': ZH_TW })[c] || null);
-  assert.deepEqual(both.sets.map(s => s.id), ['CSM1aC', 'CSM1.5C', 'CSV1C', 'CBB2C']);
+  assert.deepEqual(
+    both.sets.map(s => s.id),
+    ['CSM1aC', 'CSM1.5C', 'CSV1C', 'CBB2C'],
+  );
   // Without the reference the copies cannot be told apart, and would be published as
   // Simplified Chinese sets.
   const alone = setListFor('zh-cn', c => (c === 'zh-cn' ? ZH_CN : null));
@@ -113,13 +162,17 @@ const LISTS = {
   en: [{ id: 'sv05', name: 'Temporal Forces', cardCount: count(162, 218) }],
   'zh-tw': ZH_TW,
   th: [{ id: 'SV4M', name: 'TH name', cardCount: count(66, 92) }],
-  ko: [{ id: 'CS1a', name: '트리플렛비트', cardCount: count(101) }, { id: 'SV4M', name: '퓨처 플래시', cardCount: count(66, 95) }, { id: 'SV5K', name: '와일드 포스', cardCount: count(71) }],
+  ko: [
+    { id: 'CS1a', name: '트리플렛비트', cardCount: count(101) },
+    { id: 'SV4M', name: '퓨처 플래시', cardCount: count(66, 95) },
+    { id: 'SV5K', name: '와일드 포스', cardCount: count(71) },
+  ],
   'zh-cn': ZH_CN,
 };
 // zh-cn's series list names every set again, copies and twins included.
 const SERIES = { ko: { S: ['CS1a'] }, 'zh-cn': { SV: ['SV7a', 'SV8', 'CSV1C', 'CBB2C'], SM: ['CSM1aC', 'csm1a', 'CSM1.5C', 'csm1.5'] } };
 
-globalThis.fetch = async (url) => {
+globalThis.fetch = async url => {
   const u = String(url);
   const ok = body => ({ ok: true, status: 200, json: async () => body });
   let m = /\/v2\/([^/]+)\/sets$/.exec(u);
@@ -143,7 +196,13 @@ test('getSetMeta: Simplified Chinese gets its own sets only, from the list and t
   const meta = await getSetMeta({ allEnSets: true, withSeries: true });
   assert.deepEqual(Object.keys(meta.names['zh-Hans']).sort(), ['CBB2C', 'CSM1.5C', 'CSM1aC', 'CSV1C']);
   assert.equal(meta.names['zh-Hans'].CSV1C, '亘古开来');
-  assert.deepEqual(meta.cleaned['zh-Hans'], { copies: ['SV7a', 'SV8'], twins: ['csm1a', 'csm1.5'], repeats: ['CSV1C'], foreign: [], missing: null });
+  assert.deepEqual(meta.cleaned['zh-Hans'], {
+    copies: ['SV7a', 'SV8'],
+    twins: ['csm1a', 'csm1.5'],
+    repeats: ['CSV1C'],
+    foreign: [],
+    missing: null,
+  });
   // The twins got no symbol, logo or series entry by the back door either.
   assert.equal(meta.setSeries.csm1a, undefined);
   // Traditional Chinese is untouched.

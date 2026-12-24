@@ -21,7 +21,9 @@ export function installStorageQuotaHandler() {
       msg.id = 'storage-quota-msg';
       const exportBtn = document.createElement('button');
       exportBtn.textContent = 'Export data';
-      exportBtn.addEventListener('click', () => { if (typeof window.exportData === 'function') window.exportData(); });
+      exportBtn.addEventListener('click', () => {
+        if (typeof window.exportData === 'function') window.exportData();
+      });
       const close = document.createElement('button');
       close.textContent = '\u00d7';
       close.title = 'Dismiss';
@@ -30,7 +32,6 @@ export function installStorageQuotaHandler() {
       el.append(msg, exportBtn, close);
       document.body.appendChild(el);
     }
-    el.querySelector('#storage-quota-msg').textContent =
-      `Storage is full — "${key}" could not be saved. Back up, then clear some space.`;
+    el.querySelector('#storage-quota-msg').textContent = `Storage is full — "${key}" could not be saved. Back up, then clear some space.`;
   });
 }

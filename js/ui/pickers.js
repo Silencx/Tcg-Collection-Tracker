@@ -74,10 +74,13 @@ function showModal({ title, sub, search, paint, foot }) {
 
   overlay.querySelector('.picker-close').addEventListener('click', close);
   // Backdrop only — a click that started inside the modal must not close it.
-  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) close();
+  });
   searchEl?.addEventListener('input', repaint);
 
-  if (foot) foot(footEl); else footEl.remove();
+  if (foot) foot(footEl);
+  else footEl.remove();
   repaint();
   enterDialog(box, close, searchEl);
 
@@ -118,8 +121,7 @@ export function openPokemonPicker(onChange) {
         // English or native name, or a dex number (api/species-model.js).
         const matches = searchSpecies(state.speciesCatalog, q, { native: state.nativeNames, exclude: tracked }).slice(0, 60);
         list.appendChild(sectionLabel(matches.length ? 'Add' : 'No matches'));
-        list.appendChild(tileGrid(matches.map(p =>
-          pokeTile(p.name, false, () => change([...state.pokemonList, p.name]), false, p.dex))));
+        list.appendChild(tileGrid(matches.map(p => pokeTile(p.name, false, () => change([...state.pokemonList, p.name]), false, p.dex))));
       } else {
         list.appendChild(hint('Type a name to add a Pokémon.'));
       }
@@ -127,8 +129,9 @@ export function openPokemonPicker(onChange) {
       // At least one stays: every render path downstream assumes it, and an empty Master
       // set is a blank page with no way back.
       list.appendChild(sectionLabel(`Tracking (${tracked.length})`));
-      list.appendChild(tileGrid(tracked.map(name =>
-        pokeTile(name, true, () => change(tracked.filter(p => p !== name)), tracked.length <= 1))));
+      list.appendChild(
+        tileGrid(tracked.map(name => pokeTile(name, true, () => change(tracked.filter(p => p !== name)), tracked.length <= 1))),
+      );
     },
   });
 }
@@ -145,16 +148,14 @@ function pokeTile(name, tracked, onClick, disabled = false, dex = null) {
   b.type = 'button';
   b.className = 'picker-tile' + (tracked ? ' selected' : '');
   b.disabled = disabled;
-  b.title = disabled
-    ? 'You need at least one Pokémon'
-    : tracked ? `Stop tracking ${name}` : `Track ${name}`;
+  b.title = disabled ? 'You need at least one Pokémon' : tracked ? `Stop tracking ${name}` : `Track ${name}`;
   const label = document.createElement('span');
   label.className = 'picker-tile-name';
-  label.textContent = name;          // textContent: names can arrive from a shared #s= link
+  label.textContent = name; // textContent: names can arrive from a shared #s= link
   b.appendChild(label);
   const meta = document.createElement('span');
   meta.className = 'picker-tile-meta';
-  meta.textContent = tracked ? '✓' : (dex ? `#${String(dex).padStart(3, '0')}` : '');
+  meta.textContent = tracked ? '✓' : dex ? `#${String(dex).padStart(3, '0')}` : '';
   b.appendChild(meta);
   b.addEventListener('click', onClick);
   return b;
@@ -192,11 +193,14 @@ export function openLanguagePicker({ available, active, onChange }) {
       const grid = document.createElement('div');
       grid.className = 'picker-grid lang-grid';
       for (const badge of ordered) {
-        grid.appendChild(langTile(badge, active, () => {
-          if (active.has(badge)) active.delete(badge); else active.add(badge);
-          onChange();
-          openModal?.repaint();
-        }));
+        grid.appendChild(
+          langTile(badge, active, () => {
+            if (active.has(badge)) active.delete(badge);
+            else active.add(badge);
+            onChange();
+            openModal?.repaint();
+          }),
+        );
       }
       list.appendChild(grid);
       if (!ordered.length) list.appendChild(hint('No languages in this view yet.'));
@@ -238,7 +242,7 @@ function langTile(badge, active, onClick) {
   if (flag) {
     const wrap = document.createElement('span');
     wrap.className = 'lang-flag-wrap';
-    wrap.innerHTML = flag;           // flags.js markup is ours, not user data
+    wrap.innerHTML = flag; // flags.js markup is ours, not user data
     b.appendChild(wrap);
   }
   const name = document.createElement('span');

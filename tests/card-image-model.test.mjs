@@ -6,8 +6,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  tcgdexCdnLang, tcgdexCardBase, listedImageBase, isMisfiledCdnUrl, savedCardSources, standInBase, artLabel,
-  enImageKey, hostedEnKey,
+  tcgdexCdnLang,
+  tcgdexCardBase,
+  listedImageBase,
+  isMisfiledCdnUrl,
+  savedCardSources,
+  standInBase,
+  artLabel,
+  enImageKey,
+  hostedEnKey,
 } from '../js/api/card-image-model.js';
 import { LANGUAGES } from '../js/config.js';
 import { imgMeta, metaSources, markBad } from '../js/api/img-cache.js';
@@ -28,7 +35,11 @@ test('a saved Japanese card with no Limitless scan uses the hosted one, high fir
     'https://site.test/img/jp/intro-pack-bulbasaur/1-high.jpg',
     'https://site.test/img/jp/intro-pack-bulbasaur/1-low.jpg',
   ]);
-  assert.deepEqual(printed(card, () => null), [], 'no manifest, or no scan: the placeholder');
+  assert.deepEqual(
+    printed(card, () => null),
+    [],
+    'no manifest, or no scan: the placeholder',
+  );
 });
 
 test('a saved Japanese card keeps its Limitless scan ahead of the hosted one', () => {
@@ -37,7 +48,10 @@ test('a saved Japanese card keeps its Limitless scan ahead of the hosted one', (
   const got = printed(card, hostedScan);
   assert.equal(got[0], limitless);
   assert.equal(got.length, 3, 'the hosted scans follow it');
-  assert.deepEqual(printed(card, () => null), [limitless]);
+  assert.deepEqual(
+    printed(card, () => null),
+    [limitless],
+  );
 });
 
 test('a saved card in another language never asks for a hosted scan', () => {
@@ -48,8 +62,7 @@ test('a saved card in another language never asks for a hosted scan', () => {
 
 test('Traditional Chinese art is filed under zh-tw, not the app code zh-Hant', () => {
   assert.equal(tcgdexCdnLang('zh-Hant'), 'zh-tw');
-  assert.equal(tcgdexCardBase('zh-Hant', 'SV', 'SV1S', '001'),
-    'https://assets.tcgdex.net/zh-tw/SV/SV1S/001');
+  assert.equal(tcgdexCardBase('zh-Hant', 'SV', 'SV1S', '001'), 'https://assets.tcgdex.net/zh-tw/SV/SV1S/001');
 });
 
 test('Thai and Indonesian art is filed under their own codes', () => {
@@ -83,8 +96,7 @@ test('a language without an apiCode falls back to its code', () => {
 
 test('a listed image is used as given', () => {
   // The exact shape /v2/zh-tw/sets/SV1S returns.
-  assert.equal(listedImageBase('https://assets.tcgdex.net/zh-tw/SV/SV1S/001'),
-    'https://assets.tcgdex.net/zh-tw/SV/SV1S/001');
+  assert.equal(listedImageBase('https://assets.tcgdex.net/zh-tw/SV/SV1S/001'), 'https://assets.tcgdex.net/zh-tw/SV/SV1S/001');
 });
 
 test('no listed image means no scan, so no URL', () => {
@@ -115,8 +127,11 @@ test('correctly filed and non-TCGdex URLs are not misfiled', () => {
     'https://assets.tcgdex.net/th/SV/SV1S/001/low.webp',
     'https://assets.tcgdex.net/en/sv/sv05/163/low.webp',
     'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/SV5K/SV5K_1_R_JP_SM.png',
-    null, undefined, '',
-  ]) assert.equal(isMisfiledCdnUrl(url), false, String(url));
+    null,
+    undefined,
+    '',
+  ])
+    assert.equal(isMisfiledCdnUrl(url), false, String(url));
 });
 
 test('a European card stands in with English art, an Asian one with Japanese', () => {
@@ -136,7 +151,7 @@ test('no stand-in where the same id is not the same card', () => {
   assert.equal(standInBase('de', 'sv', 'svp', '1', { enId: true }), 'https://assets.tcgdex.net/en/sv/svp/1');
 });
 
-test('art is labelled only when it is another language\'s', () => {
+test("art is labelled only when it is another language's", () => {
   const at = folder => `https://assets.tcgdex.net/${folder}/SV/SV5M/001/low.webp`;
   assert.equal(artLabel(at('en'), 'DE'), 'EN art');
   assert.equal(artLabel(at('ja'), 'KR'), 'JP art');

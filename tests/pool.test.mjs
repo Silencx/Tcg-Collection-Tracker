@@ -11,14 +11,21 @@ const tick = () => new Promise(r => setTimeout(r, 1));
 test('every item is processed exactly once', async () => {
   const items = Array.from({ length: 50 }, (_, i) => i);
   const seen = [];
-  await pooledForEach(items, 6, async i => { await tick(); seen.push(i); });
+  await pooledForEach(items, 6, async i => {
+    await tick();
+    seen.push(i);
+  });
   assert.equal(seen.length, items.length);
-  assert.deepEqual([...seen].sort((a, b) => a - b), items);
+  assert.deepEqual(
+    [...seen].sort((a, b) => a - b),
+    items,
+  );
 });
 
 test('never exceeds the concurrency limit', async () => {
   const limit = 6;
-  let inFlight = 0, peak = 0;
+  let inFlight = 0,
+    peak = 0;
   await pooledForEach(Array.from({ length: 40 }), limit, async () => {
     inFlight++;
     peak = Math.max(peak, inFlight);
@@ -39,12 +46,16 @@ test('runs in parallel rather than sequentially', async () => {
 
 test('fewer items than the limit still completes', async () => {
   const seen = [];
-  await pooledForEach([1, 2], 6, async n => { seen.push(n); });
+  await pooledForEach([1, 2], 6, async n => {
+    seen.push(n);
+  });
   assert.deepEqual(seen.sort(), [1, 2]);
 });
 
 test('an empty list resolves without spawning workers', async () => {
   let calls = 0;
-  await pooledForEach([], 6, async () => { calls++; });
+  await pooledForEach([], 6, async () => {
+    calls++;
+  });
   assert.equal(calls, 0);
 });

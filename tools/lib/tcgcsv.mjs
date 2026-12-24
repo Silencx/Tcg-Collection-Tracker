@@ -14,21 +14,39 @@ import { naturalCompare } from '../../js/api/catalog-model.js';
 // Set names as both sides write them, reduced to one spelling: "SWSH09: Brilliant Stars"
 // and "Brilliant Stars", "SM Promos" and "SM Black Star Promos", "EX Ruby and Sapphire"
 // and "Ruby & Sapphire", "Mega Evolution Energies" and "Mega Evolution Energy".
-const ERA = [['svp', 'scarlet violet'], ['sv', 'scarlet violet'], ['swsh', 'sword shield'], ['sm', 'sun moon'],
-  ['bw', 'black white'], ['hgss', 'heartgold soulsilver'], ['dp', 'diamond pearl'], ['mep', 'mega evolution'],
-  ['wotc', 'wizards']];
+const ERA = [
+  ['svp', 'scarlet violet'],
+  ['sv', 'scarlet violet'],
+  ['swsh', 'sword shield'],
+  ['sm', 'sun moon'],
+  ['bw', 'black white'],
+  ['hgss', 'heartgold soulsilver'],
+  ['dp', 'diamond pearl'],
+  ['mep', 'mega evolution'],
+  ['wotc', 'wizards'],
+];
 export function loose(s) {
-  let t = String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
-    .replace(/^[a-z]{1,5}\d*[a-z]?\d*\s*(?::|\s-)\s+/, '')  // "SWSH09: ", "SM - "
-    .replace(/^ex\s+/, '');                                   // "EX Unseen Forces"
+  let t = String(s || '')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/^[a-z]{1,5}\d*[a-z]?\d*\s*(?::|\s-)\s+/, '') // "SWSH09: ", "SM - "
+    .replace(/^ex\s+/, ''); // "EX Unseen Forces"
   for (const [abbr, full] of ERA) t = t.replace(new RegExp(`^${abbr}\\b`), full);
-  return t.replace(/\bpromo(?: cards?)?\b/g, 'promos').replace(/\bblack star\b/g, '')
-    .replace(/\benergies\b/g, 'energy').replace(/\bpok[eé]mon\b/g, '')
-    .replace(/\b(set|the|and|base)\b/g, '').replace(/[^a-z0-9]+/g, '');
+  return t
+    .replace(/\bpromo(?: cards?)?\b/g, 'promos')
+    .replace(/\bblack star\b/g, '')
+    .replace(/\benergies\b/g, 'energy')
+    .replace(/\bpok[eé]mon\b/g, '')
+    .replace(/\b(set|the|and|base)\b/g, '')
+    .replace(/[^a-z0-9]+/g, '');
 }
 
 /** "074/111" → "074"; the number a card is told apart by is the part before the slash. */
-export const head = n => String(n || '').split('/')[0].trim();
+export const head = n =>
+  String(n || '')
+    .split('/')[0]
+    .trim();
 
 /** A product's card number (extendedData "Number"), or null for sealed product. */
 export const numberOf = p => (p?.extendedData || []).find(e => e?.name === 'Number')?.value || null;
@@ -39,8 +57,13 @@ export const numberOf = p => (p?.extendedData || []).find(e => e?.name === 'Numb
  * TCGdex's "Jolteon-EX" is TCGplayer's "Jolteon EX".
  */
 export function looseCard(s) {
-  return String(s || '').replace(/\s*[([].*$/s, '').replace(/\s+-\s.*$/s, '')
-    .normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  return String(s || '')
+    .replace(/\s*[([].*$/s, '')
+    .replace(/\s+-\s.*$/s, '')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
 }
 
 /**
@@ -74,15 +97,23 @@ export function ourSets(lang, { sets = {}, jpSets = [], rows = [] } = {}) {
  * decks share numbers 1–30.
  */
 export function groupCards(products, lang = 'en') {
-  const theirs = new Map(), numbered = [];
-  let sealed = 0, prints = 0;
+  const theirs = new Map(),
+    numbered = [];
+  let sealed = 0,
+    prints = 0;
   for (const p of products || []) {
     const num = numberOf(p);
-    if (!num) { sealed++; continue; }
+    if (!num) {
+      sealed++;
+      continue;
+    }
     const k = numberKey(lang, head(num));
     const card = { number: head(num), name: String(p.name || '') };
     numbered.push({ key: k, ...card });
-    if (theirs.has(k)) { prints++; continue; }
+    if (theirs.has(k)) {
+      prints++;
+      continue;
+    }
     theirs.set(k, card);
   }
   return { theirs, numbered, sealed, prints };
@@ -98,25 +129,40 @@ export function groupCards(products, lang = 'en') {
  * @returns {Map<object, {id:string|null, how:string}>}
  */
 export function matchGroups(groups, ours) {
-  const byName = new Map(), byDate = new Map();
+  const byName = new Map(),
+    byDate = new Map();
   for (const [id, s] of ours) {
     const k = loose(s.name);
     if (!byName.has(k)) byName.set(k, []);
     byName.get(k).push(id);
-    if (s.date) { if (!byDate.has(s.date)) byDate.set(s.date, []); byDate.get(s.date).push(id); }
+    if (s.date) {
+      if (!byDate.has(s.date)) byDate.set(s.date, []);
+      byDate.get(s.date).push(id);
+    }
   }
-  const out = new Map(), claimed = new Set(), names = new Map();
+  const out = new Map(),
+    claimed = new Set(),
+    names = new Map();
   for (const g of groups) {
     const n = byName.get(loose(g.name)) || [];
-    if (n.length === 1) { out.set(g, { id: n[0], how: 'name' }); claimed.add(n[0]); }
-    else { out.set(g, { id: null, how: n.length > 1 ? `name ×${n.length}` : 'none' }); names.set(g, n); }
+    if (n.length === 1) {
+      out.set(g, { id: n[0], how: 'name' });
+      claimed.add(n[0]);
+    } else {
+      out.set(g, { id: null, how: n.length > 1 ? `name ×${n.length}` : 'none' });
+      names.set(g, n);
+    }
   }
   for (const [g, m] of out) {
     if (m.id) continue;
-    const n = names.get(g), size = g.cards || 0;
+    const n = names.get(g),
+      size = g.cards || 0;
     const d = (byDate.get(String(g.publishedOn || '').slice(0, 10)) || [])
       .filter(id => !claimed.has(id) && (!n.length || n.includes(id)))
-      .filter(id => { const ourSize = ours.get(id).numbers.size; return ourSize && size >= ourSize / 2 && size <= ourSize * 2; });
+      .filter(id => {
+        const ourSize = ours.get(id).numbers.size;
+        return ourSize && size >= ourSize / 2 && size <= ourSize * 2;
+      });
     if (d.length === 1) out.set(g, { id: d[0], how: 'date' });
   }
   return out;
@@ -124,7 +170,8 @@ export function matchGroups(groups, ours) {
 
 // Matching by cards: a set or group needs at least this many cards, and this share of
 // them must be on the other side under the same number and card name.
-const BY_CARDS_MIN = 10, BY_CARDS_SHARE = 0.9;
+const BY_CARDS_MIN = 10,
+  BY_CARDS_SHARE = 0.9;
 const cardTag = (key, name) => `${key}|${looseCard(name)}`;
 
 /**
@@ -194,7 +241,8 @@ function splitGroup(g, mainId, found, ours) {
   const rest = [];
   for (const c of g.numbered) {
     const to = found.find(id => nameAt(id, c.key) === looseCard(c.name) && !out.get(id).has(c.key));
-    if (to) put(to, c); else rest.push(c);
+    if (to) put(to, c);
+    else rest.push(c);
   }
   for (const c of rest) {
     const to = mainId || found.find(id => !out.get(id).has(c.key));
@@ -213,15 +261,20 @@ const byNumber = (x, y) => naturalCompare(x.number, y.number);
  *   with card numbers
  */
 export function compareCatalogue(cardGroups, ours) {
-  const how = {}, unmatched = [], bySet = new Map();
+  const how = {},
+    unmatched = [],
+    bySet = new Map();
   const byGroup = matchGroups(cardGroups, ours);
   const byCards = matchByCards(cardGroups, ours, byGroup);
   for (const [g, m] of byGroup) {
     const found = byCards.sets.get(g) || [];
     const main = m.id || byCards.groups.get(g) || null;
-    const h = m.id || !main && !found.length ? m.how : 'cards';
+    const h = m.id || (!main && !found.length) ? m.how : 'cards';
     how[h] = (how[h] || 0) + 1;
-    if (!main && !found.length) { unmatched.push({ name: g.name, date: String(g.publishedOn || '').slice(0, 10), cards: g.cards, how: m.how }); continue; }
+    if (!main && !found.length) {
+      unmatched.push({ name: g.name, date: String(g.publishedOn || '').slice(0, 10), cards: g.cards, how: m.how });
+      continue;
+    }
     for (const [id, cards] of splitGroup(g, main, found, ours)) {
       if (!bySet.has(id)) bySet.set(id, { groups: [], theirs: new Map() });
       const s = bySet.get(id);
@@ -229,19 +282,40 @@ export function compareCatalogue(cardGroups, ours) {
       for (const [k, v] of cards) if (!s.theirs.has(k)) s.theirs.set(k, v);
     }
   }
-  let inBoth = 0, onlyTheirs = 0, onlyOurs = 0;
+  let inBoth = 0,
+    onlyTheirs = 0,
+    onlyOurs = 0;
   const diffs = [];
   for (const [id, { groups, theirs }] of bySet) {
     const mine = ours.get(id).numbers;
-    const a = [...theirs].filter(([k]) => !mine.has(k)).map(([key, v]) => ({ key, ...v })).sort(byNumber);
-    const b = [...mine].filter(([k]) => !theirs.has(k)).map(([key, v]) => ({ key, ...v })).sort(byNumber);
-    inBoth += theirs.size - a.length; onlyTheirs += a.length; onlyOurs += b.length;
+    const a = [...theirs]
+      .filter(([k]) => !mine.has(k))
+      .map(([key, v]) => ({ key, ...v }))
+      .sort(byNumber);
+    const b = [...mine]
+      .filter(([k]) => !theirs.has(k))
+      .map(([key, v]) => ({ key, ...v }))
+      .sort(byNumber);
+    inBoth += theirs.size - a.length;
+    onlyTheirs += a.length;
+    onlyOurs += b.length;
     if (a.length || b.length) diffs.push({ id, groups, theirsSize: theirs.size, oursSize: mine.size, theirs: a, ours: b });
   }
   diffs.sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
-  const lonely = [...ours].filter(([id, s]) => !bySet.has(id) && s.numbers.size).map(([id]) => id).sort();
+  const lonely = [...ours]
+    .filter(([id, s]) => !bySet.has(id) && s.numbers.size)
+    .map(([id]) => id)
+    .sort();
   return {
-    how, matched: cardGroups.length - unmatched.length, groups: cardGroups.length, unmatched, diffs, inBoth, onlyTheirs, onlyOurs, lonely,
+    how,
+    matched: cardGroups.length - unmatched.length,
+    groups: cardGroups.length,
+    unmatched,
+    diffs,
+    inBoth,
+    onlyTheirs,
+    onlyOurs,
+    lonely,
     byCards: [...byCards.sets.values()].flat().sort(),
   };
 }
@@ -251,13 +325,22 @@ export function compareCatalogue(cardGroups, ours) {
 /** A result's differences as a baseline (tools/tcgcsv-baseline.json): ids, numbers and counts only. */
 export function baselineOf(res, build = '') {
   const side = k => Object.fromEntries(res.diffs.filter(d => d[k].length).map(d => [d.id, d[k].map(x => x.key)]));
-  return { schemaVersion: 1, build, unmatchedGroups: res.unmatched.length, unmatchedSets: [...res.lonely], onlyTcgplayer: side('theirs'), onlyOurs: side('ours') };
+  return {
+    schemaVersion: 1,
+    build,
+    unmatchedGroups: res.unmatched.length,
+    unmatchedSets: [...res.lonely],
+    onlyTcgplayer: side('theirs'),
+    onlyOurs: side('ours'),
+  };
 }
 
 /** The baseline file's text: one set per line, so an update is a short diff. */
 export function formatBaseline(b) {
   const side = o => {
-    const lines = Object.keys(o || {}).sort().map(id => `    ${JSON.stringify(id)}: ${JSON.stringify(o[id])}`);
+    const lines = Object.keys(o || {})
+      .sort()
+      .map(id => `    ${JSON.stringify(id)}: ${JSON.stringify(o[id])}`);
     return lines.length ? `{\n${lines.join(',\n')}\n  }` : '{}';
   };
   return [
@@ -280,12 +363,19 @@ export function formatBaseline(b) {
  */
 export function newSince(res, base = {}) {
   const known = (side, id) => new Set(base[side]?.[id] || []);
-  const fresh = k => res.diffs
-    .map(d => ({ id: d.id, numbers: d[k].filter(x => !known(k === 'theirs' ? 'onlyTcgplayer' : 'onlyOurs', d.id).has(x.key)).map(x => x.number) }))
-    .filter(d => d.numbers.length);
+  const fresh = k =>
+    res.diffs
+      .map(d => ({
+        id: d.id,
+        numbers: d[k].filter(x => !known(k === 'theirs' ? 'onlyTcgplayer' : 'onlyOurs', d.id).has(x.key)).map(x => x.number),
+      }))
+      .filter(d => d.numbers.length);
   const still = new Set(res.diffs.flatMap(d => [...d.theirs.map(x => `t|${d.id}|${x.key}`), ...d.ours.map(x => `o|${d.id}|${x.key}`)]));
   let resolved = 0;
-  for (const [side, tag] of [['onlyTcgplayer', 't'], ['onlyOurs', 'o']]) {
+  for (const [side, tag] of [
+    ['onlyTcgplayer', 't'],
+    ['onlyOurs', 'o'],
+  ]) {
     for (const [id, keys] of Object.entries(base[side] || {})) for (const k of keys) if (!still.has(`${tag}|${id}|${k}`)) resolved++;
   }
   const knownSets = new Set(base.unmatchedSets || []);
@@ -298,8 +388,10 @@ export function newSince(res, base = {}) {
   };
 }
 
-const MAX_SETS = 25, MAX_NUMBERS = 40;
-const list = nums => (nums.length > MAX_NUMBERS ? `${nums.slice(0, MAX_NUMBERS).join(', ')} … (+${nums.length - MAX_NUMBERS})` : nums.join(', '));
+const MAX_SETS = 25,
+  MAX_NUMBERS = 40;
+const list = nums =>
+  nums.length > MAX_NUMBERS ? `${nums.slice(0, MAX_NUMBERS).join(', ')} … (+${nums.length - MAX_NUMBERS})` : nums.join(', ');
 const count = (sets, what) => `${sets.reduce((n, s) => n + s.numbers.length, 0)} ${what} in ${sets.length} set(s)`;
 
 /**
@@ -307,9 +399,14 @@ const count = (sets, what) => `${sets.reduce((n, s) => n + s.numbers.length, 0)}
  * means no baseline, and everything counts as new.
  */
 export function logLines(res, fresh, { build = '', baseline = 'tools/tcgcsv-baseline.json', prefix = '[coverage]' } = {}) {
-  const out = [`${prefix} TCGplayer via TCGCSV (build ${build}): ${res.matched} of ${res.groups} groups match our sets; ${res.inBoth} card numbers in both`];
+  const out = [
+    `${prefix} TCGplayer via TCGCSV (build ${build}): ${res.matched} of ${res.groups} groups match our sets; ${res.inBoth} card numbers in both`,
+  ];
   const anything = fresh.theirs.length || fresh.ours.length || fresh.sets.length || fresh.groups;
-  if (!anything) out.push(`${prefix}   nothing new since ${baseline} (${res.onlyTheirs} numbers only TCGplayer lists and ${res.onlyOurs} only we list are known)`);
+  if (!anything)
+    out.push(
+      `${prefix}   nothing new since ${baseline} (${res.onlyTheirs} numbers only TCGplayer lists and ${res.onlyOurs} only we list are known)`,
+    );
   if (fresh.theirs.length) {
     out.push(`${prefix}   new: TCGplayer lists ${count(fresh.theirs, 'number(s) we lack')}`);
     for (const d of fresh.theirs.slice(0, MAX_SETS)) out.push(`${prefix}     ${d.id}: ${list(d.numbers)}`);
@@ -321,7 +418,13 @@ export function logLines(res, fresh, { build = '', baseline = 'tools/tcgcsv-base
     if (fresh.ours.length > MAX_SETS) out.push(`${prefix}     … and ${fresh.ours.length - MAX_SETS} more set(s)`);
   }
   if (fresh.sets.length) out.push(`${prefix}   new: our sets no TCGplayer group matches: ${fresh.sets.join(', ')}`);
-  if (fresh.groups) out.push(`${prefix}   new: ${fresh.groups} more TCGplayer group(s) match no set of ours (a set TCGdex lacks?); run node tools/tcgcsv-probe.mjs locally for their names`);
-  if (fresh.resolved) out.push(`${prefix}   ${fresh.resolved} number(s) in ${baseline} are now in both; node tools/tcgcsv-probe.mjs --update-baseline drops them`);
+  if (fresh.groups)
+    out.push(
+      `${prefix}   new: ${fresh.groups} more TCGplayer group(s) match no set of ours (a set TCGdex lacks?); run node tools/tcgcsv-probe.mjs locally for their names`,
+    );
+  if (fresh.resolved)
+    out.push(
+      `${prefix}   ${fresh.resolved} number(s) in ${baseline} are now in both; node tools/tcgcsv-probe.mjs --update-baseline drops them`,
+    );
   return out;
 }

@@ -5,13 +5,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const SEEDOT = { id: 'sv05-1', name: 'Seedot', species: 'Seedot', image: 'x', localId: '1' };
-const files = {
-  'index.json': { pokemon: { Seedot: 'seedot' } },
-  'cards/seedot.json': { builtAt: '2026-10-26', cards: [SEEDOT] },
-};
+const files = { 'index.json': { pokemon: { Seedot: 'seedot' } }, 'cards/seedot.json': { builtAt: '2026-10-26', cards: [SEEDOT] } };
 
 const liveUrls = [];
-globalThis.fetch = async (url) => {
+globalThis.fetch = async url => {
   const u = String(url);
   if (u.startsWith('file:')) {
     const key = Object.keys(files).find(k => u.endsWith(`/data/${k}`));
@@ -27,7 +24,10 @@ const { getCards, resetHealth } = await import('../js/api/router.js');
 test('a partial snapshot hit survives TCGdex being down, and says what it lacks', async () => {
   resetHealth();
   const res = await getCards(['Seedot', 'Shiftry']);
-  assert.deepEqual(res.cards.map(c => c.id), ['sv05-1']);
+  assert.deepEqual(
+    res.cards.map(c => c.id),
+    ['sv05-1'],
+  );
   assert.equal(res.source, 'snapshot');
   assert.deepEqual(res.missing, ['Shiftry']);
 });

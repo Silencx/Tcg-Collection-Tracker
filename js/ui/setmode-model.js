@@ -9,9 +9,7 @@
 // =============================================================================
 
 import { parseCardId } from './dashboard-model.js';
-import {
-  LANGUAGES, DIGITAL_SERIES, OTHER_SERIES_ID, OTHER_SERIES_NAME,
-} from '../config.js';
+import { LANGUAGES, DIGITAL_SERIES, OTHER_SERIES_ID, OTHER_SERIES_NAME } from '../config.js';
 
 /**
  * Does this checklist id belong to `setId`?
@@ -122,7 +120,8 @@ export function copiedNote(cards, label) {
   if (!via) return null;
   const from = VIA_LABEL[via] || via;
   return {
-    set: `TCGdex has no ${label} card list for this set yet, so this one is copied from the ${from} set. ` +
+    set:
+      `TCGdex has no ${label} card list for this set yet, so this one is copied from the ${from} set. ` +
       (via === 'ja' ? 'It covers the main numbered cards only, without secret rares. ' : '') +
       `Names that could not be translated are in ${from}. Your ticks stay when the real list arrives.`,
     card: `Copied from the ${from} set's list; not confirmed in ${label}`,
@@ -152,10 +151,8 @@ export function isDigitalOnly(setId, setSeries = {}) {
 // with per-language values recorded in `lang` ONLY where they differ. These two resolve
 // that: override, then flat, then null. Never 0 or '' — an absent count and a count of
 // zero render differently and mean different things.
-export const dateFor = (meta, lang, id) =>
-  meta?.lang?.[lang]?.dates?.[id] ?? meta?.dates?.[id] ?? null;
-export const countFor = (meta, lang, id) =>
-  meta?.lang?.[lang]?.counts?.[id] ?? meta?.counts?.[id] ?? null;
+export const dateFor = (meta, lang, id) => meta?.lang?.[lang]?.dates?.[id] ?? meta?.dates?.[id] ?? null;
+export const countFor = (meta, lang, id) => meta?.lang?.[lang]?.counts?.[id] ?? meta?.counts?.[id] ?? null;
 
 /**
  * Which languages the picker's selector should offer, with each one's set count.
@@ -170,8 +167,7 @@ export function pickerLanguages(meta = {}, { includeDigital = false } = {}) {
   for (const l of LANGUAGES) {
     const map = meta.names?.[l.code];
     if (!map) continue;
-    const count = Object.keys(map)
-      .filter(id => includeDigital || !isDigitalOnly(id, setSeries)).length;
+    const count = Object.keys(map).filter(id => includeDigital || !isDigitalOnly(id, setSeries)).length;
     if (!count) continue;
     out.push({ code: l.code, label: l.label, badge: l.badge, count });
   }
@@ -228,8 +224,16 @@ export function groupSetsBySeries(rows, seriesList = [], { asc = false } = {}) {
  * Forces", and it is what the app shows in the URL-ish places anyway.
  */
 export function matchesSetQuery(row, query) {
-  const q = String(query || '').trim().toLowerCase();
+  const q = String(query || '')
+    .trim()
+    .toLowerCase();
   if (!q) return true;
-  return String(row.name || '').toLowerCase().includes(q)
-      || String(row.id || '').toLowerCase().includes(q);
+  return (
+    String(row.name || '')
+      .toLowerCase()
+      .includes(q) ||
+    String(row.id || '')
+      .toLowerCase()
+      .includes(q)
+  );
 }

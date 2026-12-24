@@ -9,13 +9,26 @@
 // =============================================================================
 
 import {
-  state, saveChk, saveMsPrints, saveSetChk, saveSsPrints, saveTms, saveTmsPrints, saveTmsCache, flushAll,
-  saveMode, saveFilter, saveTmsFilter, savePoke, saveSort, clearCardCache, saveSetTarget, savePrintView,
+  state,
+  saveChk,
+  saveMsPrints,
+  saveSetChk,
+  saveSsPrints,
+  saveTms,
+  saveTmsPrints,
+  saveTmsCache,
+  flushAll,
+  saveMode,
+  saveFilter,
+  saveTmsFilter,
+  savePoke,
+  saveSort,
+  clearCardCache,
+  saveSetTarget,
+  savePrintView,
 } from '../state.js';
 import * as storage from '../storage.js';
-import {
-  SCHEMA_VERSION, CACHESTORE, TMSCACHESTORE, PALETTE_KEY, POKESTORE, isValidMode, isValidPrintView,
-} from '../config.js';
+import { SCHEMA_VERSION, CACHESTORE, TMSCACHESTORE, PALETTE_KEY, POKESTORE, isValidMode, isValidPrintView } from '../config.js';
 import { migrateIdToken } from '../api/id-migration.js';
 import { migratePrintId } from './prints-model.js';
 import { EXPORT_TOOL, PRINT_STORES, readBackup } from './import-model.js';
@@ -35,18 +48,15 @@ export function exportData() {
     const v = storage.get(k);
     if (v != null) keys[k] = v;
   });
-  const payload = {
-    tool: EXPORT_TOOL,
-    schemaVersion: SCHEMA_VERSION,
-    exportedAt: new Date().toISOString(),
-    keys,
-  };
+  const payload = { tool: EXPORT_TOOL, schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), keys };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = `tcg-export-${payload.exportedAt.slice(0, 10)}.json`;
-  document.body.appendChild(a); a.click(); a.remove();
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
   URL.revokeObjectURL(url);
 }
 
@@ -58,7 +68,7 @@ const MIGRATED_FLAG = 'tcgMigrated_v2';
 
 /** A new Set with every id moved, or null when none had to. */
 function movedIds(ids, move) {
-  const out = new Set([...ids].map(id => typeof id === 'string' ? move(id) : id));
+  const out = new Set([...ids].map(id => (typeof id === 'string' ? move(id) : id)));
   return [...ids].some(id => !out.has(id)) ? out : null;
 }
 
@@ -66,13 +76,19 @@ export function migrateCheckedOnBoot() {
   if (storage.get(MIGRATED_FLAG)) return;
 
   const lists = [
-    ['checked', migrateIdToken, saveChk], ['msPrints', migratePrintId, saveMsPrints],
-    ['ssChecked', migrateIdToken, saveSetChk], ['ssPrints', migratePrintId, saveSsPrints],
-    ['tmsIncluded', migrateIdToken, saveTms], ['tmsPrints', migratePrintId, saveTmsPrints],
+    ['checked', migrateIdToken, saveChk],
+    ['msPrints', migratePrintId, saveMsPrints],
+    ['ssChecked', migrateIdToken, saveSetChk],
+    ['ssPrints', migratePrintId, saveSsPrints],
+    ['tmsIncluded', migrateIdToken, saveTms],
+    ['tmsPrints', migratePrintId, saveTmsPrints],
   ];
   for (const [name, move, save] of lists) {
     const moved = movedIds(state[name], move);
-    if (moved) { state[name] = moved; save(); }
+    if (moved) {
+      state[name] = moved;
+      save();
+    }
   }
 
   // TMS per-Pokémon cache (entry ids) → then rebuild the id→Pokémon index so tile
@@ -81,7 +97,10 @@ export function migrateCheckedOnBoot() {
   for (const [, cards] of state.tmsPokeCache) {
     for (const c of cards) {
       const m = migrateIdToken(c.id);
-      if (m !== c.id) { c.id = m; cacheChanged = true; }
+      if (m !== c.id) {
+        c.id = m;
+        cacheChanged = true;
+      }
     }
   }
   if (cacheChanged) {
@@ -111,7 +130,10 @@ function writeBackup({ writes, clear }) {
   for (const key of touched) storage.remove(key);
   for (const [key, value] of writes) {
     if (storage.set(key, value)) continue;
-    if (key === TMSCACHESTORE) { storage.remove(key); continue; }   // only a cache
+    if (key === TMSCACHESTORE) {
+      storage.remove(key);
+      continue;
+    } // only a cache
     restoreKeys(before);
     return false;
   }
@@ -122,20 +144,34 @@ function writeBackup({ writes, clear }) {
 export async function importData(input) {
   const file = input?.files?.[0];
   if (!file) return;
-  const fail = why => { alert(`Import failed: ${why}`); input.value = ''; };
+  const fail = why => {
+    alert(`Import failed: ${why}`);
+    input.value = '';
+  };
 
   let text;
-  try { text = await file.text(); } catch { fail('could not read the file.'); return; }
+  try {
+    text = await file.text();
+  } catch {
+    fail('could not read the file.');
+    return;
+  }
   const backup = readBackup(text);
-  if (backup.error) { fail(backup.error); return; }
+  if (backup.error) {
+    fail(backup.error);
+    return;
+  }
 
-  flushAll();   // or a tick made just now would be written over the backup
+  flushAll(); // or a tick made just now would be written over the backup
   const now = PRINT_STORES.reduce((n, [, cardKey]) => n + (storage.getJSON(cardKey, [])?.length || 0), 0);
   if (!confirm(`This backup has ${backup.cards} ticks. It will REPLACE the ${now} you have now. Continue?`)) {
     input.value = '';
     return;
   }
-  if (!writeBackup(backup)) { fail('there is not enough storage space. Your data is unchanged.'); return; }
+  if (!writeBackup(backup)) {
+    fail('there is not enough storage space. Your data is unchanged.');
+    return;
+  }
   alert('Import complete.\n\nThe page will now reload.');
   location.reload();
 }
@@ -204,18 +240,19 @@ export function applySession(p) {
   // leaves the recipient's own choice alone.
   if (isValidPrintView(p.pv)) state.printView = p.pv;
   if (Array.isArray(p.pokes) && p.pokes.length) {
-    const pokes = p.pokes
-      .filter(n => typeof n === 'string' && POKE_NAME_RE.test(n))
-      .slice(0, MAX_POKES);
+    const pokes = p.pokes.filter(n => typeof n === 'string' && POKE_NAME_RE.test(n)).slice(0, MAX_POKES);
     if (pokes.length) {
       const changed = pokes.join('|') !== state.pokemonList.join('|');
       state.pokemonList = pokes;
-      if (changed) clearCardCache();   // different Pokémon → stale MS cache, force refetch
+      if (changed) clearCardCache(); // different Pokémon → stale MS cache, force refetch
     }
   }
-  if (p.sort) state.sortDesc = (p.sort === 'd');
+  if (p.sort) state.sortDesc = p.sort === 'd';
   if (typeof p.pal === 'string') {
-    document.body.className = document.body.className.replace(/palette-[\w-]+/g, '').replace(/\s+/g, ' ').trim();
+    document.body.className = document.body.className
+      .replace(/palette-[\w-]+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
     // '' is the legitimate "no palette" value from currentPalette(). Anything
     // else must match the palette-* shape: classList.add throws
     // InvalidCharacterError on a space-bearing token, aborting the whole restore.
@@ -227,8 +264,13 @@ export function applySession(p) {
     }
   }
   // Persist to the individual keys so the restored view sticks across reloads.
-  saveMode(); saveFilter(); saveTmsFilter(); savePoke(); saveSort();
-  saveSetTarget(); savePrintView();
+  saveMode();
+  saveFilter();
+  saveTmsFilter();
+  savePoke();
+  saveSort();
+  saveSetTarget();
+  savePrintView();
   return true;
 }
 
@@ -246,8 +288,9 @@ export function takeSessionFromUrl() {
 export function acceptsSession(p) {
   const mine = storage.getJSON(POKESTORE, null);
   if (!p || !Array.isArray(mine) || !Array.isArray(p.pokes) || p.pokes.join('|') === mine.join('|')) return !!p;
-  return confirm(`Open this shared view? It replaces your Pokémon list (${mine.join(', ')}), filters and theme.\n\n`
-    + 'Your ticks are not changed.');
+  return confirm(
+    `Open this shared view? It replaces your Pokémon list (${mine.join(', ')}), filters and theme.\n\n` + 'Your ticks are not changed.',
+  );
 }
 
 /** Open a pasted link or code, the same way as following it. */
@@ -255,8 +298,11 @@ export function openSharedView() {
   const pasted = prompt('Paste a shared view link or code:', '')?.trim();
   if (!pasted) return;
   const code = linkCode(pasted) || pasted;
-  if (!decodeSession(code)) { alert('That doesn\u2019t look like a valid view link or code.'); return; }
-  location.hash = `s=${code}`;   // main.js reloads on it
+  if (!decodeSession(code)) {
+    alert('That doesn\u2019t look like a valid view link or code.');
+    return;
+  }
+  location.hash = `s=${code}`; // main.js reloads on it
 }
 
 /** Copy a shareable link (current view settings in #s=) to the clipboard. */

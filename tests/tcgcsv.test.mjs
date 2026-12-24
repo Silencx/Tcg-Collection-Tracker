@@ -4,20 +4,45 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  loose, looseCard, head, numberOf, ourSets, groupCards, matchGroups, matchByCards, compareCatalogue,
-  baselineOf, formatBaseline, newSince, logLines,
+  loose,
+  looseCard,
+  head,
+  numberOf,
+  ourSets,
+  groupCards,
+  matchGroups,
+  matchByCards,
+  compareCatalogue,
+  baselineOf,
+  formatBaseline,
+  newSince,
+  logLines,
 } from '../tools/lib/tcgcsv.mjs';
 
-const product = (number, name = 'Card') => ({ name, extendedData: number == null ? [{ name: 'Rarity', value: 'Promo' }] : [{ name: 'Number', value: number }] });
+const product = (number, name = 'Card') => ({
+  name,
+  extendedData: number == null ? [{ name: 'Rarity', value: 'Promo' }] : [{ name: 'Number', value: number }],
+});
 
 // data/sets.json's shape, and data/cat/en/'s rows: [set, number, name, …].
 const SETS = {
-  names: { en: { sm8: 'Lost Thunder', g1: 'Generations', xy6: 'Roaring Skies', swsh9: 'Brilliant Stars', A1: 'Genetic Apex', tk1: 'Trainer Kit' } },
+  names: {
+    en: { sm8: 'Lost Thunder', g1: 'Generations', xy6: 'Roaring Skies', swsh9: 'Brilliant Stars', A1: 'Genetic Apex', tk1: 'Trainer Kit' },
+  },
   dates: { sm8: '2018-11-02', g1: '2016-02-22', xy6: '2015-05-06', swsh9: '2022-02-25', tk1: '2015-05-06' },
   setSeries: { A1: 'tcgp' },
 };
 const nums = (set, n, from = 1) => Array.from({ length: n }, (_, i) => [set, String(from + i), `${set} card ${from + i}`]);
-const ROWS = [...nums('sm8', 20), ...nums('g1', 10), ['g1', 'RC1', 'Snivy'], ...nums('xy6', 12), ...nums('swsh9', 5), ['A1', '1', 'Bulbasaur'], ['nope', '1', 'Ghost'], ...nums('tk1', 3)];
+const ROWS = [
+  ...nums('sm8', 20),
+  ...nums('g1', 10),
+  ['g1', 'RC1', 'Snivy'],
+  ...nums('xy6', 12),
+  ...nums('swsh9', 5),
+  ['A1', '1', 'Bulbasaur'],
+  ['nope', '1', 'Ghost'],
+  ...nums('tk1', 3),
+];
 const ours = () => ourSets('en', { sets: SETS, rows: ROWS });
 
 test('set names reduce to one spelling across both sides', () => {
@@ -44,19 +69,37 @@ test('our side: TCG Pocket and unknown sets are left out, and 001 is 1', () => {
   assert.equal(o.get('sm8').numbers.size, 20);
   assert.deepEqual(o.get('g1').numbers.get('RC1'), { number: 'RC1', name: 'Snivy' });
   assert.equal(o.get('sm8').date, '2018-11-02');
-  const jp = ourSets('ja', { jpSets: [{ key: 'sv1', name: 'Scarlet ex', date: '2023-01-20' }], rows: [['sv1', '001/078', 'Sprigatito'], ['zz', '1', 'x']] });
+  const jp = ourSets('ja', {
+    jpSets: [{ key: 'sv1', name: 'Scarlet ex', date: '2023-01-20' }],
+    rows: [
+      ['sv1', '001/078', 'Sprigatito'],
+      ['zz', '1', 'x'],
+    ],
+  });
   assert.deepEqual([...jp.keys()], ['sv1']);
   assert.equal(jp.get('sv1').numbers.size, 1);
 });
 
 test('a group counts sealed product and extra prints, and keeps one entry per number', () => {
-  const g = groupCards([product('1/20', 'Pikachu'), product('001/020', 'Pikachu (Cosmos Holo)'), product(null, 'Booster Box'), product('RC1', 'Snivy')]);
+  const g = groupCards([
+    product('1/20', 'Pikachu'),
+    product('001/020', 'Pikachu (Cosmos Holo)'),
+    product(null, 'Booster Box'),
+    product('RC1', 'Snivy'),
+  ]);
   assert.equal(g.sealed, 1);
   assert.equal(g.prints, 1);
   assert.deepEqual([...g.theirs.keys()], ['1', 'RC1']);
   assert.deepEqual(g.theirs.get('1'), { number: '1', name: 'Pikachu' });
   // Every numbered product, prints too: a trainer kit's two half decks share numbers.
-  assert.deepEqual(g.numbered.map(c => [c.key, c.name]), [['1', 'Pikachu'], ['1', 'Pikachu (Cosmos Holo)'], ['RC1', 'Snivy']]);
+  assert.deepEqual(
+    g.numbered.map(c => [c.key, c.name]),
+    [
+      ['1', 'Pikachu'],
+      ['1', 'Pikachu (Cosmos Holo)'],
+      ['RC1', 'Snivy'],
+    ],
+  );
 });
 
 test('card names reduce to one spelling across both sides', () => {
@@ -88,7 +131,10 @@ test('groups match by name, then by date only to an unclaimed set of similar siz
 test('a name several sets share is settled by date, or not at all', () => {
   const o = ourSets('en', {
     sets: { names: { en: { a: 'Black Star Promos', b: 'Black Star Promos' } }, dates: { a: '2000-01-01' } },
-    rows: [['a', '1', 'x'], ['b', '1', 'y']],
+    rows: [
+      ['a', '1', 'x'],
+      ['b', '1', 'y'],
+    ],
   });
   const dated = { name: 'Black Star Promos', publishedOn: '2000-01-01', cards: 1 };
   const undated = { name: 'Black Star Promos', cards: 1 };
@@ -97,7 +143,15 @@ test('a name several sets share is settled by date, or not at all', () => {
   assert.deepEqual(m.get(undated), { id: null, how: 'name ×2' });
 });
 
-const theirs = (...numbers) => new Map(numbers.map(n => [String(n).toUpperCase().replace(/\d+/g, d => String(Number(d))), { number: String(n), name: `TCGplayer ${n}` }]));
+const theirs = (...numbers) =>
+  new Map(
+    numbers.map(n => [
+      String(n)
+        .toUpperCase()
+        .replace(/\d+/g, d => String(Number(d))),
+      { number: String(n), name: `TCGplayer ${n}` },
+    ]),
+  );
 const GROUPS = () => [
   { name: 'Lost Thunder', publishedOn: '2018-11-02', cards: 21, theirs: theirs(...Array.from({ length: 20 }, (_, i) => i + 1), 21) },
   { name: 'Generations', publishedOn: '2016-02-22', cards: 9, theirs: theirs(1, 2, 3, 4, 5, 6, 7, 8, 9) },
@@ -109,13 +163,25 @@ test('the diff pools groups on one set and lists numbers only one side has', () 
   const res = compareCatalogue(GROUPS(), ours());
   assert.equal(res.groups, 4);
   assert.equal(res.matched, 3, 'both Generations groups land on g1, and their numbers are pooled');
-  assert.deepEqual(res.diffs.map(d => d.id), ['g1', 'sm8']);
+  assert.deepEqual(
+    res.diffs.map(d => d.id),
+    ['g1', 'sm8'],
+  );
   const sm8 = res.diffs.find(d => d.id === 'sm8');
-  assert.deepEqual(sm8.theirs.map(x => x.number), ['21']);
+  assert.deepEqual(
+    sm8.theirs.map(x => x.number),
+    ['21'],
+  );
   assert.deepEqual(sm8.ours, []);
   const g1 = res.diffs.find(d => d.id === 'g1');
-  assert.deepEqual(g1.theirs.map(x => x.number), ['RC2']);
-  assert.deepEqual(g1.ours.map(x => x.number), ['10']);
+  assert.deepEqual(
+    g1.theirs.map(x => x.number),
+    ['RC2'],
+  );
+  assert.deepEqual(
+    g1.ours.map(x => x.number),
+    ['10'],
+  );
   assert.equal(res.unmatched.length, 1);
   assert.equal(res.unmatched[0].name, 'Prize Pack Series One');
   assert.deepEqual(res.lonely, ['swsh9', 'tk1', 'xy6']);
@@ -130,45 +196,124 @@ const group = (name, products, publishedOn = '2020-01-01') => {
   return { name, publishedOn, cards: c.theirs.size, theirs: c.theirs, numbered: c.numbered };
 };
 const deck = (set, names) => names.map((n, i) => [set, String(i + 1), n]);
-const LATIAS = ['Treecko', 'Grovyle', 'Lotad', 'Lombre', 'Fire Energy', 'Tangela', 'Tangrowth', 'Surskit', 'Acro Bike', 'Latias', 'Grass Energy', 'Potion'];
-const LATIOS = ['Skitty', 'Delcatty', 'Machop', 'Machoke', 'Rhyhorn', 'Rhydon', 'Solrock', 'Psychic Energy', 'Fighting Energy', 'Latios', 'Acro Bike'];
-const BURGER = ['Rowlet', 'Litten', 'Popplio', 'Pikachu', 'Grubbin', 'Rockruff', 'Cutiefly', 'Mimikyu', 'Wimpod', 'Dewpider', 'Jangmo-o', 'Lycanroc'];
+const LATIAS = [
+  'Treecko',
+  'Grovyle',
+  'Lotad',
+  'Lombre',
+  'Fire Energy',
+  'Tangela',
+  'Tangrowth',
+  'Surskit',
+  'Acro Bike',
+  'Latias',
+  'Grass Energy',
+  'Potion',
+];
+const LATIOS = [
+  'Skitty',
+  'Delcatty',
+  'Machop',
+  'Machoke',
+  'Rhyhorn',
+  'Rhydon',
+  'Solrock',
+  'Psychic Energy',
+  'Fighting Energy',
+  'Latios',
+  'Acro Bike',
+];
+const BURGER = [
+  'Rowlet',
+  'Litten',
+  'Popplio',
+  'Pikachu',
+  'Grubbin',
+  'Rockruff',
+  'Cutiefly',
+  'Mimikyu',
+  'Wimpod',
+  'Dewpider',
+  'Jangmo-o',
+  'Lycanroc',
+];
 const LETTERS = 'ABCDEFGHIJKL'.split('');
 const radiant = ([set, n, name]) => [set, `RC${n}`, `Radiant ${name}`];
-const cardOurs = () => ourSets('en', {
-  sets: {
-    names: { en: { 'tk-a': 'Trainer Kit (Latias)', 'tk-b': 'Trainer Kit (Latios)', mcd: 'Burger Collection 2018', sm8: 'Lost Thunder', ex10: 'Unseen Forces', exu: 'Unseen Forces Unown Collection', g1: 'Generations' } },
-    dates: { sm8: '2018-11-02', mcd: '2018-10-19' },
-  },
-  rows: [
-    ...deck('tk-a', LATIAS), ...deck('tk-b', LATIOS),   // the Latios deck's 12, a Potion, is missing
-    ...deck('mcd', BURGER), ...nums('sm8', 20),
-    ...nums('ex10', 20), ...LETTERS.map(l => ['exu', l, 'Unown']),
-    ...nums('g1', 10), ...nums('g1', 10).map(radiant),
-  ],
-});
+const cardOurs = () =>
+  ourSets('en', {
+    sets: {
+      names: {
+        en: {
+          'tk-a': 'Trainer Kit (Latias)',
+          'tk-b': 'Trainer Kit (Latios)',
+          mcd: 'Burger Collection 2018',
+          sm8: 'Lost Thunder',
+          ex10: 'Unseen Forces',
+          exu: 'Unseen Forces Unown Collection',
+          g1: 'Generations',
+        },
+      },
+      dates: { sm8: '2018-11-02', mcd: '2018-10-19' },
+    },
+    rows: [
+      ...deck('tk-a', LATIAS),
+      ...deck('tk-b', LATIOS), // the Latios deck's 12, a Potion, is missing
+      ...deck('mcd', BURGER),
+      ...nums('sm8', 20),
+      ...nums('ex10', 20),
+      ...LETTERS.map(l => ['exu', l, 'Unown']),
+      ...nums('g1', 10),
+      ...nums('g1', 10).map(radiant),
+    ],
+  });
 const CARD_GROUPS = () => [
-  group('Trainer Kit: Latias & Latios', [
-    ...LATIAS.map((n, i) => product(`${i === 4 ? 4 : i + 1}/12`, `${n} (#${i + 1})`)),   // Fire Energy filed under 4
-    product('10/12', 'Latias (#10 Holo)'),                                                // another print
-    ...LATIOS.map((n, i) => product(`${i + 1}/12`, `${n} (Latios)`)),
-    product('12/12', 'Potion (Latios)'),
-    product(null, 'Trainer Kit: Latias & Latios'),
-  ], '2015-04-29'),
-  group('SM - Lost Thunder', nums('sm8', 20).map(([, n, name]) => product(`${n}/214`, name)), '2018-11-02'),
+  group(
+    'Trainer Kit: Latias & Latios',
+    [
+      ...LATIAS.map((n, i) => product(`${i === 4 ? 4 : i + 1}/12`, `${n} (#${i + 1})`)), // Fire Energy filed under 4
+      product('10/12', 'Latias (#10 Holo)'), // another print
+      ...LATIOS.map((n, i) => product(`${i + 1}/12`, `${n} (Latios)`)),
+      product('12/12', 'Potion (Latios)'),
+      product(null, 'Trainer Kit: Latias & Latios'),
+    ],
+    '2015-04-29',
+  ),
+  group(
+    'SM - Lost Thunder',
+    nums('sm8', 20).map(([, n, name]) => product(`${n}/214`, name)),
+    '2018-11-02',
+  ),
   group('Burger Promos 2018', [...BURGER.map((n, i) => product(`${i + 1}/12`, n)), product('4/12', 'Pikachu (Holo)')], '2018-11-02'),
-  group('EX Unseen Forces', [
-    ...nums('ex10', 20).map(([, n, name]) => product(`${n}/115`, name)),
-    ...[...LETTERS, 'M'].map(l => product(`${l}/28`, `Unown (${l})`)),                    // TCGdex lacks M
-  ], '2005-08-22'),
-  group('Generations', nums('g1', 10).map(([, n, name]) => product(`${n}/83`, name)), '2016-02-22'),
-  group('Generations: Radiant Collection', nums('g1', 10).map(radiant).map(([, n, name]) => product(`${n}/RC32`, name)), '2016-02-22'),
+  group(
+    'EX Unseen Forces',
+    [
+      ...nums('ex10', 20).map(([, n, name]) => product(`${n}/115`, name)),
+      ...[...LETTERS, 'M'].map(l => product(`${l}/28`, `Unown (${l})`)), // TCGdex lacks M
+    ],
+    '2005-08-22',
+  ),
+  group(
+    'Generations',
+    nums('g1', 10).map(([, n, name]) => product(`${n}/83`, name)),
+    '2016-02-22',
+  ),
+  group(
+    'Generations: Radiant Collection',
+    nums('g1', 10)
+      .map(radiant)
+      .map(([, n, name]) => product(`${n}/RC32`, name)),
+    '2016-02-22',
+  ),
 ];
 
 test('sets found inside a group and groups found inside a set, by number and card name', () => {
-  const groups = CARD_GROUPS(), o = cardOurs();
+  const groups = CARD_GROUPS(),
+    o = cardOurs();
   const byGroup = matchGroups(groups, o);
-  assert.deepEqual([...byGroup.values()].map(m => m.id), [null, 'sm8', null, 'ex10', 'g1', null]);
+  assert.deepEqual(
+    [...byGroup.values()].map(m => m.id),
+    [null, 'sm8', null, 'ex10', 'g1', null],
+  );
   const { sets, groups: inSet } = matchByCards(groups, o, byGroup);
   // One kit group holds both half decks; Fire Energy filed under 4 still leaves 11 of 12.
   assert.deepEqual(sets.get(groups[0]), ['tk-a', 'tk-b']);
@@ -187,9 +332,9 @@ test('a group feeding several sets splits its cards by number and name', () => {
   assert.deepEqual(res.byCards, ['exu', 'mcd', 'tk-a', 'tk-b']);
   const diff = Object.fromEntries(res.diffs.map(d => [d.id, [d.theirs.map(x => x.number), d.ours.map(x => x.number)]]));
   assert.deepEqual(diff, {
-    ex10: [['M'], []],          // an Unown exu lacks stays with the set its group matched
-    'tk-a': [[], ['5']],        // TCGplayer files Fire Energy under 4, which both decks have
-    'tk-b': [['12'], []],       // the Latios Potion: tk-a's 12 is taken, so it goes where 12 is free
+    ex10: [['M'], []], // an Unown exu lacks stays with the set its group matched
+    'tk-a': [[], ['5']], // TCGplayer files Fire Energy under 4, which both decks have
+    'tk-b': [['12'], []], // the Latios Potion: tk-a's 12 is taken, so it goes where 12 is free
   });
   assert.deepEqual(res.diffs.find(d => d.id === 'tk-b').groups, ['Trainer Kit: Latias & Latios']);
   assert.equal(res.inBoth, 11 + 11 + 12 + 20 + 20 + 12 + 20);
@@ -202,7 +347,10 @@ test('matching by cards needs 10 cards, one place, and a group mostly of the set
     rows: [...nums('small', 9), ...deck('twice', BURGER), ...deck('inside', LATIOS.slice(0, 10))],
   });
   const groups = [
-    group('Nine', nums('small', 9).map(([, n, name]) => product(n, name))),
+    group(
+      'Nine',
+      nums('small', 9).map(([, n, name]) => product(n, name)),
+    ),
     group('One', [...BURGER.map((n, i) => product(String(i + 1), n)), ...other(4)]),
     group('Two', [...BURGER.map((n, i) => product(String(i + 1), n)), ...other(4)]),
     group('Mixed', [...LATIOS.slice(0, 10).map((n, i) => product(String(i + 1), n)), ...other(20)]),
@@ -219,8 +367,12 @@ test('the baseline holds set ids and number keys, never TCGplayer names', () => 
   const res = compareCatalogue(GROUPS(), ours());
   const b = baselineOf(res, '2026-11-26T20_05_59_0000');
   assert.deepEqual(b, {
-    schemaVersion: 1, build: '2026-11-26T20_05_59_0000', unmatchedGroups: 1, unmatchedSets: ['swsh9', 'tk1', 'xy6'],
-    onlyTcgplayer: { g1: ['RC2'], sm8: ['21'] }, onlyOurs: { g1: ['10'] },
+    schemaVersion: 1,
+    build: '2026-11-26T20_05_59_0000',
+    unmatchedGroups: 1,
+    unmatchedSets: ['swsh9', 'tk1', 'xy6'],
+    onlyTcgplayer: { g1: ['RC2'], sm8: ['21'] },
+    onlyOurs: { g1: ['10'] },
   });
   const text = formatBaseline(b);
   assert.deepEqual(JSON.parse(text), b);
@@ -235,8 +387,8 @@ test('only differences the baseline lacks are new; ones now in both are counted'
   assert.deepEqual(newSince(compareCatalogue(GROUPS(), ours()), base), { theirs: [], ours: [], sets: [], groups: 0, resolved: 0 });
 
   const groups = GROUPS();
-  groups[0].theirs.set('22', { number: '22', name: 'TCGplayer 22' });       // a new number at TCGplayer
-  groups[1].theirs.set('10', { number: '10', name: 'TCGplayer 10' });       // g1 10 is now in both
+  groups[0].theirs.set('22', { number: '22', name: 'TCGplayer 22' }); // a new number at TCGplayer
+  groups[1].theirs.set('10', { number: '10', name: 'TCGplayer 10' }); // g1 10 is now in both
   groups.push({ name: 'Battle Academy', publishedOn: '2020-01-01', cards: 3, theirs: theirs(1, 2, 3) });
   const fresh = newSince(compareCatalogue(groups, ours()), base);
   assert.deepEqual(fresh.theirs, [{ id: 'sm8', numbers: ['22'] }]);
@@ -245,7 +397,11 @@ test('only differences the baseline lacks are new; ones now in both are counted'
   assert.equal(fresh.resolved, 1);
 
   const none = newSince(compareCatalogue(GROUPS(), ours()), {});
-  assert.deepEqual(none.theirs.map(d => d.id), ['g1', 'sm8'], 'no baseline: everything is new');
+  assert.deepEqual(
+    none.theirs.map(d => d.id),
+    ['g1', 'sm8'],
+    'no baseline: everything is new',
+  );
   assert.deepEqual(none.sets, ['swsh9', 'tk1', 'xy6']);
 });
 
@@ -262,11 +418,17 @@ test('the log names set ids and numbers only, and says when nothing is new', () 
   assert.match(loud, /our sets no TCGplayer group matches: swsh9, tk1, xy6/);
   assert.match(loud, /1 more TCGplayer group\(s\) match no set of ours/);
   assert.ok(!/TCGplayer \d|Generations|Prize|Lost Thunder/.test(loud), 'no TCGplayer product or group name');
-  assert.match(logLines(res, { ...newSince(res, {}), resolved: 3 }).at(-1), /3 number\(s\) in tools\/tcgcsv-baseline\.json are now in both; node tools\/tcgcsv-probe\.mjs --update-baseline drops them/);
+  assert.match(
+    logLines(res, { ...newSince(res, {}), resolved: 3 }).at(-1),
+    /3 number\(s\) in tools\/tcgcsv-baseline\.json are now in both; node tools\/tcgcsv-probe\.mjs --update-baseline drops them/,
+  );
 });
 
 test('a long list is cut short', () => {
-  const many = Array.from({ length: 30 }, (_, i) => ({ id: `s${String(i).padStart(2, '0')}`, numbers: Array.from({ length: 45 }, (_, j) => String(j + 1)) }));
+  const many = Array.from({ length: 30 }, (_, i) => ({
+    id: `s${String(i).padStart(2, '0')}`,
+    numbers: Array.from({ length: 45 }, (_, j) => String(j + 1)),
+  }));
   const res = { matched: 1, groups: 1, inBoth: 0, onlyTheirs: 0, onlyOurs: 0 };
   const out = logLines(res, { theirs: many, ours: [], sets: [], groups: 0, resolved: 0 });
   assert.equal(out.filter(l => /^\[coverage\]     s\d\d: /.test(l)).length, 25);
@@ -280,7 +442,8 @@ test('the committed baseline is in its own format and holds ids and numbers only
   assert.equal(b.schemaVersion, 1);
   assert.equal(formatBaseline(b), text);
   // `%`: TCGdex numbers exu's "?" Unown %3F.
-  const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, NUM = /^[A-Za-z0-9!?.%-]{1,16}$/;
+  const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/,
+    NUM = /^[A-Za-z0-9!?.%-]{1,16}$/;
   for (const side of ['onlyTcgplayer', 'onlyOurs']) {
     for (const [id, keys] of Object.entries(b[side])) {
       assert.match(id, ID);

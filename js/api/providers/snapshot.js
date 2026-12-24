@@ -36,7 +36,9 @@ async function loadJSON(file) {
       if (!res.ok) throw new Error(`snapshot ${file}: HTTP ${res.status}`);
       return res.json();
     })();
-    hit.catch(() => { if (memo.get(file) === hit) memo.delete(file); });
+    hit.catch(() => {
+      if (memo.get(file) === hit) memo.delete(file);
+    });
     memo.set(file, hit);
   }
   return hit;
@@ -74,9 +76,14 @@ export async function getSetMeta(setIds = []) {
   // names and dates to the live API for nothing. Absent degrades the picker to one
   // ungrouped English list — which is exactly what it was before.
   return {
-    names: snap.names || {}, dates,
-    symbols: snap.symbols || {}, logos: snap.logos || {}, counts: snap.counts || {},
-    setSeries: snap.setSeries || {}, series: snap.series || {}, lang: snap.lang || {},
+    names: snap.names || {},
+    dates,
+    symbols: snap.symbols || {},
+    logos: snap.logos || {},
+    counts: snap.counts || {},
+    setSeries: snap.setSeries || {},
+    series: snap.series || {},
+    lang: snap.lang || {},
   };
 }
 
@@ -93,7 +100,9 @@ export async function getSeries() {
   try {
     const snap = await loadJSON('sets.json');
     return { setSeries: snap?.setSeries || {}, series: snap?.series || {} };
-  } catch { return { setSeries: {}, series: {} }; }
+  } catch {
+    return { setSeries: {}, series: {} };
+  }
 }
 
 // ── PER-POKÉMON SHARDS ────────────────────────────────────────────────────────
@@ -112,7 +121,11 @@ export async function getSeries() {
 // that ships no snapshot. No index means no snapshot: the router goes live.
 let indexProbe = null;
 function loadIndex() {
-  if (!indexProbe) indexProbe = loadJSON('index.json').then(i => (i?.pokemon ? i : null), () => null);
+  if (!indexProbe)
+    indexProbe = loadJSON('index.json').then(
+      i => (i?.pokemon ? i : null),
+      () => null,
+    );
   return indexProbe;
 }
 
@@ -128,13 +141,19 @@ export async function getCardsPartial(names) {
   const known = names.filter(n => index.pokemon[n]);
   if (!known.length) throw new Error('snapshot covers none of the requested Pokémon');
 
-  const loaded = await Promise.all(known.map(async n => {
-    // A single missing shard marks just that Pokémon missing; it must not fail the call.
-    try { return { n, shard: await loadJSON(`cards/${index.pokemon[n]}.json`) }; }
-    catch { return { n, shard: null }; }
-  }));
+  const loaded = await Promise.all(
+    known.map(async n => {
+      // A single missing shard marks just that Pokémon missing; it must not fail the call.
+      try {
+        return { n, shard: await loadJSON(`cards/${index.pokemon[n]}.json`) };
+      } catch {
+        return { n, shard: null };
+      }
+    }),
+  );
 
-  const cards = [], covered = [];
+  const cards = [],
+    covered = [];
   for (const { n, shard } of loaded) {
     if (!shard?.builtAt || !Array.isArray(shard.cards)) continue;
     covered.push(n);
@@ -151,11 +170,17 @@ export async function getJpRawPartial(names) {
 
   const known = names.filter(n => index.pokemon[n]);
   if (!known.length) throw new Error('JP snapshot covers none of the requested Pokémon');
-  const loaded = await Promise.all(known.map(async n => {
-    try { return { n, shard: await loadJSON(`jp/${index.pokemon[n]}.json`) }; }
-    catch { return { n, shard: null }; }
-  }));
-  const data = [], covered = [];
+  const loaded = await Promise.all(
+    known.map(async n => {
+      try {
+        return { n, shard: await loadJSON(`jp/${index.pokemon[n]}.json`) };
+      } catch {
+        return { n, shard: null };
+      }
+    }),
+  );
+  const data = [],
+    covered = [];
   for (const { n, shard } of loaded) {
     if (!shard?.builtAt || !Array.isArray(shard.jpCardsData)) continue;
     covered.push(n);

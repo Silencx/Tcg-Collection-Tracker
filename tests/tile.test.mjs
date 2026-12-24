@@ -14,15 +14,27 @@ const printTile = (card, print) => ({ dataset: { id: printId(card, print), card,
 
 /** A container with one tile, and the events a browser sends for each gesture. */
 function setup(tile) {
-  const book = newBook(), handlers = {}, previews = [];
-  onTiles({ addEventListener: (type, fn) => { handlers[type] = fn; }, contains: () => true }, '.card', {
-    book,
-    toggle: (t, id, key) => (key
-      ? applyPrint(book.cards, book.prints, id, key, !book.prints.has(printId(id, key)), book.keysOf(id))
-      : applyCard(book.cards, book.prints, id, !book.cards.has(id))),
-    restore: (t, id, ticks) => writeTicks(book.cards, book.prints, id, ticks),
-    preview: (id, print) => previews.push([id, print]),
-  });
+  const book = newBook(),
+    handlers = {},
+    previews = [];
+  onTiles(
+    {
+      addEventListener: (type, fn) => {
+        handlers[type] = fn;
+      },
+      contains: () => true,
+    },
+    '.card',
+    {
+      book,
+      toggle: (t, id, key) =>
+        key
+          ? applyPrint(book.cards, book.prints, id, key, !book.prints.has(printId(id, key)), book.keysOf(id))
+          : applyCard(book.cards, book.prints, id, !book.cards.has(id)),
+      restore: (t, id, ticks) => writeTicks(book.cards, book.prints, id, ticks),
+      preview: (id, print) => previews.push([id, print]),
+    },
+  );
   // `on`: the part of the tile under the mouse, by its class.
   const target = (on, dataset = {}) => ({
     dataset,
@@ -31,11 +43,14 @@ function setup(tile) {
   });
   const send = (type, t, more) => handlers[type]({ target: t, preventDefault() {}, ...more });
   return {
-    book, previews,
+    book,
+    previews,
     click: (on, dataset) => send('click', target(on, dataset), { detail: 1 }),
     double(on, dataset) {
       const t = target(on, dataset);
-      send('click', t, { detail: 1 }); send('click', t, { detail: 2 }); send('dblclick', t, { detail: 2 });
+      send('click', t, { detail: 1 });
+      send('click', t, { detail: 2 });
+      send('dblclick', t, { detail: 2 });
     },
     press: (name, on) => send('keydown', target(on, on ? {} : tile.dataset), { ['key']: name }),
   };
@@ -52,7 +67,8 @@ test('a click ticks the card, a second one unticks it', () => {
 
 test('a double click opens the preview and leaves the ticks as they were', () => {
   const s = setup(cardTile('a'));
-  s.book.cards.add('a'); s.book.prints.add(printId('a', 'reverse'));
+  s.book.cards.add('a');
+  s.book.prints.add(printId('a', 'reverse'));
   s.double();
   assert.deepEqual(s.previews, [['a', undefined]]);
   assert.deepEqual([...s.book.cards], ['a']);

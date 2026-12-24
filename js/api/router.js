@@ -54,7 +54,9 @@ export function dexByName() {
 // same session skip straight to the fallback (or, for cards, straight to failing)
 // until a forced refresh resets it.
 let primaryHealthy = true;
-export function resetHealth() { primaryHealthy = true; }
+export function resetHealth() {
+  primaryHealthy = true;
+}
 
 // Run an abortable async op with a hard timeout. `factory` receives the signal.
 function withTimeout(factory) {
@@ -96,7 +98,11 @@ async function catalogueCards(names) {
   if (!cat?.cards.length) return null;
 
   let shardHit = null;
-  try { shardHit = await snapshot.getCardsPartial(names); } catch { /* none pre-built */ }
+  try {
+    shardHit = await snapshot.getCardsPartial(names);
+  } catch {
+    /* none pre-built */
+  }
   const prebuilt = new Map((shardHit?.cards || []).map(c => [c.id, c]));
   for (const c of cat.cards) {
     const v = prebuilt.get(c.id)?.variants;
@@ -140,8 +146,9 @@ export async function getCards(names, opts = {}) {
 // from sets.json, else from the card's image path (a set newer than the last build).
 async function withoutDigital(res) {
   const { setSeries } = await snapshot.getSeries();
-  const digital = c => DIGITAL_SERIES.has(setSeries[c.id.slice(0, c.id.lastIndexOf('-'))])
-    || DIGITAL_SERIES.has(/assets\.tcgdex\.net\/[^/]+\/([^/]+)\//.exec(c.image || '')?.[1]);
+  const digital = c =>
+    DIGITAL_SERIES.has(setSeries[c.id.slice(0, c.id.lastIndexOf('-'))]) ||
+    DIGITAL_SERIES.has(/assets\.tcgdex\.net\/[^/]+\/([^/]+)\//.exec(c.image || '')?.[1]);
   return { ...res, cards: res.cards.filter(c => !digital(c)) };
 }
 
@@ -169,17 +176,17 @@ async function cardsFromSources(names, { forceRefresh = false } = {}) {
     const cat = await catalogueCards(names);
     if (cat) return cat;
     let hit = null;
-    try { hit = await snapshot.getCardsPartial(names); }
-    catch { /* snapshot miss/absent → go live */ }
+    try {
+      hit = await snapshot.getCardsPartial(names);
+    } catch {
+      /* snapshot miss/absent → go live */
+    }
     if (hit && hit.cards.length && !hit.missing.length) return { cards: hit.cards, source: 'snapshot' };
     if (hit && hit.cards.length) {
       // Partial: the whole point of sharding — fetch ONLY what the snapshot lacks.
       try {
         const live = await liveCards(hit.missing);
-        return {
-          cards: mergeCardSets(names, [hit.cards, live.cards]),
-          source: mergeSource(['snapshot', live.source]),
-        };
+        return { cards: mergeCardSets(names, [hit.cards, live.cards]), source: mergeSource(['snapshot', live.source]) };
       } catch {
         // With no fallback left behind TCGdex, failing here would discard the
         // snapshot's cards too and show an empty page for a mostly-covered list.
@@ -204,7 +211,9 @@ export async function getSetMeta({ forceRefresh = false, setIds = [] } = {}) {
     try {
       const meta = await snapshot.getSetMeta(setIds);
       return { ...setMetaShape(meta), source: 'snapshot' };
-    } catch { /* snapshot miss/absent → go live */ }
+    } catch {
+      /* snapshot miss/absent → go live */
+    }
   }
   // withSeries:false — the series sweep is ~116 extra requests and only the BUILD needs
   // it. A browser that has fallen through to live set meta is already paying for one
@@ -222,11 +231,7 @@ export async function getSetMeta({ forceRefresh = false, setIds = [] } = {}) {
 async function withSnapshotSeries(meta) {
   const snap = await snapshot.getSeries();
   const hasSeries = Object.keys(meta.series || {}).length > 0;
-  return {
-    ...meta,
-    setSeries: { ...snap.setSeries, ...(meta.setSeries || {}) },
-    series: hasSeries ? meta.series : snap.series,
-  };
+  return { ...meta, setSeries: { ...snap.setSeries, ...(meta.setSeries || {}) }, series: hasSeries ? meta.series : snap.series };
 }
 
 /**
@@ -298,7 +303,9 @@ export async function getJpRaw(names) {
     // cross-set metadata, and fetchJpRaw already fetches per name.
     const live = await bulbaJp.fetchJpRaw(hit.missing);
     return [...hit.data, ...live];
-  } catch { /* snapshot miss/absent → live Bulbapedia */ }
+  } catch {
+    /* snapshot miss/absent → live Bulbapedia */
+  }
   return bulbaJp.fetchJpRaw(names);
 }
 

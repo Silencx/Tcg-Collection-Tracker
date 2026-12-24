@@ -30,7 +30,7 @@ const CACHE = resolve(ROOT, 'tools/.cache/tcgdex/ja-cards.json');
 const REPORT = resolve(ROOT, 'tools/jp-check-report.md');
 const OVERRIDES = resolve(DATA, 'overrides.json');
 const EXTRA = resolve(DATA, 'jp-extra.json');
-const MIN_CARDS = 10000;   // 13,361 on 2026-12-22: far fewer is a broken answer
+const MIN_CARDS = 10000; // 13,361 on 2026-12-22: far fewer is a broken answer
 
 const readJSON = p => JSON.parse(readFileSync(p, 'utf8'));
 const log = s => console.log(`[jp-check] ${s}`);
@@ -51,18 +51,43 @@ async function tcgdexCards(offline) {
 
 function writeReport(res) {
   const text = l => l.map(c => `${c.number} ${c.name || c.ja}`).join('; ');
-  const out = ['# Japanese card lists: TCGdex against data/jp-cat/', '', `Generated: ${new Date().toISOString()}. Local only.`, '',
-    `TCGdex sets we do not have: ${res.unmatched.map(u => `${u.id} (${u.cards} cards)`).join(', ') || 'none'}.`, '',
+  const out = [
+    '# Japanese card lists: TCGdex against data/jp-cat/',
+    '',
+    `Generated: ${new Date().toISOString()}. Local only.`,
+    '',
+    `TCGdex sets we do not have: ${res.unmatched.map(u => `${u.id} (${u.cards} cards)`).join(', ') || 'none'}.`,
+    '',
     '| TCGdex set | Our set | TCGdex | Ours | Pokémon to add | No English name | Trainer, Energy | Under another number | Only ours | Another Pokémon |',
     '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|',
-    ...res.sets.map(s => `| ${s.id} | ${s.key}${s.numbered ? '' : ' (no numbers)'} | ${s.theirs} | ${s.ours} | `
-      + `${[s.pokemon, s.unnamed, s.other, s.misfiled, s.onlyOurs, s.differ].map(l => l.length).join(' | ')} |`), ''];
-  for (const [title, list] of [['Pokémon to add', 'pokemon'], ['No English name', 'unnamed'],
-    ['Trainer and Energy cards, which the app shows nowhere', 'other'], ['In our list under another number', 'misfiled']]) {
-    out.push(`## ${title}`, '', ...res.sets.filter(s => s[list].length).map(s => `- **${s.key}** (${s[list].length}): ${text(s[list])}`), '');
+    ...res.sets.map(
+      s =>
+        `| ${s.id} | ${s.key}${s.numbered ? '' : ' (no numbers)'} | ${s.theirs} | ${s.ours} | ` +
+        `${[s.pokemon, s.unnamed, s.other, s.misfiled, s.onlyOurs, s.differ].map(l => l.length).join(' | ')} |`,
+    ),
+    '',
+  ];
+  for (const [title, list] of [
+    ['Pokémon to add', 'pokemon'],
+    ['No English name', 'unnamed'],
+    ['Trainer and Energy cards, which the app shows nowhere', 'other'],
+    ['In our list under another number', 'misfiled'],
+  ]) {
+    out.push(
+      `## ${title}`,
+      '',
+      ...res.sets.filter(s => s[list].length).map(s => `- **${s.key}** (${s[list].length}): ${text(s[list])}`),
+      '',
+    );
   }
-  out.push('## Another Pokémon under the same number', '', ...res.sets.filter(s => s.differ.length)
-    .map(s => `- **${s.key}**: ${s.differ.map(d => `${d.number} TCGdex ${d.theirs}, ours ${d.ours}`).join('; ')}`), '');
+  out.push(
+    '## Another Pokémon under the same number',
+    '',
+    ...res.sets
+      .filter(s => s.differ.length)
+      .map(s => `- **${s.key}**: ${s.differ.map(d => `${d.number} TCGdex ${d.theirs}, ours ${d.ours}`).join('; ')}`),
+    '',
+  );
   writeFileSync(REPORT, out.join('\n'));
 }
 
@@ -81,13 +106,20 @@ async function main() {
   const cards = await tcgdexCards(argv.includes('--offline'));
   const res = compareJapanese({
     cards,
-    sets: readJSON(resolve(DATA, 'jp-cat/sets.json')).sets, rows: [...rows.values()], catalog, speciesJa: native.JP,
+    sets: readJSON(resolve(DATA, 'jp-cat/sets.json')).sets,
+    rows: [...rows.values()],
+    catalog,
+    speciesJa: native.JP,
   });
 
   const sum = f => res.sets.reduce((n, s) => n + s[f].length, 0);
-  log(`${res.sets.length} sets matched, ${res.sets.filter(s => s.numbered).length} with numbers to compare; not matched: ${res.unmatched.map(u => `${u.id} (${u.cards} cards)`).join(', ') || 'none'}`);
+  log(
+    `${res.sets.length} sets matched, ${res.sets.filter(s => s.numbered).length} with numbers to compare; not matched: ${res.unmatched.map(u => `${u.id} (${u.cards} cards)`).join(', ') || 'none'}`,
+  );
   log(`under the same number: ${res.names.agree} the same Pokémon, ${res.names.differ} another`);
-  log(`only TCGdex: ${sum('pokemon')} Pokémon cards to add, ${sum('unnamed')} with no English name, ${sum('other')} Trainer and Energy cards; ${sum('misfiled')} more are in our list under another number`);
+  log(
+    `only TCGdex: ${sum('pokemon')} Pokémon cards to add, ${sum('unnamed')} with no English name, ${sum('other')} Trainer and Energy cards; ${sum('misfiled')} more are in our list under another number`,
+  );
   for (const s of res.sets.filter(s => s.pokemon.length)) log(`  ${s.key}: ${s.pokemon.map(c => c.number.split('/')[0]).join(' ')}`);
   writeReport(res);
   log('report: tools/jp-check-report.md (local)');
@@ -106,12 +138,19 @@ async function main() {
 
   const { rows: existing, malformed } = readOverridesFile(OVERRIDES);
   if (malformed) throw new Error('data/overrides.json has rows the app skips: fix them first');
-  if (!issue) { log('no --issue N: data/overrides.json left as it is'); return; }
-  if (existing.some(r => r.issue === issue && r.lang !== 'ja')) throw new Error(`issue ${issue} holds other cards: give the Japanese ones their own`);
+  if (!issue) {
+    log('no --issue N: data/overrides.json left as it is');
+    return;
+  }
+  if (existing.some(r => r.issue === issue && r.lang !== 'ja'))
+    throw new Error(`issue ${issue} holds other cards: give the Japanese ones their own`);
   const before = existsSync(OVERRIDES) ? readFileSync(OVERRIDES, 'utf8').replace(/\r\n/g, '\n') : '';
   const next = formatOverrides([...existing.filter(r => r.issue !== issue), ...jpOverrideRows(res, issue)]);
   if (next !== before && !dryRun) writeFileSync(OVERRIDES, next);
   log(`data/overrides.json ${next === before ? 'unchanged' : dryRun ? 'would change (dry run)' : 'written'}`);
 }
 
-main().catch(err => { console.error(`[jp-check] ${err.message}`); process.exit(1); });
+main().catch(err => {
+  console.error(`[jp-check] ${err.message}`);
+  process.exit(1);
+});

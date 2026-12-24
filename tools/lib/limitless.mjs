@@ -12,8 +12,9 @@ const LIMITLESS = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc';
 
 export function limitlessCodeVariants(code) {
   const raw = String(code || '').trim();
-  return [...new Set([raw, raw.toUpperCase(), raw.replace(/[^A-Za-z0-9]/g, ''), raw.toUpperCase().replace(/[^A-Z0-9]/g, '')])]
-    .filter(v => v && /^[A-Za-z0-9+-]+$/.test(v));
+  return [...new Set([raw, raw.toUpperCase(), raw.replace(/[^A-Za-z0-9]/g, ''), raw.toUpperCase().replace(/[^A-Z0-9]/g, '')])].filter(
+    v => v && /^[A-Za-z0-9+-]+$/.test(v),
+  );
 }
 
 async function has(code, num, fetchImpl) {
@@ -22,7 +23,9 @@ async function has(code, num, fetchImpl) {
       const r = await fetchImpl(`${LIMITLESS}/${code}/${code}_${num}_R_JP_SM.png`, { method: 'HEAD', signal: AbortSignal.timeout(15000) });
       if (r.status === 200) return /image/i.test(r.headers.get('content-type') || '');
       if (r.status === 403 || r.status === 404) return false;
-    } catch { /* retry once, then treat as missing */ }
+    } catch {
+      /* retry once, then treat as missing */
+    }
   }
   return false;
 }
@@ -31,7 +34,7 @@ async function has(code, num, fetchImpl) {
 export async function findLimitlessCode(setCode, cardCount, fetchImpl = fetch) {
   const n = Number(cardCount) || 0;
   for (const v of limitlessCodeVariants(setCode)) {
-    if (await has(v, 1, fetchImpl) || (n > 2 && await has(v, Math.ceil(n / 2), fetchImpl))) return v;
+    if ((await has(v, 1, fetchImpl)) || (n > 2 && (await has(v, Math.ceil(n / 2), fetchImpl)))) return v;
   }
   return null;
 }

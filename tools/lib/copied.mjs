@@ -31,10 +31,7 @@ import { runNumber } from './coverage.mjs';
 import { FILED_ELSEWHERE } from './gaps.mjs';
 
 /** App language → the list its empty sets are copied from. */
-export const COPY_FROM = Object.freeze({
-  de: 'en', fr: 'en', es: 'en', it: 'en', pt: 'en',
-  ko: 'ja', th: 'ja', id: 'ja',
-});
+export const COPY_FROM = Object.freeze({ de: 'en', fr: 'en', es: 'en', it: 'en', pt: 'en', ko: 'ja', th: 'ja', id: 'ja' });
 
 // "Wizards Black Star Promos", "Kartu Promo", "S-P".
 const isPromo = (id, names) => /-P$/.test(id) || names.some(n => /promo|プロモ/i.test(n || ''));
@@ -96,7 +93,8 @@ export function nameIn(species, code, badge) {
 
 /** Rows → set id → its rows, each card once (a row is filed under several shards). */
 export function rowsBySet(rows) {
-  const seen = new Set(), out = new Map();
+  const seen = new Set(),
+    out = new Map();
   for (const r of rows || []) {
     const id = `${r[0]}-${r[1]}`;
     if (seen.has(id)) continue;
@@ -122,7 +120,9 @@ export function copiedRows(code, ownSets, sourceRows, sets, rename = row => row[
   if (!via) return { rows: [], sets: [], without: [] };
   const own = new Set(ownSets);
   const source = rowsBySet(sourceRows);
-  const rows = [], filled = [], without = [];
+  const rows = [],
+    filled = [],
+    without = [];
   for (const [id, name] of Object.entries(sets?.names?.[code] || {})) {
     if (own.has(id) || FILED_ELSEWHERE[id] || DIGITAL_SERIES.has(sets.setSeries?.[id])) continue;
     if (isPromo(id, [name, sets.names.en?.[id]])) continue;
@@ -132,7 +132,10 @@ export function copiedRows(code, ownSets, sourceRows, sets, rename = row => row[
       const n = runNumber(r[1]);
       return n !== null && n >= 1 && n <= size;
     });
-    if (!cards.length) { without.push(id); continue; }
+    if (!cards.length) {
+      without.push(id);
+      continue;
+    }
     filled.push(id);
     for (const r of cards) rows.push([id, r[1], rename(r), r[3] || null, 0, via]);
   }

@@ -27,28 +27,43 @@ import { expansionCard } from './dashboard.js';
 import { imgMeta } from '../api/img-cache.js';
 import { el, confirmUntick, labelSelectAll } from './dom.js';
 import {
-  setProgress, percentComplete, buildSetList, matchesSetQuery, groupSetsBySeries,
-  belongsToSet, pickerLanguages, copiedNote,
+  setProgress,
+  percentComplete,
+  buildSetList,
+  matchesSetQuery,
+  groupSetsBySeries,
+  belongsToSet,
+  pickerLanguages,
+  copiedNote,
 } from './setmode-model.js';
 import { formatSetDate } from './dashboard-model.js';
 import {
-  printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, printTotals, writeTicks, expandMeta, checklistRows,
+  printsOf,
+  tracksPrints,
+  printId,
+  applyPrint,
+  applyCard,
+  clearPrintsOf,
+  printTotals,
+  writeTicks,
+  expandMeta,
+  checklistRows,
 } from './prints-model.js';
 import { setTotalTarget, syncSetTotal } from './set-total.js';
 
 // Cards for the currently-open set, so a print-view change repaints without refetching.
-let openSet = null;      // { id, name, releaseDate, symbol, serie, count, lang }
-let openCards = [];      // the provider's card array
-let pickerMeta = null;   // data/sets.json, loaded once
-let pickerCopied = {};   // language code → sets whose card list is a copy (router.copiedSets)
-let pickerRows = [];     // buildSetList output for rowsCacheKey
+let openSet = null; // { id, name, releaseDate, symbol, serie, count, lang }
+let openCards = []; // the provider's card array
+let pickerMeta = null; // data/sets.json, loaded once
+let pickerCopied = {}; // language code → sets whose card list is a copy (router.copiedSets)
+let pickerRows = []; // buildSetList output for rowsCacheKey
 let rowsCacheKey = null; // the language pickerRows was built for
 let pickerQuery = '';
 // Per-print tracking: checklist card id → its prints, for the open set's cards that have
 // two or more. Rebuilt by paintSet; read by the tiles, the stats and the print sheet.
 const openPrints = new Map();
 
-let openNote = null;     // copiedNote for the open set, or null when the list is its own
+let openNote = null; // copiedNote for the open set, or null when the list is its own
 
 const app = () => document.getElementById('set-app');
 
@@ -59,10 +74,7 @@ async function loadPickerMeta() {
   if (pickerMeta) return pickerMeta;
   // Snapshot-first, like every other read — data/sets.json covers every set, so the
   // picker normally costs no network at all.
-  [pickerMeta, pickerCopied] = await Promise.all([
-    router.getSetMeta({ setIds: [] }),
-    router.copiedSets().catch(() => ({})),
-  ]);
+  [pickerMeta, pickerCopied] = await Promise.all([router.getSetMeta({ setIds: [] }), router.copiedSets().catch(() => ({}))]);
   // Cache the denominators on state so the header can show one before the set loads.
   state.ssCardCounts = pickerMeta.counts || {};
   return pickerMeta;
@@ -119,7 +131,10 @@ function renderPicker(root) {
   const list = el('div', 'set-picker-list');
   // addEventListener, not inline onclick=: these three are the picker's own chrome, so
   // keeping them here means index.html and main.js's window manifest need no entry.
-  search.addEventListener('input', e => { pickerQuery = e.target.value; paintPickerList(list); });
+  search.addEventListener('input', e => {
+    pickerQuery = e.target.value;
+    paintPickerList(list);
+  });
   langSel.addEventListener('change', e => {
     state.ssPickerLang = e.target.value;
     saveSetPicker();
@@ -158,7 +173,8 @@ function renderSetBar() {
   bar.classList.add('set-open-bar');
   if (openSet?.symbol) {
     const sym = el('img', 'set-bar-sym');
-    sym.src = openSet.symbol; sym.alt = '';
+    sym.src = openSet.symbol;
+    sym.alt = '';
     sym.onerror = () => sym.remove();
     bar.appendChild(sym);
   }
@@ -209,9 +225,10 @@ function paintPickerList(list) {
   const seriesList = pickerMeta?.series?.[state.ssPickerLang] || [];
   for (const group of groupSetsBySeries(rows, seriesList, { asc: state.ssPickerAsc })) {
     const h = el('div', 'set-picker-series');
-    h.append(el('span', 'set-picker-series-name', group.name),
-             el('span', 'set-picker-series-count',
-                `${group.rows.length} ${group.rows.length === 1 ? 'set' : 'sets'}`));
+    h.append(
+      el('span', 'set-picker-series-name', group.name),
+      el('span', 'set-picker-series-count', `${group.rows.length} ${group.rows.length === 1 ? 'set' : 'sets'}`),
+    );
     list.appendChild(h);
     const grid = el('div', 'dash-exp-grid');
     for (const row of group.rows) grid.appendChild(pickerCard(row));
@@ -227,17 +244,20 @@ function pickerCard(row) {
   const badge = (LANGUAGES.find(l => l.code === state.ssPickerLang) || {}).badge || null;
   const prog = setProgress(state.ssChecked, row.id, badge);
   const official = row.count?.official || 0;
-  const card = expansionCard({
-    id: row.id,
-    name: row.name,
-    date: row.date,
-    symbol: row.symbol,
-    logo: row.logo,
-    owned: prog.cards,
-    printings: prog.printings,
-    total: official,
-    pct: percentComplete(prog.cards, official),
-  }, { onPick: chooseSet, inert: row.empty });
+  const card = expansionCard(
+    {
+      id: row.id,
+      name: row.name,
+      date: row.date,
+      symbol: row.symbol,
+      logo: row.logo,
+      owned: prog.cards,
+      printings: prog.printings,
+      total: official,
+      pct: percentComplete(prog.cards, official),
+    },
+    { onPick: chooseSet, inert: row.empty },
+  );
   if (row.empty) {
     // Says WHY it cannot be opened. TCGdex lists the set but ships no card list for it
     // in this language — 80 of Italian's 190 sets, 43 of Thai's 72.
@@ -251,7 +271,10 @@ function pickerCard(row) {
 /** Pick a set: persist the choice and render it. */
 export function chooseSet(setId) {
   // Clear the previous set BEFORE persisting, for the reason spelled out in changeSet.
-  if (setId !== state.ssTarget) { openSet = null; openCards = []; }
+  if (setId !== state.ssTarget) {
+    openSet = null;
+    openCards = [];
+  }
   state.ssTarget = setId || null;
   saveSetTarget();
   renderSetMode();
@@ -291,8 +314,7 @@ function assetBaseFor(card) {
  * is none, so nothing is requested.
  */
 function sourcesFor(card, code) {
-  const base = assetBaseFor(card)
-    || (state.standInArt ? standInBase(code, openSet?.serie?.id, openSet?.id, card.localId) : null);
+  const base = assetBaseFor(card) || (state.standInArt ? standInBase(code, openSet?.serie?.id, openSet?.id, card.localId) : null);
   const enKey = hostedEnKey(code, openSet?.id || state.ssTarget, card.localId, state.standInArt);
   return {
     lo: [base && `${base}/low.webp`, enKey && localImage(enKey, 'low')].filter(Boolean),
@@ -326,8 +348,12 @@ const keysFor = cardId => (openPrints.get(cardId) || []).map(p => p.key);
 
 /** This mode's ticks, for tile.js. */
 const book = {
-  get cards() { return state.ssChecked; },
-  get prints() { return state.ssPrints; },
+  get cards() {
+    return state.ssChecked;
+  },
+  get prints() {
+    return state.ssPrints;
+  },
   keysOf: keysFor,
   on: 'done',
 };
@@ -337,8 +363,14 @@ function cardTile(card, def, print = null) {
   const cardId = `${def.badge}_${card.id}`;
   const meta = cardMeta(card, def);
   const shown = {
-    cardId, name: card.name, native: meta.name.native, setName: meta.setName, localId: card.localId,
-    badge: def.badge, color: def.color, symSrc: meta.symSrc,
+    cardId,
+    name: card.name,
+    native: meta.name.native,
+    setName: meta.setName,
+    localId: card.localId,
+    badge: def.badge,
+    color: def.color,
+    symSrc: meta.symSrc,
   };
   const tile = mkTile({
     ...shown,
@@ -356,7 +388,8 @@ function cardTile(card, def, print = null) {
 function changeCard(tile, mutate) {
   mutate();
   tilesOfCard(tile).forEach(t => syncTile(t, book));
-  saveSsPrints(); saveSetChk();
+  saveSsPrints();
+  saveSetChk();
   renderSetStats();
 }
 
@@ -365,9 +398,12 @@ function installTiles(root) {
   root.dataset.delegated = '1';
   onTiles(root, '.card[data-id]', {
     book,
-    toggle: (tile, cardId, key) => changeCard(tile, () => (key
-      ? applyPrint(state.ssChecked, state.ssPrints, cardId, key, !state.ssPrints.has(printId(cardId, key)), keysFor(cardId))
-      : applyCard(state.ssChecked, state.ssPrints, cardId, !state.ssChecked.has(cardId)))),
+    toggle: (tile, cardId, key) =>
+      changeCard(tile, () =>
+        key
+          ? applyPrint(state.ssChecked, state.ssPrints, cardId, key, !state.ssPrints.has(printId(cardId, key)), keysFor(cardId))
+          : applyCard(state.ssChecked, state.ssPrints, cardId, !state.ssChecked.has(cardId)),
+      ),
     restore: (tile, cardId, ticks) => changeCard(tile, () => writeTicks(state.ssChecked, state.ssPrints, cardId, ticks)),
     preview(cardId, print) {
       const def = openLanguage();
@@ -383,12 +419,15 @@ function installTiles(root) {
  * ticked print plus one per owned card with no print recorded — what Print selected prints.
  */
 function setPrintStats(badge) {
-  let total = 0, done = 0, slots = 0;
+  let total = 0,
+    done = 0,
+    slots = 0;
   for (const card of openCards) {
     const id = `${badge}_${card.id}`;
     const keys = keysFor(id);
     const [t, d] = printTotals(state.ssChecked, state.ssPrints, id, keys);
-    total += t; done += d;
+    total += t;
+    done += d;
     if (state.ssChecked.has(id)) slots += tracksPrints(keys) ? Math.max(1, d) : 1;
   }
   return { total, done, slots };
@@ -416,10 +455,9 @@ function renderSetStats() {
   const label = document.getElementById('set-progress-label');
   if (label) {
     const lang = (LANGUAGES.find(l => l.badge === badge) || {}).label || badge;
-    label.textContent = (pct === null
-      ? `${prog.cards} collected · ${lang}`
-      : `${pct}% complete · ${prog.cards} of ${official} · ${lang}`)
-      + (pr ? ` · ${pr.done} of ${pr.total} prints` : '');
+    label.textContent =
+      (pct === null ? `${prog.cards} collected · ${lang}` : `${pct}% complete · ${prog.cards} of ${official} · ${lang}`) +
+      (pr ? ` · ${pr.done} of ${pr.total} prints` : '');
   }
   const pb = document.getElementById('btn-set-print-sel');
   if (pb) pb.textContent = `Print selected (${pr ? pr.slots : prog.cards})`;
@@ -461,14 +499,17 @@ export function selectAllSet() {
   if (allDone && !confirmUntick(tiles.length)) return;
   tickTiles(tiles, !allDone, book);
   tiles.forEach(t => syncTile(t, book));
-  saveSsPrints(); saveSetChk();
+  saveSsPrints();
+  saveSetChk();
   renderSetStats();
 }
 
 /** Repaint the open set's ticks after another tab changed them. */
 export function syncSetTicks() {
   if (!openCards.length) return;
-  app()?.querySelectorAll('.card[data-id]').forEach(t => syncTile(t, book));
+  app()
+    ?.querySelectorAll('.card[data-id]')
+    .forEach(t => syncTile(t, book));
   renderSetStats();
 }
 
@@ -480,8 +521,11 @@ export function resetSet() {
   const mine = cardId => belongsToSet(cardId, state.ssTarget, badge);
   for (const id of [...state.ssChecked]) if (mine(id)) state.ssChecked.delete(id);
   clearPrintsOf(state.ssPrints, mine);
-  saveSsPrints(); saveSetChk();
-  app()?.querySelectorAll('.card[data-id]').forEach(t => syncTile(t, book));
+  saveSsPrints();
+  saveSetChk();
+  app()
+    ?.querySelectorAll('.card[data-id]')
+    .forEach(t => syncTile(t, book));
   renderSetStats();
 }
 
@@ -508,7 +552,7 @@ function setLanguage(setId) {
   return owner?.code || 'en';
 }
 
-let openRun = 0;   // counts renderSetMode calls, see isCurrent there
+let openRun = 0; // counts renderSetMode calls, see isCurrent there
 
 /** No set chosen: the list of sets. */
 async function openPicker(root, controls, stickyBar, isCurrent) {
@@ -516,11 +560,17 @@ async function openPicker(root, controls, stickyBar, isCurrent) {
   // per MODE, and cannot know whether a set is picked); overriding here holds until the
   // next mode switch re-runs applyModeUI.
   if (controls) controls.style.display = 'none';
-  if (stickyBar) { stickyBar.style.display = 'flex'; stickyBar.classList.remove('set-open-bar'); }
+  if (stickyBar) {
+    stickyBar.style.display = 'flex';
+    stickyBar.classList.remove('set-open-bar');
+  }
   hideStatusBar();
   // An empty #stats still paints its rounded background, so it is hidden outright.
   const stats = document.getElementById('stats');
-  if (stats) { stats.textContent = ''; stats.style.display = 'none'; }
+  if (stats) {
+    stats.textContent = '';
+    stats.style.display = 'none';
+  }
   root.replaceChildren(el('p', 'set-loading', 'Loading sets…'));
   try {
     await loadPickerMeta();
@@ -528,7 +578,7 @@ async function openPicker(root, controls, stickyBar, isCurrent) {
     if (isCurrent()) root.replaceChildren(el('p', 'set-loading', `Could not load the set list: ${err.message}`));
     return;
   }
-  if (isCurrent()) renderPicker(root);   // or a click landed while the list was loading
+  if (isCurrent()) renderPicker(root); // or a click landed while the list was loading
 }
 
 /** The chosen set's cards, or null when another set or mode was opened meanwhile. */
@@ -566,7 +616,10 @@ export async function renderSetMode() {
   const run = ++openRun;
   const isCurrent = () => run === openRun && state.appMode === 'set';
 
-  if (!state.ssTarget) { await openPicker(root, controls, stickyBar, isCurrent); return; }
+  if (!state.ssTarget) {
+    await openPicker(root, controls, stickyBar, isCurrent);
+    return;
+  }
 
   if (controls) controls.style.display = 'flex';
   // Same bar, different contents — see renderSetBar for why it is never hidden.
@@ -585,8 +638,9 @@ export async function renderSetMode() {
 
   root.textContent = '';
   root.appendChild(el('p', 'set-loading', 'Loading cards…'));
-  openSet = null; openCards = [];   // or Clear would name the last set
-  setTotalTarget(null);   // the last set's prices stop loading
+  openSet = null;
+  openCards = []; // or Clear would name the last set
+  setTotalTarget(null); // the last set's prices stop loading
 
   let res;
   try {
@@ -636,7 +690,8 @@ export function openSetName() {
  */
 export function setModeMetas() {
   if (!state.ssTarget || !openCards.length) return [];
-  const def = openLanguage(), metas = [];
+  const def = openLanguage(),
+    metas = [];
   for (const card of openCards) {
     const id = `${def.badge}_${card.id}`;
     if (!state.ssChecked.has(id)) continue;

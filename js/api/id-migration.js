@@ -11,17 +11,21 @@ import { ptcgioToTcgdexSetId, ptcgioToTcgdexLocalId } from './images.js';
 export function migrateCardId(cardId) {
   const i = cardId.lastIndexOf('-');
   if (i < 0) return cardId;
-  const setId = cardId.slice(0, i), num = cardId.slice(i + 1);
+  const setId = cardId.slice(0, i),
+    num = cardId.slice(i + 1);
   return `${ptcgioToTcgdexSetId(setId)}-${ptcgioToTcgdexLocalId(num, setId)}`;
 }
 
 // A pokemontcg.io card id has a set id containing a digit, then "-localId".
-export function looksPtcgio(cardId) { return /^[a-z]+\d[\w]*-[A-Za-z0-9]+$/.test(cardId); }
+export function looksPtcgio(cardId) {
+  return /^[a-z]+\d[\w]*-[A-Za-z0-9]+$/.test(cardId);
+}
 
 /** Transform one "{BADGE}_{cardId}" id → TCGdex format; JP/placeholder/unknown unchanged. */
 export function migrateIdToken(id) {
   const u = id.indexOf('_');
   if (u < 0) return id;
-  const badge = id.slice(0, u), cardId = id.slice(u + 1);
+  const badge = id.slice(0, u),
+    cardId = id.slice(u + 1);
   return looksPtcgio(cardId) ? `${badge}_${migrateCardId(cardId)}` : id;
 }

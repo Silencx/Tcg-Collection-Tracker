@@ -20,7 +20,10 @@ export function pricesByPrint(detail, currency) {
 
 const sum = () => ({ amount: 0, priced: 0, unpriced: 0 });
 function add(s, price) {
-  if (price == null) { s.unpriced++; return; }
+  if (price == null) {
+    s.unpriced++;
+    return;
+  }
   s.amount += price;
   s.priced++;
 }
@@ -38,7 +41,10 @@ function add(s, price) {
  *   every    every print of every card, or null when prints are not tracked
  */
 export function setTotals(cards, prices, owned, ownedPrints, { perPrint = false } = {}) {
-  const have = sum(), missing = sum(), one = sum(), every = perPrint ? sum() : null;
+  const have = sum(),
+    missing = sum(),
+    one = sum(),
+    every = perPrint ? sum() : null;
   for (const { id, keys } of cards) {
     const by = prices.get(id) || new Map();
     // Only prints the checklist has: a card without a print list is any print of it.
@@ -50,7 +56,10 @@ export function setTotals(cards, prices, owned, ownedPrints, { perPrint = false 
       if (tracked) keys.forEach(k => add(every, by.get(k)));
       else add(every, cheapest);
     }
-    if (!owned.has(id)) { add(missing, cheapest); continue; }
+    if (!owned.has(id)) {
+      add(missing, cheapest);
+      continue;
+    }
     const named = tracked ? keys.filter(k => ownedPrints.has(printId(id, k))) : [];
     if (named.length) named.forEach(k => add(have, by.get(k)));
     else add(have, cheapest);

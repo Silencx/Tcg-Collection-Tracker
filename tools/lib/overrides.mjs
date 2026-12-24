@@ -29,16 +29,23 @@ export const FORM_FIELDS = Object.freeze([
 ]);
 
 /** The form's language choices, in its order: every TCGdex language, then Japanese. */
-export const FORM_LANGS = Object.freeze([
-  ...LANGUAGES.map(l => ({ code: l.code, label: l.label })),
-  { code: 'ja', label: 'Japanese' },
-]);
+export const FORM_LANGS = Object.freeze([...LANGUAGES.map(l => ({ code: l.code, label: l.label })), { code: 'ja', label: 'Japanese' }]);
 
 /** Sites a proof link may point at (the host, or any subdomain of it). */
 export const PROOF_HOSTS = Object.freeze([
-  'bulbapedia.bulbagarden.net', 'archives.bulbagarden.net', 'pkmncards.com', 'limitlesstcg.com',
-  'serebii.net', 'tcgplayer.com', 'cardmarket.com', 'pricecharting.com', 'tcgcollector.com',
-  'pokellector.com', 'pokemon.com', 'pokemon-card.com', 'pokemon.co.jp',
+  'bulbapedia.bulbagarden.net',
+  'archives.bulbagarden.net',
+  'pkmncards.com',
+  'limitlesstcg.com',
+  'serebii.net',
+  'tcgplayer.com',
+  'cardmarket.com',
+  'pricecharting.com',
+  'tcgcollector.com',
+  'pokellector.com',
+  'pokemon.com',
+  'pokemon-card.com',
+  'pokemon.co.jp',
 ]);
 
 const BODY_MAX = 20000;
@@ -49,7 +56,8 @@ const FIELD_MAX = { lang: 40, set: 100, number: 24, name: 80, dex: 120, proof: 3
  * characters turned into spaces, runs of white space collapsed.
  */
 export function cleanText(s) {
-  return String(s ?? '').normalize('NFC')
+  return String(s ?? '')
+    .normalize('NFC')
     .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -68,13 +76,17 @@ export function quote(s, max = 60) {
  * @returns {{ values: Record<string,string>, problems: string[] }}
  */
 export function parseIssueForm(body) {
-  const values = {}, problems = [];
-  if (typeof body !== 'string' || !body.trim()) return { values, problems: ['The issue has no form answers. Please open it with the "Missing card" form.'] };
-  if (body.length > BODY_MAX) return { values, problems: ['The issue is too long to be a form answer. Please open it with the "Missing card" form.'] };
+  const values = {},
+    problems = [];
+  if (typeof body !== 'string' || !body.trim())
+    return { values, problems: ['The issue has no form answers. Please open it with the "Missing card" form.'] };
+  if (body.length > BODY_MAX)
+    return { values, problems: ['The issue is too long to be a form answer. Please open it with the "Missing card" form.'] };
 
   const byLabel = new Map(FORM_FIELDS.map(f => [f.label.toLowerCase(), f]));
   const seen = new Set();
-  let field = null, lines = [];
+  let field = null,
+    lines = [];
   const flush = () => {
     if (!field) return;
     const v = cleanText(lines.join(' '));
@@ -105,8 +117,14 @@ export function parseIssueForm(body) {
 
 // Letters of every script count: a Korean, Chinese or Thai name kept only a-z0-9 was
 // empty, and so matched every set of its language.
-const loose = s => cleanText(s).normalize('NFKD').replace(/\p{M}/gu, '')
-  .toLowerCase().replace(/[’']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const loose = s =>
+  cleanText(s)
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[’']/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
 
 /** A language from the form's answer: its label ("German") or code ("de"). */
 export function resolveLang(answer) {
@@ -148,7 +166,9 @@ export function resolveSet(lang, answer, { sets = {}, jpSets = [] } = {}) {
   }
   if (found.length === 1) return found[0];
   if (found.length > 1) {
-    return { problem: `More than one ${langLabel(lang)} set is called ${quote(a)}: ${found.map(f => quote(f.set)).join(', ')}. Please give the code instead.` };
+    return {
+      problem: `More than one ${langLabel(lang)} set is called ${quote(a)}: ${found.map(f => quote(f.set)).join(', ')}. Please give the code instead.`,
+    };
   }
   return { problem: `There is no ${langLabel(lang)} set called ${quote(a)}. Use the set's name or code as the tracker shows it.` };
 }
@@ -169,9 +189,10 @@ export const numberLimit = size => (size > 0 ? Math.max(2 * size, size + 50) : 9
  * @returns {{ number?: string, problem?: string }}
  */
 export function normaliseNumber(lang, answer, { listed = [], size = 0 } = {}) {
-  let s = cleanText(answer).replace(/^(?:#|no\.?)\s*/i, '')
-    .replace(/\s*\/\s*/g, '/')                   // "163 / 198"
-    .replace(/([A-Za-z])\s+(?=\d)/g, '$1');      // "SWSH 020"
+  let s = cleanText(answer)
+    .replace(/^(?:#|no\.?)\s*/i, '')
+    .replace(/\s*\/\s*/g, '/') // "163 / 198"
+    .replace(/([A-Za-z])\s+(?=\d)/g, '$1'); // "SWSH 020"
   const bad = { problem: `${quote(answer)} does not look like a card number. Give it as printed, e.g. "SWSH020", "163/198" or "TG05".` };
   if (!s || /\s/.test(s) || s.split('/').length > 2) return bad;
 
@@ -236,7 +257,10 @@ export function resolveDex(name, answer, dexByName) {
   const maxDex = Math.max(0, ...(dexByName?.values() || []));
   for (const [species, dex] of dexByName || []) if (namesSpecies(name, species)) ids.add(dex);
   const byLoose = new Map([...(dexByName || [])].map(([n, d]) => [loose(n), d]));
-  for (const tok of cleanText(answer).split(',').map(t => t.trim()).filter(Boolean)) {
+  for (const tok of cleanText(answer)
+    .split(',')
+    .map(t => t.trim())
+    .filter(Boolean)) {
     const n = /^#?(\d{1,4})$/.exec(tok);
     const dex = n ? Number(n[1]) : byLoose.get(loose(tok));
     if (!dex || dex > maxDex) return { dexId: [], problem: `${quote(tok)} in "Pokémon on the card" is not a Pokémon or a Pokédex number.` };
@@ -249,10 +273,14 @@ export function resolveDex(name, answer, dexByName) {
 export function checkProof(answer) {
   const s = cleanText(answer);
   let u = null;
-  try { u = new URL(s); } catch { /* not a URL */ }
+  try {
+    u = new URL(s);
+  } catch {
+    /* not a URL */
+  }
   const host = u?.hostname.toLowerCase().replace(/\.$/, '') || '';
-  const ok = u && u.protocol === 'https:' && !u.username && !u.password && !u.port
-    && PROOF_HOSTS.some(h => host === h || host.endsWith(`.${h}`));
+  const ok =
+    u && u.protocol === 'https:' && !u.username && !u.password && !u.port && PROOF_HOSTS.some(h => host === h || host.endsWith(`.${h}`));
   if (!ok) {
     return { problem: `The proof link ${quote(s)} must be an https page on one of: ${PROOF_HOSTS.join(', ')}.` };
   }
@@ -281,7 +309,9 @@ export function checkReport(values, { issue, sets, jpSets, numbersFor = () => []
 
   const name = cleanText(values.name);
   if (!name || name.length > FIELD_MAX.name || !NAME_RE.test(name) || CI_SKIP_RE.test(name) || !/\p{L}/u.test(name)) {
-    problems.push(`The card name ${quote(name)} has characters a card name does not use. Give it as printed, in English for Japanese cards.`);
+    problems.push(
+      `The card name ${quote(name)} has characters a card name does not use. Give it as printed, in English for Japanese cards.`,
+    );
   }
   const proof = checkProof(values.proof);
   if (proof.problem) problems.push(proof.problem);
@@ -297,7 +327,10 @@ export function checkReport(values, { issue, sets, jpSets, numbersFor = () => []
       number = n.number;
       const key = numberKey(lang, number);
       const same = listed.find(l => numberKey(lang, l) === key);
-      if (same) problems.push(`${langLabel(lang)} ${quote(where.set)} already lists card ${quote(same)}, so it is not missing. If the tracker still does not show it, say where you looked in a comment.`);
+      if (same)
+        problems.push(
+          `${langLabel(lang)} ${quote(where.set)} already lists card ${quote(same)}, so it is not missing. If the tracker still does not show it, say where you looked in a comment.`,
+        );
       const dup = overrides.find(r => cardKey(r.lang, r.set, r.number) === cardKey(lang, where.set, number) && r.issue !== issue);
       if (dup) problems.push(`This card was already reported in #${dup.issue}.`);
     }
@@ -330,10 +363,10 @@ export function rowJson(r) {
 /** Rows by language (the app's order), set, number, issue. */
 export function sortOverrides(rows) {
   const li = l => OVERRIDE_LANGS.indexOf(l);
-  return [...rows].sort((a, b) => li(a.lang) - li(b.lang)
-    || (a.set < b.set ? -1 : a.set > b.set ? 1 : 0)
-    || naturalCompare(a.number, b.number)
-    || a.issue - b.issue);
+  return [...rows].sort(
+    (a, b) =>
+      li(a.lang) - li(b.lang) || (a.set < b.set ? -1 : a.set > b.set ? 1 : 0) || naturalCompare(a.number, b.number) || a.issue - b.issue,
+  );
 }
 
 /** The file's text: one row per line, sorted, so a report's PR is a one-line diff. */
@@ -358,7 +391,8 @@ export { readOverrides };
  *   numbers; null when that language's list could not be read, which keeps its rows
  */
 export function pruneOverrides(rows, numbersFor) {
-  const keep = [], dropped = [];
+  const keep = [],
+    dropped = [];
   for (const r of rows) {
     const listed = numbersFor(r.lang, r.set);
     const key = numberKey(r.lang, r.number);
@@ -381,7 +415,8 @@ export function numbersBySet(rows) {
 
 // ── Text for GitHub ───────────────────────────────────────────────────────────
 
-const SIGN_OFF = 'Edit the issue to fix it (the ⋯ menu → Edit) and it is checked again. If the card really is missing and the form cannot say it, explain in a comment and a maintainer will add it by hand.';
+const SIGN_OFF =
+  'Edit the issue to fix it (the ⋯ menu → Edit) and it is checked again. If the card really is missing and the form cannot say it, explain in a comment and a maintainer will add it by hand.';
 
 export function problemComment(problems) {
   return `Thanks for the report! It cannot become a pull request yet:\n\n${problems.map(p => `- ${p}`).join('\n')}\n\n${SIGN_OFF}\n`;
@@ -429,6 +464,12 @@ export function prunedComment(row, date) {
 export function prunedComments(rows, date) {
   const out = new Map();
   for (const r of rows) out.set(r.issue, [...(out.get(r.issue) || []), r]);
-  return new Map([...out].map(([issue, list]) => [issue, list.length === 1 ? prunedComment(list[0], date)
-    : `The card lists now have ${list.length} of these cards, so their hand-added entries were removed in the data refresh of ${date}: ${list.map(r => `${quote(r.set)} ${quote(r.number)}`).join(', ')}. The cards stay in the tracker.\n`]));
+  return new Map(
+    [...out].map(([issue, list]) => [
+      issue,
+      list.length === 1
+        ? prunedComment(list[0], date)
+        : `The card lists now have ${list.length} of these cards, so their hand-added entries were removed in the data refresh of ${date}: ${list.map(r => `${quote(r.set)} ${quote(r.number)}`).join(', ')}. The cards stay in the tracker.\n`,
+    ]),
+  );
 }

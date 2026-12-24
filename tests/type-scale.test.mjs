@@ -17,13 +17,14 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const css = readFileSync(resolve(ROOT, 'css/style.css'), 'utf8');
 
-const lineOf = (index) => css.slice(0, index).split('\n').length;
+const lineOf = index => css.slice(0, index).split('\n').length;
 
 /** Brace-matched ranges of every `@media print { … }` block. */
 function printRanges(text) {
   const out = [];
   for (const m of text.matchAll(/@media\s+print\s*\{/g)) {
-    let i = m.index + m[0].length, depth = 1;
+    let i = m.index + m[0].length,
+      depth = 1;
     while (i < text.length && depth > 0) {
       if (text[i] === '{') depth++;
       else if (text[i] === '}') depth--;
@@ -35,7 +36,7 @@ function printRanges(text) {
 }
 
 const PRINT = printRanges(css);
-const inPrint = (i) => PRINT.some(([a, b]) => i >= a && i < b);
+const inPrint = i => PRINT.some(([a, b]) => i >= a && i < b);
 
 test('the nine scale steps are all defined', () => {
   for (const step of ['3xs', '2xs', 'xs', 'sm', 'base', 'md', 'lg', 'xl', '2xl']) {
@@ -72,7 +73,8 @@ test('the chrome ramp tops out lower than the content scale', () => {
   const root = [...css.matchAll(/:root\{[\s\S]*?\n\}/g)].map(m => m[0]).find(b => b.includes('--fs-sm'));
   assert.ok(root, 'could not find the :root block containing the type scale');
   for (const step of ['sm', 'base', 'md', 'lg']) {
-    const a = ceil(chrome[0], step), b = ceil(root, step);
+    const a = ceil(chrome[0], step),
+      b = ceil(root, step);
     assert.ok(a !== null && b !== null, `--fs-${step} missing a clamp ceiling in one of the blocks`);
     assert.ok(a < b, `chrome --fs-${step} ceiling (${a}rem) must be below the content one (${b}rem)`);
   }
@@ -82,10 +84,7 @@ test('no bare px font-size outside @media print', () => {
   const offenders = [...css.matchAll(/font-size:\s*[0-9.]+px/g)]
     .filter(m => !inPrint(m.index))
     .map(m => `  css/style.css:${lineOf(m.index)}  ${m[0]}`);
-  assert.equal(
-    offenders.length, 0,
-    `use a --fs-* token (or container units inside a card) instead:\n${offenders.join('\n')}`,
-  );
+  assert.equal(offenders.length, 0, `use a --fs-* token (or container units inside a card) instead:\n${offenders.join('\n')}`);
 });
 
 test('no px font-size hidden in a `font:` shorthand outside print', () => {
@@ -103,7 +102,7 @@ test('card internals use container units so they track the tile', () => {
   // (selector, body) pairs. Selectors never contain braces, so this is enough structure
   // for the question being asked without pulling in a CSS parser.
   const pairs = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-    .filter(m => !inPrint(m.index))                    // print keeps physical px, by design
+    .filter(m => !inPrint(m.index)) // print keeps physical px, by design
     .map(m => ({ sel: m[1].trim().split('\n').pop().trim(), body: m[2] }));
 
   for (const sel of ['.card-num', '.lang', '.vbadge', '.cp-name', '.cp-set', '.preview-btn']) {

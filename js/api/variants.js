@@ -21,17 +21,31 @@
 // listed falls through to humanize(), which is right for the long tail (player names on
 // World Championship decks, event stamps).
 const LABELS = {
-  normal: 'Normal', holo: 'Holo', reverse: 'Reverse holo',
-  lenticular: 'Lenticular', metal: 'Metal',
-  unlimited: 'Unlimited', shadowless: 'Shadowless',
+  normal: 'Normal',
+  holo: 'Holo',
+  reverse: 'Reverse holo',
+  lenticular: 'Lenticular',
+  metal: 'Metal',
+  unlimited: 'Unlimited',
+  shadowless: 'Shadowless',
   'shadowless-red-cheek': 'Shadowless (red cheeks)',
-  '1999-2000-copyright': '1999-2000 copyright', '1999-copyright': '1999 copyright',
-  '1st-edition': '1st Edition', 'pre-release': 'Prerelease', 'set-logo': 'Set logo',
-  'no-e-reader': 'No e-Reader strip', 'w-promo': 'W promo',
-  pokeball: 'Poké Ball', masterball: 'Master Ball', duskball: 'Dusk Ball',
-  loveball: 'Love Ball', friendball: 'Friend Ball', quickball: 'Quick Ball',
-  'cracked-ice': 'Cracked ice', 'team-rocket': 'Team Rocket',
-  'pokemon-center': 'Pokémon Center', jumbo: 'Jumbo',
+  '1999-2000-copyright': '1999-2000 copyright',
+  '1999-copyright': '1999 copyright',
+  '1st-edition': '1st Edition',
+  'pre-release': 'Prerelease',
+  'set-logo': 'Set logo',
+  'no-e-reader': 'No e-Reader strip',
+  'w-promo': 'W promo',
+  pokeball: 'Poké Ball',
+  masterball: 'Master Ball',
+  duskball: 'Dusk Ball',
+  loveball: 'Love Ball',
+  friendball: 'Friend Ball',
+  quickball: 'Quick Ball',
+  'cracked-ice': 'Cracked ice',
+  'team-rocket': 'Team Rocket',
+  'pokemon-center': 'Pokémon Center',
+  jumbo: 'Jumbo',
 };
 
 function humanize(slug) {
@@ -80,11 +94,46 @@ export function compactPrint(v) {
 // can say "very likely". If TCGdex fills a set in, its cards arrive with reverse:true
 // and the rule simply stops being consulted for them.
 export const REVERSE_GAP = new Set([
-  'bw1', 'bw2', 'bw3', 'bw4', 'bw5', 'bw6', 'bw7', 'bw8', 'bw9', 'bw10', 'bw11',
-  'xy1', 'xy2', 'xy3', 'xy4', 'xy5', 'xy6', 'xy7', 'xy8', 'xy9', 'xy10', 'xy11', 'xy12',
-  'dc1', 'g1',
-  'sm1', 'sm2', 'sm3', 'sm3.5', 'sm4', 'sm5', 'sm6', 'sm7', 'sm7.5', 'sm8', 'sm9',
-  'sm10', 'sm11', 'sm115', 'sm12',
+  'bw1',
+  'bw2',
+  'bw3',
+  'bw4',
+  'bw5',
+  'bw6',
+  'bw7',
+  'bw8',
+  'bw9',
+  'bw10',
+  'bw11',
+  'xy1',
+  'xy2',
+  'xy3',
+  'xy4',
+  'xy5',
+  'xy6',
+  'xy7',
+  'xy8',
+  'xy9',
+  'xy10',
+  'xy11',
+  'xy12',
+  'dc1',
+  'g1',
+  'sm1',
+  'sm2',
+  'sm3',
+  'sm3.5',
+  'sm4',
+  'sm5',
+  'sm6',
+  'sm7',
+  'sm7.5',
+  'sm8',
+  'sm9',
+  'sm10',
+  'sm11',
+  'sm115',
+  'sm12',
 ]);
 const REVERSE_RARITIES = new Set(['Common', 'Uncommon', 'Rare']);
 // The two sets whose numbered basic Energy had reverse holos too (Generations, Evolutions).
@@ -101,8 +150,7 @@ export function inferReverse(d) {
   if (d.category === 'Energy') return d.rarity === 'Uncommon' || BASIC_ENERGY_REVERSE.has(setId);
   // ACE SPEC (BW) and Team Flare Hyper Gear (XY) are the Rare Items/Tools of those eras;
   // Sun & Moon's Rare Items (Enhanced Hammer, Beast Ring) did get reverses.
-  if (d.category === 'Trainer' && d.rarity === 'Rare' && /^(Item|Tool)$/.test(d.trainerType || '')
-      && !setId.startsWith('sm')) return false;
+  if (d.category === 'Trainer' && d.rarity === 'Rare' && /^(Item|Tool)$/.test(d.trainerType || '') && !setId.startsWith('sm')) return false;
   return true;
 }
 
@@ -138,12 +186,8 @@ export function readPrint(v, setId) {
 export function normalizeVariants(d) {
   const f = d?.variants;
   if (!f || typeof f !== 'object') return null;
-  const v = {
-    normal: !!f.normal, reverse: !!f.reverse, holo: !!f.holo,
-    firstEdition: !!f.firstEdition, wPromo: !!f.wPromo,
-  };
-  const prints = (Array.isArray(d.variants_detailed) ? d.variants_detailed : [])
-    .map(p => readPrint(p, d.set?.id)).filter(Boolean);
+  const v = { normal: !!f.normal, reverse: !!f.reverse, holo: !!f.holo, firstEdition: !!f.firstEdition, wPromo: !!f.wPromo };
+  const prints = (Array.isArray(d.variants_detailed) ? d.variants_detailed : []).map(p => readPrint(p, d.set?.id)).filter(Boolean);
   if (EX_LOGO_REVERSE.has(d.set?.id) && prints.some(p => p.type === 'reverse')) v.reverse = true;
   if (prints.some(p => !isPlain(p))) v.prints = prints;
   if (!v.reverse && inferReverse(d)) {
@@ -184,9 +228,15 @@ export function variantBadges(v) {
   const b = [];
   if (v.holo) b.push({ text: 'H', title: 'Holofoil variant exists' });
   if (v.reverse) {
-    b.push(inferred.has('reverse')
-      ? { text: 'RH', title: 'Reverse holo variant very likely exists (TCGdex has no reverse-holo data for this era; inferred from rarity)', inferred: true }
-      : { text: 'RH', title: 'Reverse holo variant exists' });
+    b.push(
+      inferred.has('reverse')
+        ? {
+            text: 'RH',
+            title: 'Reverse holo variant very likely exists (TCGdex has no reverse-holo data for this era; inferred from rarity)',
+            inferred: true,
+          }
+        : { text: 'RH', title: 'Reverse holo variant exists' },
+    );
   }
   if (v.firstEdition) b.push({ text: '1ED', title: 'First edition variant exists' });
   if (prints.some(p => p.subtype && p.subtype.startsWith('shadowless'))) {

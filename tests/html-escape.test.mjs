@@ -8,8 +8,7 @@ import { escapeHtml, escapeUrl } from '../js/ui/html.js';
 
 test('escapeHtml neutralizes tag and attribute breakout', () => {
   assert.equal(escapeHtml('<img src=x onerror=alert(1)>'), '&lt;img src=x onerror=alert(1)&gt;');
-  assert.equal(escapeHtml('</script><script>alert(1)</script>'),
-    '&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;');
+  assert.equal(escapeHtml('</script><script>alert(1)</script>'), '&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;');
   assert.equal(escapeHtml('" onmouseover="alert(1)'), '&quot; onmouseover=&quot;alert(1)');
   assert.equal(escapeHtml("' onmouseover='alert(1)"), '&#39; onmouseover=&#39;alert(1)');
   assert.equal(escapeHtml('a & b'), 'a &amp; b');
@@ -58,8 +57,5 @@ test('escapeUrl drops script-bearing schemes', () => {
 });
 
 test('escapeUrl still escapes quotes in an otherwise allowed URL', () => {
-  assert.equal(
-    escapeUrl('https://x.test/a"onerror="alert(1)'),
-    'https://x.test/a&quot;onerror=&quot;alert(1)',
-  );
+  assert.equal(escapeUrl('https://x.test/a"onerror="alert(1)'), 'https://x.test/a&quot;onerror=&quot;alert(1)');
 });

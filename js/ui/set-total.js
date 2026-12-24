@@ -15,9 +15,9 @@ import { languageNote } from './prices.js';
 import { pricesByPrint, setTotals } from './set-total-model.js';
 import { el } from './dom.js';
 
-let target = null;     // {setKey, cards:[{id, keys}]} — the open set
-let loaded = null;     // {at, details:Map, failed} once read
-let running = null;    // AbortController while reading
+let target = null; // {setKey, cards:[{id, keys}]} — the open set
+let loaded = null; // {at, details:Map, failed} once read
+let running = null; // AbortController while reading
 let open = false;
 let byCur = new Map(); // currency → Map(card id → pricesByPrint)
 
@@ -26,7 +26,9 @@ const panel = () => document.getElementById('set-total');
 
 function forget() {
   running?.abort();
-  running = null; loaded = null; open = false;
+  running = null;
+  loaded = null;
+  open = false;
   byCur = new Map();
 }
 
@@ -38,13 +40,15 @@ export function setTotalTarget(next) {
 }
 
 /** Ticks changed: same prices, new sums. */
-export function syncSetTotal() { if (open) paint(); }
+export function syncSetTotal() {
+  if (open) paint();
+}
 
-const available = () => state.priceCur !== 'off' && !!target?.cards.length
-  && priceRefs(target.cards[0].id, { ownSet: true }).length > 0;
+const available = () => state.priceCur !== 'off' && !!target?.cards.length && priceRefs(target.cards[0].id, { ownSet: true }).length > 0;
 
 function paint() {
-  const b = btn(), p = panel();
+  const b = btn(),
+    p = panel();
   if (!b || !p) return;
   const show = available();
   b.hidden = !show;
@@ -88,13 +92,22 @@ function totalNodes() {
   ];
   const prints = t.every ? t.every.priced + t.every.unpriced : 0;
   if (prints > target.cards.length) out.push(row(`Every print (${prints})`, t.every, 'print'));
-  out.push(el('p', 'set-total-note', [
-    market.name,
-    'all listed cards, secret rares included',
-    'cheapest print where none is named',
-    t.one.unpriced || t.every?.unpriced ? 'cards or prints without a price are left out' : '',
-    languageNote(target.cards[0].id),
-  ].filter(Boolean).join(' · ')), ...failedNote());
+  out.push(
+    el(
+      'p',
+      'set-total-note',
+      [
+        market.name,
+        'all listed cards, secret rares included',
+        'cheapest print where none is named',
+        t.one.unpriced || t.every?.unpriced ? 'cards or prints without a price are left out' : '',
+        languageNote(target.cards[0].id),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    ),
+    ...failedNote(),
+  );
   return out;
 }
 
@@ -110,7 +123,7 @@ function failedNote() {
 
 async function read() {
   if (running) return;
-  const mine = running = new AbortController();
+  const mine = (running = new AbortController());
   const ids = target.cards.map(c => c.id);
   const b = btn();
   const progress = n => {
@@ -122,8 +135,10 @@ async function read() {
   let res = null;
   try {
     res = await getSetPriceDetails(ids, { ownSet: true, onProgress: progress, signal: mine.signal });
-  } catch { /* TCGdex is not answering: the panel says so */ }
-  if (running !== mine) return;          // stopped, or another set is open
+  } catch {
+    /* TCGdex is not answering: the panel says so */
+  }
+  if (running !== mine) return; // stopped, or another set is open
   running = null;
   loaded = res && { at: Date.now(), ...res };
   byCur = new Map();
@@ -132,9 +147,22 @@ async function read() {
 }
 
 function onClick() {
-  if (running) { running.abort(); running = null; paint(); return; }
-  if (open) { open = false; paint(); return; }
-  if (loaded && Date.now() - loaded.at < KEEP_MS) { open = true; paint(); return; }
+  if (running) {
+    running.abort();
+    running = null;
+    paint();
+    return;
+  }
+  if (open) {
+    open = false;
+    paint();
+    return;
+  }
+  if (loaded && Date.now() - loaded.at < KEEP_MS) {
+    open = true;
+    paint();
+    return;
+  }
   read();
 }
 

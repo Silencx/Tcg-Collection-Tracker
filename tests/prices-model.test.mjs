@@ -5,13 +5,28 @@ import assert from 'node:assert/strict';
 
 import { cardPrices, formatPrice, priceRefs, rowsForPrint, uniqueSetCodes } from '../js/api/prices-model.js';
 
-const cm = (idProduct, trend, holo, more = {}) => ({ updated: '2026-12-23T10:00:00.000Z', unit: 'EUR', idProduct, trend, 'trend-holo': holo, ...more });
+const cm = (idProduct, trend, holo, more = {}) => ({
+  updated: '2026-12-23T10:00:00.000Z',
+  unit: 'EUR',
+  idProduct,
+  trend,
+  'trend-holo': holo,
+  ...more,
+});
 const tp = (productId, finishes) => ({
-  updated: '2026-12-23T11:00:00.000Z', unit: 'USD',
+  updated: '2026-12-23T11:00:00.000Z',
+  unit: 'USD',
   ...Object.fromEntries(Object.entries(finishes).map(([k, marketPrice]) => [k, { productId, marketPrice }])),
 });
 const flags = o => ({ normal: false, reverse: false, holo: false, firstEdition: false, wPromo: false, ...o });
-const card = (setId, variants, pricing, detailed) => ({ id: `${setId}-1`, localId: '1', set: { id: setId }, variants: flags(variants), pricing, variants_detailed: detailed });
+const card = (setId, variants, pricing, detailed) => ({
+  id: `${setId}-1`,
+  localId: '1',
+  set: { id: setId },
+  variants: flags(variants),
+  pricing,
+  variants_detailed: detailed,
+});
 const table = (d, cur) => Object.fromEntries(cardPrices(d, cur).rows.map(r => [r.keys.join('+'), r.price]));
 
 const shared = { cardmarket: cm(1, 0.02, 0.11), tcgplayer: tp(9, { normal: 0.1, 'reverse-holofoil': 0.14 }) };
@@ -26,35 +41,52 @@ const eevee = card('sv08.5', { normal: true, reverse: true }, shared, [
 
 test('each print gets its own price on both markets', () => {
   assert.deepEqual(table(eevee, 'eur'), {
-    normal: 0.02, reverse: 0.11, 'reverse.pokeball': 0.39, 'reverse.masterball': 1.76, 'reverse.cosmos': 2.79, 'normal.pokemon-center': null,
+    normal: 0.02,
+    reverse: 0.11,
+    'reverse.pokeball': 0.39,
+    'reverse.masterball': 1.76,
+    'reverse.cosmos': 2.79,
+    'normal.pokemon-center': null,
   });
   assert.deepEqual(table(eevee, 'usd'), {
-    normal: 0.1, reverse: 0.14, 'reverse.pokeball': 0.4, 'reverse.masterball': 1.11, 'reverse.cosmos': null, 'normal.pokemon-center': null,
+    normal: 0.1,
+    reverse: 0.14,
+    'reverse.pokeball': 0.4,
+    'reverse.masterball': 1.11,
+    'reverse.cosmos': null,
+    'normal.pokemon-center': null,
   });
   assert.equal(cardPrices(eevee, 'usd').updated, '2026-12-23T11:00:00.000Z');
 });
 
 test('a print never borrows the other print of its listing', () => {
   const p = { cardmarket: cm(1, 5, 0), tcgplayer: tp(9, { normal: 4 }) };
-  const d = card('sv01', { normal: true, reverse: true }, p, [{ type: 'normal', pricing: p }, { type: 'reverse', pricing: p }]);
+  const d = card('sv01', { normal: true, reverse: true }, p, [
+    { type: 'normal', pricing: p },
+    { type: 'reverse', pricing: p },
+  ]);
   assert.deepEqual(table(d, 'eur'), { normal: 5, reverse: null });
   assert.deepEqual(table(d, 'usd'), { normal: 4, reverse: null });
 });
 
 test('1st Edition: apart on TCGplayer, one line on Cardmarket, which does not split it', () => {
   const p = { cardmarket: cm(1, 32.97, 11.37), tcgplayer: tp(9, { '1st-edition-holofoil': 111.81, 'unlimited-holofoil': 45.75 }) };
-  const d = card('neo1', { holo: true, firstEdition: true }, p, [{ type: 'holo', pricing: p }, { type: 'holo', stamp: ['1st-edition'], pricing: p }]);
+  const d = card('neo1', { holo: true, firstEdition: true }, p, [
+    { type: 'holo', pricing: p },
+    { type: 'holo', stamp: ['1st-edition'], pricing: p },
+  ]);
   assert.deepEqual(table(d, 'usd'), { holo: 45.75, 'holo.1st-edition': 111.81 });
   const { rows } = cardPrices(d, 'eur');
   assert.deepEqual(rows, [{ keys: ['holo', 'holo.1st-edition'], labels: ['Holo', 'Holo · 1st Edition stamp'], price: 32.97 }]);
   // A tile that is one print shows that print alone, and says who shares the price.
-  assert.deepEqual(rowsForPrint(rows, 'holo.1st-edition'),
-    [{ keys: ['holo.1st-edition'], labels: ['Holo · 1st Edition stamp'], price: 32.97, sharedWith: ['Holo'] }]);
+  assert.deepEqual(rowsForPrint(rows, 'holo.1st-edition'), [
+    { keys: ['holo.1st-edition'], labels: ['Holo · 1st Edition stamp'], price: 32.97, sharedWith: ['Holo'] },
+  ]);
   assert.deepEqual(rowsForPrint(rows, null), rows);
   assert.deepEqual(rowsForPrint(rows, 'reverse'), []);
 });
 
-test('a card with no print linked to a listing uses the card\'s own price, for plain prints', () => {
+test("a card with no print linked to a listing uses the card's own price, for plain prints", () => {
   const p = { cardmarket: cm(1, 0.15, 0.37), tcgplayer: tp(9, { normal: 0.16, 'reverse-holofoil': 0.42 }) };
   const d = { ...card('sm1', { normal: true }, p, [{ type: 'normal', size: 'standard' }]), rarity: 'Common', name: 'Caterpie' };
   // The reverse is one the checklist infers for the era; both markets price it.
@@ -65,7 +97,9 @@ test('a card with no print linked to a listing uses the card\'s own price, for p
 test('an unlinked print beside linked ones has no price', () => {
   const p = { cardmarket: cm(1, 17.45, 49.3), tcgplayer: tp(9, { holofoil: 140, 'reverse-holofoil': 185 }) };
   const d = card('ex9', { normal: true, holo: true }, p, [
-    { type: 'holo', pricing: p }, { type: 'reverse', stamp: ['set-logo'], pricing: p }, { type: 'normal' },
+    { type: 'holo', pricing: p },
+    { type: 'reverse', stamp: ['set-logo'], pricing: p },
+    { type: 'normal' },
   ]);
   // The EX era's set-logo reverse is the checklist's plain reverse (variants.js).
   assert.deepEqual(table(d, 'eur'), { normal: null, holo: 17.45, reverse: 49.3 });
@@ -75,14 +109,19 @@ test('an unlinked print beside linked ones has no price', () => {
 test('the 30-day average stands in for a missing trend; no pricing, no price', () => {
   const p = { cardmarket: cm(1, 0, null, { avg30: 12.5 }) };
   assert.deepEqual(table(card('sv01', { holo: true }, p, [{ type: 'holo', pricing: p }]), 'eur'), { holo: 12.5 });
-  assert.deepEqual(table(card('A1', { normal: true }, { cardmarket: null, tcgplayer: null }, [{ type: 'normal' }]), 'eur'), { normal: null });
+  assert.deepEqual(table(card('A1', { normal: true }, { cardmarket: null, tcgplayer: null }, [{ type: 'normal' }]), 'eur'), {
+    normal: null,
+  });
   assert.deepEqual(cardPrices(null, 'eur'), { rows: [], updated: null });
   assert.deepEqual(table({ pricing: { cardmarket: cm(1, 3, 0) } }, 'eur'), { normal: 3 });
 });
 
 test('which TCGdex card prices a tile', () => {
   assert.deepEqual(priceRefs('EN_sv05-163'), [['en', 'sv05-163']]);
-  assert.deepEqual(priceRefs('IT_base3-1'), [['en', 'base3-1'], ['it', 'base3-1']]);
+  assert.deepEqual(priceRefs('IT_base3-1'), [
+    ['en', 'base3-1'],
+    ['it', 'base3-1'],
+  ]);
   // A Chinese tile on an English card is no real card; one from its own set is.
   assert.deepEqual(priceRefs('TW_sv05-163'), []);
   assert.deepEqual(priceRefs('TW_SV7a-052', { ownSet: true }), [['zh-tw', 'SV7a-052']]);
@@ -91,7 +130,10 @@ test('which TCGdex card prices a tile', () => {
 
 test('Japanese cards go by their set code, unless two sets share it', () => {
   const jpCodes = uniqueSetCodes([
-    { key: 'wild-force', code: 'SV5K' }, { key: 'one', code: 'P' }, { key: 'two', code: 'p' }, { key: 'none', code: null },
+    { key: 'wild-force', code: 'SV5K' },
+    { key: 'one', code: 'P' },
+    { key: 'two', code: 'p' },
+    { key: 'none', code: null },
   ]);
   assert.deepEqual([...jpCodes], [['wild-force', 'SV5K']]);
   assert.deepEqual(priceRefs('JP_wild-force_12', { jpCodes }), [['ja', 'SV5K-012']]);

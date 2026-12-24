@@ -21,19 +21,30 @@
 /** A card number's place in a set's main run: "001" → 1, "7" → 7. Anything else
  *  ("RC5", "TG01", "SWSH001", "n-pikachu") is outside the run → null. */
 export function runNumber(n) {
-  const m = String(n ?? '').trim().match(/^0*(\d+)$/);
+  const m = String(n ?? '')
+    .trim()
+    .match(/^0*(\d+)$/);
   return m ? Number(m[1]) : null;
 }
 
 // "001" and "1" are the same card; "rc5" and "RC5" too.
 const cardKey = n => {
   const r = runNumber(n);
-  return r != null ? `#${r}` : String(n ?? '').trim().toUpperCase();
+  return r != null
+    ? `#${r}`
+    : String(n ?? '')
+        .trim()
+        .toUpperCase();
 };
 
 /** How many different cards a list of numbers names. */
 const distinctCards = numbers =>
-  new Set((numbers || []).map(n => String(n ?? '').trim()).filter(Boolean).map(cardKey)).size;
+  new Set(
+    (numbers || [])
+      .map(n => String(n ?? '').trim())
+      .filter(Boolean)
+      .map(cardKey),
+  ).size;
 
 const positive = v => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : 0);
 
@@ -57,7 +68,7 @@ export function compareSet(count, numbers) {
   if (!official) return null;
   const total = positive(count?.total) >= official ? positive(count.total) : null;
 
-  const seen = new Map();   // key → first spelling
+  const seen = new Map(); // key → first spelling
   const dupes = new Set();
   for (const raw of numbers || []) {
     const n = String(raw ?? '').trim();
@@ -69,7 +80,8 @@ export function compareSet(count, numbers) {
   const listed = seen.size;
   const runs = [...seen.keys()].filter(k => k.startsWith('#')).map(k => Number(k.slice(1)));
 
-  let missing, missingNumbers = null;
+  let missing,
+    missingNumbers = null;
   if (listed && runs.length * 2 >= listed) {
     const have = new Set(runs);
     missingNumbers = [];
@@ -101,15 +113,26 @@ export const hasGap = c => !!c && (c.missing > 0 || c.short > 0 || c.over > 0 ||
  */
 export function findGaps(entries, { copied = {} } = {}) {
   const langs = [];
-  const gaps = [], unchecked = [], copies = [];
+  const gaps = [],
+    unchecked = [],
+    copies = [];
   const isCopy = e => !e.numbers.length && [...(copied[e.lang] || [])].includes(e.set);
   let checked = 0;
   for (const e of entries || []) {
     if (!langs.includes(e.lang)) langs.push(e.lang);
-    if (!Array.isArray(e.numbers)) { unchecked.push({ lang: e.lang, set: e.set, reason: 'no card list read' }); continue; }
-    if (isCopy(e)) { copies.push({ lang: e.lang, set: e.set, name: e.name ?? e.set }); continue; }
+    if (!Array.isArray(e.numbers)) {
+      unchecked.push({ lang: e.lang, set: e.set, reason: 'no card list read' });
+      continue;
+    }
+    if (isCopy(e)) {
+      copies.push({ lang: e.lang, set: e.set, name: e.name ?? e.set });
+      continue;
+    }
     const c = compareSet(e.count, e.numbers);
-    if (!c) { unchecked.push({ lang: e.lang, set: e.set, reason: 'no set count' }); continue; }
+    if (!c) {
+      unchecked.push({ lang: e.lang, set: e.set, reason: 'no set count' });
+      continue;
+    }
     checked++;
     if (hasGap(c)) gaps.push({ lang: e.lang, set: e.set, name: e.name ?? e.set, ...c });
   }
@@ -146,7 +169,9 @@ export function tcgdexEntries(meta, numbersByLang = {}, { skip = () => false } =
       if (skip(id)) continue;
       const c = countFor(lang, id);
       out.push({
-        lang, set: id, name,
+        lang,
+        set: id,
+        name,
         count: c ? { official: c.official, total: most.get(id) } : null,
         numbers: numbersByLang[lang]?.[id],
       });
@@ -216,8 +241,9 @@ const gapToken = g => {
 
 /** Build-log lines: a headline, then one line per language naming every set with a gap. */
 export function summaryLines({ langs, checked, gaps, unchecked, copied = [] }, { prefix = '[coverage]' } = {}) {
-  const lines = [`${prefix} ${checked} set lists checked, ${gaps.length} with a gap, ` +
-    `${unchecked.length} unchecked (-N missing, +N duplicate)`];
+  const lines = [
+    `${prefix} ${checked} set lists checked, ${gaps.length} with a gap, ` + `${unchecked.length} unchecked (-N missing, +N duplicate)`,
+  ];
   if (copied.length) lines.push(`${prefix} ${copied.length} more set(s) have no list of their own and show a copied one`);
   for (const lang of langs) {
     const mine = gaps.filter(g => g.lang === lang);
@@ -227,36 +253,49 @@ export function summaryLines({ langs, checked, gaps, unchecked, copied = [] }, {
       continue;
     }
     const cards = mine.reduce((n, g) => n + g.missing + g.short, 0);
-    lines.push(`${prefix}   ${lang}: ${mine.length} set(s), ${cards} card(s) missing` +
-      (skipped ? `, ${skipped} unchecked` : '') + ' — ' +
-      mine.map(g => `${g.set} ${gapToken(g)}`).join(', '));
+    lines.push(
+      `${prefix}   ${lang}: ${mine.length} set(s), ${cards} card(s) missing` +
+        (skipped ? `, ${skipped} unchecked` : '') +
+        ' — ' +
+        mine.map(g => `${g.set} ${gapToken(g)}`).join(', '),
+    );
   }
   return lines;
 }
 
-const cell = s => String(s ?? '').replace(/\|/g, '\\|').replace(/\s+/g, ' ');
+const cell = s =>
+  String(s ?? '')
+    .replace(/\|/g, '\\|')
+    .replace(/\s+/g, ' ');
 
 /** The local Markdown report (tools/coverage-report.md). */
 export function reportMarkdown({ langs, checked, gaps, unchecked, copied = [] }, { builtAt = '' } = {}) {
   const out = ['# Card coverage report', ''];
   if (builtAt) out.push(`Built ${builtAt} by \`tools/build-data.mjs\`. Local only, never committed.`, '');
-  out.push(`${checked} set lists checked, ${gaps.length} with a gap, ${unchecked.length} unchecked.`, '',
+  out.push(
+    `${checked} set lists checked, ${gaps.length} with a gap, ${unchecked.length} unchecked.`,
+    '',
     '- **Missing**: numbers 1..official with no card. **Short**: cards beyond the main run that',
     '  another language lists. **Total**: the most cards any language lists for the set.',
-    '- A set with no card list at all shows every official number as missing.', '');
+    '- A set with no card list at all shows every official number as missing.',
+    '',
+  );
   for (const lang of langs) {
     const mine = gaps.filter(g => g.lang === lang);
     const skipped = unchecked.filter(u => u.lang === lang);
     out.push(`## ${lang}`, '');
     if (mine.length) {
-      out.push('| Set | Name | Listed | Official | Total | Missing | Short | Duplicates | Missing numbers |',
-        '|---|---|---:|---:|---:|---:|---:|---|---|');
+      out.push(
+        '| Set | Name | Listed | Official | Total | Missing | Short | Duplicates | Missing numbers |',
+        '|---|---|---:|---:|---:|---:|---:|---|---|',
+      );
       for (const g of mine) {
-        const which = g.listed === 0 ? 'no card list'
-          : g.missingNumbers ? numberRanges(g.missingNumbers) : '(not numbered)';
-        out.push(`| ${cell(g.set)} | ${cell(g.name)} | ${g.listed} | ${g.official} | ${g.total ?? ''} | ` +
-          `${g.missing} | ${g.short} | ${cell([...g.duplicates, ...(g.over ? [`${g.over} over total`] : [])].join(', '))} | ` +
-          `${cell(g.missing ? which : '')} |`);
+        const which = g.listed === 0 ? 'no card list' : g.missingNumbers ? numberRanges(g.missingNumbers) : '(not numbered)';
+        out.push(
+          `| ${cell(g.set)} | ${cell(g.name)} | ${g.listed} | ${g.official} | ${g.total ?? ''} | ` +
+            `${g.missing} | ${g.short} | ${cell([...g.duplicates, ...(g.over ? [`${g.over} over total`] : [])].join(', '))} | ` +
+            `${cell(g.missing ? which : '')} |`,
+        );
       }
     } else {
       out.push('No gaps.');
@@ -264,8 +303,7 @@ export function reportMarkdown({ langs, checked, gaps, unchecked, copied = [] },
     const copies = copied.filter(c => c.lang === lang);
     if (copies.length) out.push('', `Shown from another language's list (${copies.length}): ${copies.map(c => c.set).join(', ')}`);
     if (skipped.length) {
-      out.push('', `Unchecked (${skipped.length}): ` +
-        skipped.map(u => `${u.set} (${u.reason})`).join(', '));
+      out.push('', `Unchecked (${skipped.length}): ` + skipped.map(u => `${u.set} (${u.reason})`).join(', '));
     }
     out.push('');
   }

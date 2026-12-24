@@ -40,8 +40,14 @@ export function blankNonCode(src) {
   const stack = [{ type: 'code', depth: 0 }];
 
   // Consume a backslash escape, keeping a line-continuation's newline.
-  const escape = () => { out += ' ' + (src[i + 1] === '\n' ? '\n' : ' '); i += 2; };
-  const blank = () => { out += src[i] === '\n' ? '\n' : ' '; i++; };
+  const escape = () => {
+    out += ' ' + (src[i + 1] === '\n' ? '\n' : ' ');
+    i += 2;
+  };
+  const blank = () => {
+    out += src[i] === '\n' ? '\n' : ' ';
+    i++;
+  };
 
   while (i < src.length) {
     const top = stack[stack.length - 1];
@@ -49,41 +55,81 @@ export function blankNonCode(src) {
     const c2 = src[i + 1];
 
     if (top.type === 'template') {
-      if (c === '\\') { escape(); continue; }
-      if (c === '`') { out += ' '; i++; stack.pop(); prev = '`'; continue; }
-      if (c === '$' && c2 === '{') { out += '  '; i += 2; stack.push({ type: 'code', depth: 0 }); prev = '{'; continue; }
+      if (c === '\\') {
+        escape();
+        continue;
+      }
+      if (c === '`') {
+        out += ' ';
+        i++;
+        stack.pop();
+        prev = '`';
+        continue;
+      }
+      if (c === '$' && c2 === '{') {
+        out += '  ';
+        i += 2;
+        stack.push({ type: 'code', depth: 0 });
+        prev = '{';
+        continue;
+      }
       blank();
       continue;
     }
 
     if (c === '/' && c2 === '/') {
-      while (i < src.length && src[i] !== '\n') { out += ' '; i++; }
+      while (i < src.length && src[i] !== '\n') {
+        out += ' ';
+        i++;
+      }
       continue;
     }
     if (c === '/' && c2 === '*') {
       while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) blank();
-      out += '  '; i += 2;
+      out += '  ';
+      i += 2;
       continue;
     }
     if (c === '"' || c === "'") {
-      out += ' '; i++;
+      out += ' ';
+      i++;
       while (i < src.length) {
-        if (src[i] === '\\') { escape(); continue; }
-        if (src[i] === c) { out += ' '; i++; break; }
+        if (src[i] === '\\') {
+          escape();
+          continue;
+        }
+        if (src[i] === c) {
+          out += ' ';
+          i++;
+          break;
+        }
         blank();
       }
       prev = c;
       continue;
     }
-    if (c === '`') { out += ' '; i++; stack.push({ type: 'template' }); continue; }
+    if (c === '`') {
+      out += ' ';
+      i++;
+      stack.push({ type: 'template' });
+      continue;
+    }
     if (c === '/' && REGEX_LEAD.has(prev)) {
-      out += ' '; i++;
+      out += ' ';
+      i++;
       let inClass = false;
       while (i < src.length) {
-        if (src[i] === '\\') { escape(); continue; }
+        if (src[i] === '\\') {
+          escape();
+          continue;
+        }
         if (src[i] === '[') inClass = true;
         else if (src[i] === ']') inClass = false;
-        else if (src[i] === '/' && !inClass) { out += ' '; i++; break; }
+        else if (src[i] === '/' && !inClass) {
+          out += ' ';
+          i++;
+          break;
+        }
         blank();
       }
       prev = '/';
@@ -92,7 +138,13 @@ export function blankNonCode(src) {
 
     if (c === '{') top.depth++;
     else if (c === '}') {
-      if (top.depth === 0 && stack.length > 1) { out += ' '; i++; stack.pop(); prev = '}'; continue; }
+      if (top.depth === 0 && stack.length > 1) {
+        out += ' ';
+        i++;
+        stack.pop();
+        prev = '}';
+        continue;
+      }
       top.depth--;
     }
 
@@ -123,8 +175,12 @@ export function readStateKeys(stateSource) {
   const keys = [];
   let depth = 0;
   for (const tok of code.matchAll(/[{}[\]()]|([A-Za-z_$][\w$]*)\s*:/g)) {
-    if (tok[1]) { if (depth === 1) keys.push(tok[1]); continue; }
-    if ('{[('.includes(tok[0])) depth++; else depth--;
+    if (tok[1]) {
+      if (depth === 1) keys.push(tok[1]);
+      continue;
+    }
+    if ('{[('.includes(tok[0])) depth++;
+    else depth--;
   }
   if (!keys.length) throw new Error('state-prefix-scan: the `state` literal parsed to zero keys');
   return { keys, literalRange: [m.index, m.index + m[0].length] };
@@ -155,7 +211,10 @@ export function localBindings(code, keys) {
       // Split on commas so parameter and destructuring lists are handled the
       // same way; strip defaults, renames and rest syntax down to the binding.
       for (const raw of m[1].split(',')) {
-        const name = raw.replace(/[=:].*$/s, '').replace(/^\s*\.\.\./, '').trim();
+        const name = raw
+          .replace(/[=:].*$/s, '')
+          .replace(/^\s*\.\.\./, '')
+          .trim();
         if (keys.includes(name)) found.add(name);
       }
     }
@@ -203,7 +262,10 @@ export function scanSource(source, keys, { skipRanges = [] } = {}) {
   // Offset → line index, so findings can quote the ORIGINAL line, not the blanked one.
   const lineStarts = [];
   let at = 0;
-  for (const l of lines) { lineStarts.push(at); at += l.length + 1; }
+  for (const l of lines) {
+    lineStarts.push(at);
+    at += l.length + 1;
+  }
 
   // Longest first, so a key that is a suffix of another can never win the
   // alternation at the wrong offset.
@@ -216,12 +278,7 @@ export function scanSource(source, keys, { skipRanges = [] } = {}) {
     if (skipRanges.some(([a, b]) => start >= a && start < b)) continue;
     let line = lineStarts.findIndex(s => s > start);
     line = line === -1 ? lineStarts.length - 1 : line - 1;
-    findings.push({
-      line: line + 1,
-      column: start - lineStarts[line] + 1,
-      name: m[1],
-      text: lines[line].trim(),
-    });
+    findings.push({ line: line + 1, column: start - lineStarts[line] + 1, name: m[1], text: lines[line].trim() });
   }
   return { findings, suppressed: [...bound] };
 }

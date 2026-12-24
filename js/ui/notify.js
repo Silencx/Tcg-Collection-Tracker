@@ -18,10 +18,7 @@
 // needs to appear in main.js's window manifest.
 // =============================================================================
 
-import {
-  pushNotice, unreadCount, bellLabel, cacheAge, toPlainText,
-  nextNoticeId, dropNotice,
-} from './notify-model.js';
+import { pushNotice, unreadCount, bellLabel, cacheAge, toPlainText, nextNoticeId, dropNotice } from './notify-model.js';
 
 const CAP = 30;
 
@@ -38,12 +35,12 @@ const seenKeys = new Set();
 // on every render.
 function els() {
   return {
-    menu:  document.getElementById('notif-menu'),
+    menu: document.getElementById('notif-menu'),
     count: document.getElementById('notif-count'),
-    rows:  document.getElementById('notif-rows'),
-    head:  document.getElementById('notif-head'),
+    rows: document.getElementById('notif-rows'),
+    head: document.getElementById('notif-head'),
     clear: document.getElementById('notif-clear-all'),
-    live:  document.getElementById('notif-live'),
+    live: document.getElementById('notif-live'),
     summary: document.querySelector('#notif-menu > summary'),
   };
 }
@@ -63,7 +60,7 @@ function renderList() {
   const { rows, head } = els();
   if (!rows) return;
   rows.textContent = '';
-  if (head) head.hidden = !log.length;      // nothing to clear ⇒ no "Clear all"
+  if (head) head.hidden = !log.length; // nothing to clear ⇒ no "Clear all"
   if (!log.length) {
     const empty = document.createElement('div');
     empty.className = 'notif-empty';
@@ -77,7 +74,7 @@ function renderList() {
     row.className = `notif-item notif-${n.level}`;
     const text = document.createElement('span');
     text.className = 'notif-text';
-    text.textContent = n.text;              // textContent, not innerHTML: stored as plain text
+    text.textContent = n.text; // textContent, not innerHTML: stored as plain text
     const when = document.createElement('time');
     when.className = 'notif-when';
     when.dateTime = new Date(n.ts).toISOString();
@@ -162,8 +159,8 @@ export function initNotify() {
   clear?.addEventListener('click', e => dismissClick(e, clearAll));
   menu.addEventListener('toggle', () => {
     if (!menu.open) return;
-    lastSeenTs = Date.now();   // opening the panel is what clears the count
+    lastSeenTs = Date.now(); // opening the panel is what clears the count
     renderBadge();
-    renderList();              // refresh the relative times while it is open
+    renderList(); // refresh the relative times while it is open
   });
 }

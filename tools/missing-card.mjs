@@ -27,8 +27,15 @@ import { readSpeciesFile } from '../js/api/species-model.js';
 import { dexByNameFrom } from '../js/api/match-model.js';
 import { overrideId } from '../js/api/overrides-model.js';
 import {
-  parseIssueForm, resolveLang, checkReport, upsertOverride, formatOverrides,
-  problemComment, prTitle, prBody, commitMessage,
+  parseIssueForm,
+  resolveLang,
+  checkReport,
+  upsertOverride,
+  formatOverrides,
+  problemComment,
+  prTitle,
+  prBody,
+  commitMessage,
 } from './lib/overrides.mjs';
 import { listedNumbers, readExtra, readOverridesFile } from './lib/override-files.mjs';
 
@@ -57,7 +64,7 @@ function main() {
   const issueText = String(opts.issue ?? process.env.ISSUE_NUMBER ?? '');
   if (!/^\d{1,9}$/.test(issueText) || Number(issueText) < 1) throw new Error('the issue number must be a positive integer');
   const issue = Number(issueText);
-  const body = opts.bodyFile ? readFileSync(opts.bodyFile, 'utf8') : process.env.ISSUE_BODY ?? '';
+  const body = opts.bodyFile ? readFileSync(opts.bodyFile, 'utf8') : (process.env.ISSUE_BODY ?? '');
 
   const { rows: overrides } = readOverridesFile(OVERRIDES);
   const parsed = parseIssueForm(body);
@@ -93,11 +100,18 @@ function main() {
     writeFileSync(resolve(out, 'commit-msg.txt'), commitMessage(result.row));
     outputs.valid = 'true';
     outputs.changed = String(result.changed);
-    console.log(`[missing-card] #${issue}: valid, ${result.row.lang} ${overrideId(result.row)}${result.changed ? '' : ' (already in data/overrides.json)'}${opts.dryRun ? ' (dry run)' : ''}`);
+    console.log(
+      `[missing-card] #${issue}: valid, ${result.row.lang} ${overrideId(result.row)}${result.changed ? '' : ' (already in data/overrides.json)'}${opts.dryRun ? ' (dry run)' : ''}`,
+    );
   }
   writeFileSync(resolve(out, 'result.json'), `${JSON.stringify(result, null, 2)}\n`);
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(outputs).map(([k, v]) => `${k}=${v}\n`).join(''));
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      Object.entries(outputs)
+        .map(([k, v]) => `${k}=${v}\n`)
+        .join(''),
+    );
   }
 }
 

@@ -6,11 +6,21 @@ import assert from 'node:assert/strict';
 import { cardIsSpecies, readDexIds, dexByNameFrom } from '../js/api/match-model.js';
 
 const DEX = dexByNameFrom([
-  { name: 'Pikachu', dex: 25 }, { name: 'Nidoran♀', dex: 29 }, { name: 'Nidoran♂', dex: 32 },
-  { name: 'Psyduck', dex: 54 }, { name: "Farfetch'd", dex: 83 }, { name: 'Electrode', dex: 101 },
-  { name: 'Magikarp', dex: 129 }, { name: 'Gyarados', dex: 130 }, { name: 'Lapras', dex: 131 },
-  { name: 'Mewtwo', dex: 150 }, { name: 'Mew', dex: 151 }, { name: 'Ho-Oh', dex: 250 },
-  { name: 'Rotom', dex: 479 }, { name: 'Zekrom', dex: 644 }, { name: 'Sprigatito', dex: 906 },
+  { name: 'Pikachu', dex: 25 },
+  { name: 'Nidoran♀', dex: 29 },
+  { name: 'Nidoran♂', dex: 32 },
+  { name: 'Psyduck', dex: 54 },
+  { name: "Farfetch'd", dex: 83 },
+  { name: 'Electrode', dex: 101 },
+  { name: 'Magikarp', dex: 129 },
+  { name: 'Gyarados', dex: 130 },
+  { name: 'Lapras', dex: 131 },
+  { name: 'Mewtwo', dex: 150 },
+  { name: 'Mew', dex: 151 },
+  { name: 'Ho-Oh', dex: 250 },
+  { name: 'Rotom', dex: 479 },
+  { name: 'Zekrom', dex: 644 },
+  { name: 'Sprigatito', dex: 906 },
   { name: 'Terapagos', dex: 1024 },
 ]);
 const is = (name, dexIds, species) => cardIsSpecies({ name, dexIds }, species, DEX);

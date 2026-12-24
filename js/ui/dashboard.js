@@ -38,7 +38,7 @@ async function loadSetMeta() {
     // fail on and this reads the snapshot for its names/dates alone.
     setMeta = await getSetMeta([]);
   } catch {
-    setMeta = null;   // placeholder snapshot, or the file is missing
+    setMeta = null; // placeholder snapshot, or the file is missing
   }
   return setMeta;
 }
@@ -105,7 +105,7 @@ function distributionPanel(sum) {
     col.append(el('span', 'dash-col-value', String(b.count)));
     const track = el('span', 'dash-col-track');
     const fill = el('span', 'dash-col-fill');
-    fill.style.height = `${Math.max(b.pct, 2)}%`;   // 2% floor so a count of 1 is still a bar
+    fill.style.height = `${Math.max(b.pct, 2)}%`; // 2% floor so a count of 1 is still a bar
     fill.style.background = langColor(b.key);
     track.appendChild(fill);
     const badge = el('span', 'dash-col-badge', b.key);
@@ -141,10 +141,15 @@ export function expansionCard(r, { onPick, inert = false } = {}) {
   const artSrc = r.logo || r.symbol;
   if (artSrc) {
     const img = el('img', r.logo ? 'dash-exp-logo' : 'dash-exp-sym');
-    img.src = artSrc; img.alt = ''; img.loading = 'lazy';
+    img.src = artSrc;
+    img.alt = '';
+    img.loading = 'lazy';
     // Text fallback rather than an empty box, and it has to be installed on ERROR too:
     // a url that 404s leaves exactly the same hole as no url at all.
-    img.onerror = () => { img.remove(); art.appendChild(el('span', 'dash-exp-artid', r.id)); };
+    img.onerror = () => {
+      img.remove();
+      art.appendChild(el('span', 'dash-exp-artid', r.id));
+    };
     art.appendChild(img);
   } else {
     art.appendChild(el('span', 'dash-exp-artid', r.id));
@@ -152,10 +157,7 @@ export function expansionCard(r, { onPick, inert = false } = {}) {
   card.appendChild(art);
 
   const body = el('div', 'dash-exp-body');
-  body.append(
-    el('div', 'dash-exp-name', r.name),
-    el('div', 'dash-exp-date', formatSetDate(r.date) || r.id),
-  );
+  body.append(el('div', 'dash-exp-name', r.name), el('div', 'dash-exp-date', formatSetDate(r.date) || r.id));
   const track = el('div', 'dash-exp-track');
   const fill = el('div', 'dash-exp-fill');
   fill.style.width = `${r.pct ?? 0}%`;
@@ -165,15 +167,16 @@ export function expansionCard(r, { onPick, inert = false } = {}) {
   body.appendChild(track);
 
   const foot = el('div', 'dash-exp-foot');
-  foot.appendChild(el('span', 'dash-exp-count',
-    r.total ? `${r.owned} of ${r.total}` : plural(r.owned, 'card')));
+  foot.appendChild(el('span', 'dash-exp-count', r.total ? `${r.owned} of ${r.total}` : plural(r.owned, 'card')));
   // The symbol goes here rather than in the art box when the logo already occupies it —
   // the two are different marks and the set is identified by both.
   if (r.pct !== null) foot.appendChild(el('span', 'dash-exp-pct', `${r.pct}%`));
   // Next to the logo only: without one the symbol is the art already.
   if (r.symbol && r.logo) {
     const sym = el('img', 'dash-exp-foot-sym');
-    sym.src = r.symbol; sym.alt = ''; sym.loading = 'lazy';
+    sym.src = r.symbol;
+    sym.alt = '';
+    sym.loading = 'lazy';
     sym.onerror = () => sym.remove();
     foot.appendChild(sym);
   }
@@ -181,9 +184,10 @@ export function expansionCard(r, { onPick, inert = false } = {}) {
   card.appendChild(body);
   // Distinct cards is what the denominator counts; printings only differ once you
   // collect the same card in more than one language, so it is a footnote, not a column.
-  card.title = r.printings != null && r.printings !== r.owned
-    ? `${r.name} — ${plural(r.owned, 'card')} across ${plural(r.printings, 'printing')}`
-    : `${r.name} — ${plural(r.owned, 'card')}`;
+  card.title =
+    r.printings != null && r.printings !== r.owned
+      ? `${r.name} — ${plural(r.owned, 'card')} across ${plural(r.printings, 'printing')}`
+      : `${r.name} — ${plural(r.owned, 'card')}`;
   return card;
 }
 
@@ -223,14 +227,16 @@ function expansionsSection(sum, meta) {
   }
 
   const grid = el('div', 'dash-exp-grid');
-  const show = limit => grid.replaceChildren(
-    ...expansionRows(sum.setsByDate, meta, limit).map(r => expansionCard(r, { onPick: openSet })));
+  const show = limit => grid.replaceChildren(...expansionRows(sum.setsByDate, meta, limit).map(r => expansionCard(r, { onPick: openSet })));
   show(FIRST_SETS);
   wrap.appendChild(grid);
   if (sum.sets.length > FIRST_SETS) {
     const all = el('button', 'btn-plain', `Show all ${sum.sets.length} sets`);
     all.type = 'button';
-    all.addEventListener('click', () => { show(Infinity); all.remove(); });
+    all.addEventListener('click', () => {
+      show(Infinity);
+      all.remove();
+    });
     wrap.appendChild(all);
   }
   return wrap;
@@ -290,9 +296,12 @@ export function renderDashboard() {
     const intro = el('section', 'dash-empty');
     intro.append(
       el('h2', 'dash-empty-title', 'Nothing collected yet'),
-      el('p', 'dash-empty-body',
+      el(
+        'p',
+        'dash-empty-body',
         'Pick a mode below to start. Master set tracks every printing of your chosen ' +
-        'Pokémon in every language; true master set is a hand-picked list.'),
+          'Pokémon in every language; true master set is a hand-picked list.',
+      ),
     );
     root.appendChild(intro);
   } else {
@@ -321,22 +330,26 @@ export function renderDashboard() {
   const cards = el('section', 'dash-modes');
   cards.append(
     modeCard({
-      mode: 'master', icon: '🌿', title: 'Master set',
+      mode: 'master',
+      icon: '🌿',
+      title: 'Master set',
       count: plural(sum.cards, 'card'),
       blurb: 'Every printing of your Pokémon, in every language.',
       accent: true,
     }),
     modeCard({
-      mode: 'tms', icon: '⭐', title: 'True master set',
+      mode: 'tms',
+      icon: '⭐',
+      title: 'True master set',
       count: plural(sum.tmsCards, 'card'),
       blurb: 'Only the printings you hand-pick.',
     }),
     modeCard({
-      mode: 'set', icon: '📘', title: 'Single set',
+      mode: 'set',
+      icon: '📘',
+      title: 'Single set',
       count: plural(sum.setCards, 'card'),
-      blurb: state.ssTarget
-        ? `Continue ${state.ssTarget}.`
-        : 'Complete one expansion, start to finish.',
+      blurb: state.ssTarget ? `Continue ${state.ssTarget}.` : 'Complete one expansion, start to finish.',
     }),
   );
   root.appendChild(cards);

@@ -39,7 +39,7 @@ test('a wheel tick moves an overflowing row', () => {
 });
 
 test('the wheel is clamped to the row', () => {
-  assert.equal(wheelTarget(150, 670, 475, 400), 195);   // max = 670-475
+  assert.equal(wheelTarget(150, 670, 475, 400), 195); // max = 670-475
   assert.equal(wheelTarget(50, 670, 475, -400), 0);
 });
 

@@ -40,8 +40,10 @@ export function decideJpShard(result, previous) {
   }
   if (previous && result.entries.length < previous.length) {
     return {
-      write: false, entries: previous,
-      warning: `got ${result.entries.length} entries but the committed shard has ${previous.length}; ` +
+      write: false,
+      entries: previous,
+      warning:
+        `got ${result.entries.length} entries but the committed shard has ${previous.length}; ` +
         'keeping it (delete the shard and rebuild to accept a real drop)',
     };
   }

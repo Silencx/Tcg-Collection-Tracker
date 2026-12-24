@@ -38,20 +38,29 @@ import { readDexIds } from '../../js/api/match-model.js';
 export const SCHEMA_VERSION = 1;
 
 /** The languages TCGdex has a card list for, English first: { code, apiCode }. */
-export const CATALOG_LANGS = LANGUAGES
-  .filter(l => l.hasSetsApi && l.apiCode)
-  .map(l => ({ code: l.code, apiCode: l.apiCode }));
+export const CATALOG_LANGS = LANGUAGES.filter(l => l.hasSetsApi && l.apiCode).map(l => ({ code: l.code, apiCode: l.apiCode }));
 
 // TCGdex's /{lang}/categories answers in the language itself. Every value it gave on
 // 2026-11-25, folded (accents off, lower case). An unknown word leaves those cards with
 // no category, and the build says so.
 const CATEGORY_WORDS = {
   pokemon: 'P',
-  trainer: 'T', dresseur: 'T', entrenador: 'T', allenatore: 'T', treinador: 'T',
-  energy: 'E', energie: 'E', energia: 'E',
+  trainer: 'T',
+  dresseur: 'T',
+  entrenador: 'T',
+  allenatore: 'T',
+  treinador: 'T',
+  energy: 'E',
+  energie: 'E',
+  energia: 'E',
 };
 
-const fold = s => String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+const fold = s =>
+  String(s ?? '')
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .trim()
+    .toLowerCase();
 
 /** 'Énergie' → 'E', 'Dresseur' → 'T'; anything else → null. */
 export function categoryCode(word) {
@@ -78,11 +87,16 @@ const rowCompare = (a, b) => naturalCompare(a[0], b[0]) || naturalCompare(a[1], 
  *   `skipped`: ids that could not be read (no name, or not `${set}-${localId}`)
  */
 export function catalogRows(list, catById = new Map(), dexById = new Map()) {
-  const rows = [], skipped = [], seen = new Set();
+  const rows = [],
+    skipped = [],
+    seen = new Set();
   for (const c of list || []) {
     const set = cardSet(c?.id, c?.localId);
     const name = typeof c?.name === 'string' ? c.name.trim() : '';
-    if (!set || !name) { skipped.push(String(c?.id ?? '?')); continue; }
+    if (!set || !name) {
+      skipped.push(String(c?.id ?? '?'));
+      continue;
+    }
     if (seen.has(c.id)) continue;
     seen.add(c.id);
     const row = [set, String(c.localId), name, catById.get(c.id) || null];
@@ -122,7 +136,11 @@ export function rowShardLetters(row, byDex = new Map()) {
 export function shardRows(rows, byDex = new Map()) {
   const out = {};
   for (const r of rows) for (const l of rowShardLetters(r, byDex)) (out[l] ||= []).push(r);
-  return Object.fromEntries(Object.keys(out).sort().map(l => [l, out[l]]));
+  return Object.fromEntries(
+    Object.keys(out)
+      .sort()
+      .map(l => [l, out[l]]),
+  );
 }
 
 /** One shard file's body (builtAt is stamped by the caller). */

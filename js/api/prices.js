@@ -15,7 +15,7 @@ const API = 'https://api.tcgdex.net/v2';
 export const KEEP_MS = 60 * 60 * 1000;
 const TIMEOUT_MS = 8000;
 
-const kept = new Map();   // 'en/sv05-163' → {at, promise of the detail or null}
+const kept = new Map(); // 'en/sv05-163' → {at, promise of the detail or null}
 
 function fetchDetail(lang, id) {
   const path = `${lang}/cards/${encodeURIComponent(id)}`;
@@ -23,12 +23,12 @@ function fetchDetail(lang, id) {
   if (hit && Date.now() - hit.at < KEEP_MS) return hit.promise;
   const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(TIMEOUT_MS) : undefined;
   const promise = fetch(`${API}/${path}`, { signal }).then(r => {
-    if (r.status === 404) return null;             // no such card there: remembered too
+    if (r.status === 404) return null; // no such card there: remembered too
     if (!r.ok) throw new Error(`HTTP ${r.status} — ${path}`);
     return r.json();
   });
   kept.set(path, { at: Date.now(), promise });
-  promise.catch(() => kept.delete(path));          // a failure is asked again next time
+  promise.catch(() => kept.delete(path)); // a failure is asked again next time
   return promise;
 }
 
@@ -65,11 +65,17 @@ const MAX_FAILED = 10;
  */
 export async function getSetPriceDetails(cardIds, { ownSet = false, onProgress, signal, get = getPriceDetail } = {}) {
   const details = new Map();
-  let next = 0, done = 0, failed = 0;
+  let next = 0,
+    done = 0,
+    failed = 0;
   const worker = async () => {
     while (next < cardIds.length && failed < MAX_FAILED && !signal?.aborted) {
       const id = cardIds[next++];
-      try { details.set(id, await get(id, { ownSet })); } catch { failed++; }
+      try {
+        details.set(id, await get(id, { ownSet }));
+      } catch {
+        failed++;
+      }
       onProgress?.(++done);
     }
   };

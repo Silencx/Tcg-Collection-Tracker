@@ -47,8 +47,7 @@ const failed = new Map();
 //
 // Other hosts stay keyed by exact URL — Limitless uses flat per-scan filenames
 // (SM7_105_R_JP_SM.png) with no such grouping, so there is nothing to generalize.
-const TCGDEX_ASSET_RE =
-  /^(https:\/\/assets\.tcgdex\.net\/.+?)\/(?:low|high)\.(?:webp|png|jpg|jpeg)$/i;
+const TCGDEX_ASSET_RE = /^(https:\/\/assets\.tcgdex\.net\/.+?)\/(?:low|high)\.(?:webp|png|jpg|jpeg)$/i;
 
 /** Collapse quality variants of the same TCGdex card onto one key. */
 function cacheKey(url) {
@@ -70,7 +69,7 @@ function cacheKey(url) {
 
 let writeTimer = null;
 function persist() {
-  if (writeTimer !== null) return;              // a write is already queued
+  if (writeTimer !== null) return; // a write is already queued
   writeTimer = setTimeout(() => {
     writeTimer = null;
     // Evict oldest first if we're over the cap. Map preserves insertion order and
@@ -78,7 +77,10 @@ function persist() {
     if (failed.size > IMG_FAIL_MAX) {
       const excess = failed.size - IMG_FAIL_MAX;
       let i = 0;
-      for (const url of failed.keys()) { if (i++ >= excess) break; failed.delete(url); }
+      for (const url of failed.keys()) {
+        if (i++ >= excess) break;
+        failed.delete(url);
+      }
     }
     storage.setJSON(IMGFAILSTORE, { urls: Object.fromEntries(failed) });
   }, 500);
@@ -106,7 +108,7 @@ export function isKnownBad(url) {
   const ts = failed.get(key);
   if (ts === undefined) return false;
   if (Date.now() - ts < IMG_FAIL_TTL) return true;
-  failed.delete(key);          // lapsed — allow a fresh attempt
+  failed.delete(key); // lapsed — allow a fresh attempt
   persist();
   return false;
 }
@@ -115,7 +117,7 @@ export function isKnownBad(url) {
 export function markBad(url) {
   if (!url) return;
   const key = cacheKey(url);
-  failed.delete(key);          // re-insert so eviction order tracks recency
+  failed.delete(key); // re-insert so eviction order tracks recency
   failed.set(key, Date.now());
   persist();
 }
@@ -153,8 +155,8 @@ export function viableSources(urls) {
 export function imgMeta(loSources, hiSources) {
   return {
     imgSources: (loSources || []).filter(Boolean),
-    hiSources:  (hiSources || []).filter(Boolean),
-    imgOk: null,   // set to the url that decoded, by whichever surface got there first
+    hiSources: (hiSources || []).filter(Boolean),
+    imgOk: null, // set to the url that decoded, by whichever surface got there first
   };
 }
 
@@ -210,9 +212,14 @@ export async function loadFirstImage(urls, { recheck = false } = {}) {
 /** Drop every remembered failure (wired into the "Clear cache" button). */
 export function clearImgFailures() {
   failed.clear();
-  if (writeTimer !== null) { clearTimeout(writeTimer); writeTimer = null; }
+  if (writeTimer !== null) {
+    clearTimeout(writeTimer);
+    writeTimer = null;
+  }
   storage.remove(IMGFAILSTORE);
 }
 
 /** Entry count — for tests and diagnostics. */
-export function imgFailureCount() { return failed.size; }
+export function imgFailureCount() {
+  return failed.size;
+}

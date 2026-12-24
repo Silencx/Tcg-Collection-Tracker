@@ -20,7 +20,10 @@ import { rerenderTmsPopup } from './tms.js';
 
 /** Inline-onclick target (gear panel): choose how prints are shown. */
 export function setPrintView(v) {
-  if (!isValidPrintView(v) || v === state.printView) { syncPrintViewUI(); return; }
+  if (!isValidPrintView(v) || v === state.printView) {
+    syncPrintViewUI();
+    return;
+  }
   state.printView = v;
   savePrintView();
   syncPrintViewUI();

@@ -9,8 +9,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { blankNonCode, localBindings, readStateKeys, scanRepo, scanSource }
-  from '../tools/state-prefix-scan.mjs';
+import { blankNonCode, localBindings, readStateKeys, scanRepo, scanSource } from '../tools/state-prefix-scan.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const KEYS = ['checked', 'activeLangs', 'tmsActiveLangs', '_meta', 'sortDesc', 'pokemonList'];
@@ -27,7 +26,10 @@ test('the state key list is read from the state literal, not hardcoded', () => {
 
 test('flags a bare state reference', () => {
   const found = scanSource('function f(){ if (sortDesc) return 1; }', KEYS).findings;
-  assert.deepEqual(found.map(f => f.name), ['sortDesc']);
+  assert.deepEqual(
+    found.map(f => f.name),
+    ['sortDesc'],
+  );
   assert.equal(found[0].line, 1);
   assert.equal(found[0].text, 'function f(){ if (sortDesc) return 1; }');
 });
@@ -54,7 +56,7 @@ test('ignores names that merely contain a state key', () => {
 test('ignores comments and string literals', () => {
   assert.deepEqual(names('// port checked → state.checked'), []);
   assert.deepEqual(names('/* activeLangs\n   sortDesc */'), []);
-  assert.deepEqual(names("const s = 'checked';\nconst t = \"activeLangs\";"), []);
+  assert.deepEqual(names('const s = \'checked\';\nconst t = "activeLangs";'), []);
   assert.deepEqual(names('const u = `plain checked text`;'), []);
 });
 

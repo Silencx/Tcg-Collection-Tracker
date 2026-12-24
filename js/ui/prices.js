@@ -43,8 +43,10 @@ function priceNodes(detail, { cardId, print = null, max = Infinity }) {
   const shown = mine.length > max ? priced.slice(0, max) : mine;
   for (const r of shown) {
     const row = el('div', 'price-row');
-    row.append(el('span', 'price-print', r.labels.join(' / ')),
-      el('span', 'price-amount', r.price === null ? 'no price' : formatPrice(r.price, state.priceCur)));
+    row.append(
+      el('span', 'price-print', r.labels.join(' / ')),
+      el('span', 'price-amount', r.price === null ? 'no price' : formatPrice(r.price, state.priceCur)),
+    );
     out.push(row);
     if (r.price !== null && r.sharedWith?.length) {
       out.push(el('div', 'price-note', `${market.name} has one price for this and ${r.sharedWith.join(', ')}`));
@@ -71,7 +73,10 @@ async function fill(box, target, current) {
 
 // ── HOVER NOTE ────────────────────────────────────────────────────────────────
 
-let tip = null, tipTile = null, tipTimer = null, tipToken = 0;
+let tip = null,
+  tipTile = null,
+  tipTimer = null,
+  tipToken = 0;
 
 function targetOf(tile) {
   return {
@@ -88,7 +93,9 @@ const canPrice = t => t.cardId.startsWith('JP_') || priceRefs(t.cardId, t).lengt
 
 function placeTip() {
   const r = tipTile.getBoundingClientRect();
-  const w = tip.offsetWidth, h = tip.offsetHeight, gap = 6;
+  const w = tip.offsetWidth,
+    h = tip.offsetHeight,
+    gap = 6;
   const below = r.bottom + gap + h <= window.innerHeight;
   const top = below ? r.bottom + gap : Math.max(gap, r.top - gap - h);
   const left = Math.min(Math.max(gap, r.left + r.width / 2 - w / 2), window.innerWidth - w - gap);
@@ -116,7 +123,7 @@ async function showTip(tile) {
   const done = fill(tip, target, () => token === tipToken);
   placeTip();
   await done;
-  if (token === tipToken) placeTip();   // its size changed
+  if (token === tipToken) placeTip(); // its size changed
 }
 
 function enterTile(tile) {
@@ -138,29 +145,42 @@ export function initPrices() {
   document.addEventListener('focusin', e => {
     if (e.target.matches?.(TILE) && e.target.matches(':focus-visible')) enterTile(e.target);
   });
-  document.addEventListener('focusout', e => { if (e.target === tipTile) hideTip(); });
+  document.addEventListener('focusout', e => {
+    if (e.target === tipTile) hideTip();
+  });
   // Scrolling the tile away takes its note along. The pointer may still be on a tile then,
   // and the browser says nothing about that, so the next movement looks again. Another
   // panel scrolling (the set list follows the page) is no reason to hide it.
   let scrolled = false;
-  document.addEventListener('scroll', e => {
-    if (!tipTile || !e.target.contains(tipTile)) return;
-    hideTip();
-    scrolled = true;
-  }, { capture: true, passive: true });
-  document.addEventListener('pointermove', e => {
-    if (!scrolled || e.pointerType === 'touch') return;
-    scrolled = false;
-    enterTile(e.target.closest?.(TILE) || null);
-  }, { passive: true });
+  document.addEventListener(
+    'scroll',
+    e => {
+      if (!tipTile || !e.target.contains(tipTile)) return;
+      hideTip();
+      scrolled = true;
+    },
+    { capture: true, passive: true },
+  );
+  document.addEventListener(
+    'pointermove',
+    e => {
+      if (!scrolled || e.pointerType === 'touch') return;
+      scrolled = false;
+      enterTile(e.target.closest?.(TILE) || null);
+    },
+    { passive: true },
+  );
   document.addEventListener('dblclick', hideTip);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') hideTip();
+  });
   syncPriceUI();
 }
 
 // ── PREVIEW ───────────────────────────────────────────────────────────────────
 
-let previewTarget = null, previewPriceToken = 0;
+let previewTarget = null,
+  previewPriceToken = 0;
 
 /**
  * Show a card's prices under the preview.

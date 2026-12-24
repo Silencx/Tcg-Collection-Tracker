@@ -42,29 +42,61 @@ export async function migrateJpIdsOnBoot() {
   const replay = replayOldMasterOrder(snap?.data);
   // Card numbers known per (Pokémon, set name), for ids the replay cannot place:
   // the snapshot's rows plus the catalogue's (never the live network at boot).
-  const names = [...new Set([...old].map(parseOldMasterId).filter(Boolean).map(p => p.pokemonName))];
+  const names = [
+    ...new Set(
+      [...old]
+        .map(parseOldMasterId)
+        .filter(Boolean)
+        .map(p => p.pokemonName),
+    ),
+  ];
   const jp = names.length ? await getJpCards(names, { live: false }).catch(() => null) : null;
   const byPair = new Map();
-  const add = (p, s, n) => { const k = `${p}\u0000${s}`; (byPair.get(k) || byPair.set(k, []).get(k)).push(n); };
+  const add = (p, s, n) => {
+    const k = `${p}\u0000${s}`;
+    (byPair.get(k) || byPair.set(k, []).get(k)).push(n);
+  };
   for (const r of snap?.data || []) add(r.pokemonName, r.jpset, r.jpnum);
   for (const r of jp?.rows || []) add(r.pokemonName, jp.sets.get(r.setKey)?.name, r.number);
   const ctx = { replay, candidates: (p, s) => byPair.get(`${p}\u0000${s}`) || [] };
 
   const map = new Map();
-  for (const id of old) { const n = migrateJpId(id, ctx); if (n) map.set(id, n); }
+  for (const id of old) {
+    const n = migrateJpId(id, ctx);
+    if (n) map.set(id, n);
+  }
   if (!map.size) return { moved: 0, kept: old.size };
 
-  const remap = set => { let changed = false; const out = new Set();
-    for (const id of set) { const n = map.get(id); out.add(n || id); if (n) changed = true; }
-    return changed ? out : null; };
+  const remap = set => {
+    let changed = false;
+    const out = new Set();
+    for (const id of set) {
+      const n = map.get(id);
+      out.add(n || id);
+      if (n) changed = true;
+    }
+    return changed ? out : null;
+  };
   const chk = remap(state.checked);
-  if (chk) { state.checked = chk; saveChk(); }
+  if (chk) {
+    state.checked = chk;
+    saveChk();
+  }
   const inc = remap(state.tmsIncluded);
-  if (inc) { state.tmsIncluded = inc; saveTms(); }
+  if (inc) {
+    state.tmsIncluded = inc;
+    saveTms();
+  }
 
   let cacheChanged = false;
   for (const [, cards] of state.tmsPokeCache) {
-    for (const c of cards) { const n = c && map.get(c.id); if (n) { c.id = n; cacheChanged = true; } }
+    for (const c of cards) {
+      const n = c && map.get(c.id);
+      if (n) {
+        c.id = n;
+        cacheChanged = true;
+      }
+    }
   }
   if (cacheChanged) {
     state._tmsCardPokemon.clear();
@@ -85,7 +117,13 @@ export async function migrateJpIdsOnBoot() {
 export function refreshJpCacheOnBoot() {
   let fixed = 0;
   for (const [, cards] of state.tmsPokeCache) {
-    cards.forEach((c, i) => { const now = currentJpCard(c); if (now) { cards[i] = now; fixed++; } });
+    cards.forEach((c, i) => {
+      const now = currentJpCard(c);
+      if (now) {
+        cards[i] = now;
+        fixed++;
+      }
+    });
   }
   if (fixed) {
     saveTmsCache();

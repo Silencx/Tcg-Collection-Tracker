@@ -16,34 +16,39 @@
 
 export const JP_BULBA_SET_MAP = {
   // ── EX / PCG era ── no Limitless scans → placeholder
-  'Movie Commemoration VS Pack':      {code:null,  era:'ex',   date:'2003-07-01', sym:'https://assets.tcgdex.net/univ/ex/ex2/symbol.webp'},
-  'Miracle of the Desert':            {code:null,  era:'ex',   date:'2004-01-16', sym:'https://assets.tcgdex.net/univ/ex/ex2/symbol.webp'},
-  'Latios ex Half Deck':              {code:null,  era:'ex',   date:'2004-01-16', sym:'https://assets.tcgdex.net/univ/ex/ex2/symbol.webp'},
-  'Undone Seal':                      {code:null,  era:'ex',   date:'2004-08-20', sym:'https://assets.tcgdex.net/univ/ex/ex5/symbol.webp'},
-  'Deoxys Constructed Starter Deck':  {code:null,  era:'ex',   date:'2004-11-01', sym:'https://assets.tcgdex.net/univ/ex/ex8/symbol.webp'},
-  'Mirage Forest':                    {code:null,  era:'ex',   date:'2004-10-22', sym:'https://assets.tcgdex.net/univ/ex/ex12/symbol.webp'},
-  'Miracle Crystal':                  {code:null,  era:'ex',   date:'2005-11-25', sym:'https://assets.tcgdex.net/univ/ex/ex14/symbol.webp'},
-  'World Champions Pack':             {code:null,  era:'ex',   date:'2006-08-20', sym:'https://assets.tcgdex.net/univ/ex/ex16/symbol.webp'},
+  'Movie Commemoration VS Pack': { code: null, era: 'ex', date: '2003-07-01', sym: 'https://assets.tcgdex.net/univ/ex/ex2/symbol.webp' },
+  'Miracle of the Desert': { code: null, era: 'ex', date: '2004-01-16', sym: 'https://assets.tcgdex.net/univ/ex/ex2/symbol.webp' },
+  'Latios ex Half Deck': { code: null, era: 'ex', date: '2004-01-16', sym: 'https://assets.tcgdex.net/univ/ex/ex2/symbol.webp' },
+  'Undone Seal': { code: null, era: 'ex', date: '2004-08-20', sym: 'https://assets.tcgdex.net/univ/ex/ex5/symbol.webp' },
+  'Deoxys Constructed Starter Deck': {
+    code: null,
+    era: 'ex',
+    date: '2004-11-01',
+    sym: 'https://assets.tcgdex.net/univ/ex/ex8/symbol.webp',
+  },
+  'Mirage Forest': { code: null, era: 'ex', date: '2004-10-22', sym: 'https://assets.tcgdex.net/univ/ex/ex12/symbol.webp' },
+  'Miracle Crystal': { code: null, era: 'ex', date: '2005-11-25', sym: 'https://assets.tcgdex.net/univ/ex/ex14/symbol.webp' },
+  'World Champions Pack': { code: null, era: 'ex', date: '2006-08-20', sym: 'https://assets.tcgdex.net/univ/ex/ex16/symbol.webp' },
   // ── DP era ── no Limitless scans → placeholder
-  'Bonds to the End of Time':         {code:null,  era:'dp',   date:'2008-07-10', sym:'https://assets.tcgdex.net/univ/dp/dp5/symbol.webp'},
+  'Bonds to the End of Time': { code: null, era: 'dp', date: '2008-07-10', sym: 'https://assets.tcgdex.net/univ/dp/dp5/symbol.webp' },
   // ── BW era ── no Limitless scans → placeholder
-  'Psycho Drive':                     {code:null,  era:'bw',   date:'2011-09-16', sym:'https://assets.tcgdex.net/univ/bw/bw3/symbol.webp'},
+  'Psycho Drive': { code: null, era: 'bw', date: '2011-09-16', sym: 'https://assets.tcgdex.net/univ/bw/bw3/symbol.webp' },
   // ── XY era ── mixed (no Limitless scans for the split sets)
-  'Wild Blaze':                       {code:'XY2', era:'xy',   date:'2014-02-08', sym:'https://assets.tcgdex.net/univ/xy/xy2/symbol.webp'},
-  'Fever-Burst Fighter':              {code:null,  era:'xy',   date:'2014-10-25', sym:'https://assets.tcgdex.net/univ/xy/xy5/symbol.webp'},
-  'XY-P Promotional cards':           {code:'XYP', era:'xy',   date:'2013-10-12', sym:'https://assets.tcgdex.net/univ/xy/xyp/symbol.webp'},
-  'Rage of the Broken Heavens':       {code:'XY9', era:'xy',   date:'2016-01-09', sym:'https://assets.tcgdex.net/univ/xy/xy9/symbol.webp'},
+  'Wild Blaze': { code: 'XY2', era: 'xy', date: '2014-02-08', sym: 'https://assets.tcgdex.net/univ/xy/xy2/symbol.webp' },
+  'Fever-Burst Fighter': { code: null, era: 'xy', date: '2014-10-25', sym: 'https://assets.tcgdex.net/univ/xy/xy5/symbol.webp' },
+  'XY-P Promotional cards': { code: 'XYP', era: 'xy', date: '2013-10-12', sym: 'https://assets.tcgdex.net/univ/xy/xyp/symbol.webp' },
+  'Rage of the Broken Heavens': { code: 'XY9', era: 'xy', date: '2016-01-09', sym: 'https://assets.tcgdex.net/univ/xy/xy9/symbol.webp' },
   // ── SM era ── all load ✅
-  'Sky-Splitting Charisma':           {code:'SM7', era:'sm',   date:'2018-05-03', sym:'https://assets.tcgdex.net/univ/sm/sm7/symbol.webp'},
-  'SM-P Promotional cards':           {code:'SMP', era:'sm',   date:'2017-01-27', sym:'https://assets.tcgdex.net/univ/sm/smp/symbol.webp'},
+  'Sky-Splitting Charisma': { code: 'SM7', era: 'sm', date: '2018-05-03', sym: 'https://assets.tcgdex.net/univ/sm/sm7/symbol.webp' },
+  'SM-P Promotional cards': { code: 'SMP', era: 'sm', date: '2017-01-27', sym: 'https://assets.tcgdex.net/univ/sm/smp/symbol.webp' },
   // ── S era (Sword & Shield JP) ── all load ✅
-  'Amazing Volt Tackle':              {code:'S4',  era:'swsh', date:'2020-10-16', sym:'https://assets.tcgdex.net/univ/swsh/swsh4/symbol.webp'},
-  'Jet-Black Spirit':                 {code:'S6K', era:'swsh', date:'2021-09-24', sym:'https://assets.tcgdex.net/univ/swsh/swsh6/symbol.webp'},
-  'Lost Abyss':                       {code:'S11', era:'swsh', date:'2022-07-15', sym:'https://assets.tcgdex.net/univ/swsh/swsh11/symbol.webp'},
+  'Amazing Volt Tackle': { code: 'S4', era: 'swsh', date: '2020-10-16', sym: 'https://assets.tcgdex.net/univ/swsh/swsh4/symbol.webp' },
+  'Jet-Black Spirit': { code: 'S6K', era: 'swsh', date: '2021-09-24', sym: 'https://assets.tcgdex.net/univ/swsh/swsh6/symbol.webp' },
+  'Lost Abyss': { code: 'S11', era: 'swsh', date: '2022-07-15', sym: 'https://assets.tcgdex.net/univ/swsh/swsh11/symbol.webp' },
   // ── SV era ── all load ✅
-  'Cyber Judge':                      {code:'SV5M',era:'sv',   date:'2024-01-26', sym:'https://assets.tcgdex.net/univ/sv/sv05/symbol.webp'},
+  'Cyber Judge': { code: 'SV5M', era: 'sv', date: '2024-01-26', sym: 'https://assets.tcgdex.net/univ/sv/sv05/symbol.webp' },
   // ── M era (Mega expansions) ── load ✅
-  'Mega Brave':                       {code:'M1L', era:'sv',   date:'2025-08-01', sym:null},
+  'Mega Brave': { code: 'M1L', era: 'sv', date: '2025-08-01', sym: null },
 };
 
 /** Parse every {{card list/release}} block's jpset + jpnum from Bulbapedia wikitext. */
@@ -84,7 +89,9 @@ async function fetchWikitext(pokeName, fetchImpl) {
     const wikitext = j?.parse?.wikitext?.['*'];
     if (typeof wikitext !== 'string') return { ok: false, error: 'response has no wikitext' };
     return { ok: true, wikitext };
-  } catch (e) { return { ok: false, error: e?.message || String(e) }; }
+  } catch (e) {
+    return { ok: false, error: e?.message || String(e) };
+  }
 }
 
 /**
@@ -102,11 +109,13 @@ export async function fetchJpRawByName(names, fetchImpl = fetch) {
   // nothing, which is what lets tools/build-data.mjs run it under Node. Mapping
   // (instead of pushing as results arrive) keeps the output order tied to `names`,
   // so the built snapshot stays byte-stable between runs.
-  return Promise.all(names.map(async name => {
-    const r = await fetchWikitext(name, fetchImpl);
-    if (!r.ok) return { name, ok: false, entries: [], error: r.error };
-    return { name, ok: true, entries: parseBulbaJPCards(r.wikitext).map(e => ({ ...e, pokemonName: name })) };
-  }));
+  return Promise.all(
+    names.map(async name => {
+      const r = await fetchWikitext(name, fetchImpl);
+      if (!r.ok) return { name, ok: false, entries: [], error: r.error };
+      return { name, ok: true, entries: parseBulbaJPCards(r.wikitext).map(e => ({ ...e, pokemonName: name })) };
+    }),
+  );
 }
 
 /**

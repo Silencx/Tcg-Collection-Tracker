@@ -17,13 +17,7 @@ test('strips one layer of matching quotes', () => {
 });
 
 test('ignores comments, blank lines and other keys', () => {
-  const text = [
-    '# a comment',
-    '',
-    'OTHER_KEY=nope',
-    'TEST_KEY=yes',
-    'TRAILING=after',
-  ].join('\n');
+  const text = ['# a comment', '', 'OTHER_KEY=nope', 'TEST_KEY=yes', 'TRAILING=after'].join('\n');
   assert.equal(parseEnvValue(text, 'TEST_KEY'), 'yes');
   assert.equal(parseEnvValue(text, 'MISSING'), null);
 });
@@ -49,7 +43,8 @@ test('the environment variable wins over the file', () => {
     process.env.TEST_KEY = 'from-env';
     assert.equal(loadEnvKey('TEST_KEY'), 'from-env');
   } finally {
-    if (prev === undefined) delete process.env.TEST_KEY; else process.env.TEST_KEY = prev;
+    if (prev === undefined) delete process.env.TEST_KEY;
+    else process.env.TEST_KEY = prev;
   }
 });
 
@@ -62,6 +57,7 @@ test('loadEnvKey returns null, never throws, when nothing is configured', () => 
     const got = loadEnvKey('TEST_KEY');
     assert.ok(got === null || (typeof got === 'string' && got.length > 0));
   } finally {
-    if (prev === undefined) delete process.env.TEST_KEY; else process.env.TEST_KEY = prev;
+    if (prev === undefined) delete process.env.TEST_KEY;
+    else process.env.TEST_KEY = prev;
   }
 });

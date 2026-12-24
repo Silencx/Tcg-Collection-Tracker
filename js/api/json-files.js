@@ -11,10 +11,16 @@ export function jsonFiles(base) {
   const memo = new Map();
   return function load(file) {
     if (!memo.has(file)) {
-      memo.set(file, fetch(new URL(file, base), { cache: 'no-cache' }).then(
-        r => (r.ok ? r.json().catch(() => null) : null),
-        () => { memo.delete(file); return null; },
-      ));
+      memo.set(
+        file,
+        fetch(new URL(file, base), { cache: 'no-cache' }).then(
+          r => (r.ok ? r.json().catch(() => null) : null),
+          () => {
+            memo.delete(file);
+            return null;
+          },
+        ),
+      );
     }
     return memo.get(file);
   };

@@ -23,7 +23,13 @@ const PLAIN_NOTE = /^#?\d+(?:\/\d+)?$/;
 const SPECIAL_NOTE = /holo|foil|\bice\b|prerelease|staff|stamp|promo|league|championship|worlds|jumbo|exclusive|deck/i;
 const notes = name => [...String(name || '').matchAll(/\(([^)]*)\)|\[([^\]]*)\]/g)].map(m => (m[1] ?? m[2]).trim());
 // "Nidoran♀" and "Nidoran F", "Unit Energy GrassFireWater" and "Unit Energy GRW".
-const firstWord = name => /[a-z0-9]+/.exec(String(name || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase())?.[0];
+const firstWord = name =>
+  /[a-z0-9]+/.exec(
+    String(name || '')
+      .normalize('NFKD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase(),
+  )?.[0];
 
 /**
  * The products that are the card itself, of those with its set and number: the ones with
@@ -33,8 +39,7 @@ const firstWord = name => /[a-z0-9]+/.exec(String(name || '').normalize('NFKD').
  */
 function productsOf(all, name) {
   const plain = all.filter(p => looseCard(p.name) === looseCard(name) && notes(p.name).every(n => PLAIN_NOTE.test(n)));
-  return plain.length ? plain
-    : all.filter(p => firstWord(p.name) === firstWord(name) && !notes(p.name).some(n => SPECIAL_NOTE.test(n)));
+  return plain.length ? plain : all.filter(p => firstWord(p.name) === firstWord(name) && !notes(p.name).some(n => SPECIAL_NOTE.test(n)));
 }
 
 const inScope = id => REVERSE_GAP.has(id);
@@ -56,7 +61,7 @@ export function reverseGroups(groups, ours) {
  *   { set, number, group?, reason? }, in card order
  */
 export function checkReverses(cards, bySet, printings) {
-  const products = new Map();   // `${set}|${numberKey}` → products
+  const products = new Map(); // `${set}|${numberKey}` → products
   for (const [set, g] of bySet) {
     for (const p of g.products) {
       const num = numberOf(p);
@@ -72,7 +77,7 @@ export function checkReverses(cards, bySet, printings) {
     const v = normalizeVariants(d);
     if (!v) continue;
     const inferred = !!v.inferred?.includes('reverse');
-    if (v.reverse && !inferred) continue;   // TCGdex lists it itself
+    if (v.reverse && !inferred) continue; // TCGdex lists it itself
     const number = String(d.localId);
     const at = { set, number };
     const all = products.get(`${set}|${numberKey('en', number)}`) || [];
@@ -82,7 +87,8 @@ export function checkReverses(cards, bySet, printings) {
       if (all.length && !all.some(p => firstWord(p.name) === firstWord(d.name))) {
         out.conflicts.push({ lang: 'en', ...at, what: 'name', ours: d.name, theirs: all[0].name });
       }
-      if (inferred) out.unchecked.push({ ...at, reason: !all.length ? 'no product' : !mine.length ? 'only as another card or print' : 'no printings' });
+      if (inferred)
+        out.unchecked.push({ ...at, reason: !all.length ? 'no product' : !mine.length ? 'only as another card or print' : 'no printings' });
       continue;
     }
     const group = bySet.get(set).name;
@@ -104,7 +110,8 @@ export function reverseRows({ absent, extra }, issue) {
 export function formatConfirmed(confirmed) {
   const bySet = new Map();
   for (const c of confirmed) bySet.set(c.set, [...(bySet.get(c.set) || []), c.number]);
-  const lines = [...bySet].sort(([a], [b]) => naturalCompare(a, b))
+  const lines = [...bySet]
+    .sort(([a], [b]) => naturalCompare(a, b))
     .map(([set, numbers]) => `${JSON.stringify(set)}: ${JSON.stringify([...numbers].sort(naturalCompare))}`);
   return `{\n  "schemaVersion": 1,\n  "source": "tcgplayer",\n  "confirmed": {${lines.length ? `\n    ${lines.join(',\n    ')}\n  ` : ''}}\n}\n`;
 }

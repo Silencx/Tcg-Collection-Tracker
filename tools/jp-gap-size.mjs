@@ -39,9 +39,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPORT = resolve(ROOT, 'tools/jp-gap-size-report.md');
 const DATA = resolve(ROOT, 'tools/jp-gap-size.json');
 const LIMITLESS = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc';
-const CONCURRENCY = 4;            // a public CDN: stay polite
-const LOW_KB = 14, HIGH_KB = 73;  // measured averages, Seedot-line images, 2026-10-30
-const PAGES_CAP_MB = 1024;        // GitHub Pages published-site cap
+const CONCURRENCY = 4; // a public CDN: stay polite
+const LOW_KB = 14,
+  HIGH_KB = 73; // measured averages, Seedot-line images, 2026-10-30
+const PAGES_CAP_MB = 1024; // GitHub Pages published-site cap
 
 const fromCache = process.argv.includes('--from-cache');
 const key = fromCache ? null : loadEnvKey('POKEWALLET_IO_PROD_KEY');
@@ -63,7 +64,9 @@ async function limitlessHas(code, num) {
       const r = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(15000) });
       if (r.status === 200) return /image/i.test(r.headers.get('content-type') || '');
       if (r.status === 403 || r.status === 404) return false;
-    } catch { /* retry once, then treat as unknown-missing */ }
+    } catch {
+      /* retry once, then treat as unknown-missing */
+    }
   }
   return false;
 }
@@ -72,31 +75,54 @@ async function limitlessHas(code, num) {
 async function pool(items, fn) {
   let i = 0;
   const out = new Array(items.length);
-  await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
-    while (i < items.length) { const k = i++; out[k] = await fn(items[k], k); }
-  }));
+  await Promise.all(
+    Array.from({ length: CONCURRENCY }, async () => {
+      while (i < items.length) {
+        const k = i++;
+        out[k] = await fn(items[k], k);
+      }
+    }),
+  );
   return out;
 }
 
-const yearOf = d => { const t = Date.parse(String(d || '').replace(/(\d+)(st|nd|rd|th)/, '$1').replace(',', '')); return Number.isNaN(t) ? null : new Date(t).getUTCFullYear(); };
+const yearOf = d => {
+  const t = Date.parse(
+    String(d || '')
+      .replace(/(\d+)(st|nd|rd|th)/, '$1')
+      .replace(',', ''),
+  );
+  return Number.isNaN(t) ? null : new Date(t).getUTCFullYear();
+};
 const cardsOf = s => Number(s.number_count) || Number(s.card_count) || 0;
 const mb = kb => Math.round(kb / 1024);
 const days = (n, perDay) => Math.ceil(n / perDay);
 
 async function main() {
-  let pwRequests = 0, jp, chn;
+  let pwRequests = 0,
+    jp,
+    chn;
   if (fromCache) {
     // The cached rows already carry everything below needs; map them back to /sets shape.
     const cached = JSON.parse(readFileSync(DATA, 'utf8'));
-    jp = cached.sets.map(r => ({ set_id: r.set_id, name: r.name, set_code: r.set_code, release_date: r.release_date,
-      number_count: r.cards, card_count: r.card_count, language: 'jap' }));
+    jp = cached.sets.map(r => ({
+      set_id: r.set_id,
+      name: r.name,
+      set_code: r.set_code,
+      release_date: r.release_date,
+      number_count: r.cards,
+      card_count: r.card_count,
+      language: 'jap',
+    }));
     chn = cached.chinese || [];
   } else {
     const client = createClient(key, { maxRequests: 2, log: m => console.log(`[jp-gap]   ${m}`) });
     const sets = listOf(await client.call('/sets'));
     pwRequests = client.spent;
     jp = sets.filter(s => s.language === 'jap');
-    chn = sets.filter(s => s.language === 'chn').map(s => ({ set_id: s.set_id, name: s.name, number_count: s.number_count, card_count: s.card_count }));
+    chn = sets
+      .filter(s => s.language === 'chn')
+      .map(s => ({ set_id: s.set_id, name: s.name, number_count: s.number_count, card_count: s.card_count }));
   }
   console.log(`[jp-gap] ${jp.length} Japanese sets; checking Limitless (≈${jp.length * 2} CDN requests)…`);
 
@@ -105,9 +131,13 @@ async function main() {
     const n = cardsOf(s);
     let code = null;
     for (const v of limitlessCodeVariants(s.set_code)) {
-      if (await limitlessHas(v, 1) || (n > 2 && await limitlessHas(v, Math.ceil(n / 2)))) { code = v; break; }
+      if ((await limitlessHas(v, 1)) || (n > 2 && (await limitlessHas(v, Math.ceil(n / 2))))) {
+        code = v;
+        break;
+      }
     }
-    let sampled = 0, hits = 0;
+    let sampled = 0,
+      hits = 0;
     if (code && n > 3) {
       for (const f of [0.25, 0.6, 0.95]) {
         sampled++;
@@ -116,8 +146,16 @@ async function main() {
     }
     if (++done % 50 === 0) console.log(`[jp-gap]   ${done}/${jp.length} sets checked`);
     return {
-      set_id: s.set_id, name: s.name, set_code: s.set_code, release_date: s.release_date, year: yearOf(s.release_date),
-      cards: n, card_count: Number(s.card_count) || 0, limitless: code, sampled, hits,
+      set_id: s.set_id,
+      name: s.name,
+      set_code: s.set_code,
+      release_date: s.release_date,
+      year: yearOf(s.release_date),
+      cards: n,
+      card_count: Number(s.card_count) || 0,
+      limitless: code,
+      sampled,
+      hits,
     };
   });
 
@@ -126,19 +164,25 @@ async function main() {
   const sum = (a, f) => a.reduce((t, r) => t + f(r), 0);
   const jpCards = sum(results, r => r.cards);
   const uncoveredCards = sum(uncovered, r => r.cards);
-  const sampled = sum(covered, r => r.sampled), hit = sum(covered, r => r.hits);
+  const sampled = sum(covered, r => r.sampled),
+    hit = sum(covered, r => r.hits);
   const inSetMissRate = sampled ? 1 - hit / sampled : 0;
   const coveredCards = sum(covered, r => r.cards);
   const inSetGap = Math.round(coveredCards * inSetMissRate);
   const gap = uncoveredCards + inSetGap;
 
-  const lowMB = mb(gap * LOW_KB), bothMB = mb(gap * (LOW_KB + HIGH_KB));
+  const lowMB = mb(gap * LOW_KB),
+    bothMB = mb(gap * (LOW_KB + HIGH_KB));
   const byYear = {};
   for (const r of results) {
     const y = r.year ?? 'no date';
-    const b = byYear[y] ??= { sets: 0, cards: 0, gapSets: 0, gapCards: 0 };
-    b.sets++; b.cards += r.cards;
-    if (!r.limitless) { b.gapSets++; b.gapCards += r.cards; }
+    const b = (byYear[y] ??= { sets: 0, cards: 0, gapSets: 0, gapCards: 0 });
+    b.sets++;
+    b.cards += r.cards;
+    if (!r.limitless) {
+      b.gapSets++;
+      b.gapCards += r.cards;
+    }
   }
 
   const lines = [
@@ -147,7 +191,7 @@ async function main() {
     `Generated: ${new Date().toISOString()}`,
     `PokéWallet requests: ${pwRequests}${fromCache ? ' (set list from tools/jp-gap-size.json)' : ''} · Limitless CDN requests: ${cdnRequests}`,
     '',
-    '> Generated by `tools/jp-gap-size.mjs`. Holds PokéWallet\'s set list — gitignored.',
+    "> Generated by `tools/jp-gap-size.mjs`. Holds PokéWallet's set list — gitignored.",
     '',
     '## Summary',
     '',
@@ -171,25 +215,32 @@ async function main() {
     `GitHub Pages caps a published site at ~${PAGES_CAP_MB} MB: low only ${lowMB < PAGES_CAP_MB * 0.5 ? 'fits comfortably' : lowMB < PAGES_CAP_MB ? 'fits, but tightly' : 'does NOT fit'}; low + high ${bothMB < PAGES_CAP_MB * 0.5 ? 'fits comfortably' : bothMB < PAGES_CAP_MB ? 'fits, but tightly' : 'does NOT fit — would need a separate image repo'}.`,
     `Card lists for every Pokémon (a walk of all Japanese sets, ≤200 per page): ~${sum(results, r => Math.max(1, Math.ceil(r.card_count / 200)))} PokéWallet requests, once.`,
     '',
-    chn.length ? `Chinese (Simplified) for comparison: ${chn.length} sets, ${sum(chn, cardsOf)} cards.`
+    chn.length
+      ? `Chinese (Simplified) for comparison: ${chn.length} sets, ${sum(chn, cardsOf)} cards.`
       : 'Chinese (Simplified): not in this cache (first run measured 60 sets, 6,890 cards).',
     '',
     '## By release year',
     '',
     '| year | sets | cards | sets Limitless lacks | cards in them |',
     '|---|---|---|---|---|',
-    ...Object.entries(byYear).sort(([a], [b]) => String(a).localeCompare(String(b))).map(([y, b]) =>
-      `| ${y} | ${b.sets} | ${b.cards} | ${b.gapSets} | ${b.gapCards} |`),
+    ...Object.entries(byYear)
+      .sort(([a], [b]) => String(a).localeCompare(String(b)))
+      .map(([y, b]) => `| ${y} | ${b.sets} | ${b.cards} | ${b.gapSets} | ${b.gapCards} |`),
     '',
     '## Largest sets Limitless lacks',
     '',
     '| set | code | year | cards |',
     '|---|---|---|---|',
-    ...uncovered.sort((a, b) => b.cards - a.cards).slice(0, 40).map(r => `| ${r.name} | ${r.set_code} | ${r.year ?? '?'} | ${r.cards} |`),
+    ...uncovered
+      .sort((a, b) => b.cards - a.cards)
+      .slice(0, 40)
+      .map(r => `| ${r.name} | ${r.set_code} | ${r.year ?? '?'} | ${r.cards} |`),
     '',
     `## Covered sets with in-set misses in the sample`,
     '',
-    ...(covered.filter(r => r.sampled && r.hits < r.sampled).map(r => `- ${r.name} [${r.limitless}] — ${r.hits}/${r.sampled} sampled cards present`)),
+    ...covered
+      .filter(r => r.sampled && r.hits < r.sampled)
+      .map(r => `- ${r.name} [${r.limitless}] — ${r.hits}/${r.sampled} sampled cards present`),
     '',
   ];
 

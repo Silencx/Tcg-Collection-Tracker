@@ -29,8 +29,15 @@ export async function openPreview(m, price = null) {
   const { en, native } = m.name;
   const run = ++opened;
 
-  content.innerHTML = `<div class="preview-placeholder">${
-    buildPlaceholderHTML(m.symSrc, m.lang, m.langColor, en, native, m.setName, m.num.replace('#', ''))}</div>`;
+  content.innerHTML = `<div class="preview-placeholder">${buildPlaceholderHTML(
+    m.symSrc,
+    m.lang,
+    m.langColor,
+    en,
+    native,
+    m.setName,
+    m.num.replace('#', ''),
+  )}</div>`;
   const ph = content.firstElementChild;
   const sources = metaSources(m);
   // Only while something is really loading: without a source the placeholder is the answer.
@@ -49,10 +56,11 @@ export async function openPreview(m, price = null) {
   if (run !== opened) return;
   ph.classList.remove('ph-loading');
   if (!hit) return;
-  m.imgOk ||= hit.url;   // for print and the next time
+  m.imgOk ||= hit.url; // for print and the next time
   const art = artLabel(hit.url, m.lang);
   if (art) line.insertAdjacentHTML('beforeend', ` &middot; ${escapeHtml(art)}`);
-  hit.img.className = 'preview-img'; hit.img.alt = en;
+  hit.img.className = 'preview-img';
+  hit.img.alt = en;
   content.replaceChildren(hit.img);
 }
 

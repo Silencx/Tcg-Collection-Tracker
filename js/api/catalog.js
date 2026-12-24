@@ -7,9 +7,7 @@
 // per-Pokémon shards and live TCGdex, exactly as before the catalogue existed.
 // =============================================================================
 
-import {
-  readCatalogIndex, readCatalogShard, shardLettersFor, matchCatalog, catalogSetCards,
-} from './catalog-model.js';
+import { readCatalogIndex, readCatalogShard, shardLettersFor, matchCatalog, catalogSetCards } from './catalog-model.js';
 import { jsonFiles } from './json-files.js';
 
 const CAT_BASE = new URL('../../data/cat/', import.meta.url);
