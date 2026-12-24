@@ -20,7 +20,7 @@ import {
   resetAll, selectAll, toggleSort,
 } from './ui/masterset.js';
 import {
-  renderTMS, buildTmsPillsTms, updateTmsPrintSelBtn, tmsAutoPopulate,
+  renderTMS, buildTmsPillsTms, updateTmsPrintSelBtn,
   resetTms, clearTmsCache, closeTmsPopup,
 } from './ui/tms.js';
 import {
@@ -30,8 +30,8 @@ import {
 import { installStorageQuotaHandler } from './ui/banners.js';
 import { installSymbolFallback } from './ui/symbol-fallback.js';
 import {
-  exportData, importData, shareSession, restoreSession,
-  sessionFromUrl, applySession, saveSession, saveSessionSoon, migrateCheckedOnBoot,
+  exportData, importData, shareSession, openSharedView,
+  takeSessionFromUrl, acceptsSession, applySession, migrateCheckedOnBoot,
 } from './ui/io.js';
 import { showFirstRunModal } from './ui/onboarding.js';
 import { initSetNav, toggleSetNav, setNavApplyMode } from './ui/setnav.js';
@@ -315,8 +315,10 @@ initPrices();                   // prices on hover; listeners only, no request u
 installSymbolFallback();        // before the first render, so no set symbol fails unseen
 // Session restore: a #s= link overrides the per-key persisted settings. Must run
 // before the first render so mode/filters/pokémon/sort/palette are already set.
-const urlSession = sessionFromUrl();
-if (urlSession) applySession(urlSession);
+const urlSession = takeSessionFromUrl();
+if (acceptsSession(urlSession)) applySession(urlSession);
+// A link opened in a tab that already has the app only changes the address.
+window.addEventListener('hashchange', () => { if (/[#&]s=/.test(location.hash)) location.reload(); });
 migrateCheckedOnBoot();   // one-time: upgrade any old pokemontcg.io checklist ids → TCGdex
 
 /**
@@ -345,14 +347,6 @@ function finishBoot() {
   // build into a display:none container the user might never look at — and it would have
   // done exactly the same for the dashboard.
   MODE_ENTER[state.appMode]();
-  // First-run seeding is a BOOT-only concern: switching into TMS later must not
-  // repopulate a catalogue the user has deliberately emptied.
-  if (state.appMode === 'tms' && state.tmsIncluded.size === 0) tmsAutoPopulate();
-  saveSession();                                                       // persist the initial/derived view
-  // Debounced: a settings change has already written its own key, and this is a
-  // second stringify+encode+write for the same gesture. io.js flushes it on
-  // pagehide/visibilitychange so nothing is lost.
-  document.addEventListener('tcg:settings-changed', saveSessionSoon);
   // Master's document title names the tab after the Pokémon list, which changes without
   // a mode switch. savePoke fires this event, so one listener keeps the title in step
   // without renderPokeChips having to own it again.
@@ -407,7 +401,7 @@ Object.assign(window, {
   printSelected, printChecklist, printTmsSelected, printTmsChecklist,
   printSetSelected, printSetChecklist,
   // import/export + sessions
-  exportData, importData, shareSession, restoreSession,
+  exportData, importData, shareSession, openSharedView,
   // single-set mode
   changeSet, selectAllSet, resetSet,
   // set-navigation sidebar

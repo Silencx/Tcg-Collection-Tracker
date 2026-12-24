@@ -136,8 +136,7 @@ state.tmsPrints = new Set(prunePrints(persistedArray(TMSPRINTSTORE, []), state.t
 
 // ── PERSISTENCE (writes go through storage.js → quota-safe) ───────────────────
 // A change to any shareable SETTING (pokémon list, filters, sort, mode) fires
-// 'tcg:settings-changed' so io.js can auto-save the session hash. (Checklist/TMS
-// data is intentionally excluded from the session — too large.)
+// 'tcg:settings-changed', which keeps the page title in step (main.js).
 function settingsChanged() { document.dispatchEvent(new CustomEvent('tcg:settings-changed')); }
 
 // The checklist is serialized in full on every write, and a write fires on every

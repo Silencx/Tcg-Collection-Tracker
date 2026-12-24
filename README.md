@@ -138,8 +138,9 @@ all three checklist modes.
   automatically). A damaged file, or one that does not fit, changes nothing.
 - **Share view** copies a link capturing your current mode, filters, Pokémon list,
   sort order, theme, chosen set and print view — anyone who opens it sees the same
-  view. **Restore view** applies a shared link (or reloads your last saved one). Your
-  ticks themselves travel via Export/Import, not the link.
+  view, after a question when it would replace their own Pokémon list. **Open shared
+  view** does the same for a pasted link. Your ticks themselves travel via
+  Export/Import, not the link.
 - Six themes under ⚙ (Forest, Ocean, Dusk, Fire, Mono, Dark); until you pick one, the
   app follows your system's light/dark setting.
 

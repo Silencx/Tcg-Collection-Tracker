@@ -5,8 +5,7 @@
 //                     import-model.js before anything here changes.
 //   • migrateCheckedOnBoot : move ids in old localStorage to their current form, once.
 //   • sessions      : settings-only base64url hash (mode, filters, pokémon list,
-//                     sort, palette, chosen set, print view) — auto-saved,
-//                     auto-restored, URL-shareable.
+//                     sort, palette, chosen set, print view), shared as a link.
 // =============================================================================
 
 import {
@@ -15,7 +14,7 @@ import {
 } from '../state.js';
 import * as storage from '../storage.js';
 import {
-  SCHEMA_VERSION, CACHESTORE, TMSCACHESTORE, PALETTE_KEY, SESSIONSTORE, isValidMode, isValidPrintView,
+  SCHEMA_VERSION, CACHESTORE, TMSCACHESTORE, PALETTE_KEY, POKESTORE, isValidMode, isValidPrintView,
 } from '../config.js';
 import { migrateIdToken } from '../api/id-migration.js';
 import { migratePrintId } from './prints-model.js';
@@ -233,49 +232,31 @@ export function applySession(p) {
   return true;
 }
 
-export function saveSession() {
-  try { storage.set(SESSIONSTORE, encodeSession()); } catch (e) { /* quota handled in storage.js */ }
+const linkCode = text => text.match(/[#&?]s=([^&\s]+)/)?.[1];
+
+/** Take the view out of the address (#s=…). Used once: left there, every reload would apply it again. */
+export function takeSessionFromUrl() {
+  const code = linkCode(location.hash || '');
+  if (!code) return null;
+  history.replaceState(null, '', location.pathname + location.search);
+  return decodeSession(code);
 }
 
-// One language-pill click writes tcgFilter_v1 and then fires 'tcg:settings-changed',
-// which main.js wires to saveSession — a second JSON.stringify + btoa + write for
-// the same gesture. Coalesce those: the session hash is a convenience snapshot, so
-// it can lag the click by a moment, as long as it always lands before the tab goes.
-let sessionTimer = null;
-export function saveSessionSoon() {
-  if (sessionTimer !== null) clearTimeout(sessionTimer);
-  sessionTimer = setTimeout(() => { sessionTimer = null; saveSession(); }, 400);
-}
-export function flushSession() {
-  if (sessionTimer === null) return;
-  clearTimeout(sessionTimer); sessionTimer = null;
-  saveSession();
-}
-if (typeof window !== 'undefined') {
-  window.addEventListener('pagehide', flushSession);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSession(); });
+/** A link brings its own Pokémon list, filters and theme: ask before it replaces a saved list. */
+export function acceptsSession(p) {
+  const mine = storage.getJSON(POKESTORE, null);
+  if (!p || !Array.isArray(mine) || !Array.isArray(p.pokes) || p.pokes.join('|') === mine.join('|')) return !!p;
+  return confirm(`Open this shared view? It replaces your Pokémon list (${mine.join(', ')}), filters and theme.\n\n`
+    + 'Your ticks are not changed.');
 }
 
-/** Read a session from the URL fragment (#s=…). URL beats the stored session. */
-export function sessionFromUrl() {
-  const m = (location.hash || '').match(/[#&]s=([^&]+)/);
-  return m ? decodeSession(m[1]) : null;
-}
-
-/** Manual restore: apply a pasted #s= link/code, or (blank) the last saved session. */
-export function restoreSession() {
-  const pasted = prompt('Paste a shared view link or code to apply it,\nor leave blank to restore your last saved view:', '');
-  if (pasted === null) return;                 // cancelled
-  let p;
-  if (pasted.trim()) {
-    const m = pasted.match(/[#&?]s=([^&\s]+)/);  // accept a full link or a bare code
-    p = decodeSession(m ? m[1] : pasted.trim());
-    if (!p) { alert('That doesn\u2019t look like a valid view link or code.'); return; }
-  } else {
-    p = decodeSession(storage.get(SESSIONSTORE));
-    if (!p) { alert('No saved session to restore yet.'); return; }
-  }
-  if (applySession(p)) location.reload();
+/** Open a pasted link or code, the same way as following it. */
+export function openSharedView() {
+  const pasted = prompt('Paste a shared view link or code:', '')?.trim();
+  if (!pasted) return;
+  const code = linkCode(pasted) || pasted;
+  if (!decodeSession(code)) { alert('That doesn\u2019t look like a valid view link or code.'); return; }
+  location.hash = `s=${code}`;   // main.js reloads on it
 }
 
 /** Copy a shareable link (current view settings in #s=) to the clipboard. */

@@ -1,7 +1,7 @@
 // =============================================================================
 // ui/tms.js — "True Master Set" mode: the Pokémon-catalog browser, the per-Pokémon
 // card popup (include/exclude individual prints), the sticky language filter, and
-// reset/clear/auto-populate. Print views live in print.js.
+// reset/clear. Print views live in print.js.
 //
 // The popup's cards come through the same paths as Master Set — the router for the
 // TCGdex languages, api/jp-source.js for Japanese — so ids match across the two modes.
@@ -603,30 +603,11 @@ function buildTmsPillsTms(){
   });
 }
 
-// ── TMS: Print Selected (card images, same layout as MS printSelected) ─────────
-
-async function tmsAutoPopulate(){
-  const poke=state.pokemonList[0]; if(!poke) return;
-  try{
-    const cards=await fetchTmsCardsForPoke(poke);
-    const enCards=cards.filter(c=>c.lang==='EN');
-    if(!enCards.length) return;
-    enCards.sort((a,b)=>{
-      const dd=new Date(b.releaseDate)-new Date(a.releaseDate); if(dd!==0) return dd;
-      return (parseInt(b.localId,10)||0)-(parseInt(a.localId,10)||0);
-    });
-    const best=enCards[0];
-    state.tmsIncluded.add(best.id); state._tmsCardPokemon.set(best.id,poke);
-    saveTms();
-    renderTMS(); updateTmsPrintSelBtn();
-  }catch(e){ console.warn('TMS auto-populate failed:',e.message); }
-}
-
 // state.saveTms() dispatches 'tcg:tms-changed' on document (it can't call UI
 // directly); keep the "Print Selected (n)" button count in sync here.
 document.addEventListener('tcg:tms-changed', updateTmsPrintSelBtn);
 
 export {
-  renderTMS, buildTmsPillsTms, updateTmsPrintSelBtn, tmsAutoPopulate,
+  renderTMS, buildTmsPillsTms, updateTmsPrintSelBtn,
   resetTms, clearTmsCache, closeTmsPopup, rerenderTmsPopup,
 };
