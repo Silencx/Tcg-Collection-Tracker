@@ -65,10 +65,10 @@ export function showFirstRunModal(onDone, onCancel) {
     // Names come from data/species.json, so they are escaped like any other data.
     const matches = searchSpecies(state.speciesCatalog, search.value, { native: state.nativeNames });
     grid.innerHTML = matches.length ? matches.map(p => `
-      <div class="first-run-tile${selected.has(p.name) ? ' selected' : ''}" data-name="${escapeHtml(p.name)}">
-        <div class="first-run-tile-name">${escapeHtml(p.name)}</div>
-        <div class="first-run-tile-dex">#${p.dex}</div>
-      </div>`).join('') : '<p class="first-run-empty">No matches.</p>';
+      <button type="button" class="first-run-tile${selected.has(p.name) ? ' selected' : ''}" aria-pressed="${selected.has(p.name)}" data-name="${escapeHtml(p.name)}">
+        <span class="first-run-tile-name">${escapeHtml(p.name)}</span>
+        <span class="first-run-tile-dex">#${p.dex}</span>
+      </button>`).join('') : '<p class="first-run-empty">No matches.</p>';
   }
 
   function updateStartBtn() {
@@ -82,6 +82,7 @@ export function showFirstRunModal(onDone, onCancel) {
     const name = tile.dataset.name;
     if (selected.has(name)) selected.delete(name); else selected.add(name);
     tile.classList.toggle('selected');
+    tile.setAttribute('aria-pressed', selected.has(name));
     updateStartBtn();
   });
   search.addEventListener('input', renderGrid);

@@ -2,35 +2,29 @@
 // ui/masterset.js — Master-Set mode: render + interactions.
 //
 // Owns: the per-era / per-set card grid (renderBySet), the language filter summary,
-// the Pokémon chips, the image-wrap/placeholder builders, the JP card injection
-// (rows from api/jp-source.js, DOM built here), the data orchestrator (buildAll),
-// refresh/clear/reset/sort, and the image preview modal. Card data comes through
-// api/router.js; the TMS mode and the print views live in tms.js and print.js.
+// the Pokémon chips, the JP card injection (rows from api/jp-source.js, DOM built here),
+// the data orchestrator (buildAll) and refresh/clear/reset/sort. A tile is built in
+// tile.js and the preview is preview.js, both shared with the other modes. Card data
+// comes through api/router.js.
 // =============================================================================
 
 import {
   state, saveChk, saveMsPrints, savePoke, saveFilter, saveSort,
   loadCache, saveCache, clearCardCache,
 } from '../state.js';
-import {
-  LANGUAGES, BADGE_ORDER, CACHE_TTL,
-} from '../config.js';
+import { LANGUAGES, BADGE_ORDER, CACHE_TTL } from '../config.js';
 import { limitlessJpUrl, tcgdexSymbolUrl } from '../api/images.js';
-import { tcgdexCardBase, standInBase, artLabel, hostedEnKey } from '../api/card-image-model.js';
+import { tcgdexCardBase, standInBase, hostedEnKey } from '../api/card-image-model.js';
 import { router } from '../api/router.js';
-import { variantBadges, printsSummary } from '../api/variants.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
 import { getJpCards } from '../api/jp-source.js';
 import { jpImageKeyFor } from '../api/jp-model.js';
 import {
-  printsOf, tracksPrints, printId, splitPrintId, applyPrint, applyCard, clearPrintsOf, readTicks, writeTicks,
-  printTotals, printUnset, slotCount,
+  printsOf, tracksPrints, printId, applyPrint, applyCard, writeTicks, printTotals, slotCount,
 } from './prints-model.js';
-import { mkPrintChips, syncChips, markUnset, mkPrintTag } from './prints-ui.js';
-import {
-  viableSources, markBad, markGood, loadFirstImage, clearImgFailures,
-  imgMeta, metaSources,
-} from '../api/img-cache.js';
+import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles, JP_LANG } from './tile.js';
+import { openPreview } from './preview.js';
+import { clearImgFailures, imgMeta } from '../api/img-cache.js';
 import { escapeHtml, escapeUrl } from './html.js';
 import { confirmUntick, labelSelectAll } from './dom.js';
 import {
@@ -41,7 +35,6 @@ import { seriesNames, eraKey, eraLabel } from './era-model.js';
 import { setNavReset, setNavRebuild, setNavSync } from './setnav.js';
 import { toggleBlockCollapsed, applyCollapseState, resetCollapse } from './collapse.js';
 import { cacheAge } from './notify-model.js';
-import { showPreviewPrice } from './prices.js';
 import { record as recordNotice } from './notify.js';
 import { mirrorTileId, mirrorLangs, cardListShare, mirrorNotice } from './mirror-model.js';
 import { getSetMeta as snapshotSetMeta } from '../api/providers/snapshot.js';
@@ -118,13 +111,7 @@ function resetAll(){
   if(!confirm('Clear every Master set tick?')) return;
   state.checked.clear(); saveChk();
   state.msPrints.clear(); saveMsPrints();
-  document.querySelectorAll('#dyn .card.done').forEach(e=>{
-    e.classList.remove('done');
-    e.setAttribute('aria-checked','false');
-  });
-  document.querySelectorAll('#dyn .pchip[aria-pressed="true"]').forEach(b=>b.setAttribute('aria-pressed','false'));
-  document.querySelectorAll('#dyn .prints-unset').forEach(e=>markUnset(e,false));
-  applyFilter();
+  syncMasterTicks();
 }
 
 // ── SORT ORDER ────────────────────────────────────────────────────────────────
@@ -186,11 +173,11 @@ function paintMaster({cards,setNamesAll,setMeta}){
  * the set's sidebar tally in line by delta. Every single-card tick goes through here.
  */
 function changeCard(el,cardId,mutate){
-  const tiles=el.dataset.print?printTilesOf(el):[el];
+  const tiles=tilesOfCard(el);
   const prints=()=>tiles.reduce((n,t)=>n+tilePrints(t)[1],0);
   const wasCard=state.checked.has(cardId), before=prints();
   mutate();
-  tiles.forEach(syncTile);
+  tiles.forEach(t=>syncTile(t,book));
   // Only count it if the card is currently visible, so the running total keeps
   // matching the "N / M" denominator, which excludes lang-hidden cards.
   if(!el.classList.contains('lang-hidden')){
@@ -202,175 +189,65 @@ function changeCard(el,cardId,mutate){
   saveChk(); saveMsPrints();
 }
 
-// ── PER-PRINT TRACKING (js/ui/prints-model.js has the rules) ──────────────────
-// A tile is one of two things:
-//   · a CARD tile   data-id = card id. In the chips view it may carry a .pchips row.
-//   · a PRINT tile  data-id = `${cardId}#${key}`, data-card = card id, data-print = key.
-//                   Tiles view only; the card's first print tile also has data-pc="1",
-//                   and it is the one that counts toward the card tallies.
-// The print list rides on the card's _meta entry (printKeys / printList), so the filter
-// pass and the print sheets read exactly what the render built from.
-
-/** The card's print keys, or [] when it is not tracked per print. */
-function keysOf(cardId){ return state._meta.get(cardId)?.printKeys||[]; }
+/** This mode's ticks, for tile.js. A card's prints ride on its _meta entry. */
+const book={
+  get cards(){ return state.checked; },
+  get prints(){ return state.msPrints; },
+  keysOf:cardId=>state._meta.get(cardId)?.printKeys||[],
+  on:'done',
+};
 
 /** [total, done] prints for one tile — see printTotals. */
 function tilePrints(el){
   if(el.dataset.print) return [1,state.msPrints.has(el.dataset.id)?1:0];
   const id=el.dataset.id;
-  return state.printView==='chips'?printTotals(state.checked,state.msPrints,id,keysOf(id)):[1,state.checked.has(id)?1:0];
-}
-
-/** Make one tile's classes match the two sets. */
-function syncTile(el){
-  if(el.dataset.print){
-    const card=el.dataset.card, on=state.msPrints.has(el.dataset.id);
-    el.classList.toggle('done',on);
-    el.setAttribute('aria-checked',on?'true':'false');
-    markUnset(el,printUnset(state.checked,state.msPrints,card,keysOf(card)));
-    return;
-  }
-  const id=el.dataset.id, on=state.checked.has(id);
-  el.classList.toggle('done',on);
-  el.setAttribute('aria-checked',on?'true':'false');
-  syncChips(el,state.msPrints,id,keysOf(id),on);
-}
-
-/** The tiles of one card in the tiles view: its print tiles are siblings in one grid. */
-function printTilesOf(el){
-  const grid=el.parentNode; if(!grid) return [el];
-  return [...grid.querySelectorAll(`.card[data-card="${CSS.escape(el.dataset.card)}"]`)];
-}
-
-/** Tick/untick one print — a chip on a card tile, or a print tile. */
-function togglePrint(el,cardId,printKey){
-  const on=!state.msPrints.has(printId(cardId,printKey));
-  changeCard(el,cardId,()=>applyPrint(state.checked,state.msPrints,cardId,printKey,on,keysOf(cardId)));
+  return state.printView==='chips'?printTotals(state.checked,state.msPrints,id,book.keysOf(id)):[1,state.checked.has(id)?1:0];
 }
 
 /**
- * Tick or untick a batch of tiles (select set / select all). Unticked cards have their
- * prints cleared in ONE pass at the end — per card it would be cards × prints.
+ * Delegated on #dyn once, for every render and for the Japanese sets that come in later:
+ * a popular Pokémon has tens of thousands of tiles.
  */
-function setTilesBulk(tiles,on){
-  const dropped=new Set();
-  for(const el of tiles){
-    if(el.dataset.print){
-      const {cardId,key:printKey}=splitPrintId(el.dataset.id);
-      if(state.msPrints.has(el.dataset.id)!==on) applyPrint(state.checked,state.msPrints,cardId,printKey,on,keysOf(cardId));
-    } else if(on) state.checked.add(el.dataset.id);
-    else { state.checked.delete(el.dataset.id); dropped.add(el.dataset.id); }
-  }
-  if(dropped.size) clearPrintsOf(state.msPrints,dropped);
-}
-
 function installCardDelegation(container){
-  if(!container||container.dataset.delegated) return;
+  if(container.dataset.delegated) return;
   container.dataset.delegated='1';
-  let beforeClick=null;   // the clicked card's ticks, for a double-click to put back
-
   container.addEventListener('click',e=>{
-    // Set head → collapse/expand just that set. Delegated like everything else here,
-    // which is also what gives the JP blocks injected later the same behaviour with no
-    // extra wiring. .set-select-btn stopPropagations so it never reaches this listener;
-    // the guard is belt and braces for whoever removes that call.
     const head=e.target.closest?.('.set-head');
-    if(head&&container.contains(head)){
-      if(e.target.closest('.set-select-btn')) return;
-      toggleBlockCollapsed(head.closest('.set-block'));
-      return;
-    }
-    const card=e.target.closest?.('.card[data-id]');
-    if(!card||!container.contains(card)) return;
-    const id=card.dataset.id;
-    if(e.target.classList.contains('preview-btn')){ e.stopPropagation(); openPreview(card.dataset.card||id,card.dataset.print); return; }
-    // A print chip ticks that print, never the card under it. The second click of a
-    // double-click is dropped here too, so a double-tap on a chip is one toggle.
-    const chip=e.target.closest('.pchip');
-    if(chip&&card.contains(chip)){ if(e.detail<=1) togglePrint(card,id,chip.dataset.key); return; }
-    // The second click of a double-click must not toggle (MouseEvent.detail is 2 there):
-    // the dblclick listener below puts the card back as it was before the first.
-    if(e.detail>1) return;
-    const cardId=card.dataset.card||id;
-    beforeClick={cardId,ticks:readTicks(state.checked,state.msPrints,cardId)};
-    toggleTile(card);
+    if(!head) return;
+    const block=head.closest('.set-block');
+    if(e.target.closest('.set-select-btn')) selectSet(block);
+    else toggleBlockCollapsed(block);
   });
-
-  // Double-click anywhere on a card opens the big preview — the 🔍 button stays for
-  // discoverability and for keyboard/touch, but reaching for a 7px target was the
-  // complaint. Deliberately NOT implemented by delaying the single click: the core
-  // loop here is bulk-checking hundreds of tiles, and 250ms of latency on every check
-  // to serve an occasional preview is the wrong trade.
-  container.addEventListener('dblclick',e=>{
-    const card=e.target.closest?.('.card[data-id]');
-    if(!card||!container.contains(card)) return;
-    if(e.target.classList.contains('preview-btn')||e.target.classList.contains('img-retry-btn')) return;
-    if(e.target.closest('.pchip')) return;
-    const cardId=card.dataset.card||card.dataset.id;
-    if(beforeClick?.cardId===cardId) changeCard(card,cardId,()=>writeTicks(state.checked,state.msPrints,cardId,beforeClick.ticks));
-    openPreview(cardId,card.dataset.print);
+  onTiles(container,'.card[data-id]',{
+    book,
+    toggle(tile,cardId,key){
+      changeCard(tile,cardId,()=>key
+        ?applyPrint(state.checked,state.msPrints,cardId,key,!state.msPrints.has(printId(cardId,key)),book.keysOf(cardId))
+        :applyCard(state.checked,state.msPrints,cardId,!state.checked.has(cardId)));
+    },
+    restore:(tile,cardId,ticks)=>changeCard(tile,cardId,()=>writeTicks(state.checked,state.msPrints,cardId,ticks)),
+    preview:(cardId,print)=>openPreview(state._meta.get(cardId),{cardId,print}),
   });
-
-  // Keyboard. The tile is role=checkbox now that the real one is gone, so it owes the
-  // two keys a checkbox answers to. Space is preventDefault'd or the page scrolls under
-  // the grid you are ticking.
-  container.addEventListener('keydown',e=>{
-    if(e.key!==' '&&e.key!=='Enter') return;
-    // The tile itself: a chip or the 🔍 on it is a real button, with its own click.
-    if(!e.target.matches?.('.card[data-id]')) return;
-    e.preventDefault();
-    toggleTile(e.target);
-  });
-}
-
-/** One click on a tile: a print tile toggles its print, a card tile its card. */
-function toggleTile(card){
-  if(card.dataset.print) togglePrint(card,card.dataset.card,card.dataset.print);
-  else changeCard(card,card.dataset.id,()=>applyCard(state.checked,state.msPrints,card.dataset.id,!card.classList.contains('done')));
 }
 
 // ── SELECT ALL / SET ──────────────────────────────────────────────────────────
-function selectSet(block){
-  // Only affect visible (not lang-hidden) cards in this block
-  const cards=[...block.querySelectorAll('.card[data-id]')].filter(c=>!c.classList.contains('lang-hidden'));
-  const any=cards.some(c=>!c.classList.contains('done'));
-  if(!any&&!confirmUntick(cards.length)) return;
-  // With prints tracked a tile is not always a card (tiles view), and one toggle can move
-  // the card, the prints figure and the "which print?" hint of sibling tiles at once — so
-  // recount with the one pass that owns the numbers instead of patching deltas.
-  if(state.printView!=='off'){
-    setTilesBulk(cards,any);
-    block.querySelectorAll('.card[data-id]').forEach(syncTile);
-    saveChk(); saveMsPrints(); applyFilter();
-    return;
-  }
-  let delta=0;
-  cards.forEach(c=>{
-    const id=c.dataset.id; if(!id) return;
-    if(any){ if(!c.classList.contains('done')) delta++;
-             c.classList.add('done');c.setAttribute('aria-checked','true'); }
-    else{    if(c.classList.contains('done')) delta--;
-             c.classList.remove('done');c.setAttribute('aria-checked','false'); }
-  });
-  setTilesBulk(cards,any);   // also clears the (hidden) prints of unticked cards
-  saveChk(); saveMsPrints();
-  statChecked+=delta; renderStats(); bumpBlock(block,delta);
+/** Tick the tiles on screen among `tiles`, or untick them when all are ticked. */
+function toggleVisible(tiles){
+  const visible=[...tiles].filter(t=>!t.classList.contains('lang-hidden'));
+  const on=visible.some(t=>!t.classList.contains('done'));
+  if(!on&&!confirmUntick(visible.length)) return;
+  tickTiles(visible,on,book);
+  tiles.forEach(t=>syncTile(t,book));   // in the tiles view one print changes its siblings' hint
+  saveChk(); saveMsPrints(); applyFilter();
 }
+function selectSet(block){ toggleVisible(block.querySelectorAll('.card[data-id]')); }
+// #dyn: Single set's tiles are .card too, and stay in the page (tests/pill-scope.test.mjs).
+function selectAll(){ toggleVisible(document.querySelectorAll('#dyn .card[data-id]')); }
+
 /** Repaint every tick after another tab changed them. */
 export function syncMasterTicks(){
-  document.querySelectorAll('#dyn .card[data-id]').forEach(syncTile);
+  document.querySelectorAll('#dyn .card[data-id]').forEach(t=>syncTile(t,book));
   applyFilter();
-}
-
-function selectAll(){
-  // Only affect visible (not lang-hidden) cards. #dyn: Single set's tiles are .card too, and
-  // stay in the page while this mode is showing (tests/pill-scope.test.mjs).
-  const all=[...document.querySelectorAll('#dyn .card[data-id]')].filter(c=>!c.classList.contains('lang-hidden'));
-  const any=all.some(c=>!c.classList.contains('done'));
-  if(!any&&!confirmUntick(all.length)) return;
-  setTilesBulk(all,any);
-  document.querySelectorAll('#dyn .card[data-id]').forEach(syncTile);
-  saveChk(); saveMsPrints(); applyFilter();
 }
 
 // ── POKÉMON SELECTOR UI ───────────────────────────────────────────────────────
@@ -425,7 +302,6 @@ function removePoke(name){
 // name got those wrong, and the API then matched nothing.
 
 // ── DOM HELPERS ───────────────────────────────────────────────────────────────
-const JP_DEF = {badge:'JP', color:'#4527a0'};
 // Which languages' tiles on an English card get art, and which a placeholder.
 const TILE_LANGS = mirrorLangs();
 
@@ -440,22 +316,6 @@ function noteMirrorLangs(){
       recordNotice(mirrorNotice(pl,meta&&cardListShare(meta,pl.code)),'banner-amber',{once:`plang-${pl.badge}`});
     }
   });
-}
-
-function langColor(badge){
-  return ([...LANGUAGES,JP_DEF].find(l=>l.badge===badge)||{}).color||'#555';
-}
-
-// Informational print-variant badges. `variants` is the card's normalized TCGdex print
-// data (api/variants.js): the five flags plus, when there is more to say, `prints` and
-// `inferred`. Normal prints get no badge. The group's hover text lists every print.
-export function variantBadgesHtml(v){
-  const b=variantBadges(v);
-  if(!b.length) return '';
-  const all=printsSummary(v);
-  return `<span class="vbadges"${all?` title="${escapeHtml(all)}"`:''}>`
-    +b.map(x=>`<span class="vbadge${x.inferred?' vbadge-inferred':''}" title="${escapeHtml(x.title)}">${escapeHtml(x.text)}</span>`).join('')
-    +`</span>`;
 }
 
 // ── GRID HEIGHT HINT (content-visibility) ─────────────────────────────────────
@@ -485,13 +345,12 @@ function gridMetrics(container){
   // laying this out and hand back zeros. Force it to render.
   probe.style.cssText='content-visibility:visible;contain-intrinsic-block-size:auto none;';
 
-  const card=document.createElement('div'); card.className='card';
   const wrap=document.createElement('div'); wrap.className='img-wrap';
   // A div, not an <img>: .card-img is width:100% + aspect-ratio, so it resolves its own
   // height with no source, and this costs no network request.
   const img=document.createElement('div'); img.className='card-img';
-  wrap.appendChild(img); card.appendChild(wrap);
-  card.appendChild(footerTemplate().cloneNode(true));
+  wrap.appendChild(img);
+  const card=mkTile({cardId:'probe',name:'',localId:'1',badge:'EN',color:'#000',art:wrap});
   const divider=document.createElement('div'); divider.className='poke-divider'; divider.textContent='M';
   // Card first: .poke-divider:first-child drops its border and padding, which would
   // measure short.
@@ -548,7 +407,7 @@ function mkBanner(parent,html,cls){
 // so they go in as a text node and a property: interpolated into innerHTML, a quote
 // in either would break out of the markup (symSrc landed inside a src="…" attribute
 // right next to an inline onerror handler).
-function mkSetBlock(nameText,symSrc,headClass,parent){
+function mkSetBlock(nameText,symSrc,headClass){
   const block=document.createElement('div'); block.className='set-block';
   // .set-chevron is a real <button> rather than role=button on the head itself: the
   // head already contains .set-select-btn, and nesting one interactive element inside
@@ -562,242 +421,9 @@ function mkSetBlock(nameText,symSrc,headClass,parent){
     sym.addEventListener('error',()=>{ sym.style.display='none'; });
     block.querySelector('.set-head-left').prepend(sym);
   }
-  parent.appendChild(block);
-  block.querySelector('.set-select-btn').addEventListener('click',e=>{e.stopPropagation();selectSet(block);});
   return block;
 }
 function updCount(block,n){ const e=block.querySelector('.set-count'); if(e) e.textContent=`${n} ${n===1?'entry':'entries'}`; }
-
-// ── IMAGE WRAP ────────────────────────────────────────────────────────────────
-// Image per language:
-//   EN + the other TCGdex languages: TCGdex asset CDN (loSrc) → placeholder
-//   JP: handled separately in fetchAndInjectJPCards
-//
-// PLACEHOLDER-FIRST: the placeholder is painted immediately, and the candidate image
-// loads *underneath* it — the placeholder is what gets absolutely positioned (.ph-over),
-// not the image. The old order was image-then-placeholder-on-error, so a card sat as an
-// empty box for the whole of its image load, and through a 404 when it had no artwork
-// at all.
-//
-// The image deliberately keeps its original normal-flow layout: `width:100%` +
-// `aspect-ratio` means it reserves its full box even before it decodes (so the wrap
-// never collapses), and leaving it unpositioned keeps `loading="lazy"` behaving exactly
-// as it did before this change. Overlaying the *image* instead would have altered the
-// layout of every lazy image in the grid — not worth the risk for the same visual result.
-// speciesName: the Pokémon this card was matched for. state.nativeNames is keyed by
-// species, while cardName is the real printed name ("Seedot & Nuzleaf-GX"), so
-// the two differ on cameo cards. Defaults to cardName for callers with no species.
-// A URL that has already 404'd/403'd is skipped WITHOUT a request (img-cache.js), so
-// a language TCGdex holds no artwork for costs one failed request per URL ever
-// instead of one per render. `recheck` (the retry button) ignores that memory.
-function mkImgWrap(loSrc,cardName,localId,enSetName,symSrc,badge,bColor,cardId,speciesName=cardName,fallbacks=[]){
-  const wrap=document.createElement('div');
-  wrap.className='img-wrap';
-  const nat=(state.nativeNames[badge]||{})[speciesName]||null;
-  const allSources=[loSrc,...fallbacks].filter(Boolean);
-
-  // Retry is only offered once every candidate has failed — otherwise the button would
-  // flash over every card that is merely still loading.
-  function addRetry(ph){
-    if(!ph||ph.querySelector('.img-retry-btn')) return;
-    const btn=document.createElement('button');
-    btn.className='img-retry-btn'; btn.textContent='↺ retry';
-    // An explicit retry means "I don't believe the cached failure" — clear these
-    // URLs' entries so the request is actually re-issued.
-    btn.addEventListener('click',e=>{ e.stopPropagation(); start(true); });
-    ph.appendChild(btn);
-  }
-
-  // Walk the candidate list in order; the first that decodes wins and drops the
-  // placeholder. When they are all exhausted the placeholder returns to normal flow
-  // (nothing is left to give the wrap its height) and gains the retry button.
-  function tryFrom(sources,idx,ph){
-    const src=sources[idx];
-    if(!src){ ph.classList.remove('ph-over'); addRetry(ph); return; }
-    const img=document.createElement('img');
-    img.className='card-img';
-    // loading/aspect-ratio: see the PLACEHOLDER-FIRST note above — do not change.
-    // decoding:async keeps a decode off the main thread; fetchPriority:low keeps
-    // hundreds of grid tiles from competing with the page's own requests.
-    img.loading='lazy'; img.decoding='async'; img.fetchPriority='low';
-    img.alt=`${cardName} #${localId} ${badge}`;
-    img.onload=()=>{
-      ph.remove();
-      markGood(src);
-      markArt(wrap,src,badge);
-      // Record the OUTCOME, not the guess: preview and print read imgOk so they
-      // no longer re-request a URL this tile already proved works (or doesn't).
-      const m=state._meta.get(cardId);
-      if(m) m.imgOk=src;
-    };
-    img.onerror=()=>{ img.remove(); markBad(src); tryFrom(sources,idx+1,ph); };
-    img.src=src;
-    wrap.appendChild(img);
-  }
-
-  function start(recheck=false){
-    wrap.innerHTML='';
-    const ph=mkPlaceholderEl(symSrc,badge,bColor,cardName,nat,enSetName,localId);
-    wrap.appendChild(ph);
-    const sources=recheck?allSources:viableSources(allSources);
-    // Every candidate already known bad → straight to the placeholder, no requests.
-    if(!sources.length){ addRetry(ph); return; }
-    ph.classList.add('ph-over');
-    tryFrom(sources,0,ph);
-  }
-
-  start();
-  return wrap;
-}
-
-/** Say so on the tile when the scan that loaded is another language's ("EN art"). */
-function markArt(wrap,src,badge){
-  const label=artLabel(src,badge);
-  if(!label) return;
-  const tag=document.createElement('span');
-  tag.className='art-tag'; tag.textContent=label;
-  tag.title=`No ${badge} scan yet, so this is the same card's ${label.replace(' art','')} one`;
-  wrap.appendChild(tag);
-}
-
-// Returns an HTML STRING (not an element) because the print views embed the same
-// markup into their generated documents. Every interpolated value is remote or
-// user-supplied, so each is escaped here — this one function is the choke point
-// for the grid tiles AND for print.
-// No retry button in here: mkImgWrap adds one only once every image source has failed.
-function buildPlaceholderHTML(symSrc,badge,bColor,cardName,nativeName,setName,localId){
-  const symUrl=escapeUrl(symSrc);
-  const sym=symUrl?`<img class="cp-symbol" src="${symUrl}" alt="" onerror="this.style.display='none'">`:'' ;
-  const nat=nativeName?`<span class="cp-native">${escapeHtml(nativeName)}</span>`:'';
-  return `<div class="custom-placeholder">${sym}<span class="cp-lang" style="background:${escapeHtml(bColor)}">${escapeHtml(badge)}</span><span class="cp-name">${escapeHtml(cardName)}</span>${nat}<span class="cp-set">${escapeHtml(setName)}</span><span class="cp-num">#${escapeHtml(localId)}</span></div>`;
-}
-
-/**
- * Same placeholder as buildPlaceholderHTML, but returned as a detached ELEMENT so the
- * caller can hold a reference to it (to toggle .ph-over, or remove it once the real
- * image decodes) without re-querying the wrap.
- */
-//
-// The markup is parsed ONCE, at first use, and cloned per card thereafter. Parsing it
-// per card, together with the two card footers, is ~1550 HTML parses for the default
-// Pokémon list, and ten times that for a popular one.
-//
-// The template is derived FROM buildPlaceholderHTML rather than hand-written as DOM
-// calls, so the structure cannot drift from the escaping choke point documented
-// above (which print.js still consumes as a string). Dummy values are chosen so
-// every OPTIONAL node exists in the template; the clone removes the ones a given
-// card has no value for. Filling by property assignment means no escaping is
-// involved on this path at all.
-// The template's dummy symbol src has two hard requirements, both learned the hard
-// way. It must SURVIVE escapeUrl (a scheme'd dummy like 'about:blank' is dropped,
-// leaving a template with no .cp-symbol node to clone at all), and it must LOAD
-// successfully — buildPlaceholderHTML bakes in `onerror="this.style.display='none'"`,
-// so any dummy that 404s fires that handler against the TEMPLATE and every clone
-// inherits style="display:none", hiding all ~770 set symbols. A 1×1 transparent GIF
-// satisfies both: escapeUrl explicitly permits data:image/, and it always decodes.
-const PH_TEMPLATE_SYM = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-let phTemplate=null;
-function placeholderTemplate(){
-  if(!phTemplate){
-    const holder=document.createElement('div');
-    holder.innerHTML=buildPlaceholderHTML(PH_TEMPLATE_SYM,'X','#000','n','n','s','0');
-    phTemplate=holder.firstElementChild;
-  }
-  return phTemplate;
-}
-function mkPlaceholderEl(symSrc,badge,bColor,cardName,nativeName,setName,localId){
-  const el=placeholderTemplate().cloneNode(true);
-  const sym=el.querySelector('.cp-symbol');
-  // escapeUrl still gates the scheme: it returns '' for anything that could execute,
-  // and that must keep meaning "no symbol", exactly as in the string path.
-  const symUrl=escapeUrl(symSrc);
-  if(sym){
-    if(symUrl){
-      sym.src=symUrl;
-      // Belt and braces: never let a hidden template leak into a clone, whatever
-      // the dummy above turns out to do in some future browser.
-      sym.removeAttribute('style');
-    } else sym.remove();
-  }
-  const lang=el.querySelector('.cp-lang');
-  lang.style.background=bColor; lang.textContent=badge;
-  el.querySelector('.cp-name').textContent=cardName;
-  const nat=el.querySelector('.cp-native');
-  if(nativeName) nat.textContent=nativeName; else nat.remove();
-  el.querySelector('.cp-set').textContent=setName;
-  el.querySelector('.cp-num').textContent=`#${localId}`;
-  return el;
-}
-
-// Same idea for the card footer, which all three grid paths built by string.
-//
-// NO CHECKBOX any more. Owning a card is shown by the ARTWORK: unowned cards render
-// desaturated, owned ones in full colour, and the whole tile is the toggle. That reads
-// at a glance across a 776-tile grid in a way a 14px tick never did, and it removes the
-// tap-target problem the checkbox needed a <label> wrapper to work around.
-// The tile carries role="checkbox" + aria-checked so the control is still a control —
-// see mkCardShell and the keydown handler in installCardDelegation.
-let footerTpl=null;
-function footerTemplate(){
-  if(!footerTpl){
-    const f=document.createElement('div'); f.className='card-footer';
-    f.innerHTML='<span class="card-num"></span><span class="lang"></span><button class="preview-btn" title="Preview (or double-click the card)">🔍</button>';
-    footerTpl=f;
-  }
-  return footerTpl;
-}
-/**
- * @param {string} langClass e.g. 'lang-EN' — the stylesheet carries the colour.
- * @param {string} color inline background, for badges with no stylesheet class
- *   (the placeholder languages, whose colours live in config.js).
- * @param {object} variants normalized print variants (api/variants.js); null for
- *   languages TCGdex has no print data for.
- */
-function mkCardFooter(localId,badge,{langClass=null,color=null,variants=null}={}){
-  const f=footerTemplate().cloneNode(true);
-  f.querySelector('.card-num').textContent=`#${localId}`;
-  const lang=f.querySelector('.lang');
-  lang.textContent=badge;
-  if(langClass) lang.classList.add(langClass);
-  else if(color) lang.style.background=color;
-  const vb=variants?variantBadgesHtml(variants):'';
-  if(vb){
-    const holder=document.createElement('div'); holder.innerHTML=vb;
-    f.insertBefore(holder.firstElementChild,lang);
-  }
-  // Owned/not owned is the TILE's business (.done → full colour + aria-checked), not here.
-  return f;
-}
-
-/**
- * Make a card tile a real toggle for assistive tech.
- *
- * The visible affordance is now colour, which a screen reader cannot see and a keyboard
- * cannot reach — so the tile takes the role the deleted checkbox used to carry.
- * role=checkbox rather than button: "owned / not owned" is a two-state choice, and that
- * is what aria-checked announces.
- */
-function markCardToggle(el,isDone){
-  el.setAttribute('role','checkbox');
-  el.setAttribute('aria-checked',isDone?'true':'false');
-  el.tabIndex=0;
-}
-
-/**
- * One tile of the tiles view: a single print of card `cardId`, ticked on its own.
- * `first` marks the tile that stands for the card in the card tallies (data-pc).
- */
-function mkPrintTile(cardId,pr,first,badge){
-  const pid=printId(cardId,pr.key), on=state.msPrints.has(pid);
-  const el=document.createElement('div');
-  el.className='card card-print'+(on?' done':'');
-  el.dataset.id=pid; el.dataset.card=cardId; el.dataset.print=pr.key; el.dataset.lang=badge;
-  if(first) el.dataset.pc='1';
-  markCardToggle(el,on);
-  el.setAttribute('aria-label',pr.label);
-  markUnset(el,printUnset(state.checked,state.msPrints,cardId,keysOf(cardId)));
-  return el;
-}
 
 // ── BUILD SETS MAP ────────────────────────────────────────────────────────────
 // Cards are TCGdex-shaped (providers/tcgdex.js getCards): { id, name, species, image,
@@ -844,6 +470,110 @@ function buildSetsMap(enCards, setNamesAll, setMeta = { dates: {}, symbols: {} }
   return map;
 }
 
+/** The Pokémon's name over its cards in a set, with its names in other languages. */
+function mkDivider(name,altNames){
+  const divider=document.createElement('div');
+  divider.className='poke-divider'; divider.textContent=name;
+  if(altNames){
+    const alt=document.createElement('span');
+    alt.className='poke-divider-names-alt'; alt.textContent=` · ${altNames}`;
+    divider.appendChild(alt);
+  }
+  return divider;
+}
+
+/**
+ * Fill a set's grid, one group per Pokémon.
+ * @param {(card)=>string} nameOf the group a card belongs to
+ * @param {(card)=>string} altNames that Pokémon's names in other languages
+ * @param {(grid,card)=>number} addCard adds the card's tiles and says how many
+ */
+function fillSet(block,cards,gm,{nameOf,altNames,addCard}){
+  const byName=new Map();
+  for(const c of cards){
+    const name=nameOf(c);
+    if(!byName.has(name)) byName.set(name,[]);
+    byName.get(name).push(c);
+  }
+  const grid=block.querySelector('.cards-grid');
+  const groups=[];   // tiles per group: each starts on a row of its own (setGridHeightHint)
+  byName.forEach((group,name)=>{
+    grid.appendChild(mkDivider(name,altNames(group[0])));
+    groups.push(group.reduce((n,c)=>n+addCard(grid,c),0));
+  });
+  const count=groups.reduce((a,b)=>a+b,0);
+  state.totalCards+=count;
+  updCount(block,count);
+  setGridHeightHint(grid,count,byName.size,gm,groups);
+}
+
+/**
+ * Add one card's tile, or in the tiles view one tile for each of its prints.
+ * @param {object} c {cardId, name, native, setName, localId, badge, color, symSrc}
+ * @param {{lo:(string|null)[], hi:(string|null)[]}} art image sources, best first
+ * @param {{variants?:object, list?:object[]}} [prints] the card's prints, when they are known
+ * @returns {number} tiles added
+ */
+function addTiles(grid,c,art,{variants=null,list=[]}={}){
+  const tracks=tracksPrints(list);
+  state._meta.set(c.cardId,{
+    name:{en:c.name,native:c.native}, setName:c.setName, num:`#${c.localId}`,
+    lang:c.badge, langColor:c.color, symSrc:c.symSrc, ...imgMeta(art.lo,art.hi),
+    ...(tracks?{printList:list,printKeys:list.map(p=>p.key)}:{}),
+  });
+  const add=extra=>{
+    // Preview and print read imgOk: the URL a tile has already seen working.
+    const pic=mkArt(c,art.lo,src=>{ const m=state._meta.get(c.cardId); if(m) m.imgOk=src; });
+    const tile=mkTile({...c,art:pic,variants,...extra});
+    syncTile(tile,book);
+    grid.appendChild(tile);
+    return tile;
+  };
+  if(!tracks||state.printView==='off'){ add(); return 1; }
+  if(state.printView==='chips'){ add({chips:list}); return 1; }
+  const tiles=list.map(print=>add({print}));
+  tiles[0].dataset.pc='1';   // stands for the card in the card totals (applyFilter)
+  return tiles.length;
+}
+
+/** The tiles of one English-numbered card: one per language that shares its number. */
+function addMirrorTiles(grid,card,si){
+  // Names in other languages go by species, not by the printed name ("Seedot & Nuzleaf-GX").
+  const species=card.species||card.name;
+  const prints={variants:card.variants,list:printsOf(card.variants)};
+  const tileOf=lang=>({
+    cardId:mirrorTileId(lang,card.id), name:card.name, native:state.nativeNames[lang.badge]?.[species]||null,
+    setName:si.enName, localId:card.localId, badge:lang.badge, color:lang.color, symSrc:si.symSrc,
+  });
+  let n=0;
+  for(const lang of TILE_LANGS.art) n+=addTiles(grid,tileOf(lang),mirrorArt(lang,card),prints);
+  // KR and SC: no scans to ask for, and no print data (mirror-model.js)
+  for(const lang of TILE_LANGS.placeholder) n+=addTiles(grid,tileOf(lang),{lo:[],hi:[]});
+  return n;
+}
+
+/** A card's scans in one language: TCGdex's own, the stand-in language's, then our copy. */
+function mirrorArt(lang,card){
+  const own=tcgdexCardBase(lang.code,card.series,card.setId,card.localId);
+  const standIn=state.standInArt?standInBase(lang.code,card.series,card.setId,card.localId,{enId:true}):null;
+  const enKey=hostedEnKey(lang.code,card.setId,card.localId,state.standInArt);
+  const at=size=>[`${own}/${size}.webp`,standIn&&`${standIn}/${size}.webp`,enKey&&localImage(enKey,size)];
+  return {lo:at('low'),hi:at('high')};
+}
+
+/** One set of English-numbered cards, not yet in the page. */
+function mkMirrorSet(si,date,gm){
+  const block=mkSetBlock(si.combined,si.symSrc,'c-green');
+  block.dataset.releaseDate=date;   // where the Japanese sets go in between
+  state.setBlockNamesMap.set(block,{namesByBadge:si.namesByBadge,enName:si.enName});
+  fillSet(block,si.cards,gm,{
+    nameOf:c=>c.name,
+    altNames:c=>[...new Set(['JP','TW','KR'].map(b=>state.nativeNames[b]?.[c.species||c.name]).filter(Boolean))].join(' · '),
+    addCard:(grid,c)=>addMirrorTiles(grid,c,si),
+  });
+  return block;
+}
+
 function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, symbols: {} }){
   if(!enCards.length) return;
 
@@ -887,120 +617,8 @@ function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, sym
     const frag=document.createDocumentFragment();
     mkEra(frag,eraLabel(series,names),series);
     sortedSets.forEach(si=>{
-      try{
-      const block=mkSetBlock(si.combined,si.symSrc,'c-green',frag);
-      block.dataset.releaseDate=relDate(si); // used by JP sort insertion
-      state.setBlockNamesMap.set(block,{namesByBadge:si.namesByBadge,enName:si.enName});
-      const grid=block.querySelector('.cards-grid');
-      let count=0;
-
-      // Group cards by Pokémon name (preserving natural order)
-      const byPokemon=new Map();
-      si.cards.forEach(card=>{
-        if(!byPokemon.has(card.name)) byPokemon.set(card.name,[]);
-        byPokemon.get(card.name).push(card);
-      });
-
-      // Tiles rendered per divider group. Each group starts on a fresh row, so the
-      // height estimate needs the per-group counts, not just the total.
-      const groups=[];
-      byPokemon.forEach((cards,pokeName)=>{
-        const groupStart=count;
-        // Pokémon name divider — all names inline. state.nativeNames is keyed by
-        // SPECIES while the divider shows the card's real printed name, so look
-        // up via the species the provider matched ('Nuzleaf' for a card printed
-        // 'Seedot & Nuzleaf-GX'), falling back to the displayed name for
-        // providers that don't set it.
-        const speciesKey=cards[0]?.species||pokeName;
-        const altNames=[...new Set([
-          state.nativeNames.JP?.[speciesKey],
-          state.nativeNames.TW?.[speciesKey],
-          state.nativeNames.KR?.[speciesKey],
-        ].filter(Boolean))].join(' · ');
-        const divider=document.createElement('div');
-        divider.className='poke-divider';
-        // Nodes, not markup — pokeName is a remote card name (and can originate
-        // from a shared link's Pokémon list).
-        divider.appendChild(document.createTextNode(pokeName));
-        if(altNames){
-          const alt=document.createElement('span');
-          alt.className='poke-divider-names-alt'; alt.textContent=`· ${altNames}`;
-          divider.appendChild(document.createTextNode(' '));
-          divider.appendChild(alt);
-        }
-        grid.appendChild(divider);
-
-        cards.forEach(card=>{
-          // state.nativeNames is keyed by species, not by printed card name.
-          const spec=card.species||card.name;
-          // Per-print tracking: the card's prints, once for all its language tiles (the
-          // variant data is the EN card's, exactly as the footer badges already use it).
-          const plist=printsOf(card.variants);
-          const tracked=state.printView!=='off'&&tracksPrints(plist);
-          const pmeta=tracksPrints(plist)?{printList:plist,printKeys:plist.map(x=>x.key)}:{};
-          // TCGdex languages with art (KR and SC follow as placeholders)
-          for(const langDef of TILE_LANGS.art){
-            const id=mirrorTileId(langDef,card.id), isDone=state.checked.has(id);
-            // TCGdex asset CDN for every language; a missing scan falls to the placeholder.
-            // The folder is TCGdex's (zh-tw for TW), not langDef.code: card-image-model.js.
-            // These are EN ids, and TW/TH/ID set ids share none with English, so those
-            // tiles mostly 404 once and are then skipped by the negative cache.
-            const base=tcgdexCardBase(langDef.code, card.series, card.setId, card.localId);
-            const loSrc=`${base}/low.webp`, hiSrc=`${base}/high.webp`;
-            const alt=state.standInArt?standInBase(langDef.code,card.series,card.setId,card.localId,{enId:true}):null;
-            const altLo=alt&&`${alt}/low.webp`, altHi=alt&&`${alt}/high.webp`;
-            const enKey=hostedEnKey(langDef.code,card.setId,card.localId,state.standInArt);
-            const hostLo=enKey&&localImage(enKey,'low'), hostHi=enKey&&localImage(enKey,'high');
-            state._meta.set(id,{name:{en:card.name,native:(state.nativeNames[langDef.badge]||{})[spec]||null},setName:si.enName,num:`#${card.localId}`,lang:langDef.badge,langColor:langDef.color,...imgMeta([loSrc,altLo,hostLo],[hiSrc,altHi,hostHi]),symSrc:si.symSrc,...pmeta});
-            // hiSrc is not passed — mkImgWrap only renders the low-res tile; the high-res
-            // candidate reaches the preview/print via _meta.hiSources above.
-            const mkWrap=()=>mkImgWrap(loSrc,card.name,card.localId,si.enName,si.symSrc,langDef.badge,langDef.color,id,spec,[altLo,hostLo]);
-            // Tiles view: one tile per print, in place of the card's single tile.
-            if(tracked&&state.printView==='tiles'){
-              plist.forEach((pr,pi)=>{
-                const el=mkPrintTile(id,pr,pi===0,langDef.badge);
-                const footer=mkCardFooter(card.localId,langDef.badge,{langClass:`lang-${langDef.badge}`});
-                footer.insertBefore(mkPrintTag(pr),footer.querySelector('.lang'));
-                el.appendChild(mkWrap()); el.appendChild(footer);
-                grid.appendChild(el); count++;
-              });
-              continue;
-            }
-            const el=document.createElement('div');
-            el.className='card'+(isDone?' done':''); el.dataset.id=id; el.dataset.lang=langDef.badge;
-            markCardToggle(el,isDone);
-            const footer=mkCardFooter(card.localId,langDef.badge,
-              // Chips view: the chips say everything the badges did, and are clickable.
-              {langClass:`lang-${langDef.badge}`,variants:tracked?null:card.variants});
-            el.appendChild(mkWrap());
-            if(tracked){
-              el.appendChild(mkPrintChips(plist));
-              syncChips(el,state.msPrints,id,pmeta.printKeys,isDone);
-            }
-            el.appendChild(footer);
-            grid.appendChild(el); count++;
-          }
-          // Placeholder langs (KR, SC): no image request, ids as before (mirror-model.js)
-          for(const pl of TILE_LANGS.placeholder){
-            const id=mirrorTileId(pl,card.id), isDone=state.checked.has(id);
-            const nat=(state.nativeNames[pl.badge]||{})[spec]||null;
-            state._meta.set(id,{name:{en:card.name,native:nat},setName:si.enName,num:`#${card.localId}`,lang:pl.badge,langColor:pl.color,...imgMeta([],[]),symSrc:si.symSrc});
-            const el=document.createElement('div');
-            el.className='card'+(isDone?' done':''); el.dataset.id=id; el.dataset.lang=pl.badge;
-            markCardToggle(el,isDone);
-            const phWrap=document.createElement('div'); phWrap.className='img-wrap';
-            phWrap.appendChild(mkPlaceholderEl(si.symSrc,pl.badge,pl.color,card.name,nat,si.enName,card.localId));
-            const footer=mkCardFooter(card.localId,pl.badge,{color:pl.color});
-            el.appendChild(phWrap); el.appendChild(footer);
-            grid.appendChild(el); count++;
-          }
-        });
-        groups.push(count-groupStart);
-      });
-
-      state.totalCards+=count; updCount(block,count);
-      setGridHeightHint(grid,count,byPokemon.size,gm,groups);
-      }catch(setErr){ console.error('Error rendering set',si.setId,':',setErr); }
+      try{ frag.appendChild(mkMirrorSet(si,relDate(si),gm)); }
+      catch(setErr){ console.error('Error rendering set',si.setId,':',setErr); }
     });
     // One flush per era, not one append per card. mkSetBlock no longer attaches
     // the block itself, so the visible blocks are laid out once instead of being
@@ -1167,6 +785,30 @@ function updRefreshBtn(ts){
 //   (card-image-model.js, rule 4); JP from the Limitless
 //   CDN → hosted copy (img/) → placeholder.
 
+function addJpTile(grid,{enName,cardName,jpnum,numKey,id,setKey},si){
+  // Limitless first; then our own copy, which exists only where Limitless has no scan
+  // (api/local-images.js). Limitless has one size, so both lists start with it.
+  const limitless=jpnum?limitlessJpUrl(si.code,jpnum):null;
+  const imgKey=jpImageKeyFor(setKey,numKey);
+  return addTiles(grid,{
+    cardId:id, name:cardName||enName, native:state.nativeNames.JP?.[enName]||null, setName:si.bulbaName,
+    localId:jpnum?jpnum.split('/')[0]:'—',   // WotC and early DP cards print no number at all
+    badge:JP_LANG.badge, color:JP_LANG.color, symSrc:si.sym,
+  },{lo:[limitless,localImage(imgKey,'low')],hi:[limitless,localImage(imgKey,'high')]});
+}
+
+/** The element a Japanese set goes in front of: by date within its era; null = at the end. */
+function placeInEra(container,si){
+  const date=new Date(si.date).getTime();
+  let at=container.querySelector(`.era-label[data-series="${si.era}"]`)?.nextElementSibling||null;
+  while(at&&!at.classList.contains('era-label')){
+    const other=parseInt(at.dataset.releaseDate||'0',10);
+    if(at.classList.contains('set-block')&&(state.sortDesc?other<date:other>date)) return at;
+    at=at.nextElementSibling;
+  }
+  return at;
+}
+
 async function fetchAndInjectJPCards(container,isCurrent){
   // 1. JP cards from api/jp-source.js: the PokéWallet catalogue (every set, every
   //    Pokémon), else Bulbapedia (snapshot → live). Rows carry the stable ids
@@ -1195,122 +837,18 @@ async function fetchAndInjectJPCards(container,isCurrent){
     return state.sortDesc?y-x:x-y;
   });
 
-  // 4. Inject each JP set block into the correct era
+  // 4. Put each set in its era. Filled first and attached last, so the page is laid out once.
   const gm=gridMetrics(container);
-  sortedSets.forEach(si=>{
-    // Find era label in DOM
-    const eraLabel=container.querySelector(`.era-label[data-series="${si.era}"]`);
-    let insertBefore=null;
-    if(eraLabel){
-      // Find correct insertion point by comparing JP set date vs EN set dates in this era
-      const jpDate=new Date(si.date).getTime();
-      let sib=eraLabel.nextElementSibling;
-      while(sib&&!sib.classList.contains('era-label')){
-        if(sib.classList.contains('set-block')){
-          const sibDate=parseInt(sib.dataset.releaseDate||'0',10);
-          if(state.sortDesc ? sibDate < jpDate : sibDate > jpDate){ insertBefore=sib; break; }
-        }
-        sib=sib.nextElementSibling;
-      }
-      // If no insertion point found within era, insert before next era
-      if(!insertBefore){
-        let s2=eraLabel.nextElementSibling;
-        while(s2&&!s2.classList.contains('era-label')) s2=s2.nextElementSibling;
-        insertBefore=s2;
-      }
-    }
-
-    const block=document.createElement('div'); block.className='set-block';
-    const symUrl=escapeUrl(si.sym);
-    const symEl=symUrl?`<img class="set-symbol" src="${symUrl}" alt="" onerror="this.style.display='none'">`:'' ;
-    block.innerHTML=`<div class="set-head c-orange"><div class="set-head-left">${symEl}<div class="set-name-block"><span class="set-name-en">${escapeHtml(si.bulbaName)} <span style="font-size:9px;opacity:.7">(JP)</span></span></div></div><div class="set-head-right"><button class="set-chevron" type="button" aria-expanded="true" aria-label="Collapse this set" title="Collapse this set">▾</button><span class="set-count">0 entries</span><button class="set-select-btn">☑ Set</button></div></div><div class="cards-grid"></div>`;
-    // NOT inserted yet — the block is filled while detached and attached at the
-    // bottom of this loop body, so its cards never lay out one-by-one in the live
-    // document (the same reason renderBySet builds each era into a fragment).
-    block.querySelector('.set-select-btn').addEventListener('click',e=>{e.stopPropagation();selectSet(block);});
+  for(const si of sortedSets){
+    const block=mkSetBlock(si.bulbaName,escapeUrl(si.sym),'c-orange');
     state.setBlockNamesMap.set(block,{namesByBadge:{JP:si.bulbaName},enName:si.bulbaName});
-
-    const grid=block.querySelector('.cards-grid');
-    let count=0;
-
-    // Group cards by Pokémon
-    const byPokemon=new Map();
-    si.cards.forEach(c=>{
-      if(!byPokemon.has(c.enName)) byPokemon.set(c.enName,[]);
-      byPokemon.get(c.enName).push(c);
+    fillSet(block,si.cards,gm,{
+      nameOf:c=>c.enName,
+      altNames:c=>state.nativeNames.JP?.[c.enName]||'',
+      addCard:(grid,c)=>addJpTile(grid,c,si),
     });
-
-    const groups=[];   // per-group tile counts — see setGridHeightHint
-    byPokemon.forEach((cards,enName)=>{
-      const groupStart=count;
-      const jpNat=state.nativeNames.JP?.[enName]||'';
-      const divider=document.createElement('div'); divider.className='poke-divider';
-      // Nodes, not markup — enName comes from Bulbapedia wikitext.
-      divider.appendChild(document.createTextNode(enName));
-      if(jpNat){
-        const alt=document.createElement('span');
-        alt.className='poke-divider-names-alt'; alt.textContent=`· ${jpNat}`;
-        divider.appendChild(document.createTextNode(' '));
-        divider.appendChild(alt);
-      }
-      grid.appendChild(divider);
-
-      cards.forEach(({enName,cardName,jpnum,numKey,id,setKey})=>{
-        // "005" from "005/071"; Japanese WotC and early-DP cards print no number at all.
-        const localId=jpnum?jpnum.split('/')[0]:'—';
-        const isDone=state.checked.has(id);
-        // Limitless first; then our own hosted copy, which exists only where Limitless has
-        // no scan (api/local-images.js) — including single cards inside a covered set.
-        const limitless=jpnum?limitlessJpUrl(si.code,jpnum):null;
-        const imgKey=jpImageKeyFor(setKey,numKey);
-        const loList=[limitless,localImage(imgKey,'low')], hiList=[limitless,localImage(imgKey,'high')];
-        const jpNatName=state.nativeNames.JP?.[enName]||null;
-
-        state._meta.set(id,{
-          name:{en:cardName||enName,native:jpNatName},
-          setName:si.bulbaName, num:`#${localId}`,
-          lang:'JP', langColor:'#4527a0',
-          // Limitless serves one resolution for JP, so lo and hi are the same URL there.
-          ...imgMeta(loList,hiList), symSrc:si.sym,
-        });
-
-        const el=document.createElement('div');
-        el.className='card'+(isDone?' done':''); el.dataset.id=id; el.dataset.lang='JP';
-        markCardToggle(el,isDone);
-
-        // Placeholder-first, same as mkImgWrap: Limitless JP art 404s frequently, and
-        // painting only after the error left an empty box on screen meanwhile.
-        const wrap=document.createElement('div'); wrap.className='img-wrap';
-        const ph=mkPlaceholderEl(si.sym,'JP','#4527a0',cardName||enName,jpNatName,si.bulbaName,localId);
-        wrap.appendChild(ph);
-        // Skip candidates already known missing — Limitless answers 403 for every scan it
-        // does not have (SM7_105 vs SM7_6) — and fall through to the next.
-        const srcs=viableSources(loList.filter(Boolean));
-        if(srcs.length){
-          ph.classList.add('ph-over');
-          const img=document.createElement('img');
-          img.className='card-img';
-          img.loading='lazy'; img.decoding='async'; img.fetchPriority='low';
-          img.alt=`${cardName||enName} JP #${localId}`;
-          let i=0;
-          img.onload=()=>{ ph.remove(); markGood(srcs[i]); const mm=state._meta.get(id); if(mm) mm.imgOk=srcs[i]; };
-          img.onerror=()=>{ markBad(srcs[i]); if(++i<srcs.length){ img.src=srcs[i]; return; } img.remove(); ph.classList.remove('ph-over'); };
-          img.src=srcs[0];
-          wrap.appendChild(img);
-        }
-
-        const footer=mkCardFooter(localId,'JP',{langClass:'lang-JP'});
-        el.appendChild(wrap); el.appendChild(footer);
-        grid.appendChild(el); count++;
-      });
-      groups.push(count-groupStart);
-    });
-    state.totalCards+=count; updCount(block,count);
-    setGridHeightHint(grid,count,byPokemon.size,gm,groups);
-    // Fully built — attach it now, in the position computed above.
-    if(insertBefore) container.insertBefore(block,insertBefore);
-    else container.appendChild(block);
-  });
+    container.insertBefore(block,placeInEra(container,si));
+  }
 
   // Never `state.activeLangs.add('JP')` here: JP must be able to stay deselected across
   // renders. buildPills below offers it in the language picker instead.
@@ -1426,88 +964,11 @@ function clearCache(){
   location.reload();
 }
 
-function showPlaceholderInPreview(content, m, en, nat){
-  const ph = buildPlaceholderHTML(m.symSrc, m.lang, m.langColor, en, nat, m.setName, m.num.replace('#',''));
-  content.innerHTML = `<div class="preview-placeholder">${ph}</div>`;
-  return content.firstElementChild;
-}
-
-// Guards against a slow load painting into an overlay the user has already closed
-// and reopened on a different card: each open takes a token, and a resolved image
-// is only mounted while its token is still the current one.
-let previewToken = 0;
-
-// PLACEHOLDER-FIRST, matching the grid (see mkImgWrap): paint the stand-in
-// synchronously, resolve the image underneath, swap on success — so the overlay never
-// opens empty beside an already-painted meta line while the image loads or 404s.
-async function openPreview(id,print){
-  const m=state._meta.get(id); if(!m) return;
-  return openPreviewMeta(m,{cardId:id,print});
-}
-
-/**
- * The preview modal, from a meta object rather than an id.
- *
- * Split out for single-set mode, which renders its own tiles and keeps no index in
- * state._meta — and must NOT write to it, because buildAll clears that map and refills
- * it with Master Set's cards, so an id present in both modes would race.
- *
- * `price` says which card to price ({cardId, ownSet, print}, see ui/prices.js).
- */
-async function openPreviewMeta(m,price=null){
-  if(!m) return;
-  const overlay=document.getElementById('preview-overlay');
-  const content=document.getElementById('preview-content');
-  const meta=document.getElementById('preview-meta');
-  if(!overlay||!content||!meta) return;
-
-  const en=typeof m.name==='object'?m.name.en:m.name;
-  const nat=typeof m.name==='object'?m.name.native:null;
-  const token=++previewToken;
-
-  const ph=showPlaceholderInPreview(content,m,en,nat);
-  const sources=metaSources(m);
-  // Spinner only while something is genuinely in flight. When every candidate is
-  // absent or already known bad there is nothing to wait for, so the placeholder is
-  // the final answer immediately rather than after a visible pause.
-  if(sources.length) ph?.classList.add('ph-loading');
-
-  meta.innerHTML=`
-    <strong>${escapeHtml(en)}</strong>${nat?` · ${escapeHtml(nat)}`:''}
-    <br>${escapeHtml(m.setName)} &middot; ${escapeHtml(m.num)} &middot;
-    <span style="background:${escapeHtml(m.langColor)};color:white;padding:0 5px;border-radius:3px;font-size:10px">${escapeHtml(m.lang)}</span>
-  `.trim();
-
-  // Open BEFORE awaiting: the overlay must appear on click, not once the network says so.
-  overlay.classList.add('open');
-  showPreviewPrice(price);
-
-  if(!sources.length) return;
-  const hit=await loadFirstImage(sources);
-  if(token!==previewToken) return;         // superseded by a later open
-  ph?.classList.remove('ph-loading');
-  if(!hit) return;                          // every candidate failed — placeholder stands
-  m.imgOk=m.imgOk||hit.url;                 // remember for print and the next open
-  const art=artLabel(hit.url,m.lang);
-  if(art) meta.insertAdjacentHTML('beforeend',` &middot; ${escapeHtml(art)}`);
-  hit.img.className='preview-img'; hit.img.alt=en;
-  content.replaceChildren(hit.img);
-}
-
-function closePreview(e){
-  if(e && e.target!==document.getElementById('preview-overlay') && !e.target.classList.contains('preview-close')) return;
-  document.getElementById('preview-overlay')?.classList.remove('open');
-}
-
-document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.getElementById('preview-overlay')?.classList.remove('open'); });
-
 // ── PUBLIC API ────────────────────────────────────────────────────────────────
 // main.js calls the renders directly and publishes the inline-onclick handlers on
-// window (see main.js GLOBAL HANDLERS). The placeholder builders, langColor and
-// markCardToggle are shared with print.js, tms.js and setmode.js.
+// window (see main.js GLOBAL HANDLERS).
 export {
   buildAll, renderPokeChips, updateSortBtn, renderStats, rerenderMaster,
-  clearCache, closePreview, doRefresh,
+  clearCache, doRefresh,
   resetAll, selectAll, toggleSort,
-  langColor, buildPlaceholderHTML, mkPlaceholderEl, openPreviewMeta, markCardToggle, markArt,
 };

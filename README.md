@@ -189,7 +189,7 @@ docs/                 design notes
 ```
 
 Start with `js/main.js` (boot, mode switching, the window handler manifest),
-`js/api/router.js` (where data comes from) and `js/ui/masterset.js` (the main grid).
+`js/api/router.js` (where data comes from) and `js/ui/masterset.js` (the main grid; a tile itself is `js/ui/tile.js`, in every mode).
 
 **Data flow:**
 - EN cards: `data/cat/en/` catalogue → `data/cards/<slug>.json` shards → live TCGdex

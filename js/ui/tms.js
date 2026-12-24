@@ -20,19 +20,18 @@ import {
 } from '../api/images.js';
 import { tcgdexCardBase, isMisfiledCdnUrl, standInBase, hostedEnKey, savedCardSources } from '../api/card-image-model.js';
 import { router } from '../api/router.js';
-import { viableSources, markBad, markGood } from '../api/img-cache.js';
+import { imgMeta } from '../api/img-cache.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
 import { getJpCards } from '../api/jp-source.js';
 import { jpImageKeyFor } from '../api/jp-model.js';
-import { langColor, mkPlaceholderEl, variantBadgesHtml, markArt } from './masterset.js';
-import { escapeHtml } from './html.js';
+import { langColor, mkTile, mkArt, syncTile, tilesOfCard, onTiles } from './tile.js';
+import { openPreview } from './preview.js';
 import { confirmUntick } from './dom.js';
 import { searchSpecies, catalogGens } from '../api/species-model.js';
 import { openLanguagePicker, renderLangSummary } from './pickers.js';
 import {
-  printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, printUnset, slotCount,
+  printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, writeTicks, slotCount,
 } from './prints-model.js';
-import { mkPrintChips, syncChips, markUnset, mkPrintTag } from './prints-ui.js';
 
 // Which languages' tiles on an English card get art, and which a placeholder.
 const TILE_LANGS=mirrorLangs();
@@ -43,18 +42,13 @@ const TILE_LANGS=mirrorLangs();
 const popupPrints=new Map();
 const popupKeys=id=>(popupPrints.get(id)||[]).map(p=>p.key);
 
-/** Make one popup tile's classes match tmsIncluded / tmsPrints. */
-function syncTmsTile(el){
-  if(el.dataset.print){
-    const on=state.tmsPrints.has(el.dataset.id);
-    el.classList.toggle('tms-in',on);
-    markUnset(el,printUnset(state.tmsIncluded,state.tmsPrints,el.dataset.card,popupKeys(el.dataset.card)));
-    return;
-  }
-  const on=state.tmsIncluded.has(el.dataset.id);
-  el.classList.toggle('tms-in',on);
-  syncChips(el,state.tmsPrints,el.dataset.id,popupKeys(el.dataset.id),on);
-}
+/** This mode's ticks, for tile.js. */
+const book={
+  get cards(){ return state.tmsIncluded; },
+  get prints(){ return state.tmsPrints; },
+  keysOf:popupKeys,
+  on:'tms-in',
+};
 
 function tmsCountForPoke(pokeName){
   let n=0;
@@ -158,7 +152,8 @@ function renderTmsGrid(){
   const counts=tmsCountsByPoke();   // one pass, shared by every tile below
   filtered.forEach(p=>{
     const cnt=counts.get(p.name)||0;
-    const tile=document.createElement('div');
+    const tile=document.createElement('button');
+    tile.type='button';
     tile.className='tms-poke-tile'+(cnt>0?' has-cards':'');
     tile.dataset.pokeName=p.name;
     const dexEl=document.createElement('div'); dexEl.className='tms-poke-dex';
@@ -328,6 +323,7 @@ function renderTmsPopupCards(pokeName){
   const subEl=document.getElementById('tms-popup-sub');
   const body=document.getElementById('tms-popup-body');
   body.innerHTML='';
+  installTiles(body);
 
   const visible=state._tmsPopupAllCards.filter(c=>state._tmsPopupActive.has(c.lang));
 
@@ -396,87 +392,55 @@ export function tmsEnKey(c){
   return hostedEnKey(LANGUAGES.find(l=>l.badge===c.lang)?.code,c.setId,c.localId,state.standInArt);
 }
 
-/**
- * One popup tile: a card, or (tiles view) one print `pr` of it. `chips` is the card's
- * print list when the chips view should give it a chip row.
- */
-function tmsPopupTile(c,pokeName,pr,chips){
-  const id=pr?printId(c.id,pr.key):c.id;
-  const isIn=pr?state.tmsPrints.has(id):state.tmsIncluded.has(c.id);
-  const el=document.createElement('div'); el.className='tms-popup-card'+(pr?' card-print':'')+(isIn?' tms-in':''); el.dataset.id=id;
-  if(pr){ el.dataset.card=c.id; el.dataset.print=pr.key; }
-  // Image
-  // Placeholder-first (mirrors mkImgWrap in masterset.js): paint the stand-in
-  // immediately and let the image load underneath it, so a popup full of
-  // missing-language prints never shows a grid of empty boxes while the 404s land.
-  const wrap=document.createElement('div'); wrap.className='img-wrap';
-  const nat=(state.nativeNames[c.lang]||{})[pokeName]||null;
-  const ph=mkPlaceholderEl(c.symSrc,c.lang,c.langColor,pokeName,nat,c.setName,c.localId);
-  wrap.appendChild(ph);
-  // Known-missing artwork is skipped without a request (img-cache.js), the same as
-  // the Master-Set grid — this popup renders every language for a Pokémon, so it hit
-  // the TCGdex language gaps hardest.
-  // A JP card falls back to our hosted copy when Limitless has none (or 403s).
-  // Any other card falls back to the same card's English scan (tmsStandIn), then to the
-  // English one we host.
-  const srcs=viableSources(savedCardSources(c,localImage,tmsStandIn(c),tmsEnKey(c)).lo.filter(Boolean));
-  if(srcs.length){
-    ph.classList.add('ph-over');
-    const img=document.createElement('img'); img.className='card-img';
-    img.loading='lazy'; img.decoding='async'; img.fetchPriority='low';
-    img.alt=`${pokeName} #${c.localId} ${c.lang}`;
-    let i=0;
-    img.onload=()=>{ ph.remove(); markGood(srcs[i]); markArt(wrap,srcs[i],c.lang); };
-    img.onerror=()=>{ markBad(srcs[i]); if(++i<srcs.length){ img.src=srcs[i]; return; } img.remove(); ph.classList.remove('ph-over'); };
-    img.src=srcs[0];
-    wrap.appendChild(img);
-  }
-  const footer=document.createElement('div'); footer.className='card-footer';
-  // With prints tracked, the chips / the print tag say what the badges did.
-  const badges=(pr||chips)?'':variantBadgesHtml(c.variants);
-  footer.innerHTML=`<span class="card-num">#${escapeHtml(c.localId)}</span>${badges}<span class="lang" style="background:${escapeHtml(c.langColor)}">${escapeHtml(c.lang)}</span>`;
-  if(pr) footer.insertBefore(mkPrintTag(pr),footer.querySelector('.lang'));
-  el.appendChild(wrap);
-  if(chips) el.appendChild(mkPrintChips(chips));
-  el.appendChild(footer);
-  syncTmsTile(el);
-  el.onclick=e=>{
-    const chip=e.target.closest('.pchip');
-    if(chip){ toggleTmsPrint(c.id,chip.dataset.key,[el],pokeName); return; }
-    if(pr) toggleTmsPrint(c.id,pr.key,null,pokeName);
-    else toggleTmsCard(c.id,el,pokeName);
+/** What the preview and the print sheet show of a saved card. */
+export function tmsMeta(c,pokeName){
+  const {lo,hi}=savedCardSources(c,localImage,tmsStandIn(c),tmsEnKey(c));
+  return {
+    name:{en:pokeName,native:state.nativeNames[c.lang]?.[pokeName]||null},
+    setName:c.setName, num:`#${c.localId}`, lang:c.lang, langColor:c.langColor, symSrc:c.symSrc, ...imgMeta(lo,hi),
   };
-  return el;
 }
 
-// ── TMS: Toggle a single card in/out of TMS ───────────────────────────────────
-function toggleTmsCard(cardId,el,pokeName){
-  // applyCard: excluding a card also drops the prints of it you had included.
-  const on=!state.tmsIncluded.has(cardId);
-  applyCard(state.tmsIncluded,state.tmsPrints,cardId,on);
-  if(on) state._tmsCardPokemon.set(cardId,pokeName||state._tmsOpenPoke);
-  syncTmsTile(el);
+/** One popup tile: a card, or (tiles view) one `print` of it. `chips`: its prints (chips view). */
+function tmsPopupTile(c,pokeName,print,chips){
+  const meta=tmsMeta(c,pokeName);
+  const shown={
+    cardId:c.id, name:pokeName, native:meta.name.native, setName:c.setName, localId:c.localId,
+    badge:c.lang, color:c.langColor, symSrc:c.symSrc,
+  };
+  const tile=mkTile({...shown,art:mkArt(shown,meta.imgSources),print,chips,variants:c.variants,cls:'tms-popup-card'});
+  syncTile(tile,book);
+  return tile;
+}
+
+/** Change one card's ticks through `mutate`, then repaint, save and recount. */
+function changeCard(tile,cardId,mutate){
+  mutate();
+  if(state.tmsIncluded.has(cardId)) state._tmsCardPokemon.set(cardId,state._tmsOpenPoke);
+  tilesOfCard(tile).forEach(t=>syncTile(t,book));
   afterTmsToggle();
 }
 
-/**
- * Include/exclude one print. `tiles` are the elements to re-sync — the chip's own tile,
- * or null for every print tile of the card (tiles view: one tick can change a sibling's
- * "which print?" hint).
- */
-function toggleTmsPrint(cardId,printKey,tiles,pokeName){
-  const on=!state.tmsPrints.has(printId(cardId,printKey));
-  applyPrint(state.tmsIncluded,state.tmsPrints,cardId,printKey,on,popupKeys(cardId));
-  if(on) state._tmsCardPokemon.set(cardId,pokeName||state._tmsOpenPoke);
-  const els=tiles||[...document.querySelectorAll(`#tms-popup-body .tms-popup-card[data-card="${CSS.escape(cardId)}"]`)];
-  els.forEach(syncTmsTile);
-  afterTmsToggle();
+function installTiles(body){
+  if(body.dataset.delegated) return;
+  body.dataset.delegated='1';
+  onTiles(body,'.tms-popup-card',{
+    book,
+    toggle:(tile,cardId,key)=>changeCard(tile,cardId,()=>key
+      ?applyPrint(state.tmsIncluded,state.tmsPrints,cardId,key,!state.tmsPrints.has(printId(cardId,key)),popupKeys(cardId))
+      :applyCard(state.tmsIncluded,state.tmsPrints,cardId,!state.tmsIncluded.has(cardId))),
+    restore:(tile,cardId,ticks)=>changeCard(tile,cardId,()=>writeTicks(state.tmsIncluded,state.tmsPrints,cardId,ticks)),
+    preview(cardId,print){
+      const c=state._tmsPopupAllCards.find(x=>x.id===cardId);
+      if(c) openPreview(tmsMeta(c,state._tmsOpenPoke),{cardId,print});
+    },
+  });
 }
 
 /** Repaint the grid and the open popup after another tab changed the ticks. */
 export function syncTmsTicks(){
   renderTMS(); updateTmsPrintSelBtn();
-  document.querySelectorAll('#tms-popup-body .tms-popup-card').forEach(syncTmsTile);
+  document.querySelectorAll('#tms-popup-body .tms-popup-card').forEach(t=>syncTile(t,book));
 }
 
 function afterTmsToggle(){
