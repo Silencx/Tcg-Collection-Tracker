@@ -31,9 +31,9 @@ import { metaSources } from '../api/img-cache.js';
 import { loadImageIndex } from '../api/local-images.js';
 import { artLabel } from '../api/card-image-model.js';
 import { tmsEnKey, tmsMeta } from './tms.js';
-import { setModeMetas, openSetName } from './setmode.js';
+import { setModeMetas, setModeChecklist, openSetName } from './setmode.js';
 import { escapeHtml, escapeUrl } from './html.js';
-import { expandMeta, printsOf } from './prints-model.js';
+import { checklistRows, expandMeta, printsOf } from './prints-model.js';
 
 // Card-placeholder CSS injected into the image-print documents (mm-sized for A4).
 const PLACEHOLDER_PRINT_CSS = [
@@ -187,7 +187,7 @@ function buildChecklistDoc(metas, heading, title) {
   const cell = m => {
     if (!m) return '<td colspan="3"></td>';
     const nat = natNameOf(m) ? ` <span style="color:#666">${escapeHtml(natNameOf(m))}</span>` : '';
-    return '<td class="chk-col"><input type="checkbox" disabled></td>'
+    return `<td class="chk-col"><input type="checkbox" disabled${m.owned ? ' checked' : ''}></td>`
          + `<td class="name-col">${escapeHtml(enNameOf(m))}${nat} `
          + `<span class="badge" style="background:${escapeHtml(m.langColor)}">${escapeHtml(m.lang)}</span>`
          + (m.print ? ` <span class="print-col">· ${escapeHtml(m.print.label)}</span>` : '')
@@ -252,33 +252,49 @@ function buildCardSheetDoc(metas) {
 
 const printsOn = () => state.printView !== 'off';
 
+const inShownLanguage = m => state.activeLangs.has(m.lang);
+
 /**
- * Master Set: the checked ids, resolved through the live render index. With prints on,
- * each card becomes one entry per ticked print; the print list is the one the render
- * stored on the card's _meta entry.
+ * Master Set: the ticked cards in the languages shown, resolved through the live render
+ * index. With prints on, each card becomes one entry per ticked print; the print list is
+ * the one the render stored on the card's _meta entry.
  */
 function masterMetas() {
   const metas = [];
   for (const id of state.checked) {
-    const m = state._meta.get(id); if (!m) continue;
+    const m = state._meta.get(id); if (!m || !inShownLanguage(m)) continue;
     if (printsOn()) metas.push(...expandMeta(m, id, m.printList || [], state.msPrints));
     else metas.push(m);
   }
   return metas;
 }
 
+/** Every card on the page as a checklist line, `owned` or not. */
+function masterChecklist() {
+  return [...state._meta].filter(([, m]) => inShownLanguage(m)).flatMap(([id, m]) =>
+    checklistRows(m, id, printsOn() ? m.printList : [], state.checked, state.msPrints));
+}
+
+/** Print a checklist: every line with its box ticked or not, or only what is `missing`. */
+function openChecklist(rows, name, missing) {
+  if (!rows.length) { alert('No cards loaded yet.'); return; }
+  const left = rows.filter(r => !r.owned);
+  if (missing && !left.length) { alert('Nothing is missing.'); return; }
+  const what = missing ? `${left.length} missing` : `${rows.length - left.length} of ${rows.length} collected`;
+  openPrintDoc(buildChecklistDoc(missing ? left : rows, `${name} — ${what}`, missing ? 'Missing cards' : 'Card checklist'));
+}
+
 /**
- * True Master Set: included ids, resolved through the per-Pokémon card cache.
- * Cards whose Pokémon popup has never been opened have no cached data and are
- * skipped — hence the "open each popup first" hint the callers show. Hosted scans are
+ * True Master Set: included ids, resolved through the per-Pokémon card cache. A card
+ * whose Pokémon popup was never opened in this browser has no data and is left out: see
+ * tmsMetasOrAsk. Hosted scans are
  * looked up here, so they are only found once loadImageIndex() has resolved.
  */
 function tmsMetas() {
   const metas = [];
   state.tmsIncluded.forEach(id => {
-    const poke = state._tmsCardPokemon.get(id); if (!poke) return;
-    const pc = state.tmsPokeCache.get(poke);    if (!pc) return;
-    const c = pc.find(x => x.id === id);        if (!c) return;
+    const { c, poke } = tmsCard(id);
+    if (!c) return;
     const m = tmsMeta(c, poke);
     if (printsOn()) metas.push(...expandMeta(m, id, printsOf(c.variants), state.tmsPrints));
     else metas.push(m);
@@ -286,11 +302,26 @@ function tmsMetas() {
   return metas;
 }
 
+function tmsCard(id) {
+  const poke = state._tmsCardPokemon.get(id);
+  return { poke, c: state.tmsPokeCache.get(poke)?.find(x => x.id === id) };
+}
+
+/** What can be printed, or null when there is nothing or the user would rather not. */
+function tmsMetasOrAsk() {
+  const all = state.tmsIncluded.size;
+  if (!all) { alert('No cards in your True master set yet.\nOpen some Pokémon and include cards first.'); return null; }
+  const without = [...state.tmsIncluded].filter(id => !tmsCard(id).c).length;
+  if (without === all) { alert('The card data is not loaded yet.\nOpen each Pokémon first, then try again.'); return null; }
+  if (without && !confirm(`${without} of your ${all} cards cannot be printed yet: their card data is not loaded. Open those Pokémon first, or print the other ${all - without} now?`)) return null;
+  return tmsMetas();
+}
+
 /** Is a card included whose scan may be hosted by us? */
 function tmsMayUseHosted() {
   for (const id of state.tmsIncluded) {
-    const cards = state.tmsPokeCache.get(state._tmsCardPokemon.get(id));
-    if (cards?.some(c => c.id === id && (c.imgKey || tmsEnKey(c)))) return true;
+    const { c } = tmsCard(id);
+    if (c && (c.imgKey || tmsEnKey(c))) return true;
   }
   return false;
 }
@@ -302,24 +333,18 @@ const MANIFEST_WAIT_MS = 5000;
 // ── ENTRY POINTS ──────────────────────────────────────────────────────────────
 
 function printSelected() {
-  if (!state.checked.size) { alert('No cards selected.'); return; }
   const metas = masterMetas();
-  if (!metas.length) { alert('No printable card data found.'); return; }
+  if (!metas.length) { alert('No cards ticked in the languages shown.'); return; }
   openPrintDoc(buildCardSheetDoc(metas));
 }
 
-function printChecklist() {
-  if (!state.checked.size) { alert('No cards selected.'); return; }
-  const metas = masterMetas();
-  if (!metas.length) { alert('No card data found.'); return; }
-  const heading = `${state.pokemonList.join(' · ')} — ${metas.length} card${metas.length === 1 ? '' : 's'}`;
-  openPrintDoc(buildChecklistDoc(metas, heading, 'Card Checklist'));
+function printChecklist(missing = false) {
+  openChecklist(masterChecklist(), state.pokemonList.join(' · '), missing);
 }
 
 async function printTmsSelected() {
-  if (!state.tmsIncluded.size) { alert('No cards in your True Master Set yet.'); return; }
-  const metas = tmsMetas();
-  if (!metas.length) { alert('Card data not loaded yet — open each Pokémon\'s popup first.'); return; }
+  const metas = tmsMetasOrAsk();
+  if (!metas) return;
   if (!tmsMayUseHosted()) { openPrintDoc(buildCardSheetDoc(metas)); return; }
 
   // The manifest is not loaded yet when no popup has been opened since the page loaded.
@@ -331,15 +356,8 @@ async function printTmsSelected() {
 }
 
 function printTmsChecklist() {
-  if (!state.tmsIncluded.size) {
-    alert('No cards in your True Master Set yet.\nOpen some Pokémon and include cards first.');
-    return;
-  }
-  const metas = tmsMetas();
-  if (!metas.length) {
-    alert('Card data not loaded yet.\nPlease open each Pokémon\'s popup first, then try again.');
-    return;
-  }
+  const metas = tmsMetasOrAsk();
+  if (!metas) return;
   const heading = `True Master Set — ${metas.length} card${metas.length === 1 ? '' : 's'}`;
   openPrintDoc(buildChecklistDoc(metas, heading, 'True Master Set Checklist'));
 }
@@ -354,12 +372,9 @@ function printSetSelected() {
   openPrintDoc(buildCardSheetDoc(metas));
 }
 
-function printSetChecklist() {
+function printSetChecklist(missing = false) {
   if (!state.ssTarget) { alert('Pick a set first.'); return; }
-  const metas = setModeMetas();
-  if (!metas.length) { alert('No cards ticked in this set yet.'); return; }
-  const heading = `${openSetName()} — ${metas.length} card${metas.length === 1 ? '' : 's'}`;
-  openPrintDoc(buildChecklistDoc(metas, heading, 'Set Checklist'));
+  openChecklist(setModeChecklist(), openSetName(), missing);
 }
 
 export {
