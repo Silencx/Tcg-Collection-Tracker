@@ -264,7 +264,7 @@ function renderPokeChips(){
     const chip=document.createElement('span'); chip.className='poke-chip';
     chip.appendChild(document.createTextNode(name));
     const rm=document.createElement('button');
-    rm.className='poke-chip-remove'; rm.title=`Remove ${name}`; rm.textContent='×';
+    rm.className='poke-chip-remove'; rm.title=`Remove ${name}`; rm.setAttribute('aria-label',rm.title); rm.textContent='×';
     rm.addEventListener('click',()=>removePoke(name));
     chip.appendChild(rm);
     c.appendChild(chip);

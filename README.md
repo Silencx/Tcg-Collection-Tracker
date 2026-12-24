@@ -112,7 +112,7 @@ they are included in Export / Import.
 
 ### Prices
 Point at a card to see what each of its prints costs, or open its preview (double-click,
-or 🔍), which also works on a phone in Master set. **Prices in €** next to **Sets** switches
+or 🔍), which works on a phone too. **Prices in €** next to **Sets** switches
 between euros (Cardmarket) and dollars (TCGplayer); ⚙ → **Prices** can also turn them off.
 These are two markets, not one price converted, so they can be far apart.
 

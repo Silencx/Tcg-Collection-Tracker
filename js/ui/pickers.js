@@ -7,8 +7,8 @@
 // asked you to already know the name you were looking for. They are modals now,
 // with room for a real list.
 //
-// ONE modal shell, two callers. The shell (open/close, Escape, backdrop click,
-// focus into the search field) is identical for both, and it is the same shape
+// ONE modal shell, two callers. The shell (open/close, backdrop click, focus: dialog.js)
+// is identical for both, and it is the same shape
 // as onboarding.js's first-run picker — that one keeps its own copy because it
 // is a one-shot with completely different footer semantics, and merging them
 // would mean a shell with two mutually exclusive modes.
@@ -23,9 +23,9 @@ import { LANGUAGES, BADGE_ORDER } from '../config.js';
 import { searchSpecies } from '../api/species-model.js';
 import { flagSvg } from './flags.js';
 import { escapeHtml } from './html.js';
+import { enterDialog, leaveDialog } from './dialog.js';
 
-// At most one modal at a time. Opening a second while the first is up would leave the
-// first's Escape handler bound to a detached tree.
+// At most one modal at a time.
 let openModal = null;
 
 /**
@@ -52,13 +52,14 @@ function showModal({ title, sub, search, paint, foot }) {
         <div class="picker-sub">${escapeHtml(sub)}</div>
       </div>
       <div class="picker-body">
-        ${search ? `<input type="text" class="picker-search" placeholder="${escapeHtml(search)}" autocomplete="off">` : ''}
+        ${search ? `<input type="text" class="picker-search" placeholder="${escapeHtml(search)}" aria-label="${escapeHtml(search)}" autocomplete="off">` : ''}
         <div class="picker-list"></div>
       </div>
       <div class="picker-foot"></div>
     </div>`;
   document.body.appendChild(overlay);
 
+  const box = overlay.querySelector('.picker-modal');
   const list = overlay.querySelector('.picker-list');
   const searchEl = overlay.querySelector('.picker-search');
   const footEl = overlay.querySelector('.picker-foot');
@@ -67,20 +68,18 @@ function showModal({ title, sub, search, paint, foot }) {
 
   function close() {
     overlay.remove();
-    document.removeEventListener('keydown', onKey);
+    leaveDialog(box);
     if (openModal?.close === close) openModal = null;
   }
-  function onKey(e) { if (e.key === 'Escape') close(); }
 
   overlay.querySelector('.picker-close').addEventListener('click', close);
   // Backdrop only — a click that started inside the modal must not close it.
   overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
-  document.addEventListener('keydown', onKey);
   searchEl?.addEventListener('input', repaint);
 
   if (foot) foot(footEl); else footEl.remove();
   repaint();
-  searchEl?.focus();
+  enterDialog(box, close, searchEl);
 
   openModal = { close, repaint };
   return openModal;

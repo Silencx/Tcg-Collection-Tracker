@@ -21,6 +21,7 @@ import { state, savePoke } from '../state.js';
 import { DEFAULT_POKEMON } from '../config.js';
 import { searchSpecies } from '../api/species-model.js';
 import { escapeHtml } from './html.js';
+import { enterDialog, leaveDialog } from './dialog.js';
 
 /**
  * Show the modal.
@@ -33,14 +34,14 @@ export function showFirstRunModal(onDone, onCancel) {
   const overlay = document.createElement('div');
   overlay.className = 'first-run-overlay open';
   overlay.innerHTML = `
-    <div class="first-run-modal">
+    <div class="first-run-modal" role="dialog" aria-modal="true" aria-label="Track your own master set">
       <div class="first-run-head">
         <button type="button" class="first-run-close" aria-label="Close">&times;</button>
         <div class="first-run-title">Track your own master set</div>
         <div class="first-run-sub">Pick any Pokémon to build a checklist across every set and language.</div>
       </div>
       <div class="first-run-body">
-        <input type="text" class="first-run-search" placeholder="Search Pokémon…" autocomplete="off">
+        <input type="text" class="first-run-search" placeholder="Search Pokémon…" aria-label="Search Pokémon" autocomplete="off">
         <div class="first-run-grid"></div>
       </div>
       <div class="first-run-foot">
@@ -56,6 +57,7 @@ export function showFirstRunModal(onDone, onCancel) {
     </div>`;
   document.body.appendChild(overlay);
 
+  const box = overlay.querySelector('.first-run-modal');
   const selected = new Set();
   const grid = overlay.querySelector('.first-run-grid');
   const search = overlay.querySelector('.first-run-search');
@@ -87,29 +89,26 @@ export function showFirstRunModal(onDone, onCancel) {
   });
   search.addEventListener('input', renderGrid);
 
+  function close() {
+    overlay.remove();
+    leaveDialog(box);
+  }
   function finish(pokemonList) {
     state.pokemonList = pokemonList;
     savePoke();
-    overlay.remove();
-    document.removeEventListener('keydown', onKey);
+    close();
     onDone();
   }
-
   function cancel() {
-    overlay.remove();
-    document.removeEventListener('keydown', onKey);
+    close();
     onCancel();
   }
-  // Escape closes, matching every other overlay in the app (the preview modal, the TMS
-  // popup, the bell and gear menus).
-  function onKey(e) { if (e.key === 'Escape') cancel(); }
 
   overlay.querySelector('.first-run-close').addEventListener('click', cancel);
-  document.addEventListener('keydown', onKey);
 
   overlay.querySelector('.first-run-demo').addEventListener('click', () => finish([...DEFAULT_POKEMON]));
   startBtn.addEventListener('click', () => { if (selected.size) finish([...selected]); });
 
   renderGrid();
-  search.focus();
+  enterDialog(box, cancel, search);
 }

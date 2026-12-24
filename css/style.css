@@ -1300,7 +1300,7 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
   border:1px solid var(--ph-inner,rgba(200,164,0,.35));
   border-radius:3px;background:rgba(0,0,0,.2);color:var(--ph-set,#a5d6a7);
   cursor:pointer;margin-top:0;line-height:1;
-  min-width:clamp(26px,17cqw,44px);min-height:clamp(22px,13cqw,32px);
+  min-width:clamp(26px,17cqw,44px);min-height:clamp(24px,13cqw,32px);
   display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
 }
 .preview-btn:hover{background:rgba(0,0,0,.35);}
@@ -1329,6 +1329,15 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
   /* Reclaims 12px of horizontal padding and 4px of gaps — the identity row needed 349px
      in a 338px box, so these are what let it stay a single line. */
   .header{padding:8px;gap:6px;}
+  /* Big enough for a finger: 24px is the least WCAG 2.2 allows. */
+  button,select,.btn,input[type=text],input[type=search]{min-height:28px;}
+  summary.btn,label.btn{display:inline-flex;align-items:center;}
+  .poke-chip-remove,.notif-close,.set-chevron{min-width:26px;min-height:26px;}
+  /* The set total's button keeps its place; the line beside it gets what is left. */
+  .set-status-row{gap:8px;}
+  .set-status-row .set-bar-name{display:none;}
+  .set-status-row .set-bar-sub{flex:1 1 0;min-width:0;white-space:normal;line-height:1.3;}
+  .pchip{min-width:26px;min-height:26px;}
   .filter-bar,#tms-filter-bar{padding-left:8px;padding-right:8px;}
 }
 
