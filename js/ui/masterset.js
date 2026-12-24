@@ -809,8 +809,25 @@ function placeInEra(container,si){
   return at;
 }
 
+/** The Japanese cards by set, in the page's sort order: [{bulbaName, code, era, date, sym, cards}]. */
+function jpSetsInOrder(jp){
+  const bySet=new Map();
+  for(const r of jp.rows){
+    const meta=jp.sets.get(r.setKey); if(!meta) continue;
+    if(!bySet.has(r.setKey)) bySet.set(r.setKey,{bulbaName:meta.name, code:meta.limitless, era:meta.era, date:meta.date, sym:meta.sym, cards:[]});
+    bySet.get(r.setKey).cards.push({enName:r.pokemonName, cardName:r.cardName, jpnum:r.number||'', numKey:r.numKey, id:r.id, setKey:r.setKey});
+  }
+  // A set with no known date (many of the oldest) goes last either way, by name.
+  const when=d=>d?new Date(d).getTime():NaN;
+  return [...bySet.values()].sort((a,b)=>{
+    const x=when(a.date), y=when(b.date);
+    if(Number.isNaN(x)||Number.isNaN(y)) return Number.isNaN(x)-Number.isNaN(y)||a.bulbaName.localeCompare(b.bulbaName);
+    return state.sortDesc?y-x:x-y;
+  });
+}
+
 async function fetchAndInjectJPCards(container,isCurrent){
-  // 1. JP cards from api/jp-source.js: the PokéWallet catalogue (every set, every
+  // JP cards from api/jp-source.js: the PokéWallet catalogue (every set, every
   //    Pokémon), else Bulbapedia (snapshot → live). Rows carry the stable ids
   //    of api/jp-model.js. The hosted-image manifest loads alongside: it never rejects
   //    (a missing file is an empty index), and it must be in hand before the first JP
@@ -818,28 +835,12 @@ async function fetchAndInjectJPCards(container,isCurrent){
   const [jp] = await Promise.all([getJpCards(state.pokemonList), loadImageIndex()]);
   if(!isCurrent()) return;
 
-  // 2. Group by set. jpSets: Map<setKey, {set meta, cards:[{enName,cardName,jpnum,numKey,id,setKey}]}>
-  const jpSets=new Map();
-  for(const r of jp.rows){
-    const meta=jp.sets.get(r.setKey); if(!meta) continue;
-    if(!jpSets.has(r.setKey)) jpSets.set(r.setKey,{bulbaName:meta.name, code:meta.limitless, era:meta.era, date:meta.date, sym:meta.sym, cards:[]});
-    jpSets.get(r.setKey).cards.push({enName:r.pokemonName, cardName:r.cardName, jpnum:r.number||'', numKey:r.numKey, id:r.id, setKey:r.setKey});
-  }
+  const sets=jpSetsInOrder(jp);
+  if(!sets.length) return;
 
-  if(!jpSets.size) return;
-
-  // 3. Sort sets by release date, respecting state.sortDesc. A set with no known date
-  //    (the catalogue has many, mostly WotC-era) goes last either way, by name.
-  const when=d=>d?new Date(d).getTime():NaN;
-  const sortedSets=[...jpSets.values()].sort((a,b)=>{
-    const x=when(a.date), y=when(b.date);
-    if(Number.isNaN(x)||Number.isNaN(y)) return Number.isNaN(x)-Number.isNaN(y)||a.bulbaName.localeCompare(b.bulbaName);
-    return state.sortDesc?y-x:x-y;
-  });
-
-  // 4. Put each set in its era. Filled first and attached last, so the page is laid out once.
+  // Filled first and attached last, so the page is laid out once.
   const gm=gridMetrics(container);
-  for(const si of sortedSets){
+  for(const si of sets){
     const block=mkSetBlock(si.bulbaName,escapeUrl(si.sym),'c-orange');
     state.setBlockNamesMap.set(block,{namesByBadge:{JP:si.bulbaName},enName:si.bulbaName});
     fillSet(block,si.cards,gm,{
@@ -862,6 +863,41 @@ async function fetchAndInjectJPCards(container,isCurrent){
   setNavRebuild(container,state.setBlockNamesMap);
   buildPills();
 }
+/** The tracked Pokémon's cards and their sets, or null when a newer load has started. */
+async function fetchMasterData(forceRefresh,isCurrent){
+  const res=await router.getCards(state.pokemonList,{forceRefresh});
+  if(!isCurrent()) return null;
+  // The set ids of the fetched cards ("sv05"), so getSetMeta can look up exactly their dates.
+  const setIds=[...new Set(res.cards.map(c=>(c&&typeof c.id==='string'&&c.id.includes('-'))?c.id.slice(0,c.id.lastIndexOf('-')):null).filter(Boolean))];
+  const meta=await router.getSetMeta({forceRefresh,setIds});
+  if(!isCurrent()) return null;
+  return {
+    cards:res.cards, source:res.source, missing:res.missing||[], setNamesAll:meta.names,
+    setMeta:{dates:meta.dates||{},symbols:meta.symbols||{},setSeries:meta.setSeries||{},series:meta.series||{}},
+  };
+}
+
+/** Tell the bell what a fetch brought. @param {object|null} before the list it replaces, after a Refresh */
+function noteFetched({cards,missing},before){
+  if(before){
+    const added=detectNew(before.cards,cards), names=[...new Set(added.map(c=>c.name))];
+    if(added.length) recordNotice(`🆕 <strong>${added.length} new card(s) found</strong>: ${names.map(escapeHtml).join(', ')}`,'banner-new');
+    else recordNotice('No new cards since last check.','banner-green');
+  }
+  if(missing.length) recordNotice(`Couldn't load ${escapeHtml(missing.join(', '))} (TCGdex unavailable). Click Refresh to retry.`,'banner-amber',{once:'src-partial'});
+}
+
+function showLoadError(container,err){
+  const msg=`Failed: ${err.message} `;
+  const body=mkBanner(container,'','banner-error').querySelector('.banner-body');
+  body.textContent=msg;   // text: the message is not ours to trust as HTML
+  recordNotice(msg,'banner-error');   // mkBanner itself records nothing
+  const retry=document.createElement('button');
+  retry.id='retry-btn'; retry.className='banner-retry-btn'; retry.textContent='↺ Retry';
+  retry.addEventListener('click',()=>doRefresh());
+  body.appendChild(retry);
+}
+
 async function buildAll(forceRefresh){
   const run=++loadRun, isCurrent=()=>run===loadRun;
   const container=clearGrid();
@@ -880,52 +916,26 @@ async function buildAll(forceRefresh){
     // A cache saved before setMeta carried setSeries would put its sets back under the
     // guessed CDN segments (raw "cel", "2024sv" headings), so it is refetched instead.
     const fresh=forceRefresh||!cached||(Date.now()-cached.ts)>CACHE_TTL||!cached.setMeta?.setSeries;
-    let cards, setNamesAll, setMeta, source;
-
+    let data=cached;
     if(!fresh){
-      cards=cached.cards; setNamesAll=cached.setNamesAll||{};
-      setMeta=cached.setMeta||{dates:{},symbols:{}}; source=cached.source||'tcgdex';
       loadBanner.remove();
       // BELL, not a banner — see the note above buildAll's loadBanner.
       recordNotice(`Loaded from cache (${cacheAge(cached.ts)}). Click Refresh to check for new cards.`,'banner-blue');
     } else {
       loadBanner.querySelector('.banner-body').textContent='Fetching cards, set names and translations…';
-      const cardRes=await router.getCards(state.pokemonList,{forceRefresh});
-      if(!isCurrent()) return;
-      cards=cardRes.cards; source=cardRes.source;
-      // TCGdex set ids from the fetched cards (e.g. "sv05") → lets getSetMeta fetch
-      // accurate release dates for exactly the sets in play.
-      const setIds=[...new Set(cards.map(c=>(c&&typeof c.id==='string'&&c.id.includes('-'))?c.id.slice(0,c.id.lastIndexOf('-')):null).filter(Boolean))];
-      const metaRes=await router.getSetMeta({forceRefresh,setIds});
-      if(!isCurrent()) return;
-      setNamesAll=metaRes.names;
-      setMeta={dates:metaRes.dates||{},symbols:metaRes.symbols||{},
-        setSeries:metaRes.setSeries||{},series:metaRes.series||{}};   // era headings
-
-      if(forceRefresh&&cached){
-        const nc=detectNew(cached.cards,cards);
-        loadBanner.remove();
-        if(nc.length){
-          recordNotice(`🆕 <strong>${nc.length} new card(s) found</strong>: ${[...new Set(nc.map(c=>c.name))].join(', ')}`,'banner-new');
-        } else {
-          recordNotice('No new cards since last check.','banner-green');
-        }
-      } else { loadBanner.remove(); }
-
-      if(cardRes.missing?.length){
-        // The snapshot covered part of the list and TCGdex could not supply the rest.
-        // Not cached: a 24h cache would hide those Pokémon long after TCGdex is back.
-        // Non-blocking, so it goes to the bell.
-        recordNotice(`Couldn't load ${escapeHtml(cardRes.missing.join(', '))} (TCGdex unavailable). Click Refresh to retry.`,'banner-amber',{once:'src-partial'});
-      } else {
-        saveCache({cards,setNamesAll,setMeta,source});
-      }
+      data=await fetchMasterData(forceRefresh,isCurrent);
+      if(!data) return;
+      loadBanner.remove();
+      noteFetched(data,forceRefresh&&cached);
+      // A list with Pokémon missing is not cached: a day's cache would hide them long
+      // after TCGdex is back.
+      if(!data.missing.length) saveCache({cards:data.cards,setNamesAll:data.setNamesAll,setMeta:data.setMeta,source:data.source});
     }
 
     // The hosted scans must be known before a tile picks its image. Never rejects.
     await loadImageIndex();
     if(!isCurrent()) return;
-    paintMaster({cards,setNamesAll,setMeta});
+    paintMaster(data);
     updRefreshBtn(loadCache()?.ts);
 
   }catch(err){
@@ -936,16 +946,7 @@ async function buildAll(forceRefresh){
     // renderBySet runs with it detached — so writing the error into it would leave the
     // failure, and its Retry button, invisible.
     loadBanner?.remove();
-    const errBanner=mkBanner(container,'','banner-error');
-    const body=errBanner.querySelector('.banner-body');
-    const msg=`Failed: ${err.message} `;
-    body.textContent=msg;   // textContent: err.message is not ours to trust as HTML
-    // mkBanner records nothing, so log the failure here or it is missing from the bell.
-    recordNotice(msg,'banner-error');
-    const retry=document.createElement('button');
-    retry.id='retry-btn'; retry.className='banner-retry-btn'; retry.textContent='↺ Retry';
-    retry.addEventListener('click',()=>doRefresh());
-    body.appendChild(retry);
+    showLoadError(container,err);
     if(btn){btn.disabled=false;btn.textContent='↺ Refresh';}
   }
 }

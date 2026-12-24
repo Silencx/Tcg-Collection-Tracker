@@ -24,7 +24,7 @@ import { imgMeta } from '../api/img-cache.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
 import { getJpCards } from '../api/jp-source.js';
 import { jpImageKeyFor } from '../api/jp-model.js';
-import { langColor, mkTile, mkArt, syncTile, tilesOfCard, onTiles } from './tile.js';
+import { JP_LANG, langColor, mkTile, mkArt, syncTile, tilesOfCard, onTiles } from './tile.js';
 import { openPreview } from './preview.js';
 import { enterDialog, leaveDialog } from './dialog.js';
 import { confirmUntick } from './dom.js';
@@ -205,6 +205,55 @@ async function openTmsPopup(pokeName){
 }
 
 // ── TMS: Fetch card data for one Pokémon ─────────────────────────────────────
+function firstOfEach(rows){
+  const seen=new Set();
+  return rows.filter(r=>!seen.has(r.id)&&seen.add(r.id));
+}
+
+/** The English-numbered cards, once for each language that shares their number. */
+async function mirrorCards(rows,pokeName){
+  // EN ids; the TW, TH and ID sets share none with English, so those tiles mostly get no
+  // scan, as in Master set.
+  const list=firstOfEach(rows.filter(c=>typeof c?.id==='string'&&c.id.includes('-')));
+  const setOf=id=>id.slice(0,id.lastIndexOf('-'));
+  const meta=await router.getSetMeta({setIds:[...new Set(list.map(c=>setOf(c.id)))]}).catch(()=>({}));
+  return list.flatMap(c=>{
+    const setId=setOf(c.id), localId=c.id.slice(setId.length+1);
+    // The set's real CDN segment from data/sets.json's setSeries, not a slice of its id.
+    const serie=tcgdexSerieSegment(setId,meta.setSeries);
+    const shared={
+      pokeName, setId, setName:meta.names?.en?.[setId]||setId, releaseDate:meta.dates?.[setId]||'1999/01/01',
+      localId, symSrc:meta.symbols?.[setId]||tcgdexSymbolUrl(serie,setId), serie,
+    };
+    const tile=lang=>({id:mirrorTileId(lang,c.id),...shared,lang:lang.badge,langColor:lang.color});
+    return [
+      ...TILE_LANGS.art.map(lang=>{
+        // The CDN folder, not lang.code: TW art lives under zh-tw (card-image-model.js).
+        const base=tcgdexCardBase(lang.code,serie,setId,localId);
+        return {...tile(lang),imgSrc:`${base}/low.webp`,hiSrc:`${base}/high.webp`,variants:c.variants||null};
+      }),
+      // KR and SC: a placeholder, no image request (mirror-model.js).
+      ...TILE_LANGS.placeholder.map(lang=>({...tile(lang),imgSrc:null,hiSrc:null})),
+    ];
+  });
+}
+
+/**
+ * The Japanese cards, under the same stable ids as Master set. `imgKey` is the hosted
+ * scan's name, looked up when a tile is drawn, so a cached list picks up scans added later.
+ */
+function jpCards(jp,pokeName){
+  return firstOfEach(jp.rows.filter(r=>jp.sets.has(r.setKey))).map(r=>{
+    const m=jp.sets.get(r.setKey);
+    return {
+      id:r.id, pokeName, setId:r.setKey, setName:m.name, releaseDate:m.date||'1999/01/01',
+      localId:r.number?r.number.split('/')[0]:'—', lang:JP_LANG.badge, langColor:JP_LANG.color,
+      imgSrc:m.limitless&&r.number?limitlessJpUrl(m.limitless,r.number):null, hiSrc:null,
+      symSrc:m.sym||null, imgKey:jpImageKeyFor(r.setKey,r.numKey),
+    };
+  });
+}
+
 async function fetchTmsCardsForPoke(pokeName){
   // A cached list is read again after a while (new cards come out), and when a source
   // failed the last time. It is also rebuilt, once, when it predates any of three fixes:
@@ -230,52 +279,8 @@ async function fetchTmsCardsForPoke(pokeName){
   const failed=cardRes.error||cardRes.missing?.length;
   if(failed&&cached) return cached;
   if(failed) throw cardRes.error||new Error('card list unavailable');
-  const tcgCards=cardRes.cards||[];
-  const setIds=[...new Set(tcgCards.map(c=>(typeof c.id==='string'&&c.id.includes('-'))?c.id.slice(0,c.id.lastIndexOf('-')):null).filter(Boolean))];
-  const meta=await router.getSetMeta({setIds}).catch(()=>({names:{},dates:{},symbols:{}}));
-  const enNames=(meta.names&&meta.names.en)||{};
-
-  const cards=[]; const seen=new Set();
-
-  // EN + international + placeholder languages, hydrated from TCGdex (onerror hides
-  // missing-language images in the popup, same as the Master Set). These are EN ids,
-  // and TW/TH/ID set ids share none with English, so those tiles mostly get no scan.
-  for(const tc of tcgCards){
-    if(!tc||typeof tc.id!=='string'||!tc.id.includes('-')||seen.has(tc.id)) continue;
-    seen.add(tc.id);
-    const i=tc.id.lastIndexOf('-');
-    const tcgdexSetId=tc.id.slice(0,i), tcgdexLocalId=tc.id.slice(i+1);
-    // The set's real CDN segment from data/sets.json's setSeries, not a slice of its id.
-    const series=tcgdexSerieSegment(tcgdexSetId, meta.setSeries);
-    const setName=enNames[tcgdexSetId]||tcgdexSetId;
-    const releaseDate=(meta.dates&&meta.dates[tcgdexSetId])||'1999/01/01';
-    const symSrc=(meta.symbols&&meta.symbols[tcgdexSetId])||tcgdexSymbolUrl(series,tcgdexSetId);
-    for(const langDef of TILE_LANGS.art){
-      const id=mirrorTileId(langDef,tc.id);
-      // The CDN folder, not langDef.code: TW art lives under zh-tw (card-image-model.js).
-      const base=tcgdexCardBase(langDef.code, series, tcgdexSetId, tcgdexLocalId);
-      state._tmsCardPokemon.set(id,pokeName);
-      cards.push({id,pokeName,setId:tcgdexSetId,setName,releaseDate,localId:tcgdexLocalId,lang:langDef.badge,langColor:langDef.color,imgSrc:`${base}/low.webp`,hiSrc:`${base}/high.webp`,symSrc,serie:series,variants:tc.variants||null});
-    }
-    // KR and SC: a placeholder, no image request, the same ids as before (mirror-model.js).
-    for(const pl of TILE_LANGS.placeholder){
-      const id=mirrorTileId(pl,tc.id);
-      state._tmsCardPokemon.set(id,pokeName);
-      cards.push({id,pokeName,setId:tcgdexSetId,setName,releaseDate,localId:tcgdexLocalId,lang:pl.badge,langColor:pl.color,imgSrc:null,hiSrc:null,symSrc,serie:series});
-    }
-  }
-
-  // JP cards (api/jp-source.js: catalogue → Bulbapedia) — the same stable
-  // JP_{setKey}_{numKey} ids as the Master Set. `imgKey` is the hosted-image key, read at
-  // render time (see renderTmsPopupCards) so a cached entry picks up images added later.
-  for(const r of jp.rows){
-    const m=jp.sets.get(r.setKey); if(!m||seen.has(r.id)) continue;
-    seen.add(r.id);
-    const localId=r.number?r.number.split('/')[0]:'—';
-    const imgSrc=m.limitless&&r.number?limitlessJpUrl(m.limitless,r.number):null;
-    state._tmsCardPokemon.set(r.id,pokeName);
-    cards.push({id:r.id,pokeName,setId:r.setKey,setName:m.name,releaseDate:m.date||'1999/01/01',localId,lang:'JP',langColor:'#4527a0',imgSrc,hiSrc:null,symSrc:m.sym||null,imgKey:jpImageKeyFor(r.setKey,r.numKey)});
-  }
+  const cards=[...await mirrorCards(cardRes.cards||[],pokeName), ...jpCards(jp,pokeName)];
+  for(const c of cards) state._tmsCardPokemon.set(c.id,pokeName);
 
   // A list never gets shorter under your ticks: a card you included stays.
   const listed=new Set(cards.map(c=>c.id));

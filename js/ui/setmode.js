@@ -510,6 +510,49 @@ function setLanguage(setId) {
 
 let openRun = 0;   // counts renderSetMode calls, see isCurrent there
 
+/** No set chosen: the list of sets. */
+async function openPicker(root, controls, stickyBar, isCurrent) {
+  // This mode's chrome has nothing to act on. applyModeUI has already shown it (it works
+  // per MODE, and cannot know whether a set is picked); overriding here holds until the
+  // next mode switch re-runs applyModeUI.
+  if (controls) controls.style.display = 'none';
+  if (stickyBar) { stickyBar.style.display = 'flex'; stickyBar.classList.remove('set-open-bar'); }
+  hideStatusBar();
+  // An empty #stats still paints its rounded background, so it is hidden outright.
+  const stats = document.getElementById('stats');
+  if (stats) { stats.textContent = ''; stats.style.display = 'none'; }
+  root.replaceChildren(el('p', 'set-loading', 'Loading sets…'));
+  try {
+    await loadPickerMeta();
+  } catch (err) {
+    if (isCurrent()) root.replaceChildren(el('p', 'set-loading', `Could not load the set list: ${err.message}`));
+    return;
+  }
+  if (isCurrent()) renderPicker(root);   // or a click landed while the list was loading
+}
+
+/** The chosen set's cards, or null when another set or mode was opened meanwhile. */
+async function fetchOpenSet(isCurrent) {
+  // setLanguage reads the set list. After a reload the picker has not loaded it yet, and
+  // without it every set opened in English, ticks included. Without a list at all, the
+  // English set is still the best guess.
+  await loadPickerMeta().catch(() => {});
+  if (!isCurrent()) return null;
+  // LOAD-BEARING: the fetch language comes from the SET's own namespace, never from the
+  // picker's current language. zh-Hant/th/id sets share no ids with English, so
+  // /en/sets/SC2b is a 404 — and browsing the picker in Thai while sv05 is the chosen set
+  // must not make sv05 suddenly unfetchable.
+  return router.getSetCards(state.ssTarget, { lang: setLanguage(state.ssTarget) });
+}
+
+function showSetError(root, err) {
+  const fail = el('div', 'set-loading', `Could not load ${state.ssTarget}: ${err.message} `);
+  const retry = el('button', 'banner-retry-btn', '↺ Retry');
+  retry.addEventListener('click', () => renderSetMode());
+  fail.appendChild(retry);
+  root.replaceChildren(fail);
+}
+
 /** Entry point, called by main.js's MODE_ENTER. Idempotent. */
 export async function renderSetMode() {
   const root = app();
@@ -523,31 +566,7 @@ export async function renderSetMode() {
   const run = ++openRun;
   const isCurrent = () => run === openRun && state.appMode === 'set';
 
-  if (!state.ssTarget) {
-    // Picker: no set chosen, so this mode's chrome has nothing to act on. applyModeUI
-    // has already shown it (it works per MODE, and cannot know whether a set is picked);
-    // overriding here holds until the next mode switch re-runs applyModeUI.
-    if (controls) controls.style.display = 'none';
-    if (stickyBar) { stickyBar.style.display = 'flex'; stickyBar.classList.remove('set-open-bar'); }
-    hideStatusBar();
-    // Emptying #stats leaves a bare rounded pill — .stats has its own padding and
-    // background, so "no text" still paints. Hide it outright.
-    const stats = document.getElementById('stats');
-    if (stats) { stats.textContent = ''; stats.style.display = 'none'; }
-    root.textContent = '';
-    root.appendChild(el('p', 'set-loading', 'Loading sets…'));
-    try {
-      await loadPickerMeta();
-    } catch (err) {
-      if (!isCurrent()) return;
-      root.textContent = '';
-      root.appendChild(el('p', 'set-loading', `Could not load the set list: ${err.message}`));
-      return;
-    }
-    if (!isCurrent()) return;     // a click landed while the list was loading
-    renderPicker(root);
-    return;
-  }
+  if (!state.ssTarget) { await openPicker(root, controls, stickyBar, isCurrent); return; }
 
   if (controls) controls.style.display = 'flex';
   // Same bar, different contents — see renderSetBar for why it is never hidden.
@@ -571,27 +590,12 @@ export async function renderSetMode() {
 
   let res;
   try {
-    // setLanguage reads the set list. After a reload the picker has not loaded it yet, and
-    // without it every set opened in English, ticks included. Without a list at all, the
-    // English set is still the best guess.
-    await loadPickerMeta().catch(() => {});
-    if (!isCurrent()) return;
-    // LOAD-BEARING: the fetch language comes from the SET's own namespace, never from
-    // the picker's current language. zh-Hant/th/id sets share no ids with English, so
-    // /en/sets/SC2b is a 404 — and browsing the picker in Thai while sv05 is the chosen
-    // set must not make sv05 suddenly unfetchable.
-    res = await router.getSetCards(state.ssTarget, { lang: setLanguage(state.ssTarget) });
+    res = await fetchOpenSet(isCurrent);
   } catch (err) {
-    if (!isCurrent()) return;
-    root.textContent = '';
-    const fail = el('div', 'set-loading');
-    fail.appendChild(document.createTextNode(`Could not load ${state.ssTarget}: ${err.message} `));
-    const retry = el('button', 'banner-retry-btn', '↺ Retry');
-    retry.addEventListener('click', () => renderSetMode());
-    fail.appendChild(retry);
-    root.appendChild(fail);
+    if (isCurrent()) showSetError(root, err);
     return;
   }
+  if (!res) return;
   // Only a set with a card TCGdex has no scan for needs the list of hosted ones.
   if (res.cards?.some(c => !assetBaseFor(c))) await loadImageIndex();
   if (!isCurrent()) return;

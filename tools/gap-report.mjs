@@ -136,9 +136,10 @@ function leftOut(file) {
   return m ? Number(m[1]) : null;
 }
 
-// ── Main ──────────────────────────────────────────────────────────────────────
+// ── What the report reads ─────────────────────────────────────────────────────
 
-async function main() {
+/** Everything the ranking and the sections read, from the snapshot and the caches. */
+async function gather() {
   const sets = readJSON(resolve(DATA, 'sets.json'));
   const skip = id => DIGITAL_SERIES.has(sets.setSeries?.[id]);
   const catalogues = new Map();
@@ -187,12 +188,17 @@ async function main() {
   const jpScans = jpSets ? jpImageGaps(jpSets, jpRows, hosted) : null;
   const stampedLeft = leftOut(resolve(ROOT, 'tools/stamped-prints-report.md'));
   const jumboLeft = leftOut(resolve(ROOT, 'tools/jumbo-prints-report.md'));
-
-  // ── The ranking ──
-  const items = [];
-  const jumboOnly = tcgplayerOnly.get('jumbo')?.length || 0;
-  const tpOnly = [...tcgplayerOnly].filter(([id]) => id !== 'jumbo');
   const ptcgOnly = enSets.filter(r => r.ptcgOnly.length);
+  return { sets, skip, en, printRows, jpSets, hostedEn, catBuilt, catLangs, counts, langs, gql, prints, tp,
+    tcgplayerOnly, patterns, ptcg, enSets, scans, jpTcgdex, jpHoles, jpScans, stampedLeft, jumboLeft, ptcgOnly };
+}
+
+// ── The ranking ───────────────────────────────────────────────────────────────
+
+/** Cards and whole sets that are not listed. */
+function cardGaps({ counts, langs, tp, tcgplayerOnly, jpTcgdex, jpHoles, ptcgOnly }) {
+  const items = [];
+  const tpOnly = [...tcgplayerOnly].filter(([id]) => id !== 'jumbo');
   for (const l of langs) {
     const name = LABEL[l.lang] || l.lang;
     const others = l.lang === 'en'
@@ -221,12 +227,25 @@ async function main() {
     const lines = tp.res.unmatched;
     items.push({ area: 'sets', lang: 'English', what: 'products of TCGplayer product lines with no TCGdex set that are neither a print TCGdex lists nor one added here (distinct numbers)', count: lines.reduce((s, u) => s + (u.cards || 0), 0), sets: lines.length, fill: 'Bulbapedia (phase 9); why each is left: section 3' });
   }
+  return items;
+}
+
+/** Scans. */
+function imageGaps({ en, ptcg, hostedEn, scans, jpScans }) {
+  const items = [];
   const ptcgImaged = ptcg ? ptcgImagesFor(en, ptcg.bySet, hostedEn) : null;
   for (const [code, s] of scans) {
     items.push({ area: 'images', lang: LABEL[code] || code, what: code === 'en' ? 'cards with no scan at TCGdex nor hosted here' : 'cards TCGdex has no scan for', count: s.noScan, sets: s.sets.length,
       fill: code !== 'en' ? 'no source in phases 2–4' : ptcgImaged != null ? `pokemon-tcg-data has an image for ${n(ptcgImaged)} of them (tools/en-images.mjs)` : 'pokemon-tcg-data images (phase 3)' });
   }
   if (jpScans) items.push({ area: 'images', lang: 'Japanese', what: 'cards with no hosted scan and no Limitless code', count: jpScans.none, sets: jpScans.sets.length, fill: 'PokéWallet (build-images) or Bulbapedia' });
+  return items;
+}
+
+/** Prints of cards that are listed. */
+function printItems({ prints, patterns, stampedLeft, jumboLeft, tcgplayerOnly }) {
+  const items = [];
+  const jumboOnly = tcgplayerOnly.get('jumbo')?.length || 0;
   if (prints) {
     const inferred = [...prints.inferred.values()].reduce((a, b) => a + b, 0);
     items.push({ area: 'prints', lang: 'English', what: 'reverse holos inferred from rarity (BW, XY, SM) that TCGplayer does not confirm', count: inferred, sets: prints.inferred.size, fill: 'rerun tools/reverse-check.mjs, then Bulbapedia' });
@@ -239,11 +258,15 @@ async function main() {
   if (stampedLeft) items.push({ area: 'prints', lang: 'English', what: 'stamped prints TCGplayer lists that tools/stamped-prints.mjs left out outside those product lines (staff alone, basic Energy…)', count: stampedLeft, sets: null, fill: 'Bulbapedia (phase 4)' });
   if (jumboLeft) items.push({ area: 'prints', lang: 'English', what: 'Jumbo products tools/jumbo-prints.mjs could not trace to one card', count: jumboLeft, sets: null, fill: 'by hand' });
   if (jumboOnly) items.push({ area: 'prints', lang: 'English', what: 'Jumbo numbers TCGplayer lists (TCGdex files Jumbo as a print; 149 added as print overrides)', count: jumboOnly, sets: 1, fill: 'print overrides (tools/jumbo-prints.mjs)' });
-  const ranked = rankGaps(items);
+  return items;
+}
+
+// ── The report ────────────────────────────────────────────────────────────────
+
+function introLines({ sets, catBuilt, gql, tp, ptcg, scans, jpScans }, ranked) {
   const totalCards = [...scans.values()].reduce((s, x) => s + x.cards, 0) + (jpScans?.cards || 0);
 
-  // ── The report ──
-  const out = ['# Gap report', '',
+  return ['# Gap report', '',
     `Built ${new Date().toISOString()} by \`tools/gap-report.mjs\`. Local only, never committed.`, '',
     'Sources: the committed snapshot (catalogue built ' + catBuilt + ', sets.json ' + (sets.builtAt || '?') + '); ' +
     (gql ? `TCGdex GraphQL print data fetched ${gql.fetchedAt}${gql.requests ? ` (${gql.requests} requests)` : ' (cached)'}; ` : 'no TCGdex print data (offline, no cache); ') +
@@ -262,6 +285,10 @@ async function main() {
     'prints for every language; Single set gets each language\'s own prints live.', '',
   ];
 
+}
+
+function setCountLines({ counts, langs, catLangs, enSets, ptcg, ptcgOnly, jpHoles }) {
+  const out = [];
   out.push('## 1. Set counts', '',
     'Per language: the sets TCGdex names, the cards listed, the holes in sets that have a list (numbers 1..printed ' +
     'with no card), the cards other languages list beyond that (short), the sets shown from another language\'s list (copied, tools/lib/copied.mjs), and the sets with no list at all.', '',
@@ -288,6 +315,11 @@ async function main() {
         mine.sort((a, b) => (b.missing + b.short) - (a.missing + a.short)).map(g => [g.set, g.name, g.listed, g.official, g.total ?? '', g.missing, g.short, g.missingNumbers ? ranges(g.missingNumbers) : '(not numbered)', ...(l.lang === 'ja' ? [ranges(jpHoles(g))] : [])])), '');
   }
 
+  return out;
+}
+
+function cardLines({ scans, jpScans, prints, printRows, patterns }) {
+  const out = [];
   out.push('## 2. Cards', '', '### Scans', '',
     ...table(['Language', '>Cards', '>No scan', '>Share', 'Sets with the most cards missing a scan'],
       [...scans].map(([code, s]) => [LABEL[code] || code, n(s.cards), n(s.noScan), s.cards ? `${(100 * s.noScan / s.cards).toFixed(1)}%` : '',
@@ -314,6 +346,11 @@ async function main() {
         patterns.bySet.map(p => [p.set, p.label, p.tcgplayer, p.tcgdex, some(p.missing, 10)])), '');
   }
 
+  return out;
+}
+
+function missingSetLines({ sets, skip, counts, langs, tp, enSets, jpSets }) {
+  const out = [];
   out.push('## 3. Sets with no data', '');
   for (const l of langs) {
     const empty = counts.result.gaps.filter(g => g.lang === l.lang && g.listed === 0 && !FILED_ELSEWHERE[g.set]);
@@ -334,6 +371,12 @@ async function main() {
       ...table(['Group', 'Released', '>Numbers left', 'Why'], tp.res.unmatched.map(u => [u.name, u.date, u.cards, productLine(u.name)?.why ?? 'no rule reads it'])), '',
       `Our sets no TCGplayer group matched: ${tp.res.lonely.join(', ') || 'none'}.`, '');
   }
+  out.push(...kindsOfSetLines({ sets, enIds, enSets, jpSets, langs }));
+  return out;
+}
+
+function kindsOfSetLines({ sets, enIds, enSets, jpSets, langs }) {
+  const out = [];
   const named = [
     ['Promos', id => /promo/i.test(sets.names.en[id] || '')],
     ["McDonald's", id => /^mcd|mcdonald/i.test(id) || /mcdonald/i.test(sets.names.en[id] || '')],
@@ -353,7 +396,17 @@ async function main() {
       'to check against (promos, numberless sets).');
   }
   out.push('');
-  writeFileSync(REPORT, out.join('\n'));
+  return out;
+}
+
+// ── Main ──────────────────────────────────────────────────────────────────────
+
+async function main() {
+  const d = await gather();
+  const ranked = rankGaps([...cardGaps(d), ...imageGaps(d), ...printItems(d)]);
+  writeFileSync(REPORT, [
+    ...introLines(d, ranked), ...setCountLines(d), ...cardLines(d), ...missingSetLines(d),
+  ].join('\n'));
 
   console.log(`[gaps] ${ranked.length} gaps ranked; report: tools/gap-report.md (local only)`);
   for (const [i, g] of ranked.slice(0, 15).entries()) {
