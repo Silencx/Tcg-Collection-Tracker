@@ -23,6 +23,7 @@ import { state, saveSetTarget, loadCache } from '../state.js';
 import { getSetMeta } from '../api/providers/snapshot.js';
 import { summarise, languageBars, plural, formatSetDate, expansionRows, trackedOfCatalog } from './dashboard-model.js';
 import { setGoals } from './mirror-model.js';
+import { setDisplayName } from './setmode-model.js';
 import { langColor } from './tile.js';
 import { el } from './dom.js';
 
@@ -278,6 +279,7 @@ function renderDashBar(sum) {
  * painted immediately from localStorage, and the set NAMES are filled in when
  * data/sets.json resolves. That ordering is the point — nothing the user reads first
  * has to wait on a file read.
+ * @returns {Promise<void>|undefined} settles when the late part is on the page
  */
 export function renderDashboard() {
   const root = document.getElementById('dash');
@@ -329,6 +331,13 @@ export function renderDashboard() {
   // The three ways in. Master set is accented when there is something to go back to,
   // otherwise it is still the obvious first move — it is the mode that fetches cards.
   const cards = el('section', 'dash-modes');
+  const single = modeCard({
+    mode: 'set',
+    icon: '📘',
+    title: 'Single set',
+    count: plural(sum.setCards, 'card'),
+    blurb: state.ssTarget ? 'Continue your set.' : 'Complete one expansion, start to finish.',
+  });
   cards.append(
     modeCard({
       mode: 'master',
@@ -345,23 +354,20 @@ export function renderDashboard() {
       count: plural(sum.tmsCards, 'card'),
       blurb: 'Only the printings you hand-pick.',
     }),
-    modeCard({
-      mode: 'set',
-      icon: '📘',
-      title: 'Single set',
-      count: plural(sum.setCards, 'card'),
-      blurb: state.ssTarget ? `Continue ${state.ssTarget}.` : 'Complete one expansion, start to finish.',
-    }),
+    single,
   );
   root.appendChild(cards);
 
-  if (sum.empty) return;
-
   // Set names and DATES arrive late and only ever ADD a section, so a slow or missing
   // data/sets.json cannot hold up or break anything above.
-  loadSetMeta().then(meta => {
+  return loadSetMeta().then(meta => {
     // Guard against a mode switch (or another render) landing while this was in flight.
     if (state.appMode !== 'dash' || !root.isConnected) return;
+    // Its id only when no list knows its name.
+    if (state.ssTarget)
+      single.querySelector('.dash-card-blurb').textContent =
+        `Continue ${setDisplayName(meta, state.ssTarget, state.ssPickerLang) || state.ssTarget}.`;
+    if (sum.empty) return;
     // Re-summarised WITH the dates: setsByDate cannot be ordered until they exist, and
     // the first pass above deliberately runs before any file read. Cheap — it is one
     // walk of the checklist — and it keeps "newest set first" true rather than

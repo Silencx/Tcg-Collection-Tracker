@@ -30,6 +30,7 @@ import { el, confirmUntick, labelSelectAll } from './dom.js';
 import {
   setTally,
   progressLine,
+  setDisplayName,
   setSize,
   buildSetList,
   matchesSetQuery,
@@ -686,7 +687,7 @@ export async function renderSetMode() {
 
 /** The chosen set's display name, for main.js's per-mode title table. */
 export function openSetName() {
-  return openSet?.name || state.ssTarget || null;
+  return openSet?.name || setDisplayName(pickerMeta, state.ssTarget, state.ssPickerLang) || state.ssTarget || null;
 }
 
 /**
