@@ -140,6 +140,16 @@ jobs:
         continue-on-error: true
         run: node tools/prune-overrides.mjs --report "$RUNNER_TEMP/pruned-overrides"
 
+      # The lists card search reads (data/search/), from the card lists the steps above left
+      # in data/. Mondays and manual runs only, to keep the repository small: a new
+      # card means a new copy of its language's whole file. Until the next build a new Japanese
+      # card is not found by search, and a tick for a removed one is refused
+      # (js/api/still-listed.js). No requests.
+      - name: Build search files
+        if: ${{ github.event.schedule != '0 6 * * 0,2-6' }}
+        continue-on-error: true
+        run: node tools/build-search.mjs
+
       - name: Commit and push if changed
         run: |
           git config user.name "github-actions[bot]"
