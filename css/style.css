@@ -947,6 +947,9 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 /* The bar floats over the grid, so the last row of cards needs somewhere to end.
    Applied to #set-app only — the other three modes have no bottom bar. */
 #set-app{padding-bottom:52px;}
+/* One grid, always on screen: skipping it saves nothing, and until it is laid out the page
+   is too short to go back to where it was scrolled (main.js, restoreScroll). */
+#set-app .cards-grid{content-visibility:visible;}
 @media print{.set-status-bar{display:none!important;}}
 @media print{#set-app,#set-controls{display:none!important;}}
 

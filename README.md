@@ -23,6 +23,7 @@ Pokémon and it builds the checklist for you.
 
 The three checklists are kept separately, so ticking a card in one never changes another.
 In Master set a **☰ Sets** sidebar jumps between sets; the 🔔 bell keeps the app's messages.
+Each mode opens where you left it.
 
 ### Ticking and progress
 - **All / Missing / Owned**, in Master set and in an open Single set, shows only the cards

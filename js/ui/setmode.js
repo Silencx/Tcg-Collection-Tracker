@@ -297,10 +297,13 @@ function forgetSet() {
 export function chooseSet(setId) {
   // Clear the previous set BEFORE persisting, for the reason spelled out in changeSet.
   if (setId !== state.ssTarget) forgetSet();
+  if (!state.ssTarget) listY = window.scrollY;
   state.ssTarget = setId || null;
   saveSetTarget();
   renderSetMode();
+  window.scrollTo(0, 0);
 }
+let listY = 0; // where the set list was when a set was chosen from it
 
 /** Inline-onclick target (published on window by main.js): back to the picker. */
 export function changeSet() {
@@ -310,7 +313,9 @@ export function changeSet() {
   forgetSet();
   state.ssTarget = null;
   saveSetTarget();
-  renderSetMode();
+  renderSetMode().then(() => {
+    if (state.appMode === 'set' && !state.ssTarget) window.scrollTo(0, listY);
+  });
 }
 
 // ── THE SET ITSELF ────────────────────────────────────────────────────────────
