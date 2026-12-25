@@ -8,6 +8,9 @@
 // Bump on any breaking change to a persisted blob's shape. Stamped into state
 // blobs and the export envelope so the import screen can validate/migrate.
 export const SCHEMA_VERSION = 1;
+// The newest backup file this version can read (ui/import-model.js); it refuses a newer one.
+// Raise it when a backup holds something an older version would drop.
+export const BACKUP_VERSION = 1;
 
 // ── APP MODES ─────────────────────────────────────────────────────────────────
 // The single source of truth for "how many modes are there".

@@ -44,6 +44,12 @@ test('a damaged file is refused as a whole', () => {
   for (const text of bad) assert.ok(readBackup(text).error, text);
 });
 
+test('a backup from a newer version is refused, one from this version or before is not', () => {
+  const file = schemaVersion => JSON.stringify({ tool: EXPORT_TOOL, schemaVersion, keys: { [config.CHKSTORE]: '["EN_sv05-001"]' } });
+  assert.match(readBackup(file(config.BACKUP_VERSION + 1)).error, /newer version/);
+  for (const v of [config.BACKUP_VERSION, 1, undefined, null, 'x']) assert.equal(readBackup(file(v)).error, undefined, String(v));
+});
+
 test('unknown keys, wrong types and the big card cache are not written', () => {
   const r = readBackup(
     backup({

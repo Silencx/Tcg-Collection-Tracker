@@ -31,6 +31,7 @@ import {
   HOMEVIEWSTORE,
   LASTPLACESTORE,
   BACKUPSTORE,
+  BACKUP_VERSION,
 } from '../config.js';
 import { migrateIdToken } from '../api/id-migration.js';
 import { migratePrintId, prunePrints } from './prints-model.js';
@@ -99,6 +100,10 @@ export function readBackup(text) {
   }
   if (!payload || payload.tool !== EXPORT_TOOL || !payload.keys || typeof payload.keys !== 'object') {
     return { error: 'this is not a backup file of this app.' };
+  }
+  // It may hold lists this version does not know, and would drop without a word.
+  if (Number(payload.schemaVersion) > BACKUP_VERSION) {
+    return { error: 'this backup was made by a newer version of the app. Reload this page, then try again.' };
   }
   const has = key => Object.hasOwn(payload.keys, key);
   const raw = key => payload.keys[key];

@@ -30,6 +30,7 @@ import {
 import * as storage from '../storage.js';
 import {
   SCHEMA_VERSION,
+  BACKUP_VERSION,
   CACHESTORE,
   TMSCACHESTORE,
   PALETTE_KEY,
@@ -59,7 +60,7 @@ export function exportData() {
     const v = storage.get(k);
     if (v != null) keys[k] = v;
   });
-  const payload = { tool: EXPORT_TOOL, schemaVersion: SCHEMA_VERSION, exportedAt, keys };
+  const payload = { tool: EXPORT_TOOL, schemaVersion: BACKUP_VERSION, exportedAt, keys };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
