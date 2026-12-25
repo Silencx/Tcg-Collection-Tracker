@@ -45,7 +45,7 @@ export const TICK_STORES = PRINT_STORES.flatMap(([prints, cards]) => [cards, pri
 
 const NAME_LISTS = [POKESTORE, FILTERSTORE, TMSFILTERSTORE];
 const PALETTE_RE = /^(palette-[\w-]{1,40})?$/;
-const PLAIN = [SORTSTORE, MODESTORE, SETTARGETSTORE, SETNAVSTORE, PRINTVIEWSTORE, STANDINSTORE, PRICECURSTORE];
+const PLAIN = [...[SORTSTORE, MODESTORE, SETTARGETSTORE, SETNAVSTORE, PRINTVIEWSTORE, STANDINSTORE, PRICECURSTORE]];
 
 const strings = list => list.filter(x => typeof x === 'string');
 
@@ -68,7 +68,7 @@ function isJsonObject(raw) {
   }
 }
 
-/** The True master set card cache: [[pokeName, cards[], readAt], …], entries of another shape left out. */
+/** My binder's card cache: [[pokeName, cards[], readAt], …], entries of another shape left out. */
 function readCardCache(raw) {
   const pairs = (parseArray(raw) || []).filter(p => Array.isArray(p) && typeof p[0] === 'string' && Array.isArray(p[1]));
   return pairs.map(([name, cards, readAt]) => [
@@ -92,7 +92,7 @@ export function readBackup(text) {
     return { error: 'that file is not valid JSON.' };
   }
   if (!payload || payload.tool !== EXPORT_TOOL || !payload.keys || typeof payload.keys !== 'object') {
-    return { error: 'this is not a Master Set export file.' };
+    return { error: 'this is not a backup file of this app.' };
   }
   const has = key => Object.hasOwn(payload.keys, key);
   const raw = key => payload.keys[key];

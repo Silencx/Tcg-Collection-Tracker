@@ -77,7 +77,7 @@ test('a backup that does not fit changes nothing and says so', async () => {
   await pick(blob);
   room = Infinity;
   assert.deepEqual(ticks(), before);
-  assert.match(alerts.at(-1), /failed.*unchanged/);
+  assert.match(alerts.at(-1), /Could not restore.*unchanged/);
   assert.equal(reloads, 1);
 });
 

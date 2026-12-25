@@ -133,13 +133,13 @@ export const LANGUAGES = [
   // api/jp-source.js (PokéWallet catalogue → Bulbapedia), not from TCGdex.
   { code: 'zh-Hant', apiCode: 'zh-tw', badge: 'TW', color: '#c62828', label: 'Traditional Chinese (TW/HK)', hasSetsApi: true },
   { code: 'th', apiCode: 'th', badge: 'TH', color: '#283593', label: 'Thai', hasSetsApi: true },
-  { code: 'id', apiCode: 'id', badge: 'ID', color: '#e65100', label: 'Indonesian', hasSetsApi: true },
+  { code: 'id', apiCode: 'id', badge: 'ID', color: '#c84600', label: 'Indonesian', hasSetsApi: true },
   // mirror:'placeholder': TCGdex lists these languages' own sets (names, dates, counts)
   // and a few of their card lists, but has no scans for them, and no Korean or Chinese
   // set shares an id with English. So on an English card in Master Set and TMS their
   // tile is a placeholder that requests no image, with the id it had before they were
   // LANGUAGES (KR_sv04-001): every saved tick still matches. Set mode shows their own
-  // sets, like any other language's. `sources`: fuller card lists, linked from the bell.
+  // sets, like any other language's. `sources`: fuller card lists, linked from Messages.
   {
     code: 'ko',
     apiCode: 'ko',

@@ -43,10 +43,10 @@ export function unreadCount(list, lastSeenTs = 0) {
   return list.filter(n => n.ts > lastSeenTs).length;
 }
 
-/** Accessible name for the bell, so the count is not conveyed by the badge alone. */
-export function bellLabel(unread) {
-  if (!unread) return 'Notifications';
-  return `Notifications, ${unread} unread`;
+/** Accessible name of the More button, so the count is not conveyed by the badge alone. */
+export function moreLabel(unread) {
+  if (!unread) return 'More';
+  return `More, ${unread} unread ${unread === 1 ? 'message' : 'messages'}`;
 }
 
 /** Strip markup so a banner written as HTML can be logged and announced as text. */

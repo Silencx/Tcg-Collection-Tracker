@@ -44,8 +44,8 @@ test('toggling twice from any state returns to that state', () => {
 });
 
 test('labels and chevrons describe the ACTION, not the state', () => {
-  assert.equal(collapseButtonLabel(true), '▸ Expand all');
-  assert.equal(collapseButtonLabel(false), '▾ Collapse all');
+  assert.equal(collapseButtonLabel(true), 'Expand all sets');
+  assert.equal(collapseButtonLabel(false), 'Collapse all sets');
   assert.equal(headChevron(true), '▸');
   assert.equal(headChevron(false), '▾');
   assert.equal(headChevronLabel(true), 'Expand this set');

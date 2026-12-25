@@ -63,24 +63,34 @@ test('there is exactly one theme picker', () => {
 
 test('the picker lives outside EVERY mode-switched container', () => {
   // If it sat inside one of these, applyModeUI would hide it in the other modes and the
-  // duplication that this file exists to prevent would be back. Listing all of them,
-  // not just the two control rows: the dashboard is a third mode now, and "the settings
-  // panel comes before the two mode rows" stopped being the same statement as "the
-  // settings panel is outside every mode container" the moment a third one existed.
+  // duplication that this file exists to prevent would be back. It is in the More menu,
+  // whose parts for one mode are siblings of it: closed before it opens, or after it.
   const panel = html.indexOf('id="settings-menu"');
   assert.ok(panel > -1, 'settings panel not found');
-  for (const id of ['master-controls', 'tms-header-controls', 'set-controls', 'dash', 'dyn', 'tms-app', 'set-app']) {
-    const at = html.indexOf(`id="${id}"`);
+  const depthAt = (from, to) => {
+    const part = html.slice(from, to).replace(/<!--[\s\S]*?-->/g, '');
+    return (part.match(/<(div|details|main)\b/g) || []).length - (part.match(/<\/(div|details|main)>/g) || []).length;
+  };
+  const ids = ['print-items', 'more-master', 'more-set', 'dash', 'dyn', 'tms-app', 'set-app'];
+  for (const id of ids) {
+    const at = html.search(new RegExp(`<(div|details|main)[^>]*id="${id}"`));
     assert.ok(at > -1, `#${id} not found in index.html`);
-    assert.ok(panel < at, `the settings panel must precede #${id}`);
+    if (at > panel) continue; // it opens later, so it cannot hold the panel
+    // Somewhere between the two, the container has closed again.
+    const tags = [...html.slice(at, panel).matchAll(/<\/?(div|details|main)\b/g)];
+    assert.ok(
+      tags.some(t => depthAt(at, at + t.index + t[0].length + 1) <= 0),
+      `the settings panel must be outside #${id}`,
+    );
   }
 });
 
-test('every control row opens with Print selected, then Print checklist', () => {
+test('every mode prints from one menu that opens with Print selected, then Print checklist', () => {
   // The point is muscle memory: the two controls people reach for should be in the same
-  // place whichever mode they are in. Master Set used to bury "Print checklist" at
-  // position six, where a 500px viewport clipped it off the row entirely.
-  for (const id of ['master-controls', 'tms-header-controls', 'set-controls']) {
+  // place whichever mode they are in. The three groups share the Print menu.
+  const menu = html.slice(html.indexOf('id="print-items"'), html.indexOf('id="more-menu"'));
+  for (const id of ['print-master', 'print-tms', 'print-set']) {
+    assert.ok(menu.includes(`id="${id}"`), `#${id} must be in #print-items`);
     const open = html.indexOf(`id="${id}"`);
     assert.ok(open > -1, `#${id} not found`);
     const row = html.slice(open, html.indexOf('</div>', open));

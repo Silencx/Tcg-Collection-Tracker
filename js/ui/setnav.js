@@ -1,11 +1,9 @@
 // =============================================================================
-// ui/setnav.js — the set-navigation sidebar (Master Set mode).
+// ui/setnav.js — "Jump to set": the list of sets beside the cards (Master sets).
 //
-// The app had no set navigation at all: #dyn is one flat, document-order run of
-// era labels and set blocks, and the only way to reach a set was to scroll. The
-// default Pokémon list is 41 sets over a ~24000px page; a popular Pokémon is
-// several hundred. This panel lists them, jumps to them, shows per-set progress,
-// and tracks which one you are looking at.
+// It lists the page's sets, jumps to them, shows how far each one is, and tracks which one
+// you are looking at. From DOCK_MIN_PX it stands beside the cards; below that there is no
+// room for both, and it slides over them.
 //
 // IMPORT DIRECTION: this module must NOT import masterset.js. tms.js already
 // imports masterset, so that would close a cycle. It doesn't need to — it holds
@@ -20,13 +18,11 @@
 import * as storage from '../storage.js';
 import { SETNAVSTORE } from '../config.js';
 import { buildSetNavIndex, matchesNavQuery } from './setnav-index.js';
-import { toggleCollapseAll } from './collapse.js';
-import { collapseButtonLabel } from './collapse-model.js';
+import { enterDialog, leaveDialog } from './dialog.js';
 import { el } from './dom.js';
 
-// Docked at this width and above; a drawer over the content below it.
+// Beside the cards from this width, a drawer over them below it. Keep in step with style.css.
 const DOCK_MIN_PX = 1000;
-const BESIDE_MIN_PX = 1708; // from here the panel stands beside the page, covering no card (style.css, .set-nav)
 
 // Row state lives here, NOT on the shared `state` object: it is owned by exactly
 // this module, and every key added to that object is added to the name list
@@ -38,9 +34,6 @@ let query = '';
 let open = false;
 let spy = null; // IntersectionObserver over .set-head
 let pointerInPanel = false;
-let animating = false; // true while the panel is mid-slide (see beginAnim)
-let animEnd = null; // the transitionend handler currently attached, if any
-let animTimer = 0;
 let lastStickyH = -1; // last value published to --sticky-h, to skip no-op republishes
 let stickyRaf = 0;
 
@@ -73,8 +66,6 @@ function watchStickyHeight() {
     // sticky header re-wraps on window resizes and whenever a Pokémon chip is added or
     // removed, and ResizeObserver reports those as a burst; this collapses the burst
     // to at most one rebuild per genuine height change.
-    // (The panel itself no longer affects this: it overlays rather than reserving
-    // width, so opening it does not re-wrap the header at all.)
     if (px === lastStickyH) return;
     lastStickyH = px;
     document.documentElement.style.setProperty('--sticky-h', px + 'px');
@@ -112,53 +103,28 @@ function applyOpenState() {
   const btn = document.getElementById('set-nav-toggle');
   if (btn) {
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    btn.title = open ? 'Hide the set list' : 'Show the set list';
+    btn.textContent = isDocked ? (open ? 'Hide set list' : 'Set list') : 'Jump to set';
   }
+  // Over the cards it is a dialog: the keyboard stays in it and Escape closes it.
+  if (open && !isDocked) enterDialog(p, () => setOpen(false));
+  else leaveDialog(p);
 }
 
-/**
- * Flag the panel as mid-slide, and clear the flag when the slide ends.
- *
- * DEFENSIVE, not load-bearing. It was written when the docked panel animated body's
- * padding-left: that reflowed the page every frame, churned the scroll-spy's
- * intersection ratios, and made markCurrent scrollIntoView a panel that was still
- * moving. The panel overlays now, so a docked open changes no layout and the spy stays
- * quiet — but the drawer path still toggles body{overflow:hidden}, and suppressing an
- * auto-scroll for 220ms costs nothing, so the guard stays.
- * pointerInPanel covers "the user is scrolling the list"; this covers an open triggered
- * by the toggle button, Escape or a shared link.
- */
-function beginAnim() {
-  const p = panel();
-  clearTimeout(animTimer);
-  if (animEnd) {
-    p?.removeEventListener('transitionend', animEnd);
-    animEnd = null;
-  }
-  animating = true;
-
-  const stop = () => {
-    animating = false;
-    clearTimeout(animTimer);
-    if (animEnd) {
-      p?.removeEventListener('transitionend', animEnd);
-      animEnd = null;
-    }
-  };
-  animEnd = e => {
-    if (e.target === p && e.propertyName === 'transform') stop();
-  };
-  p?.addEventListener('transitionend', animEnd);
-  // Backstop. transitionend never arrives when the transition is zero-length
-  // (prefers-reduced-motion) or the panel is display:none (TMS mode).
-  animTimer = setTimeout(stop, 400);
+/** The set the top of the page shows, to come back to when the cards get another width. */
+function setAtTop() {
+  if (window.scrollY <= 0) return null;
+  const top = stickyH() + 8;
+  const r = rows.find(x => x.block.getBoundingClientRect().bottom > top);
+  return r && { block: r.block, y: r.block.getBoundingClientRect().top };
 }
 
 function setOpen(next) {
-  if (next !== open) beginAnim();
+  const at = docked() ? setAtTop() : null;
   open = next;
-  storage.set(SETNAVSTORE, open ? '1' : '0');
+  // Only the choice made beside the cards is remembered: a drawer always closes again.
+  if (docked()) storage.set(SETNAVSTORE, open ? '1' : '0');
   applyOpenState();
+  if (at) window.scrollBy(0, at.block.getBoundingClientRect().top - at.y);
 }
 
 /** Inline-onclick target, published on window by main.js. */
@@ -350,22 +316,15 @@ function markCurrent(r) {
   }
   r.row.classList.add('current');
   r.row.setAttribute('aria-current', 'true');
-  // Don't fight a user who is scrolling the list themselves, and don't chase the
-  // reflow while the panel is still sliding — only the auto-scroll is suppressed,
-  // the .current class and aria-current above still update throughout.
-  if (!pointerInPanel && !animating && !r.row.hidden) r.row.scrollIntoView({ block: 'nearest' });
+  // Don't fight a user who is scrolling the list themselves. The list's own scroll, not
+  // scrollIntoView: beside the cards that would move the page as well.
+  if (pointerInPanel || !open || r.row.hidden) return;
+  const list = listEl(),
+    box = list.getBoundingClientRect(),
+    at = r.row.getBoundingClientRect();
+  if (at.top < box.top) list.scrollTop -= box.top - at.top;
+  else if (at.bottom > box.bottom) list.scrollTop += at.bottom - box.bottom;
 }
-
-// ── COLLAPSE ALL ──────────────────────────────────────────────────────────────
-//
-// The state itself lives in ui/collapse.js — it operates on #dyn, which this module
-// does not own, and keeping it here is what produced the dead end where the only way
-// to expand was a control inside a panel the user had just closed. This module now
-// only renders the button and keeps its label in step.
-//
-// Collapsing is an EXPLICIT user action, never a default: the DOM is left fully intact
-// (the grids are only display:none) so the totals and print stay correct — but display:none
-// content is not findable with Ctrl+F, which is why it is opt-in and the button says so.
 
 // ── MODE ──────────────────────────────────────────────────────────────────────
 
@@ -377,7 +336,7 @@ let hiddenForMode = false;
 let hiddenForOneSet = false;
 
 /**
- * Hide the panel, its scrim and the ☰ Sets toggle when the sidebar has nothing to
+ * Hide the panel, its scrim and the set list button when the sidebar has nothing to
  * offer; restore them when it does.
  *
  * LOAD-BEARING: this must NOT go through setOpen(false). setOpen persists to
@@ -387,8 +346,7 @@ let hiddenForOneSet = false;
  * `open` and storage untouched, so the preference is still intact when a second set
  * arrives and the panel comes back.
  *
- * body.sb-docked is what offsets the content; leaving it set while the panel is hidden
- * gives an empty left gutter, which is why it is cleared here and not only in applyOpenState.
+ * The body classes make room for the panel, so they go with it.
  */
 function applyPanelVisibility() {
   const hide = hiddenForMode || hiddenForOneSet;
@@ -398,8 +356,12 @@ function applyPanelVisibility() {
   if (t) t.style.display = hide ? 'none' : '';
   if (p) p.style.display = hide ? 'none' : '';
   if (s) s.style.display = hide ? 'none' : '';
-  if (hide) document.body.classList.remove('sb-docked', 'sb-open');
-  else applyOpenState();
+  if (!hide) {
+    applyOpenState();
+    return;
+  }
+  document.body.classList.remove('sb-docked', 'sb-open');
+  if (p) leaveDialog(p);
 }
 
 /**
@@ -442,21 +404,14 @@ export function initSetNav() {
 
   const head = el('div', 'sb-head');
 
-  // Title row with a close button. Below 1000px the scrim (z 149) deliberately covers
-  // .sticky-top (z 20), so the ☰ Sets toggle that opened the panel is dimmed and cannot
-  // be clicked to close it again — the only ways out were a scrim tap or Escape, neither
-  // of which is discoverable on a phone. Shown at every width: harmless on desktop,
-  // essential on mobile.
   const top = el('div', 'sb-head-top');
-  const title = el('span', 'sb-title', 'Sets');
+  const title = el('span', 'sb-title', 'Jump to set');
   const closeBtn = el('button', 'sb-close', '×');
   closeBtn.type = 'button';
-  closeBtn.title = 'Close the set list';
   closeBtn.setAttribute('aria-label', 'Close set list');
   closeBtn.addEventListener('click', () => setOpen(false));
   top.append(title, closeBtn);
 
-  const row = el('div', 'sb-head-row');
   const search = el('input', 'sb-search');
   search.type = 'search';
   search.placeholder = 'Filter sets…';
@@ -465,19 +420,7 @@ export function initSetNav() {
     query = e.target.value;
     setNavFilter();
   });
-  const collapseBtn = el('button', 'sb-collapse', '▾ Collapse all');
-  collapseBtn.type = 'button';
-  collapseBtn.id = 'set-nav-collapse';
-  collapseBtn.title = 'Hide every set’s cards. Collapsed sets are not reachable with Ctrl+F.';
-  collapseBtn.addEventListener('click', toggleCollapseAll);
-  // Relabel from the event rather than from a local flag, so this button, its twin in
-  // the Master control row and the per-set chevrons can never disagree — including when the state
-  // changes from somewhere this module knows nothing about.
-  document.addEventListener('tcg:collapse-changed', e => {
-    collapseBtn.textContent = collapseButtonLabel(!!e.detail?.allCollapsed);
-  });
-  row.append(search, collapseBtn);
-  head.append(top, row);
+  head.append(top, search);
 
   const list = el('div', 'sb-list');
   list.id = 'set-nav-list';
@@ -493,23 +436,14 @@ export function initSetNav() {
   });
 
   scrimEl()?.addEventListener('click', () => setOpen(false));
-  // Escape closes in BOTH modes. It used to be drawer-only, on the reasoning that a
-  // docked panel sat beside the content and was never in the way. It overlays now, and
-  // between 1000px and ~1628px it covers the left edge of the grid — so the quickest
-  // way out of it should not be mouse-only. The scrim, which is the drawer's other
-  // escape hatch, does not exist when docked.
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && open) setOpen(false);
-  });
-
-  // Default when never set: open where it fits, closed where it would cover the
-  // content. The feature has to be discoverable, but not in the way on a phone.
-  const saved = storage.get(SETNAVSTORE);
-  open = saved === null ? window.innerWidth >= BESIDE_MIN_PX : saved === '1';
+  // Open where it stands beside the cards, unless it was closed there. Never at first over
+  // them: a phone would open on the list instead of on the cards.
+  open = docked() && storage.get(SETNAVSTORE) !== '0';
 
   watchStickyHeight();
   applyOpenState();
-  // Dock ↔ drawer as the viewport crosses the breakpoint, without changing the
-  // user's open/closed preference.
-  window.matchMedia(`(min-width:${DOCK_MIN_PX}px)`).addEventListener('change', applyOpenState);
+  window.matchMedia(`(min-width:${DOCK_MIN_PX}px)`).addEventListener('change', () => {
+    open = docked() && storage.get(SETNAVSTORE) !== '0';
+    applyPanelVisibility();
+  });
 }

@@ -57,6 +57,66 @@ export function setTally(ids, setId, badge, size, listed = null) {
   return { cards: have.size, total, pct: percentComplete(have.size, total) };
 }
 
+/** One set in one language, as a Map key. */
+export const listKey = (lang, setId) => `${lang} ${setId}`;
+
+/** listKey → how many cards data/overrides.json adds to that set. */
+export function extraCards(overrides) {
+  const out = new Map();
+  for (const o of overrides) out.set(listKey(o.lang, o.set), (out.get(listKey(o.lang, o.set)) || 0) + 1);
+  return out;
+}
+
+/** "188 cards: 132 in the main set and 56 secret rares. 79 to go." '' when the size is not known. */
+export function sizeSentence(count, { cards, total }) {
+  if (!total) return '';
+  const main = count?.official || 0,
+    rest = total - main;
+  const split = main && rest > 0 ? `: ${main} in the main set and ${rest} secret or special` : '';
+  const left = total - cards;
+  return `${total} cards${split}. ${left > 0 ? `${left} to go.` : 'You have them all.'}`;
+}
+
+/** One set in one language, for Home. `left` and `pct` are null when its size is not known. */
+export function setRow(meta, extra, setId, lang, owned = 0) {
+  const total = setSize(countFor(meta, lang, setId), extra.get(listKey(lang, setId)));
+  return {
+    id: setId,
+    lang,
+    name: setDisplayName(meta, setId, lang) || setId,
+    date: dateFor(meta, lang, setId),
+    symbol: meta?.symbols?.[setId] || null,
+    logo: meta?.logos?.[setId] || null,
+    owned,
+    total,
+    left: total === null ? null : Math.max(0, total - owned),
+    pct: percentComplete(owned, total),
+  };
+}
+
+/**
+ * Every set with a tick in the Sets checklist, one row per language, closest to complete
+ * first; complete ones after those, and sets of unknown size last.
+ * @param {Iterable<string>} ids state.ssChecked
+ * @param {object} meta data/sets.json
+ * @param {Map<string, number>} [extra] extraCards
+ * @returns {Array<object>} setRow's
+ */
+export function startedSets(ids, meta = {}, extra = new Map()) {
+  const have = new Map(); // `${badge}_${setId}` → local ids
+  for (const id of ids) {
+    const { badge, setId } = parseCardId(id);
+    if (!setId) continue;
+    const k = `${badge}_${setId}`;
+    if (!have.has(k)) have.set(k, { badge, setId, cards: new Set() });
+    have.get(k).cards.add(localIdOf(id));
+  }
+  const rank = r => (r.left === null ? 2 : r.left === 0 ? 1 : 0);
+  return [...have.values()]
+    .map(({ badge, setId, cards }) => setRow(meta, extra, setId, LANGUAGES.find(l => l.badge === badge)?.code || 'en', cards.size))
+    .sort((a, b) => rank(a) - rank(b) || a.left - b.left || b.owned - a.owned || (a.name < b.name ? -1 : 1));
+}
+
 /** The open set's progress in words. `lang` and `prints` end the line. */
 export function progressLine({ cards, total, pct }, lang, prints = '') {
   const parts = pct === null ? [`${cards} collected`] : [`${pct}% complete`, `${cards} of ${total}`];

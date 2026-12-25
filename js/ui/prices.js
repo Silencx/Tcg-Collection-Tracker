@@ -214,7 +214,7 @@ export function setPriceCur(cur) {
   syncPriceUI();
 }
 
-/** Inline-onclick target (toolbar): the other currency. */
+/** Inline-onclick target (More): the other currency. */
 export function swapPriceCur() {
   setPriceCur(state.priceCur === 'usd' ? 'eur' : 'usd');
 }
@@ -232,6 +232,6 @@ export function syncPriceUI() {
   sw.hidden = !on() || state.appMode === 'dash';
   if (!on()) return;
   const other = state.priceCur === 'usd' ? 'eur' : 'usd';
-  sw.textContent = `Prices in ${MARKETS[state.priceCur].sign}`;
+  sw.textContent = `Show prices in ${MARKETS[other].label}`;
   sw.title = `Point at a card to see its ${MARKETS[state.priceCur].name} price. Click for ${MARKETS[other].label} (${MARKETS[other].name}).`;
 }

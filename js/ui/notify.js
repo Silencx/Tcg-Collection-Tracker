@@ -1,10 +1,10 @@
 // =============================================================================
-// ui/notify.js — the notification log behind the header bell.
+// ui/notify.js — the messages in the More menu.
 //
 // Status messages ("Loaded from cache", "N new cards", partial results, the
 // placeholder-language notes) live here rather than as in-flow banners, which pushed
-// the grid around and scrolled out of sight. The bell keeps an unread count until the
-// panel is opened. Of the two remaining in-flow banners (masterset mkBanner), only the
+// the grid around and scrolled out of sight. More shows an unread count until they are
+// opened. Of the two remaining in-flow banners (masterset mkBanner), only the
 // failure is logged here; "Loading…" is not.
 //
 // NOT persisted, deliberately. Every entry describes THIS session's fetch, so a
@@ -13,12 +13,11 @@
 // config.js (the tcg prefix is functional — storage.keys('tcg') drives export), and
 // that is the point at which the log should move onto `state`.
 //
-// The <details> shell is reused from .more-menu, which buys the open/close, the
-// outside-click close and the Escape close already wired in main.js — so nothing here
-// needs to appear in main.js's window manifest.
+// They are a <details> in that menu, so opening them needs no code here and nothing in
+// main.js's window manifest.
 // =============================================================================
 
-import { pushNotice, unreadCount, bellLabel, cacheAge, toPlainText, nextNoticeId, dropNotice } from './notify-model.js';
+import { pushNotice, unreadCount, moreLabel, cacheAge, toPlainText, nextNoticeId, dropNotice } from './notify-model.js';
 
 const CAP = 30;
 
@@ -41,19 +40,24 @@ function els() {
     head: document.getElementById('notif-head'),
     clear: document.getElementById('notif-clear-all'),
     live: document.getElementById('notif-live'),
-    summary: document.querySelector('#notif-menu > summary'),
+    fresh: document.getElementById('notif-new'),
+    summary: document.getElementById('more-summary'),
   };
 }
 
 function renderBadge() {
-  const { count, summary } = els();
+  const { count, fresh, summary } = els();
   const unread = unreadCount(log, lastSeenTs);
   if (count) {
     count.textContent = String(unread);
     count.hidden = unread === 0;
   }
+  if (fresh) {
+    fresh.textContent = `${unread} new`;
+    fresh.hidden = unread === 0;
+  }
   // The count must not be visual-only.
-  if (summary) summary.setAttribute('aria-label', bellLabel(unread));
+  if (summary) summary.setAttribute('aria-label', moreLabel(unread));
 }
 
 function renderList() {
@@ -91,8 +95,7 @@ function renderList() {
   }
 }
 
-// LOAD-BEARING: main.js closes any open .more-menu on a document click that falls
-// OUTSIDE it (`!d.contains(e.target)`). Dismissing re-renders and detaches the very
+// LOAD-BEARING: menus.js closes any open menu on a document click that falls OUTSIDE it. Dismissing re-renders and detaches the very
 // button that was clicked, so by the time the event reaches document the target is no
 // longer inside the panel and the whole thing would snap shut. Stop it here instead —
 // the click was inside the panel, so the document handler has nothing to do with it.
@@ -148,7 +151,7 @@ export function record(html, cls, { once = null } = {}) {
   if (live) live.textContent = text;
 }
 
-/** Wire the bell. Safe to call once at boot; no-op if the markup is absent. */
+/** Wire the messages. Safe to call once at boot; no-op if the markup is absent. */
 export function initNotify() {
   const { menu, clear } = els();
   if (!menu) return;

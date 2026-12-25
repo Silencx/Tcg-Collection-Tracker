@@ -590,10 +590,6 @@ function _updateTmsStats() {
   const el = document.getElementById('stats');
   if (el && state.appMode === 'tms') {
     el.textContent = `${t} card${t === 1 ? '' : 's'}`;
-    const word = document.createElement('span');
-    word.className = 'stats-word';
-    word.textContent = ' included';
-    el.appendChild(word); // left out on a phone
     if (state.printView !== 'off') {
       // A TMS has no fixed size, so no denominator: this is the number of binder slots —
       // one per included print, one per included card with no print chosen.
@@ -620,8 +616,8 @@ function resetTms() {
     alert('No cards selected.');
     return;
   }
-  if (!confirm('Clear every True master set tick? You can undo this until you reload the page.')) return;
-  bulkTicks(book, 'True master set', saveTicks, () => {
+  if (!confirm('Clear every tick in My binder? You can undo this until you reload the page.')) return;
+  bulkTicks(book, 'My binder', saveTicks, () => {
     state.tmsIncluded.clear();
     state.tmsPrints.clear();
   });
@@ -631,7 +627,7 @@ function resetTms() {
 
 // ── TMS: Clear card data cache (keep selections) ──────────────────────────────
 function clearTmsCache() {
-  if (!confirm('Clear the downloaded True master set card lists? Your ticks stay.')) return;
+  if (!confirm('Clear the downloaded card lists of My binder? Your ticks stay.')) return;
   state.tmsPokeCache.clear();
   state.tmsCacheTimes.clear();
   removeTmsCache();

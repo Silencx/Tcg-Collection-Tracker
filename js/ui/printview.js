@@ -50,7 +50,7 @@ function rerenderAll() {
   rerenderTmsPopup();
 }
 
-/** Inline-onclick target (toolbar): flip between the two tracking views. */
+/** Inline-onclick target (More): flip between the two tracking views. */
 export function swapPrintView() {
   setPrintView(state.printView === 'tiles' ? 'chips' : 'tiles');
 }
@@ -71,7 +71,7 @@ export function syncPrintViewUI() {
   if (!sw) return;
   sw.hidden = state.printView === 'off' || state.appMode === 'dash';
   const toTiles = state.printView !== 'tiles';
-  sw.textContent = toTiles ? '▦ Prints as tiles' : '▤ Prints as chips';
+  sw.textContent = toTiles ? 'Show prints as tiles' : 'Show prints as chips';
   sw.title = toTiles
     ? 'Show every print as its own tile (normal, reverse holo, holo…)'
     : 'Show one tile per card, with a chip for each print';

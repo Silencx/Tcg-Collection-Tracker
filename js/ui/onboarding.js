@@ -1,7 +1,7 @@
 // =============================================================================
 // ui/onboarding.js — first-run Pokémon picker.
 //
-// A MASTER-SET question, so it is asked on the way INTO Master set and nowhere
+// A Master-sets question, so it is asked on the way INTO Master sets and nowhere
 // else — never at boot, which would make every first-time visitor choose a Pokémon
 // line before they could see Home. main.js calls this from MODE_ENTER.master, once,
 // when POKESTORE has never been saved (a fresh browser — not a restored session/shared link, which
@@ -28,16 +28,16 @@ import { enterDialog, leaveDialog } from './dialog.js';
  *
  * @param {() => void} onDone    runs once state.pokemonList is settled + saved.
  * @param {() => void} onCancel  runs if the visitor backs out without choosing;
- *   nothing is saved, so the next visit to Master set asks again.
+ *   nothing is saved, so the next visit to Master sets asks again.
  */
 export function showFirstRunModal(onDone, onCancel) {
   const overlay = document.createElement('div');
   overlay.className = 'first-run-overlay open';
   overlay.innerHTML = `
-    <div class="first-run-modal" role="dialog" aria-modal="true" aria-label="Track your own master set">
+    <div class="first-run-modal" role="dialog" aria-modal="true" aria-label="Choose your Pokémon">
       <div class="first-run-head">
         <button type="button" class="first-run-close" aria-label="Close">&times;</button>
-        <div class="first-run-title">Track your own master set</div>
+        <div class="first-run-title">Choose your Pokémon</div>
         <div class="first-run-sub">Pick any Pokémon to build a checklist across every set and language.</div>
       </div>
       <div class="first-run-body">

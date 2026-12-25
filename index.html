@@ -2,231 +2,207 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pokémon TCG Master Set Checklist</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pokémon TCG Collection Tracker</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-<!-- STICKY TOP: header + pokémon selector stay fixed while scrolling -->
+<!-- STICKY TOP: the bar with the tabs, and under it the page's own controls -->
 <div class="sticky-top">
-<!-- HEADER -->
 <div class="header">
-  <div class="mode-toggle">
-    <!-- .mode-long is dropped on phones: at full length the toggle is 205px, which is
-         over half a 390px row and forces the stats and the two icon buttons onto a
-         line of their own. Nothing reads this text — setMode takes an argument and
-         applyModeUI toggles a class. -->
-    <button id="btn-mode-dash" class="mode-btn active" aria-label="Home" onclick="setMode('dash')">&#127968;<span class="mode-long"> Home</span></button>
-    <button id="btn-mode-master" class="mode-btn" aria-label="Master set" onclick="setMode('master')">&#128230; Master<span class="mode-long"> set</span></button>
-    <button id="btn-mode-tms" class="mode-btn" aria-label="True master set" onclick="setMode('tms')">&#11088; True<span class="mode-long"> master set</span></button>
-    <button id="btn-mode-set" class="mode-btn" aria-label="Single set" onclick="setMode('set')">&#128216;<span class="mode-long"> Single set</span></button>
-  </div>
-  <h1 id="page-title">Pokémon TCG Master Set Checklist</h1>
-  <span class="stats" id="stats">Loading&hellip;</span>
-  <!-- Notification bell. At .header level for the same reason as the sidebar toggle:
-       applyModeUI hides #master-controls / #tms-header-controls wholesale, so anything
-       inside either would vanish in the other mode. Reusing <details class="more-menu">
-       inherits the outside-click and Escape close already wired in main.js, so nothing
-       here needs an entry in the window manifest. -->
-  <details class="more-menu notif-menu" id="notif-menu">
-    <summary class="btn btn-secondary" title="Messages" aria-label="Notifications">&#128276;<span class="notif-count" id="notif-count" hidden>0</span></summary>
-    <!-- renderList wipes its target, so the rows live in their own inner container and
-         the "Clear all" header survives a re-render. -->
-    <div class="more-panel notif-panel" id="notif-list">
-      <div class="notif-head" id="notif-head" hidden>
-        <span class="notif-head-title">Messages</span>
-        <button type="button" class="notif-clear" id="notif-clear-all">Clear all</button>
+  <!-- The tabs. On a phone this same element is the bar at the bottom of the screen
+       (css, PHONE), so there is one set of buttons to keep in step. -->
+  <nav class="mode-toggle" aria-label="Main">
+    <button id="btn-mode-dash" class="mode-btn active" onclick="setMode('dash')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6"/></svg>Home</button>
+    <button id="btn-mode-master" class="mode-btn" onclick="setMode('master')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h6M15 12h6"/><circle cx="12" cy="12" r="3"/></svg>Master sets</button>
+    <button id="btn-mode-set" class="mode-btn" onclick="setMode('set')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="12" height="14" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12"/></svg>Sets</button>
+    <button id="btn-mode-tms" class="mode-btn" onclick="setMode('tms')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM9 3v18M3 8h4M3 16h4"/></svg>My binder</button>
+  </nav>
+  <!-- Read aloud everywhere, seen only on a phone's pages without cards: elsewhere the
+       active tab, the chips or the set's name already say it. -->
+  <h1 id="page-title">Pokémon TCG Collection Tracker</h1>
+  <!-- PHONE ONLY, Master sets only: the page's controls that have no room in the bar.
+       js/ui/menus.js moves them in here and back. -->
+  <details class="more-menu filter-menu" id="filter-menu">
+    <summary class="btn">Filter</summary>
+    <div class="more-panel"><div class="sheet-head"><span>Filter</span><button type="button" class="sheet-close" aria-label="Close">&times;</button></div><div id="filter-slot"></div></div>
+  </details>
+  <!-- On a phone #print-items moves into More (js/ui/menus.js). Every mode's group opens
+       with Print selected, then Print checklist: tests/palette-manifest.test.mjs. -->
+  <details class="more-menu" id="print-menu">
+    <summary class="btn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>Print</summary>
+    <div class="more-panel">
+      <div id="print-items">
+        <span class="menu-label">Print</span>
+        <div id="print-master">
+          <button class="menu-item" id="btn-print-sel" onclick="printSelected()">Print selected</button>
+          <button class="menu-item" onclick="printChecklist()" title="Every card on this page, with your ticks">Print checklist</button>
+          <button class="menu-item" onclick="printChecklist(true)" title="Only the cards you still need">Print missing</button>
+        </div>
+        <div id="print-tms">
+          <button class="menu-item" id="btn-tms-print-sel" onclick="printTmsSelected()">Print selected (0)</button>
+          <button class="menu-item" onclick="printTmsChecklist()">Print checklist</button>
+        </div>
+        <div id="print-set">
+          <button class="menu-item" id="btn-set-print-sel" onclick="printSetSelected()">Print selected</button>
+          <button class="menu-item" onclick="printSetChecklist()" title="Every card on this page, with your ticks">Print checklist</button>
+          <button class="menu-item" onclick="printSetChecklist(true)" title="Only the cards you still need">Print missing</button>
+        </div>
       </div>
-      <div class="notif-rows" id="notif-rows"></div>
+    </div>
+  </details>
+  <!-- Everything used less often. One copy for every mode: applyModeUI (js/main.js) shows
+       the parts that belong to the mode on screen. -->
+  <details class="more-menu" id="more-menu">
+    <summary class="btn" id="more-summary" aria-label="More"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.1M12 12h.1M19 12h.1" stroke-width="3.5"/></svg>More<span class="notif-count" id="notif-count" hidden>0</span></summary>
+    <div class="more-panel">
+      <div class="sheet-head"><span>More</span><button type="button" class="sheet-close" aria-label="Close">&times;</button></div>
+      <div id="print-slot"></div>
+      <div id="more-master" class="menu-group">
+        <button class="menu-item" id="btn-sort" data-stay onclick="toggleSort()">Newest sets first</button>
+        <button class="menu-item" id="more-collapse-all" onclick="toggleCollapseAll()" title="Hide every set&#8217;s cards. Collapsed sets are not reachable with Ctrl+F.">Collapse all sets</button>
+        <button class="menu-item" id="btn-select-all" onclick="selectAll()">Select all</button>
+        <button class="menu-item" id="btn-refresh" onclick="doRefresh()">Refresh card data</button>
+      </div>
+      <!-- Clear acts ONLY on the open set's own checklist. -->
+      <div id="more-set" class="menu-group">
+        <button class="menu-item" id="btn-select-set" onclick="selectAllSet()">Select all</button>
+        <button class="menu-item btn-danger" onclick="resetSet()">Clear this set</button>
+      </div>
+      <div class="menu-group">
+        <!-- Chips ⇄ tiles, while per-print tracking is on; label from js/ui/printview.js. -->
+        <button class="menu-item" id="btn-print-view" hidden onclick="swapPrintView()">Prints as tiles</button>
+        <!-- € ⇄ $; label from js/ui/prices.js. -->
+        <button class="menu-item" id="btn-price-cur" data-stay hidden onclick="swapPriceCur()">Prices in &euro;</button>
+        <details class="more-sub" id="notif-menu">
+          <summary class="menu-item">Messages<span id="notif-new" hidden></span></summary>
+          <!-- renderList wipes its target, so the rows have their own container and the
+               "Clear all" header survives a repaint. -->
+          <div class="sub-body" id="notif-list">
+            <div class="notif-head" id="notif-head" hidden>
+              <button type="button" class="notif-clear" id="notif-clear-all">Clear all</button>
+            </div>
+            <div class="notif-rows" id="notif-rows"></div>
+          </div>
+        </details>
+        <details class="more-sub" id="backup-menu">
+          <summary class="menu-item">Back up, restore or share</summary>
+          <div class="sub-body">
+            <button class="menu-item" onclick="exportData()" title="Download all your data as one file">Back up to a file</button>
+            <label class="menu-item" title="Replace what is here with a backup file">Restore a backup<input type="file" accept="application/json,.json" class="sr-only" onchange="importData(this)"></label>
+            <button class="menu-item" onclick="shareSession()" title="Copy a link to your current view: page, filters, Pokémon, sort and theme. No ticks.">Share view</button>
+            <button class="menu-item" onclick="openSharedView()" title="Open a view someone shared with you">Open shared view</button>
+          </div>
+        </details>
+        <details class="more-sub" id="settings-menu">
+          <summary class="menu-item">Settings</summary>
+          <div class="sub-body">
+            <span class="settings-label">Appearance</span>
+            <div class="theme-grid">
+              <button class="theme-opt active" data-palette="" onclick="setPalette(this,'')"><span class="theme-dot" style="background:linear-gradient(135deg,#1a3a2a,#c8a400)"></span>Forest</button>
+              <button class="theme-opt" data-palette="palette-ocean" onclick="setPalette(this,'palette-ocean')"><span class="theme-dot" style="background:linear-gradient(135deg,#0d2137,#29b6f6)"></span>Ocean</button>
+              <button class="theme-opt" data-palette="palette-dusk" onclick="setPalette(this,'palette-dusk')"><span class="theme-dot" style="background:linear-gradient(135deg,#2a1a3a,#ce93d8)"></span>Dusk</button>
+              <button class="theme-opt" data-palette="palette-fire" onclick="setPalette(this,'palette-fire')"><span class="theme-dot" style="background:linear-gradient(135deg,#3a1a0d,#ff8f00)"></span>Fire</button>
+              <button class="theme-opt" data-palette="palette-mono" onclick="setPalette(this,'palette-mono')"><span class="theme-dot" style="background:linear-gradient(135deg,#1c1c1c,#9e9e9e)"></span>Mono</button>
+              <button class="theme-opt" data-palette="palette-dark" onclick="setPalette(this,'palette-dark')"><span class="theme-dot" style="background:linear-gradient(135deg,#0f1216,#3a4552)"></span>Dark</button>
+            </div>
+            <!-- Per-print tracking (js/ui/printview.js). One choice for all three checklists;
+                 Off is the plain "have this card" checklist. -->
+            <span class="settings-label">Print variants</span>
+            <div class="theme-grid pv-grid" role="group" aria-label="How to track print variants">
+              <button class="theme-opt pv-opt" data-pv="off" aria-pressed="true" onclick="setPrintView('off')" title="Tick cards only — the plain checklist">Off</button>
+              <button class="theme-opt pv-opt" data-pv="chips" aria-pressed="false" onclick="setPrintView('chips')" title="One tile per card, with a chip to tick each print (normal, reverse holo, holo…)">Chips</button>
+              <button class="theme-opt pv-opt" data-pv="tiles" aria-pressed="false" onclick="setPrintView('tiles')" title="Every print gets its own tile">Tiles</button>
+            </div>
+            <!-- js/ui/printview.js setStandInArt; the badge on such a tile is .art-tag. -->
+            <span class="settings-label">Missing scans</span>
+            <div class="theme-grid pv-grid sia-grid" role="group" aria-label="What to show for a card with no scan">
+              <button class="theme-opt sia-opt" data-sia="on" aria-pressed="true" onclick="setStandInArt(true)" title="Show the same card in English or Japanese, marked &quot;EN art&quot; or &quot;JP art&quot;">Other language</button>
+              <button class="theme-opt sia-opt" data-sia="off" aria-pressed="false" onclick="setStandInArt(false)" title="Show a placeholder instead">Placeholder</button>
+            </div>
+            <!-- js/ui/prices.js. Two markets, not a conversion; Off asks for no prices at all. -->
+            <span class="settings-label">Prices</span>
+            <div class="theme-grid pv-grid" role="group" aria-label="Which prices to show">
+              <button class="theme-opt cur-opt" data-cur="eur" aria-pressed="true" onclick="setPriceCur('eur')" title="Cardmarket prices, in euros">&euro; Euro</button>
+              <button class="theme-opt cur-opt" data-cur="usd" aria-pressed="false" onclick="setPriceCur('usd')" title="TCGplayer prices, in dollars">$ Dollar</button>
+              <button class="theme-opt cur-opt" data-cur="off" aria-pressed="false" onclick="setPriceCur('off')" title="Show no prices">Off</button>
+            </div>
+            <!-- Mode-specific: they act on different data. applyModeUI shows at most one. -->
+            <div id="settings-master-only">
+              <span class="settings-label">Master sets data</span>
+              <button class="menu-item" onclick="clearCache()" title="Clear cached card data and reload">Clear cache</button>
+              <button class="menu-item btn-danger" onclick="resetAll()">Clear all ticks</button>
+            </div>
+            <div id="settings-tms-only">
+              <span class="settings-label">My binder data</span>
+              <button class="menu-item" onclick="clearTmsCache()" title="Clear cached card data">Clear cache</button>
+              <button class="menu-item btn-danger" onclick="resetTms()">Clear all ticks</button>
+            </div>
+          </div>
+        </details>
+      </div>
     </div>
   </details>
   <!-- Banners are appended into #dyn, which nothing announces. This is the live region
        instead — never #dyn itself, which would try to announce a 776-tile render. -->
   <div id="notif-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
-  <!-- Settings. At .header level, so ONE copy serves both modes — the theme picker used
-       to be duplicated into each control row because applyModeUI hides whichever row is
-       inactive. Sections that only apply to one mode are toggled by applyModeUI instead.
-       Reuses <details class="more-menu">, which already gets outside-click and Escape
-       closing from main.js, so it needs no window-manifest entry. -->
-  <details class="more-menu settings-menu" id="settings-menu">
-    <summary class="btn btn-secondary" title="Settings" aria-label="Settings">&#9881;</summary>
-    <div class="more-panel settings-panel">
-      <div class="settings-section">
-        <span class="settings-label">Appearance</span>
-        <div class="theme-grid">
-          <button class="theme-opt active" data-palette="" onclick="setPalette(this,'')"><span class="theme-dot" style="background:linear-gradient(135deg,#1a3a2a,#c8a400)"></span>Forest</button>
-          <button class="theme-opt" data-palette="palette-ocean" onclick="setPalette(this,'palette-ocean')"><span class="theme-dot" style="background:linear-gradient(135deg,#0d2137,#29b6f6)"></span>Ocean</button>
-          <button class="theme-opt" data-palette="palette-dusk" onclick="setPalette(this,'palette-dusk')"><span class="theme-dot" style="background:linear-gradient(135deg,#2a1a3a,#ce93d8)"></span>Dusk</button>
-          <button class="theme-opt" data-palette="palette-fire" onclick="setPalette(this,'palette-fire')"><span class="theme-dot" style="background:linear-gradient(135deg,#3a1a0d,#ff8f00)"></span>Fire</button>
-          <button class="theme-opt" data-palette="palette-mono" onclick="setPalette(this,'palette-mono')"><span class="theme-dot" style="background:linear-gradient(135deg,#1c1c1c,#9e9e9e)"></span>Mono</button>
-          <button class="theme-opt" data-palette="palette-dark" onclick="setPalette(this,'palette-dark')"><span class="theme-dot" style="background:linear-gradient(135deg,#0f1216,#3a4552)"></span>Dark</button>
-        </div>
-      </div>
-      <!-- Per-print tracking (js/ui/printview.js). One choice for all three checklists;
-           Off is the plain "have this card" checklist. -->
-      <div class="settings-section">
-        <span class="settings-label">Print variants</span>
-        <div class="theme-grid pv-grid" role="group" aria-label="How to track print variants">
-          <button class="theme-opt pv-opt" data-pv="off" aria-pressed="true" onclick="setPrintView('off')" title="Tick cards only — the plain checklist">Off</button>
-          <button class="theme-opt pv-opt" data-pv="chips" aria-pressed="false" onclick="setPrintView('chips')" title="One tile per card, with a chip to tick each print (normal, reverse holo, holo…)">Chips</button>
-          <button class="theme-opt pv-opt" data-pv="tiles" aria-pressed="false" onclick="setPrintView('tiles')" title="Every print gets its own tile">Tiles</button>
-        </div>
-      </div>
-      <!-- js/ui/printview.js setStandInArt; the badge on such a tile is .art-tag. -->
-      <div class="settings-section">
-        <span class="settings-label">Missing scans</span>
-        <div class="theme-grid pv-grid sia-grid" role="group" aria-label="What to show for a card with no scan">
-          <button class="theme-opt sia-opt" data-sia="on" aria-pressed="true" onclick="setStandInArt(true)" title="Show the same card in English or Japanese, marked &quot;EN art&quot; or &quot;JP art&quot;">Other language</button>
-          <button class="theme-opt sia-opt" data-sia="off" aria-pressed="false" onclick="setStandInArt(false)" title="Show a placeholder instead">Placeholder</button>
-        </div>
-      </div>
-      <!-- js/ui/prices.js. Two markets, not a conversion; Off asks for no prices at all. -->
-      <div class="settings-section">
-        <span class="settings-label">Prices</span>
-        <div class="theme-grid" role="group" aria-label="Which prices to show">
-          <button class="theme-opt cur-opt" data-cur="eur" aria-pressed="true" onclick="setPriceCur('eur')" title="Cardmarket prices, in euros">&euro; Euro</button>
-          <button class="theme-opt cur-opt" data-cur="usd" aria-pressed="false" onclick="setPriceCur('usd')" title="TCGplayer prices, in dollars">$ Dollar</button>
-          <button class="theme-opt cur-opt" data-cur="off" aria-pressed="false" onclick="setPriceCur('off')" title="Show no prices">Off</button>
-        </div>
-      </div>
-      <div class="settings-section">
-        <span class="settings-label">Your data</span>
-        <div class="settings-actions">
-          <button class="btn btn-secondary" onclick="exportData()" title="Download all your data as JSON (backup / device transfer)">Export</button>
-          <label class="btn btn-secondary" title="Restore data from a JSON backup file">Import<input type="file" accept="application/json,.json" class="sr-only" onchange="importData(this)"></label>
-          <button class="btn btn-secondary" onclick="shareSession()" title="Copy a shareable link to your current view (mode, filters, Pokémon, sort, theme)">Share view</button>
-          <button class="btn btn-secondary" onclick="openSharedView()" title="Open a view someone shared with you">Open shared view</button>
-        </div>
-      </div>
-      <!-- Mode-specific: clearCache/resetAll and clearTmsCache/resetTms act on different
-           data, so they cannot be merged. applyModeUI shows exactly one. -->
-      <div class="settings-section" id="settings-master-only">
-        <span class="settings-label">Master set data</span>
-        <div class="settings-actions">
-          <button class="btn btn-secondary" onclick="clearCache()" title="Clear cached card data and reload">Clear cache</button>
-          <button class="btn btn-secondary btn-danger" onclick="resetAll()">Clear all ticks</button>
-        </div>
-      </div>
-      <div class="settings-section" id="settings-tms-only">
-        <span class="settings-label">True master set data</span>
-        <div class="settings-actions">
-          <button class="btn btn-secondary" onclick="clearTmsCache()" title="Clear cached card data">Clear cache</button>
-          <button class="btn btn-secondary btn-danger" onclick="resetTms()">Clear all ticks</button>
-        </div>
-      </div>
-    </div>
-  </details>
-  <!-- ── ROW 2 ──
-       The ☰ Sets toggle plus whichever mode's control row is active. Sets used to sit in
-       the identity row above; it is an action, not identity, and down here it also means
-       row 2 is never completely empty — on Home and on the set picker, where no control
-       row is shown, the header used to reserve a blank 32px band under the mode tabs.
-       It stays OUTSIDE the three control rows because applyModeUI hides those wholesale,
-       and a copy in each would be three copies of one button. -->
-  <div class="header-row2">
-  <button class="btn btn-secondary sb-toggle" id="set-nav-toggle" aria-expanded="false" aria-controls="set-nav" title="Show the set list" onclick="toggleSetNav()">&#9776; Sets</button>
-  <!-- Chips ⇄ tiles, while per-print tracking is on. Outside the control rows for the
-       same reason as Sets: one button serves all three checklist modes. Its label is
-       written by js/ui/printview.js syncPrintViewUI. -->
-  <button class="btn btn-secondary" id="btn-print-view" hidden onclick="swapPrintView()">&#9638; Prints as tiles</button>
-  <!-- € ⇄ $, for the price shown on hover and in the preview. Label from js/ui/prices.js. -->
-  <button class="btn btn-secondary" id="btn-price-cur" hidden onclick="swapPriceCur()">Prices in &euro;</button>
-  <!-- Master Set controls. Everyday actions only, in one row that scrolls sideways
-       rather than wrapping — settings and destructive actions live in the gear panel
-       above. -->
-  <!-- ORDER IS AN INVARIANT: every mode's control row opens with Print selected then
-       Print checklist, so the two controls people look for are in the same place
-       whichever mode they are in. tests/palette-manifest.test.mjs enforces it. -->
-  <div id="master-controls" class="control-row hscroll">
-    <button class="btn btn-print-sel" id="btn-print-sel" onclick="printSelected()">Print selected</button>
-    <button class="btn btn-secondary" onclick="printChecklist()" title="Every card on this page, with your ticks">&#9776; Print checklist</button>
-    <button class="btn btn-secondary" onclick="printChecklist(true)" title="Only the cards you still need">&#9776; Print missing</button>
-    <button class="btn btn-secondary" id="btn-select-all" onclick="selectAll()">&#9745; Select all</button>
-    <button class="btn btn-secondary" id="btn-refresh" onclick="doRefresh()">&#8634; Refresh</button>
-    <button class="btn btn-secondary" id="btn-sort" onclick="toggleSort()" title="Toggle set sort order">&#8595; Newest first</button>
-    <!-- Twin of the sidebar's "Collapse all". It lives out here too because the sidebar
-         copy was, for a while, the ONLY control that could expand a collapsed page —
-         and closing the panel took it away with it. -->
-    <button class="btn btn-secondary" id="more-collapse-all" onclick="toggleCollapseAll()" title="Hide every set&#8217;s cards. Collapsed sets are not reachable with Ctrl+F.">&#9662; Collapse all</button>
-  </div>
-  <!-- True Master Set controls -->
-  <div id="tms-header-controls" class="control-row hscroll">
-    <button class="btn btn-print-sel" id="btn-tms-print-sel" onclick="printTmsSelected()">Print selected (0)</button>
-    <button class="btn btn-secondary" onclick="printTmsChecklist()">&#9776; Print checklist</button>
-  </div><!-- /tms-header-controls -->
-  <!-- Single-set controls. Reset acts ONLY on this mode's checklist — the three
-       checklists are deliberately independent. -->
-  <div id="set-controls" class="control-row hscroll">
-    <button class="btn btn-print-sel" id="btn-set-print-sel" onclick="printSetSelected()">Print selected</button>
-    <button class="btn btn-secondary" onclick="printSetChecklist()" title="Every card on this page, with your ticks">&#9776; Print checklist</button>
-    <button class="btn btn-secondary" onclick="printSetChecklist(true)" title="Only the cards you still need">&#9776; Print missing</button>
-    <button class="btn btn-secondary" onclick="changeSet()">Change set</button>
-    <button class="btn btn-secondary" id="btn-select-set" onclick="selectAllSet()">&#9745; Select all</button>
-    <button class="btn btn-secondary btn-danger" onclick="resetSet()">&#8634; Clear this set</button>
-  </div><!-- /set-controls -->
-  </div><!-- /header-row2 -->
 </div><!-- /header -->
 
-<!-- ── CONTEXT BARS ──
-     Below the header (identity row + control row) each mode renders its own bars. They
-     are all .filter-bar so every mode's chrome is the same SURFACE: Master Set's Pokémon
-     row used to be the lone dark-green/dark-grey strip in an app where Home, True master
-     set and single set all had a light one, and switching into Master set looked like a
-     theme change.
-
-     Master Set is the one mode with TWO (Pokémon, language): one row could not hold
-     both legibly, and equal heights are not worth an unusable row. -->
-<!-- Adding a Pokémon is a MODAL (js/ui/pickers.js), not a field in this row: it
-     searches the whole catalogue with room to show the results. -->
-<div class="filter-bar mode-bar" id="poke-bar">
-  <span class="filter-label">Pokémon:</span>
-  <div class="poke-chips" id="poke-chips"></div>
-  <button class="poke-add-btn" onclick="openPokemonPicker()" title="Add or remove tracked Pokémon">+ Add Pokémon</button>
-</div><!-- /poke-bar -->
-
-<!-- LANGUAGE FILTER (Master Set) — the second of this mode's two bars. #filter-pills
-     holds a SUMMARY button now, not twelve pills; the pills became a modal with flags
-     and full language names for the same reason the Pokémon field did. The id stays so
-     the scoping rule tests/pill-scope.test.mjs enforces still has a name to point at. -->
-<div class="filter-bar mode-bar" id="ms-filter-bar">
-  <span class="filter-label">Language:</span>
-  <div class="filter-pills" id="filter-pills"></div>
-</div><!-- /ms-filter-bar -->
-
-<!-- True master set's one bar: search and generation. Filled by js/ui/tms.js; the
-     languages are chosen in a Pokémon's own popup. -->
-<div class="filter-bar mode-bar" id="tms-filter-bar"></div>
-
-<!-- Single set's one bar, and ONLY while the PICKER is showing: search, language, sort.
-     No language filter for an open set, deliberately — the language is chosen here,
-     before the set, so the open set already has exactly one. Filled by js/ui/setmode.js,
-     which hides this again once a set is open (see #set-status-bar below). -->
-<div class="filter-bar mode-bar" id="set-bar"></div>
-
-<!-- Home's one bar: a live summary line. Real content rather than reserved blank
-     space — see the CONTEXT BARS note above. Filled by js/ui/dashboard.js. -->
-<div class="filter-bar mode-bar" id="dash-bar"></div>
+<!-- ── THE PAGE'S OWN CONTROLS ──
+     One row for every mode; applyModeUI shows the parts that belong to the mode on screen.
+     On a phone the pages with cards have no second row: the All / Missing / Owned switch
+     goes up beside More, and the rest into Filter (css, PHONE). -->
+<div class="page-bar">
+  <button class="bar-btn" id="set-nav-toggle" aria-expanded="false" aria-controls="set-nav" onclick="toggleSetNav()">Set list</button>
+  <!-- Adding a Pokémon is a MODAL (js/ui/pickers.js), not a field in this row: it
+       searches the whole catalogue with room to show the results. -->
+  <div class="bar-part" id="poke-bar">
+    <span class="menu-label phone-only">Pokémon</span>
+    <div class="poke-chips" id="poke-chips"></div>
+    <button class="poke-add-btn" onclick="openPokemonPicker()" title="Add or remove tracked Pokémon">+ Add Pokémon</button>
+  </div>
+  <!-- My binder: search and generation, filled by js/ui/tms.js. The languages are chosen
+       in a Pokémon's own popup. -->
+  <div class="bar-part" id="tms-filter-bar"></div>
+  <!-- Sets: the list's search, language and sort, or the open set's name. Filled by
+       js/ui/setmode.js. No language filter for an open set, deliberately: the language is
+       chosen before the set, so the open set already has exactly one. -->
+  <div class="bar-part" id="set-bar"></div>
+  <!-- Home: one line of totals, filled by js/ui/dashboard.js. -->
+  <div class="bar-part" id="dash-bar"></div>
+  <span class="stats" id="stats"></span>
+  <!-- The All / Missing / Owned switch (js/ui/tick-view.js): one for each mode that has it. -->
+  <div class="view-slot" id="ms-view"></div>
+  <div class="view-slot" id="set-view"></div>
+  <!-- #filter-pills holds a SUMMARY button, not twelve pills: the languages are a modal with
+       flags and full names. The id gives tests/pill-scope.test.mjs a name to point at. -->
+  <div class="bar-part" id="lang-bar">
+    <span class="menu-label phone-only">Language</span>
+    <div class="filter-pills" id="filter-pills"></div>
+  </div>
+</div><!-- /page-bar -->
 </div><!-- /sticky-top -->
 
-<!-- SET NAVIGATION — between the header and the content so tab order reads
-     header → set list → cards. Populated by js/ui/setnav.js. -->
+<!-- The set list stands beside the cards from 1000px and slides over them below that
+     (js/ui/setnav.js). Before main, so tab order reads header → set list → cards. -->
 <div class="set-nav-scrim" id="set-nav-scrim"></div>
-<aside class="set-nav" id="set-nav" aria-label="Set navigation" aria-hidden="true"></aside>
+<div class="page-cols">
+<aside class="set-nav" id="set-nav" aria-label="Jump to set" aria-hidden="true"></aside>
 
 <main id="app">
 <!-- One render container per mode, siblings. applyModeUI toggles their `display`;
      nothing is ever removed, so each mode's DOM survives a switch away and back. -->
 <div id="dash"></div>
+<div class="phone-title" id="ms-title"></div>
 <div id="dyn"></div>
 <div id="tms-app"></div>
 <div id="set-app"></div>
 </main>
+</div><!-- /page-cols -->
 
-<!-- SINGLE-SET STATUS BAR — docked to the BOTTOM of the viewport, not stacked under the
-     header, where a third sticky strip read as a seam between surfaces. It is pure
-     STATUS (the back button repeats "Change set", the name repeats the h1), so nothing
-     here needs to sit next to the controls, and the progress track gets the full width.
+<!-- OPEN SET STATUS BAR — docked to the BOTTOM of the viewport (on a phone: on top of the
+     tabs), where the progress track gets the full width.
      Shown by js/ui/setmode.js only while a set is open. -->
 <div class="set-status-bar" id="set-status-bar">
   <div class="set-status-track"><div class="set-status-fill" id="set-progress-fill"></div></div>
@@ -263,7 +239,7 @@
   </div>
 </div>
 
-<!-- TRUE MASTER SET POPUP -->
+<!-- MY BINDER: one Pokémon's cards -->
 <div class="tms-overlay" id="tms-overlay" onclick="closeTmsPopup(event)">
   <div class="tms-popup" id="tms-popup" role="dialog" aria-modal="true" aria-labelledby="tms-popup-title">
     <button class="tms-popup-close" onclick="closeTmsPopup()" aria-label="Close">×</button>

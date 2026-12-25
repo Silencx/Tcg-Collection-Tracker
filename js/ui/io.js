@@ -145,7 +145,7 @@ export async function importData(input) {
   const file = input?.files?.[0];
   if (!file) return;
   const fail = why => {
-    alert(`Import failed: ${why}`);
+    alert(`Could not restore: ${why}`);
     input.value = '';
   };
 
@@ -172,7 +172,7 @@ export async function importData(input) {
     fail('there is not enough storage space. Your data is unchanged.');
     return;
   }
-  alert('Import complete.\n\nThe page will now reload.');
+  alert('Backup restored.\n\nThe page will now reload.');
   location.reload();
 }
 
