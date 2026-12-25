@@ -30,6 +30,8 @@ import { setGoals, cardPlace, mirrorTileId } from './mirror-model.js';
 import { continuePlace, backupLine } from './home-model.js';
 import { expansionCard } from './expansion-card.js';
 import { exportData, importData } from './io.js';
+import { nextInBinder } from './binder.js';
+import { countBinder } from './tms.js';
 import { langColor, mkTile, mkArt, syncTile, onTiles } from './tile.js';
 import { el } from './dom.js';
 
@@ -129,7 +131,11 @@ function masterPlace(sum) {
   };
 }
 
-const binderPlace = sum => ({ mode: 'tms', name: 'My binder', owned: sum.tmsCards, total: 0, pct: null, open: () => go('tms') });
+function binderPlace() {
+  const { owned, total } = countBinder();
+  const pct = percentComplete(owned, total);
+  return { mode: 'tms', name: 'My binder', owned, total, pct, open: view => go('tms', view), missing: () => nextInBinder(NEXT) };
+}
 
 function setPlace(row) {
   return { mode: 'set', ...row, open: view => openSet(row.id, { lang: row.lang, view }), missing: () => missingOfSet(row) };
@@ -176,7 +182,7 @@ function continuePanel(place) {
   if (place.pct !== null) left.append(bar(place.pct));
   const done = place.total > 0 && place.owned >= place.total;
   const missing = place.missing && !done;
-  const label = missing ? 'Show missing cards' : place.mode === 'tms' ? 'Open My binder' : 'Open';
+  const label = missing ? 'Show missing cards' : 'Open';
   left.append(button('btn-main', label, () => place.open(missing ? 'missing' : undefined)));
   p.append(left);
   if (missing) addNextMissing(p, place);
@@ -200,10 +206,11 @@ async function addNextMissing(p, place) {
     b.title = `${c.name} #${c.num}`;
     const art = el('span', 'dash-mini-art');
     art.append(el('span', 'dash-mini-name', c.name)); // under the scan, or instead of it
-    if (c.image) {
+    const src = c.src || (c.image && `${c.image}/low.webp`);
+    if (src) {
       const img = el('img');
       img.alt = '';
-      img.src = `${c.image}/low.webp`;
+      img.src = src;
       img.onerror = () => img.remove();
       art.append(img);
     }
@@ -249,7 +256,7 @@ function renderContinue(root, sum, now) {
   const cards = el('div', 'dash-cards');
   cards.append(
     placeCard(now.master, sum.cards ? null : 'Nothing ticked yet'),
-    placeCard(now.binder, sum.tmsCards ? null : 'Pick exactly the cards you want'),
+    placeCard(now.binder, sum.tmsCards ? null : 'Choose exactly the cards you want'),
   );
   own.append(cards);
   root.append(own);
@@ -266,7 +273,7 @@ function renderOverview(root, sum, now) {
     [now.sets.length, 'sets started'],
     [now.sets.filter(s => s.left === 0).length, 'sets complete'],
     [sum.cards, 'cards in Master sets'],
-    [sum.tmsCards, 'cards in My binder'],
+    [sum.tmsCards ? `${now.binder.owned} of ${now.binder.total}` : 0, 'cards in My binder'],
   ]) {
     const box = el('div', 'dash-stat');
     box.append(el('b', '', String(n)), el('span', '', label));
@@ -459,8 +466,9 @@ function renderDashBar(sum) {
   const bits = [
     [sum.setCards, 'in Sets'],
     [sum.cards, 'in Master sets'],
-    [sum.tmsCards, 'in My binder'],
   ].filter(([n]) => n > 0);
+  const { owned, total } = countBinder();
+  if (total) bits.push([`${owned} of ${total}`, 'in My binder']);
   if (!bits.length) line.textContent = 'Nothing ticked yet';
   bits.forEach(([n, where], i) => line.append(i ? ' · ' : '', el('strong', '', String(n)), ` ${n === 1 ? 'card' : 'cards'} ${where}`));
   box.replaceChildren(line);
@@ -496,7 +504,7 @@ export function renderDashboard() {
   const { meta, extra } = known;
   const sets = startedSets(state.ssChecked, meta || {}, extra);
   const master = masterPlace(sum),
-    binder = binderPlace(sum);
+    binder = binderPlace();
   const at = continuePlace(state.lastPlaces, { target: state.ssTarget, sets, master: sum.cards, binder: sum.tmsCards });
   settlePlace(at);
   const row = at.mode === 'set' && sets.find(s => s.id === at.set && s.lang === at.lang);
