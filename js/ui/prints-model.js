@@ -236,6 +236,22 @@ export function expandMeta(meta, cardId, list, prints) {
   return on.map(p => ({ ...meta, print: { key: p.key, label: p.label, short: p.short } }));
 }
 
+/**
+ * Does a tile belong in the 'all' / 'missing' / 'owned' view? The same idea of missing as
+ * checklistRows: a card owned without a print named is owned, and so are its print tiles.
+ * A card with only some of its prints is in both views, since one of them is missing.
+ * @param {string|undefined} key the print the tile stands for; none for a card's tile
+ * @param {string[]} keys the card's prints, when they are tracked
+ */
+export function inTickView(view, cards, prints, cardId, key, keys) {
+  if (view === 'all') return true;
+  const owned = cards.has(cardId);
+  const unset = printUnset(cards, prints, cardId, keys);
+  if (key) return (unset || prints.has(printId(cardId, key))) === (view === 'owned');
+  if (view === 'owned') return owned;
+  return !owned || (!unset && tracksPrints(keys) && ticked(prints, cardId, keys) < keys.length);
+}
+
 // ── IMPORT ────────────────────────────────────────────────────────────────────
 
 /** Migrate the card part of a print id (pokemontcg.io → TCGdex), keep the key. */

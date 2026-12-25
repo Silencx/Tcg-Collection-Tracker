@@ -52,6 +52,7 @@ import { renderSetMode, changeSet, selectAllSet, resetSet, openSetName, syncSetT
 import { setPrintView, setStandInArt, swapPrintView, syncPrintViewUI } from './ui/printview.js';
 import { initPrices, setPriceCur, swapPriceCur, syncPriceUI } from './ui/prices.js';
 import { initSetTotal } from './ui/set-total.js';
+import { initUndo } from './ui/undo.js';
 import { migrateJpIdsOnBoot, refreshJpCacheOnBoot } from './ui/jp-migrate.js';
 import { loadSpecies } from './api/species.js';
 import { mergeNativeNames } from './api/species-model.js';
@@ -330,6 +331,7 @@ if (damagedLists.size) {
   );
 }
 initSetTotal(); // Single set's "Set total"; no request until it is clicked
+initUndo(); // the bar that takes a bulk tick back
 initPrices(); // prices on hover; listeners only, no request until a card is pointed at
 installSymbolFallback(); // before the first render, so no set symbol fails unseen
 // Session restore: a #s= link overrides the per-key persisted settings. Must run

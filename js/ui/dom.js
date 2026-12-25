@@ -13,13 +13,16 @@ export function el(tag, cls, text) {
   return e;
 }
 
-/** Ask before a bulk button unticks `n` cards: there is no undo. */
+/** Ask before a bulk button unticks `n` cards. ui/undo.js can take it back, until a reload. */
 export function confirmUntick(n) {
-  return n < 2 || confirm(`Untick ${n} cards? This cannot be undone.`);
+  return n < 2 || confirm(`Untick ${n} cards? You can undo this until you reload the page.`);
 }
 
-/** A "Select all" button says what a click would do, whatever changed the ticks. */
-export function labelSelectAll(buttonId, allTicked) {
+/**
+ * A "Select all" button says what a click would do, whatever changed the ticks.
+ * @param {string} [what] 'shown' when a view hides some of the cards
+ */
+export function labelSelectAll(buttonId, allTicked, what = 'all') {
   const btn = document.getElementById(buttonId);
-  if (btn) btn.textContent = allTicked ? '☐ Deselect all' : '☑ Select all';
+  if (btn) btn.textContent = allTicked ? `☐ Deselect ${what}` : `☑ Select ${what}`;
 }

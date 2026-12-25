@@ -23,6 +23,7 @@ import {
   slotCount,
   expandMeta,
   checklistRows,
+  inTickView,
   readTicks,
   writeTicks,
   migratePrintId,
@@ -318,4 +319,25 @@ test('a double-click puts a card back with its prints: readTicks, change, writeT
     assert.deepEqual([...c], cards);
     assert.deepEqual([...p].sort(), [...prints].sort());
   }
+});
+
+// ── the All / Missing / Owned view ────────────────────────────────────────────
+test('a card with only some of its prints is missing and owned; one with none named is owned', () => {
+  const cards = new Set(['some', 'full', 'unset', 'plain']);
+  const prints = new Set(['some#normal', 'full#normal', 'full#reverse']);
+  const both = ['normal', 'reverse'];
+  const views = (id, key, k = both) => ['all', 'missing', 'owned'].filter(v => inTickView(v, cards, prints, id, key, k));
+  // chips: one tile per card
+  assert.deepEqual(views('none'), ['all', 'missing']);
+  assert.deepEqual(views('some'), ['all', 'missing', 'owned']);
+  assert.deepEqual(views('full'), ['all', 'owned']);
+  assert.deepEqual(views('unset'), ['all', 'owned']);
+  // tiles: one tile per print
+  assert.deepEqual(views('some', 'normal'), ['all', 'owned']);
+  assert.deepEqual(views('some', 'reverse'), ['all', 'missing']);
+  assert.deepEqual(views('unset', 'reverse'), ['all', 'owned']);
+  assert.deepEqual(views('none', 'reverse'), ['all', 'missing']);
+  // prints off, or a card with one print
+  assert.deepEqual(views('some', undefined, []), ['all', 'owned']);
+  assert.deepEqual(views('plain', undefined, ['holo']), ['all', 'owned']);
 });

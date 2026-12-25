@@ -25,6 +25,12 @@ The three checklists are kept separately, so ticking a card in one never changes
 In Master set a **☰ Sets** sidebar jumps between sets; the 🔔 bell keeps the app's messages.
 
 ### Ticking and progress
+- **All / Missing / Owned**, in Master set and in an open Single set, shows only the cards
+  you still need or have. A card you tick under Missing stays in place, so you can correct
+  a wrong click; press **Missing ↻** to update the list. Select all then ticks what is shown.
+- **Undo** appears after every button that changes many ticks at once: Select all, a set's
+  ☑ Set, include or exclude all, and the Clear buttons. It brings back exactly the cards
+  and prints you had, one step at a time, until you reload the page.
 - **Single set counts every card**, secret cards included: 151 with only its 165 main cards
   is at 165 of 207. It says 100% when you have all of them. On the set list, a set with no
   known size shows a number of cards.
