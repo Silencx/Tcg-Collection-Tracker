@@ -1,48 +1,53 @@
-# 🌰 Pokémon TCG Master Set Tracker
+# 🌰 Pokémon TCG Collection Tracker
 
-Track a complete **master set** for any Pokémon in the Pokémon Trading Card Game —
-across every set, era, and language. No account, no install, no cost.
+Tick off the Pokémon cards you own: a whole set, every card of your favourite Pokémon, or
+a binder of your own choice, in every language. No account, no install, no cost.
 
 **🔗 Live site:** https://silencx.github.io/Tcg-Collection-Tracker/
 
-The Seedot → Nuzleaf → Shiftry line is just the default demo list — pick your own
-Pokémon and it builds the checklist for you.
+Your collections are saved in your own browser, so make a backup now and then: **More** →
+**Back up, restore or share**.
 
 ---
 
 ## For collectors
 
-### Four modes
-- **Home** — where the app opens: what you have collected so far, by language and by
-  expansion, and the way into the other three modes.
-- **Master set** — the classic checklist: every card of your Pokémon, in every set,
+### Four pages
+- **Home** — the checklist or set you last ticked a card in, the next cards you miss, and
+  the sets closest to complete. **More** → **Home shows** switches to **Overview**, with all the numbers. When
+  nothing is ticked yet it explains how to start.
+- **Master sets** — the classic checklist: every card of your Pokémon, in every set,
   once per language. Good for "have I got this card at all" tracking.
-- **True master set** — a binder you curate: browse the Pokémon catalogue, open a
+- **Sets** — pick one expansion (and one language) and complete it card by card.
+- **My binder** — a binder you curate: browse the Pokémon catalogue, open a
   Pokémon and hand-pick exactly which of its cards, in which languages, belong in it.
-- **Single set** — pick one expansion (and one language) and complete it card by card.
 
 The three checklists are kept separately, so ticking a card in one never changes another.
-In Master set a **☰ Sets** sidebar jumps between sets; the 🔔 bell keeps the app's messages.
-Each mode opens where you left it.
+Each page opens where you left it. The pages are tabs at the top, or at the bottom on a
+phone. **Print** has the checklists; **More** has everything used less often: sort,
+refresh, messages, backup and settings. On a phone Print is in More too.
+
+In Master sets the list of sets stands beside the cards, with how many you have of each;
+**Hide set list** gives the cards its room. On a phone it is **Filter** → **Jump to set**.
 
 ### Ticking and progress
-- **All / Missing / Owned**, in Master set and in an open Single set, shows only the cards
+- **All / Missing / Owned**, in Master sets and in an open set, shows only the cards
   you still need or have. A card you tick under Missing stays in place, so you can correct
   a wrong click; press **Missing ↻** to update the list. Select all then ticks what is shown.
 - **Undo** appears after every button that changes many ticks at once: Select all, a set's
-  ☑ Set, include or exclude all, and the Clear buttons. It brings back exactly the cards
+  Tick all, include or exclude all, and the Clear buttons. It brings back exactly the cards
   and prints you had, one step at a time, until you reload the page.
-- **Single set counts every card**, secret cards included: 151 with only its 165 main cards
+- **Sets counts every card**, secret cards included: 151 with only its 165 main cards
   is at 165 of 207. It says 100% when you have all of them. On the set list, a set with no
   known size shows a number of cards.
-- **Home's expansions** count towards the cards of your Pokémon in the languages you show,
-  as the Sets sidebar does, not towards the whole expansion.
+- **Sets in Master sets**, on Home's Overview, count towards the cards of your Pokémon in the
+  languages you show, as the list of sets does, not towards the whole expansion.
 
 ### Pick your own Pokémon
 **+ Add Pokémon** opens a picker over the full National Dex: all 1,025 species, Gens 1–9.
 Search by English name, by the name in another language ("Glurak", "ピカチュウ"), or by
 dex number ("25"). Your list is saved locally and can hold as many Pokémon as you like.
-The True master set browser uses the same catalogue.
+My binder uses the same catalogue.
 
 ### Languages, and cameo appearances
 - **English, German, French, Spanish, Italian, Portuguese** show real card images from
@@ -52,23 +57,23 @@ The True master set browser uses the same catalogue.
 - **Traditional Chinese, Thai and Indonesian** cards show TCGdex's scan where it has one,
   which is about a third of them. These languages have their own sets, with ids that
   English does not share, so the scans appear when you open one of their sets in
-  Single set. Their tiles in Master set and True master set use English card ids and
+  Sets. Their tiles in Master sets and My binder use English card ids and
   mostly show the placeholder.
 - **Korean and Simplified Chinese** sets come from TCGdex too: 95 Korean and 41
   Simplified Chinese sets with names, dates and sizes, but card lists for only a few of
   them (3 Korean sets and 1 Chinese one, November 2026) and no scans. 59 more Korean sets
-  show a list copied from Japanese (see "Copied card lists"). Open one in Single
-  set; a set with no card list at all is greyed out, and the Missing card form below adds
-  the cards TCGdex lacks. Their tiles in Master set and True master set stay placeholders,
-  because no Korean or Chinese set shares an id with English. The 🔔 bell says how many
-  of their sets have a card list.
+  show a list copied from Japanese (see "Copied card lists"). Open one in
+  Sets; a set with no card list at all is greyed out, and the Missing card form below adds
+  the cards TCGdex lacks. Their tiles in Master sets and My binder stay placeholders,
+  because no Korean or Chinese set shares an id with English. **More** → **Messages** says how
+  many of their sets have a card list.
 
 A card with no scan shows the same card in another language when TCGdex has that scan,
 marked **EN art** or **JP art** on the tile, in the preview and on printed cards: the
 English card for German, French, Spanish, Italian and Portuguese, the Japanese one for
 Korean, Thai, Indonesian and Chinese. On 2026-12-22 that covered about 22,900 cards in
-Single set. Asian promo sets are left out, because each language numbers its own promos.
-Turn it off under ⚙ → **Missing scans**; the choice stays on this device.
+Sets. Asian promo sets are left out, because each language numbers its own promos.
+Turn it off under **More** → **Settings** → **Missing scans**; the choice stays on this device.
 
 Without either scan, the tile is a placeholder with the card's name, set and number.
 
@@ -92,8 +97,8 @@ normal card; see the badges below.) Report one with the
 language, set, number, name and a link that shows the card. A bot checks the report
 within minutes. If it holds up, it opens a pull request that adds the card; if not, it
 comments with what to fix, and editing the issue checks it again. Once merged, the card
-shows in Master set and the True master set (English and Japanese cards) and in Single
-set (any language), with a placeholder tile. When a source later lists the card itself,
+shows in Master sets and My binder (English and Japanese cards) and in Sets
+(any language), with a placeholder tile. When a source later lists the card itself,
 the hand-added entry is removed and the report gets a comment.
 
 ### Print variant badges
@@ -111,31 +116,32 @@ from TCGplayer's catalogue.
 
 ### Tracking individual prints (optional)
 Off by default — the plain checklist only asks "do I have this card?". Turn it on
-under ⚙ → **Print variants** to tick the exact prints you own, in Master Set,
-Single set and the True Master Set popup:
+under **More** → **Settings** → **Print variants** to tick the exact prints you own, in
+Master sets, Sets and My binder:
 - **Chips** keeps one tile per card and adds a toggle for each print (N, RH, H,
   1ED, SL…). Tap the art for the card, a chip for that print.
 - **Tiles** gives every print its own tile, like binder slots.
 
-The **Prints as tiles / chips** button next to **Sets** switches between the two.
+**More** → **Show prints as tiles / chips** switches between the two.
 Ticking a print ticks the card; unticking its last print unticks the card. Cards you
 ticked before turning this on stay ticked, outlined in dashed gold until you pick the
-print. The header adds a "P / Q prints" count, and Print selected
+print. The bar on top adds a "P / Q prints" count, and Print selected
 prints one entry per ticked print. Turning it off hides the prints but keeps them, and
-they are included in Export / Import.
+they are included in a backup.
 
 ### Prices
 Point at a card to see what each of its prints costs, or open its preview (double-click,
-or 🔍), which works on a phone too. **Prices in €** next to **Sets** switches
-between euros (Cardmarket) and dollars (TCGplayer); ⚙ → **Prices** can also turn them off.
+or 🔍), which works on a phone too. **More** → **Show prices in euros /
+dollars** switches between Cardmarket and TCGplayer; **Settings** → **Prices** can also turn
+them off.
 These are two markets, not one price converted, so they can be far apart.
 
-With **Prints as tiles**, each tile and its preview show that print's price only. A print
+With prints shown as tiles, each tile and its preview show that print's price only. A print
 with no price says so. English cards and their translations share a price, as the
 markets do not split them by language. Most Japanese cards of older sets, Pokémon TCG
 Pocket and many special prints have none, and only English cards have dollar prices.
 
-**Set total**, at the bottom of an open set in Single set, adds the set up: your cards, the
+**Set total**, at the bottom of an open set, adds the set up: your cards, the
 cards you still need, one of each card, and every print if you track prints. It reads each
 card once, which takes a few seconds. A card ticked without naming its print counts as its
 cheapest one, and the total says how many cards or prints have no price. There is no total
@@ -145,21 +151,23 @@ for a whole collection.
 - **Print selected**: a photo-accurate 9-up sheet of the cards you ticked, in the
   languages shown.
 - **Print checklist**: every card on the page as compact text, with your ticks filled in.
-  In True master set it lists the cards you included.
-- **Print missing**: only the cards you still need, for a want list or trades (Master set
-  and Single set).
+  In My binder it lists the cards you included.
+- **Print missing**: only the cards you still need, for a want list or trades (Master sets
+  and Sets).
 
 ### Backup, transfer, sharing and themes
-- **Export** downloads everything you have ticked as one JSON file; **Import**
-  restores it on another device and replaces the ticks there (old exports are migrated
+These are in **More** → **Back up, restore or share**, and the themes in **Settings**. Home
+says when your last backup was.
+- **Back up to a file** downloads everything you have ticked as one JSON file; **Restore a
+  backup** puts it on another device and replaces the ticks there (old files are migrated
   automatically). A damaged file, or one that does not fit, changes nothing.
   The app can be open in two tabs: each takes over the ticks of the other.
-- **Share view** copies a link capturing your current mode, filters, Pokémon list,
+- **Share view** copies a link capturing your current page, filters, Pokémon list,
   sort order, theme, chosen set and print view — anyone who opens it sees the same
   view, after a question when it would replace their own Pokémon list. **Open shared
-  view** does the same for a pasted link. Your ticks themselves travel via
-  Export/Import, not the link.
-- Six themes under ⚙ (Forest, Ocean, Dusk, Fire, Mono, Dark); until you pick one, the
+  view** does the same for a pasted link. Your ticks themselves travel in
+  a backup, not the link.
+- Six themes (Forest, Ocean, Dusk, Fire, Mono, Dark); until you pick one, the
   app follows your system's light/dark setting.
 
 ---
@@ -222,7 +230,7 @@ Start with `js/main.js` (boot, mode switching, the window handler manifest),
   Pokémon by name or number, by the one rule in `js/api/match-model.js`, with the
   numbers from `data/species.json`. Print variants: the Pokémon's shard, else live TCGdex
   GraphQL (by name and by number).
-- Single set: live TCGdex → `data/cat/{lang}/` catalogue when TCGdex is down or has no
+- Sets: live TCGdex → `data/cat/{lang}/` catalogue when TCGdex is down or has no
   list for the set (see "Copied card lists" below).
 - Set names, dates, symbols: `data/sets.json` → live TCGdex.
 - Pokémon catalogue and native names: `data/species.json` → the built-in 357 in
@@ -233,7 +241,7 @@ Start with `js/main.js` (boot, mode switching, the window handler manifest),
 - Prints no source lists: `data/print-overrides.json`, added to the English cards'
   prints after that (see "Jumbo prints" and "Stamped prints" below).
 - Prices: live TCGdex, one card at a time, when someone looks at it (see "Prices" below).
-- A user-triggered **Refresh** skips the catalogue and snapshot and fetches EN cards and
+- A user-triggered **Refresh card data** skips the catalogue and snapshot and fetches EN cards and
   set data live.
 
 **State:** all app state lives on one exported `state` object (ES module bindings
@@ -289,8 +297,8 @@ Pokémon to `data/prebuilt.json`, so the next scheduled run keeps them.
   file. Each entry holds the wrong name too, so a name TCGdex corrects itself is kept.
 - A set's CDN path segment is its TCGdex **series** (`setSeries`), never a slice of its
   id: always go through `tcgdexSerieSegment` in `js/api/images.js`.
-- Sets in `DIGITAL_SERIES` (`js/config.js`; TCG Pocket) are left out of the single-set
-  picker, and their cards out of the Master set and True master set lists.
+- Sets in `DIGITAL_SERIES` (`js/config.js`; TCG Pocket) are left out of the list of
+  sets, and their cards out of Master sets and My binder.
 
 ### Coverage report
 
@@ -380,7 +388,7 @@ data/cat/{lang}/copied.json          # sets with no list of their own, copied fr
 About 128,000 cards and 5 MB in all; English is 23,900 cards in 993 KB, and no shard is
 over 115 KB before gzip except the one `cards-0.json` of Traditional Chinese (247 KB) and
 of Thai (146 KB). A card is filed under the first letter of every word in its name, as in
-`data/jp-cat/`, so the master set loads one shard per Pokémon; a name with no Latin letter
+`data/jp-cat/`, so Master sets loads one shard per Pokémon; a name with no Latin letter
 goes in `cards-0.json`. The card id is always `{set}-{number}` and the image address is
 rebuilt from `data/sets.json`, so neither is stored. Category is `P`, `T` or `E`
 (Pokémon, Trainer, Energy). English rows then carry the card's Pokédex numbers, when it
@@ -389,16 +397,16 @@ is also filed under the shard of each Pokémon its numbers name, so "Terapagos &
 is in Pikachu's shard. A trailing `0` marks a card TCGdex lists without a scan, which is
 about two thirds of the Traditional Chinese, Thai and Indonesian cards.
 
-- **Master set and the True master set popup** read the English catalogue first
+- **Master sets and My binder's popup** read the English catalogue first
   (`js/api/catalog.js`), so any Pokémon gets its full list without a live name search,
   matched by name or Pokédex number like the live search. Print badges come from the
   Pokémon's pre-built shard if it has one, else from TCGdex GraphQL; if that fails, the
   cards still show, without badges.
-- **Single set** still asks TCGdex first: that is one request and brings print badges,
+- **Sets** still asks TCGdex first: that is one request and brings print badges,
   where the catalogue would load every shard of the language. When TCGdex is down, the set
   is listed from the catalogue, with its name, date and count from `data/sets.json`, and
   scans are requested for the same cards as when TCGdex answers.
-- **Refresh** skips the catalogue and searches TCGdex live, which is how a card added
+- **Refresh card data** skips the catalogue and searches TCGdex live, which is how a card added
   since Monday shows up.
 
 The build needs no key: per language, `/{lang}/cards` (the whole list in one answer),
@@ -421,15 +429,15 @@ node tools/build-catalog.mjs en de    # just these
 **Withdrawing it.** Delete `data/cat/` and the "Build card catalogue" workflow step.
 TCGdex stays credited in the footer for its other data. The app needs no change: without
 `data/cat/index.json` the router goes back to the per-Pokémon shards and live TCGdex, and
-single-set mode simply has no fallback. To withdraw only Korean or Simplified Chinese, set
+Sets simply has no fallback. To withdraw only Korean or Simplified Chinese, set
 `hasSetsApi: false` on its entry in `js/config.js` and delete its `data/cat/` folder: the
-next build leaves its sets out of `data/sets.json` and Single set stops offering it,
+next build leaves its sets out of `data/sets.json` and Sets stops offering it,
 while its tiles on English cards stay placeholders, ticks and all.
 
 ### Copied card lists
 
 TCGdex names many sets in a language without listing a card. Where the same set has a list
-in another language, `build-catalog` copies it (`tools/lib/copied.mjs`) and Single set
+in another language, `build-catalog` copies it (`tools/lib/copied.mjs`) and Sets
 shows it with a note above the cards and a "copy" mark on each:
 
 - **German, French, Spanish, Italian, Portuguese** sets get the English set's list.
@@ -465,9 +473,9 @@ Cards no source lists are added by hand to `data/overrides.json`, one row per ca
 app reads the file once a session (`js/api/overrides.js`) and merges it last, never in
 place of a card a source lists (`js/api/overrides-model.js`):
 
-- **English** rows join Master set and the True master set popup, matched to Pokémon by
+- **English** rows join Master sets and My binder's popup, matched to Pokémon by
   the same name-or-number rule as every other card.
-- **Any TCGdex language**: Single set for that set and language, in number order.
+- **Any TCGdex language**: Sets, for that set and language, in number order.
 - **Japanese** rows join the Japanese cards, for sets the Japanese catalogue has.
 
 Override tiles are placeholders: no source has a scan of the card either. A Japanese one
@@ -628,7 +636,7 @@ prints: the rows live in the same file.
 
 ### Pokémon catalogue
 
-The add-Pokémon picker, the first-run modal, the True master set browser, the dashboard's
+The add-Pokémon picker, the first-run modal, My binder, Home's
 "N of M" and the native names on placeholder tiles all read one list: every species from
 [PokéAPI](https://pokeapi.co/), built by `tools/build-species.mjs` into
 `data/species.json` (dex number, generation, English name, and the name in each language
@@ -667,7 +675,7 @@ snapshot has that it lacks (World Champions Pack). Only facts are published — 
 card numbers, card names — never PokéWallet's own ids, which stay in the gitignored
 build-side copy (`data/jp-catalog/`). The site footer credits PokéWallet as the source;
 keep that line for as long as the list is published. Japanese checklist ids are
-`JP_{set}_{number}` (`js/api/jp-model.js`), the same in Master Set and TMS; older ids
+`JP_{set}_{number}` (`js/api/jp-model.js`), the same in Master sets and My binder (`tms` in the code); older ids
 are moved over once at boot (`js/ui/jp-migrate.js`), and an id it cannot place with
 certainty is kept, never dropped. Boot also brings cached TMS cards in line with their
 ids (hosted-image key and number), so a renamed image is still found.
@@ -825,7 +833,7 @@ prices a tile:
   code: about 10,300 of 31,600 cards on 2026-12-23. In a sample of 240, 169 had a Pokédex
   number to check and 168 agreed; the other is a wrong number at TCGdex.
 - A Chinese, Korean, Thai or Indonesian tile on an English card has no price. Cards of
-  those languages' own sets, in Single set, do.
+  those languages' own sets, in Sets, do.
 
 **Set totals** (`js/ui/set-total.js`, sums in `js/ui/set-total-model.js`) read the same
 card details live, on a click: TCGdex has no price list per set. Six at a time, stopped by
