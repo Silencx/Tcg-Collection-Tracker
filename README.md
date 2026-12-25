@@ -665,6 +665,12 @@ sets, the Team Plasma cards, Wormadam's three cloaks. `jpCardRows` (`js/api/jp-m
 shows those as cards, a numbered one once under its number, a numberless one per print
 with the print in its name. The image build uses the same function.
 
+**Sealed products.** PokéWallet also lists some 300 booster boxes, decks and gift sets as
+cards without a number. Most cards without a number are real (every Japanese WotC card), so
+`isSealedProduct` goes by the name, and never leaves out a card that has a number. The files
+in `data/jp-cat/` keep the rows; the app and the image build skip them. One you had already
+ticked stays on the page until you untick it.
+
 **Second list.** `tools/jp-check.mjs` compares the catalogue with TCGdex's Japanese list
 (one request): under 9,368 shared numbers both name the same Pokémon, under 7 another. With
 `--issue N` it writes the Pokémon cards only TCGdex has to `data/overrides.json`, named as

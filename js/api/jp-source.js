@@ -100,8 +100,9 @@ function addBulbaRows(raw, rows, sets, seen) {
  * @param {string[]} names  the Pokémon list
  * @param {{live?:boolean}} [opts]  `live:false` never reaches Bulbapedia over the
  *   network (used by the boot migration, which must stay quick)
+ * @param {Set<string>} [opts.keep] the ticked cards: a ticked sealed product stays listed
  */
-export async function getJpCards(names, { live = true } = {}) {
+export async function getJpCards(names, { live = true, keep } = {}) {
   const rows = [],
     seen = new Set(),
     sets = new Map();
@@ -110,10 +111,10 @@ export async function getJpCards(names, { live = true } = {}) {
   if (catSets) {
     for (const s of catSets) sets.set(s.key, s);
     const letters = [...new Set(names.map(speciesShardLetter).filter(Boolean))];
-    const shards = new Map(await Promise.all(letters.map(async l => [l, jpCardRows((await loadCat(`cards-${l}.json`))?.rows)])));
+    const shards = new Map(await Promise.all(letters.map(async l => [l, jpCardRows((await loadCat(`cards-${l}.json`))?.rows, keep)])));
     for (const name of names) {
-      // Cards only (jpCardRows): a separately-listed print is a variant of its base card,
-      // and the checklist shows the base card.
+      // Cards only (jpCardRows): no sealed products, and a separately-listed print is a
+      // variant of its base card, which is what the checklist shows.
       addCatalogueRows(shards.get(speciesShardLetter(name)) || [], name, rows, seen);
     }
     // Whatever Bulbapedia's committed snapshot has that the catalogue does not.

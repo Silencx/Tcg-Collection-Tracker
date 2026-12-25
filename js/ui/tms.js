@@ -301,7 +301,7 @@ async function fetchTmsCardsForPoke(pokeName) {
   // api/jp-source.js (catalogue → Bulbapedia), exactly like the Master-Set JP injection.
   const [cardRes, jp] = await Promise.all([
     router.getCards([pokeName]).catch(e => ({ error: e })),
-    getJpCards([pokeName]).catch(e => ({ rows: [], sets: new Map(), error: e })),
+    getJpCards([pokeName], { keep: state.tmsIncluded }).catch(e => ({ rows: [], sets: new Map(), error: e })),
   ]);
   // The router answers from the overrides alone when everything else is down.
   const failed = cardRes.error || cardRes.missing?.length;

@@ -8,6 +8,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   jpCardRows,
+  isSealedProduct,
   jpNumKey,
   jpCardId,
   jpImageKeyFor,
@@ -102,6 +103,53 @@ test('in data/jp-cat, one name shard tells what is a card as well as all of them
   );
   assert.equal(byShard.size, ids.length);
   assert.ok(ids.every(isStableJpId));
+});
+
+test('sealed products are not cards; real cards without a number are', () => {
+  for (const name of [
+    'Pokemon Card 151 Booster Box',
+    'Crimson Haze Booster Box Case',
+    'Pokemon Card 151 Card File Set - Venusaur, Charizard, Blastoise',
+    'ex Starter Set Pikachu ex & Pawmot',
+    'Generations Start Deck - Pikachu ex & Snorlax ex',
+    'Arceus V.X Deck: Grass & Fire',
+    "Pikachu's New Friends Collection",
+    'Premium Trainer Box ex',
+    'Start Deck 100',
+  ]) {
+    assert.equal(isSealedProduct('', name), true, name);
+    assert.equal(isSealedProduct('012/100', name), false, `${name} with a number`);
+  }
+  for (const name of [
+    'Pikachu',
+    "Rocket's Mewtwo",
+    '3 Deck Battle',
+    'Deck Exchange',
+    'Special Charge',
+    'No. 1 Trainer',
+    'Surfing Pikachu',
+    'Basic Grass Energy',
+  ])
+    assert.equal(isSealedProduct('', name), false, name);
+});
+
+test('a sealed product that is ticked stays listed, so its tick can be seen', () => {
+  const box = ['151', '', 'Mew Booster Box', null, 'n-mew-booster-box'],
+    mew = ['151', '', 'Mew', null, 'n-mew'];
+  assert.deepEqual(jpCardRows([box, mew]), [mew]);
+  assert.deepEqual(jpCardRows([box, mew], new Set(['JP_151_n-mew-booster-box'])), [box, mew]);
+});
+
+// Read through once on 2026-12-24. A new hit is a name to look at: a card must not go missing.
+test('in data/jp-cat the sealed rule hits products and no numbered card', () => {
+  const dir = resolve(ROOT, 'data/jp-cat');
+  const names = new Map();
+  for (const f of readdirSync(dir).filter(f => /^cards-[a-z0]\.json$/.test(f)))
+    for (const r of JSON.parse(readFileSync(resolve(dir, f), 'utf8')).rows)
+      if (isSealedProduct(r[1], r[2])) names.set(jpCardId(r[0], r[4]), r[2]);
+  const odd = [...names.values()].filter(n => !/\b(box|pack|deck|set|booster|collection|classic|academy|file|briefcase)\b/i.test(n));
+  assert.deepEqual(odd, []);
+  assert.ok(names.size > 250 && names.size < 400, `${names.size} products`);
 });
 
 // What happened on 2026-11-17: PokéWallet listed a second "Start Deck 100" and the first

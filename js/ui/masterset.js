@@ -835,7 +835,7 @@ async function fetchAndInjectJPCards(container, isCurrent) {
   // The PokéWallet catalogue, else Bulbapedia; the ids are api/jp-model.js's stable ones.
   // The list of hosted scans must be in hand before a tile picks its image. It never
   // rejects: a missing file is an empty list.
-  const [jp] = await Promise.all([getJpCards(state.pokemonList), loadImageIndex()]);
+  const [jp] = await Promise.all([getJpCards(state.pokemonList, { keep: state.checked }), loadImageIndex()]);
   if (!isCurrent()) return;
 
   const sets = jpSetsInOrder(jp);
