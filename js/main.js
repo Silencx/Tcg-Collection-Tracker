@@ -25,6 +25,7 @@ import {
   selectAll,
   toggleSort,
   syncMasterTicks,
+  showMasterView,
 } from './ui/masterset.js';
 import { closePreview } from './ui/preview.js';
 import { renderTMS, updateTmsPrintSelBtn, resetTms, clearTmsCache, closeTmsPopup, syncTmsTicks } from './ui/tms.js';
@@ -47,9 +48,9 @@ import { toggleCollapseAll } from './ui/collapse.js';
 import { collapseButtonLabel } from './ui/collapse-model.js';
 import { initNotify, record as recordNotice } from './ui/notify.js';
 import { initHScroll } from './ui/hscroll.js';
-import { renderDashboard } from './ui/dashboard.js';
+import { renderDashboard, setHomeView } from './ui/dashboard.js';
 import { initMenus } from './ui/menus.js';
-import { renderSetMode, selectAllSet, resetSet, openSetName, syncSetTicks } from './ui/setmode.js';
+import { renderSetMode, selectAllSet, resetSet, openSetName, syncSetTicks, showSetView } from './ui/setmode.js';
 import { setPrintView, setStandInArt, swapPrintView, syncPrintViewUI } from './ui/printview.js';
 import { initPrices, setPriceCur, swapPriceCur, syncPriceUI } from './ui/prices.js';
 import { initSetTotal } from './ui/set-total.js';
@@ -164,6 +165,7 @@ const MODE_PANELS = {
   'print-master': '',
   'print-tms': '',
   'print-set': '',
+  'home-switch': '',
   'more-master': '',
   'more-set': '',
   'settings-master-only': '',
@@ -174,7 +176,7 @@ const MODE_PANELS = {
 
 /** Which of the above each mode shows. Anything not listed is hidden. */
 const MODE_VISIBLE = {
-  dash: ['dash', 'dash-bar'],
+  dash: ['dash', 'dash-bar', 'home-switch'],
   master: [
     ...['poke-bar', 'stats', 'ms-view', 'lang-bar', 'ms-title', 'dyn'],
     ...['filter-menu', 'print-menu', 'print-items', 'print-master', 'more-master', 'settings-master-only'],
@@ -301,12 +303,18 @@ function restoreScroll(mode, rendered) {
 /**
  * Persist + cosmetic switch + the relevant render for the chosen mode.
  * @param {string} mode
+ * @param {string} [view] open it on this All / Missing / Owned view (Home's button)
  */
-function setMode(mode) {
+function setMode(mode, view) {
   // An inline onclick in index.html is the only caller, but a stale bookmarked handler
   // or a future caller passing junk must not leave the app in a mode nothing renders.
   if (!isValidMode(mode)) return;
   scrolled[state.appMode] = { y: window.scrollY, set: openedSet(state.appMode) };
+  if (view) {
+    delete scrolled[mode]; // other cards than last time, so from the top
+    if (mode === 'master') showMasterView(view);
+    if (mode === 'set') showSetView(view);
+  }
   state.appMode = mode;
   saveMode();
   applyModeUI(mode);
@@ -317,7 +325,7 @@ function setMode(mode) {
 
 // Home's cards ask for a mode switch through this event rather than by
 // importing setMode — main.js imports dashboard.js, so a direct call would be a cycle.
-document.addEventListener('tcg:set-mode', e => setMode(e.detail?.mode));
+document.addEventListener('tcg:set-mode', e => setMode(e.detail?.mode, e.detail?.view));
 
 // ── BOOT ──────────────────────────────────────────────────────────────────────
 // `<script type="module">` is deferred, so the DOM is parsed by the time this runs.
@@ -379,6 +387,10 @@ function finishBoot() {
   document.addEventListener('tcg:ticks-synced', () => {
     ({ dash: renderDashboard, master: syncMasterTicks, tms: syncTmsTicks, set: syncSetTicks })[state.appMode]();
   });
+  // Home says when the last backup was.
+  document.addEventListener('tcg:backed-up', () => {
+    if (state.appMode === 'dash') renderDashboard();
+  });
   // An open set's h1 is the set's NAME, which only exists once its fetch resolves.
   document.addEventListener('tcg:set-loaded', () => applyModeTitle(state.appMode));
   document.addEventListener('tcg:collapse-changed', e => {
@@ -427,6 +439,7 @@ Promise.all([
 Object.assign(window, {
   setMode,
   setPalette,
+  setHomeView,
   // Master Set
   clearCache,
   closePreview,

@@ -522,39 +522,74 @@ body{padding-top:8px;}
 main{padding:12px;}
 .era-label{font-size:var(--fs-base);font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:var(--c-era,#555);margin:14px 0 4px 2px;}
 
-/* ── DASHBOARD (start page) ──
-   #dash is a sibling of #dyn and #tms-app; applyModeUI shows exactly one.
-
-   Everything here sizes off auto-fit/minmax rather than breakpoints, matching how the
-   card grid does it — so the metric tiles go 4 → 2 → 1 across and the three mode cards
-   become full-width rows on a phone without a single media query. */
+/* ── HOME (js/ui/dashboard.js) ──
+   #dash is a sibling of #dyn and #tms-app; applyModeUI shows exactly one. The grids size
+   off auto-fit/minmax rather than breakpoints, as the card grid does. */
 #dash{display:none;}
-
-/* Top row: the summary panel beside the distribution chart. The chart gets the larger
-   share because up to twelve columns need the width; below ~640px they stack, and
-   auto-fit does that without a breakpoint. */
-.dash-top{
-  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));
-  gap:10px;margin-bottom:18px;align-items:start;
-}
-.dash-top > .dash-panel:last-child{grid-column:span 1;}
-@media (min-width:760px){ .dash-top{grid-template-columns:minmax(230px,1fr) 2fr;} }
 .dash-panel{
-  background:var(--c-surface,#fff);border:1px solid var(--c-border-tint,#d7e8d7);
-  border-radius:10px;padding:14px 16px;
+  background:var(--c-surface);border:1px solid var(--c-border-tint);
+  border-radius:12px;padding:14px 16px;margin-bottom:18px;
 }
-.dash-panel-title{
-  font-size:var(--fs-sm);font-weight:bold;font-style:italic;
-  color:var(--c-text-dim,#555);margin-bottom:10px;
+.dash-panel-title,.dash-section-title{font-size:var(--fs-lg);font-weight:bold;color:var(--c-text);}
+.dash-panel-title{margin-bottom:8px;}
+.dash-kicker{font-size:var(--fs-base);font-weight:bold;color:var(--c-text-dim);}
+/* Continue: what you were doing, and beside it the next cards to find. */
+.dash-continue,.dash-first{display:flex;gap:18px 32px;align-items:center;}
+.dash-continue-main,.dash-first>div:first-child{flex:1 1 300px;min-width:0;}
+.dash-continue-name{margin:4px 0;font-size:var(--fs-2xl);line-height:1.2;overflow-wrap:anywhere;}
+.dash-continue-count{font-size:var(--fs-md);color:var(--c-text-dim);font-variant-numeric:tabular-nums;}
+.dash-continue .dash-exp-track{height:8px;margin:10px 0 14px;}
+.dash-first p{max-width:46em;margin-top:6px;font-size:var(--fs-md);line-height:1.5;color:var(--c-text-dim);}
+.dash-first .dash-continue-name{margin:0;}
+.btn-main{height:40px;padding:0 18px;border:0;border-radius:8px;background:var(--c-accent-ink);color:var(--c-surface);font:inherit;font-size:var(--fs-md);font-weight:bold;cursor:pointer;}
+.dash-continue-count+.btn-main{margin-top:14px;}
+.btn-main:hover{filter:brightness(1.12);}
+#dash :focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
+.dash-next{flex:0 1 auto;min-width:0;}
+.dash-minis{display:grid;grid-template-columns:repeat(5,minmax(0,96px));gap:8px;margin-top:6px;}
+.dash-mini{min-width:0;border:0;background:none;color:inherit;font:inherit;text-align:center;cursor:pointer;}
+.dash-mini-art{position:relative;display:grid;place-items:center;aspect-ratio:63.5/88.9;padding:4px;overflow:hidden;border-radius:6px;background:var(--c-surface-3);border:1px solid var(--c-border);}
+.dash-mini:hover .dash-mini-art{border-color:var(--c-accent-ink);}
+.dash-mini-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(.82);}
+.dash-mini-art img:not([src]){display:none;}
+.dash-mini-name{font-size:var(--fs-sm);line-height:1.2;overflow-wrap:anywhere;color:var(--c-text-dim);}
+.dash-mini-num{display:block;margin-top:3px;font-size:var(--fs-sm);color:var(--c-text-dim);}
+.dash-demo{flex:0 1 400px;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.dash-demo .preview-btn{display:none;}
+
+.dash-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px;}
+.dash-card{
+  display:flex;flex-direction:column;gap:5px;min-height:44px;padding:14px 16px;text-align:left;font:inherit;color:inherit;cursor:pointer;
+  background:var(--c-surface);border:1px solid var(--c-border-tint);border-radius:12px;transition:border-color .12s,box-shadow .12s;
 }
-/* Label over value, stacked — reads as a spec sheet rather than a row of tiles. */
-.dash-stat + .dash-stat{margin-top:11px;}
-.dash-stat-label{font-size:var(--fs-base);font-weight:bold;color:var(--c-text-dim,#555);}
-.dash-stat-value{
-  font-size:var(--fs-xl);font-weight:bold;color:var(--c-accent-ink);
-  line-height:1.15;font-variant-numeric:tabular-nums;
+.dash-card:hover{border-color:var(--c-accent-ink);box-shadow:0 4px 14px rgba(0,0,0,.10);}
+.dash-card-title{font-size:var(--fs-md);font-weight:bold;}
+.dash-card .dash-exp-track{margin:2px 0;}
+.dash-card-blurb{font-size:var(--fs-base);color:var(--c-text-dim);line-height:1.45;}
+
+.dash-backup{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;font-size:var(--fs-base);line-height:1.45;}
+.dash-backup p{color:var(--c-text-dim);}
+.dash-backup .btn-plain{flex-shrink:0;margin:0;}
+.dash-link{position:relative;padding:4px 2px;border:0;background:none;color:var(--c-accent-ink);font:inherit;font-size:var(--fs-base);font-weight:bold;text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
+label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
+
+/* Overview: the numbers in a row, then lists. */
+.dash-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px;}
+.dash-stat{padding:12px 14px;border-radius:12px;background:var(--c-surface);border:1px solid var(--c-border-tint);}
+.dash-stat b{display:block;font-size:var(--fs-2xl);line-height:1.15;font-variant-numeric:tabular-nums;}
+.dash-stat span{font-size:var(--fs-base);color:var(--c-text-dim);}
+.dash-board{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:0 12px;align-items:start;}
+.dash-row{
+  display:flex;align-items:center;gap:12px;width:100%;min-height:38px;padding:4px 6px;border:0;border-top:1px solid var(--c-border-soft);
+  background:none;color:inherit;font:inherit;font-size:var(--fs-base);text-align:left;cursor:pointer;
 }
-.dash-stat-hint{font-size:var(--fs-sm);color:var(--c-text-muted,#6b6b6b);}
+.dash-row:hover{background:var(--c-surface-3);}
+.dash-row-name{flex:1 1 40%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:bold;}
+.dash-row .dash-exp-track{flex:1 1 22%;margin:0;height:6px;}
+.dash-row-num,.dash-row-left{flex-shrink:0;text-align:right;color:var(--c-text-dim);font-variant-numeric:tabular-nums;}
+.dash-row-num{min-width:58px;}
+.dash-row-left{min-width:72px;}
+.dash-list-links{display:flex;justify-content:flex-end;gap:16px;padding-top:8px;}
 
 /* Distribution: a column per language, on a shared baseline. flex-end so the columns
    grow upward from the axis; the badge and the value sit outside the track so a short
@@ -563,7 +598,7 @@ main{padding:12px;}
   display:flex;align-items:flex-end;gap:6px;
   padding-top:4px;border-bottom:1px solid var(--c-border-tint,#d7e8d7);
 }
-.dash-col{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;min-width:0;}
+.dash-col{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;min-width:0;max-width:90px;}
 .dash-col-value{
   font-size:var(--fs-sm);color:var(--c-text-dim,#555);
   font-variant-numeric:tabular-nums;line-height:1;
@@ -573,15 +608,14 @@ main{padding:12px;}
 .dash-col-fill{display:block;width:100%;border-radius:4px 4px 0 0;min-height:2px;}
 .dash-col-badge{
   font-size:var(--fs-2xs);font-weight:bold;color:#fff;border-radius:20px;
-  padding:1px 4px;margin-bottom:-8px;position:relative;white-space:nowrap;
+  padding:1px 5px;margin-bottom:-8px;position:relative;white-space:nowrap;
 }
 
-/* Expansions. Same auto-fit as the mode cards: three across on a desktop, one per row
-   on a phone, no breakpoint. */
-.dash-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px;}
+/* Sets as cards. auto-fit again: one per row on a phone, no breakpoint. */
+.dash-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;}
 .btn-plain{display:block;margin:10px auto 0;padding:6px 14px;border-radius:8px;border:1px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);color:var(--c-accent-ink);font:inherit;font-size:var(--fs-md);cursor:pointer;}
-.dash-section-count{font-size:var(--fs-base);color:var(--c-text-muted,#6b6b6b);flex-shrink:0;}
-.dash-exp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;}
+.dash-section-count{font-size:var(--fs-base);color:var(--c-text-muted);flex-shrink:0;}
+.dash-exp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:10px;}
 /* A <button>, not a div: the whole card opens the set. text-align/font/color are reset
    because a button inherits none of them. */
 .dash-exp{
@@ -612,12 +646,12 @@ main{padding:12px;}
    broken image rather than as a deliberately plain set. */
 .dash-exp-artid{
   font-size:var(--fs-sm);font-weight:bold;letter-spacing:.5px;text-transform:uppercase;
-  color:var(--c-text-muted,#6b6b6b);
+  color:var(--c-text-muted);
 }
 .dash-exp-body{display:flex;flex-direction:column;justify-content:center;gap:2px;flex:1;min-width:0;}
 .dash-exp-name{font-size:var(--fs-md);font-weight:bold;color:var(--c-text,#1a1a1a);overflow-wrap:anywhere;}
-.dash-exp-date{font-size:var(--fs-sm);color:var(--c-text-muted,#6b6b6b);}
-.dash-exp-track{height:4px;border-radius:20px;background:var(--c-surface-3,#f5f5f5);overflow:hidden;margin-top:6px;}
+.dash-exp-date{font-size:var(--fs-sm);color:var(--c-text-muted);}
+.dash-exp-track{height:4px;border-radius:20px;background:var(--c-surface-3,#f5f5f5);overflow:hidden;margin-top:6px;border:1px solid var(--c-border);}
 /* No count in sets.json ⇒ no bar at all. An empty track reads as 0% collected, which is
    a different claim from "this set's size is unknown". */
 .dash-exp-track.unknown{visibility:hidden;}
@@ -626,43 +660,13 @@ main{padding:12px;}
   background:linear-gradient(90deg,var(--c-accent-ink),var(--c-accent-ink-2));
 }
 .dash-exp-foot{display:flex;justify-content:space-between;gap:8px;margin-top:4px;}
-.dash-exp-count,.dash-exp-pct{font-size:var(--fs-sm);color:var(--c-text-muted,#6b6b6b);font-variant-numeric:tabular-nums;}
+.dash-exp-count,.dash-exp-pct{font-size:var(--fs-sm);color:var(--c-text-muted);white-space:nowrap;font-variant-numeric:tabular-nums;}
 
 .dash-section{margin-bottom:18px;}
-.dash-section-title{font-size:var(--fs-md);font-weight:bold;color:var(--c-text,#1a1a1a);}
-.dash-note{font-size:var(--fs-base);color:var(--c-text-muted,#6b6b6b);margin-top:6px;}
-
-/* The three ways in. Same auto-fit trick: three across on a desktop, one full-width
-   row per card on a phone, which is why the chevron is pinned right — it reads as a
-   list row at that size and as a card above it. */
-.dash-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;}
-.dash-card{
-  position:relative;display:flex;flex-direction:column;gap:4px;
-  text-align:left;padding:14px 34px 14px 16px;
-  background:var(--c-surface,#fff);border:1px solid var(--c-border-tint,#d7e8d7);
-  border-radius:10px;cursor:pointer;font:inherit;color:inherit;
-  transition:border-color .12s,box-shadow .12s,transform .08s;
-}
-.dash-card:hover{border-color:var(--c-accent-ink);box-shadow:0 4px 14px rgba(0,0,0,.10);transform:translateY(-1px);}
-.dash-card:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
-.dash-card.accent{border-color:var(--c-accent-ink);box-shadow:0 2px 10px rgba(0,0,0,.08);}
-.dash-card-head{display:flex;align-items:center;gap:7px;}
-.dash-card-icon{font-size:var(--fs-lg);}
-.dash-card-title{font-size:var(--fs-md);font-weight:bold;}
-.dash-card-count{font-size:var(--fs-xl);font-weight:bold;color:var(--c-accent-ink);font-variant-numeric:tabular-nums;}
-.dash-card-blurb{font-size:var(--fs-base);color:var(--c-text-dim,#555);line-height:1.45;}
-.dash-card-chevron{position:absolute;top:50%;right:12px;transform:translateY(-50%);font-size:var(--fs-xl);color:var(--c-text-muted,#6b6b6b);}
-
-.dash-empty{
-  background:var(--c-surface,#fff);border:1px solid var(--c-border-tint,#d7e8d7);
-  border-radius:10px;padding:20px;margin-bottom:18px;
-}
-.dash-empty-title{font-size:var(--fs-lg);font-weight:bold;margin-bottom:6px;}
-.dash-empty-body{font-size:var(--fs-base);color:var(--c-text-dim,#555);line-height:1.55;}
+.dash-note{font-size:var(--fs-base);color:var(--c-text-muted);margin-top:6px;}
 
 @media (prefers-reduced-motion:reduce){
   .dash-card{transition:none;}
-  .dash-card:hover{transform:none;}
 }
 @media print{#dash{display:none!important;}}
 
@@ -1423,6 +1427,8 @@ main{padding:12px;}
   .preview-box{padding-top:44px;}
   .price-switch .cur-opt{min-width:44px;min-height:44px;}
   .sb-row{min-height:44px;}
+  .dash-link{min-height:44px;display:inline-flex;align-items:center;}
+  .dash-row{min-height:48px;}
 
   /* An open set's bar sits on the tabs. Its name is above the cards. */
   .set-status-bar{padding-bottom:0;border-radius:0;box-shadow:0 -2px 8px var(--c-shadow);}
@@ -1431,4 +1437,13 @@ main{padding:12px;}
   .set-status-row .set-bar-name{display:none;}
   .set-status-row .set-bar-sub{flex:1 1 0;min-width:0;white-space:normal;line-height:1.3;}
   .undo-bar{bottom:calc(8px + var(--tabs-h) + var(--status-h,0px));}
+
+  .dash-continue,.dash-first{flex-direction:column;align-items:stretch;}
+  .dash-continue-main,.dash-first>div:first-child,.dash-demo{flex:none;}
+  .dash-minis{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;}
+  .dash-continue .btn-main{width:100%;}
+  .dash-board{grid-template-columns:minmax(0,1fr);}
+  .dash-row .dash-exp-track{flex-basis:12%;}
+  .dash-row-left{display:none;}
+  .dash-row-num{min-width:0;}
 }

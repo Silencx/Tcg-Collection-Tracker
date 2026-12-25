@@ -8,7 +8,7 @@
 // Each Pokémon's built card list is cached in state.tmsPokeCache (persisted).
 // =============================================================================
 
-import { state, saveTms, saveTmsPrints, saveTmsFilter, saveTmsCache, removeTmsCache } from '../state.js';
+import { state, rememberPlace, saveTms, saveTmsPrints, saveTmsFilter, saveTmsCache, removeTmsCache } from '../state.js';
 import { LANGUAGES, BADGE_ORDER, DIGITAL_SERIES, TMS_CACHE_TTL } from '../config.js';
 import { mirrorTileId, mirrorLangs } from './mirror-model.js';
 import { limitlessJpUrl, tcgdexSymbolUrl, tcgdexSerieSegment } from '../api/images.js';
@@ -520,6 +520,7 @@ export function syncTmsTicks() {
 function saveTicks() {
   saveTmsPrints();
   saveTms();
+  rememberPlace({ mode: 'tms' }); // choosing a card counts as a tick
 }
 
 function afterTmsToggle() {

@@ -58,6 +58,14 @@
     <summary class="btn" id="more-summary" aria-label="More"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.1M12 12h.1M19 12h.1" stroke-width="3.5"/></svg>More<span class="notif-count" id="notif-count" hidden>0</span></summary>
     <div class="more-panel">
       <div class="sheet-head"><span>More</span><button type="button" class="sheet-close" aria-label="Close">&times;</button></div>
+      <!-- js/ui/dashboard.js setHomeView; remembered on this device. -->
+      <div id="home-switch" class="menu-group">
+        <span class="menu-label">Home shows</span>
+        <div class="theme-grid pv-grid sia-grid" role="group" aria-label="What Home shows">
+          <button class="theme-opt home-opt" data-home="continue" aria-pressed="true" onclick="setHomeView('continue')">Continue</button>
+          <button class="theme-opt home-opt" data-home="overview" aria-pressed="false" onclick="setHomeView('overview')">Overview</button>
+        </div>
+      </div>
       <div id="print-slot"></div>
       <div id="more-master" class="menu-group">
         <button class="menu-item" id="btn-sort" data-stay onclick="toggleSort()">Newest sets first</button>

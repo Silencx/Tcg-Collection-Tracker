@@ -2,7 +2,7 @@
 // under another query string is a second tab.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHKSTORE, CHKPRINTSTORE, TMSCACHESTORE } from '../js/config.js';
+import { CHKSTORE, CHKPRINTSTORE, LASTPLACESTORE, TMSCACHESTORE } from '../js/config.js';
 import { copyTicks, mergeTicks, revertTicks, ticksChanged } from '../js/ticks-model.js';
 
 const store = new Map();
@@ -147,4 +147,26 @@ test('ticks push the caches out when space runs out', async () => {
   assert.equal(stored().length, 2);
   assert.deepEqual(stored(CHKPRINTSTORE), ['a#holo']);
   assert.equal(store.has('tcgData_v24'), false);
+});
+
+test('the last place is where THIS tab ticked, and the next page starts with the newest', async () => {
+  store.clear();
+  const one = await openTab(),
+    two = await openTab();
+  one.rememberPlace({ mode: 'master' });
+  two.rememberPlace({ mode: 'tms' });
+  heard.forEach(fn => fn({ key: CHKSTORE, newValue: '["b"]' }));
+  assert.deepEqual(one.state.lastPlaces, [{ mode: 'master' }]);
+  assert.deepEqual((await openTab()).state.lastPlaces, [{ mode: 'tms' }]);
+});
+
+test('the place Home chose itself never replaces a tick from another tab', async () => {
+  store.clear();
+  const one = await openTab(),
+    two = await openTab();
+  one.settlePlace({ mode: 'master' });
+  assert.deepEqual(JSON.parse(store.get(LASTPLACESTORE)), [{ mode: 'master' }]);
+  one.rememberPlace({ mode: 'tms' });
+  two.settlePlace({ mode: 'master' });
+  assert.deepEqual(JSON.parse(store.get(LASTPLACESTORE))[0], { mode: 'tms' });
 });

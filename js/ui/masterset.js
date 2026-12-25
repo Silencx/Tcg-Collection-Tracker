@@ -8,7 +8,18 @@
 // comes through api/router.js.
 // =============================================================================
 
-import { state, saveChk, saveMsPrints, savePoke, saveFilter, saveSort, loadCache, saveCache, clearCardCache } from '../state.js';
+import {
+  state,
+  rememberPlace,
+  saveChk,
+  saveMsPrints,
+  savePoke,
+  saveFilter,
+  saveSort,
+  loadCache,
+  saveCache,
+  clearCardCache,
+} from '../state.js';
 import { LANGUAGES, BADGE_ORDER, CACHE_TTL } from '../config.js';
 import { limitlessJpUrl, tcgdexSymbolUrl } from '../api/images.js';
 import { tcgdexCardBase, standInBase, hostedEnKey } from '../api/card-image-model.js';
@@ -214,6 +225,7 @@ function changeCard(el, cardId, mutate) {
 function saveTicks() {
   saveChk();
   saveMsPrints();
+  rememberPlace({ mode: 'master' });
 }
 
 /** This mode's ticks, for tile.js. A card's prints ride on its _meta entry. */

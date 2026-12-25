@@ -28,7 +28,16 @@ import {
   savePrintView,
 } from '../state.js';
 import * as storage from '../storage.js';
-import { SCHEMA_VERSION, CACHESTORE, TMSCACHESTORE, PALETTE_KEY, POKESTORE, isValidMode, isValidPrintView } from '../config.js';
+import {
+  SCHEMA_VERSION,
+  CACHESTORE,
+  TMSCACHESTORE,
+  PALETTE_KEY,
+  POKESTORE,
+  BACKUPSTORE,
+  isValidMode,
+  isValidPrintView,
+} from '../config.js';
 import { migrateIdToken } from '../api/id-migration.js';
 import { migratePrintId } from './prints-model.js';
 import { EXPORT_TOOL, PRINT_STORES, readBackup } from './import-model.js';
@@ -39,6 +48,8 @@ export function exportData() {
   // The checklist AND both TMS blobs are debounced — land every pending write
   // before reading the keys back, or a backup taken right after a click misses it.
   flushAll();
+  const exportedAt = new Date().toISOString();
+  storage.set(BACKUPSTORE, exportedAt); // first, so the file says it too
   const keys = {};
   storage.keys('tcg').forEach(k => {
     // Skip the MS card cache. It is the single largest key by far (hundreds of
@@ -48,16 +59,17 @@ export function exportData() {
     const v = storage.get(k);
     if (v != null) keys[k] = v;
   });
-  const payload = { tool: EXPORT_TOOL, schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), keys };
+  const payload = { tool: EXPORT_TOOL, schemaVersion: SCHEMA_VERSION, exportedAt, keys };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `tcg-export-${payload.exportedAt.slice(0, 10)}.json`;
+  a.download = `tcg-export-${exportedAt.slice(0, 10)}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+  document.dispatchEvent(new CustomEvent('tcg:backed-up'));
 }
 
 // ─────────────────── BOOT MIGRATION (one-time) ───────────────────

@@ -16,7 +16,7 @@
 // tests/pill-scope.test.mjs has nothing to say about it.
 // =============================================================================
 
-import { state, saveSetChk, saveSsPrints, saveSetTarget, saveSetPicker } from '../state.js';
+import { state, saveSetChk, saveSsPrints, saveSetTarget, saveSetPicker, rememberPlace } from '../state.js';
 import { LANGUAGES } from '../config.js';
 import { router } from '../api/router.js';
 import { hostedEnKey, listedImageBase, standInBase } from '../api/card-image-model.js';
@@ -401,9 +401,18 @@ function changeCard(tile, mutate) {
   renderSetStats();
 }
 
-function saveTicks() {
+const openPlace = () => ({ mode: 'set', set: state.ssTarget, lang: openLanguage().code });
+
+function saveTicks(place = openPlace()) {
   saveSsPrints();
   saveSetChk();
+  rememberPlace(place);
+}
+
+/** saveTicks for a bulk change: its undo is about this set, whichever is open by then. */
+function saveTicksHere() {
+  const place = openPlace();
+  return () => saveTicks(place);
 }
 
 const tiles = (only = '') => [...(app()?.querySelectorAll(`.card[data-id]${only}`) || [])];
@@ -539,7 +548,7 @@ export function selectAllSet() {
   // .done is the tile's own unit — its card, or in the tiles view its print.
   const allDone = shown.every(t => t.classList.contains('done'));
   if (allDone && !confirmUntick(shown.length)) return;
-  bulkTicks(book, openSetName(), saveTicks, () => tickTiles(shown, !allDone, book));
+  bulkTicks(book, openSetName(), saveTicksHere(), () => tickTiles(shown, !allDone, book));
   shown.forEach(t => syncTile(t, book));
   tickView.touched();
   renderSetStats();
@@ -569,7 +578,7 @@ export function resetSet() {
   const { badge, label } = openLanguage();
   if (!confirm(`Clear every ${label} tick in ${openSetName()}? You can undo this until you reload the page.`)) return;
   const mine = cardId => belongsToSet(cardId, state.ssTarget, badge);
-  bulkTicks(book, openSetName(), saveTicks, () => {
+  bulkTicks(book, openSetName(), saveTicksHere(), () => {
     for (const id of [...state.ssChecked]) if (mine(id)) state.ssChecked.delete(id);
     clearPrintsOf(state.ssPrints, mine);
   });

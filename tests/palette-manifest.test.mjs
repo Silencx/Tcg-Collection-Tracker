@@ -71,7 +71,7 @@ test('the picker lives outside EVERY mode-switched container', () => {
     const part = html.slice(from, to).replace(/<!--[\s\S]*?-->/g, '');
     return (part.match(/<(div|details|main)\b/g) || []).length - (part.match(/<\/(div|details|main)>/g) || []).length;
   };
-  const ids = ['print-items', 'more-master', 'more-set', 'dash', 'dyn', 'tms-app', 'set-app'];
+  const ids = ['print-items', 'home-switch', 'more-master', 'more-set', 'dash', 'dyn', 'tms-app', 'set-app'];
   for (const id of ids) {
     const at = html.search(new RegExp(`<(div|details|main)[^>]*id="${id}"`));
     assert.ok(at > -1, `#${id} not found in index.html`);

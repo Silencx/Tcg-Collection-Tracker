@@ -30,6 +30,7 @@ import {
   PRINTVIEWSTORE,
   STANDINSTORE,
   PRICECURSTORE,
+  LASTPLACESTORE,
   BADGE_ORDER,
   DEFAULT_POKEMON,
   DEFAULT_MODE,
@@ -41,6 +42,7 @@ import {
   NATIVE_NAMES,
 } from './config.js';
 import { prunePrints } from './ui/prints-model.js';
+import { lastResort, readPlaces, tickedIn } from './ui/home-model.js';
 import { mergeTicks } from './ticks-model.js';
 
 // Persisted blobs are read back defensively. `new Set(nonIterable)` throws, and
@@ -124,6 +126,10 @@ export const state = {
   standInArt: storage.get(STANDINSTORE) !== 'off', // show another language's scan when there is none
   priceCur: (v => (isValidPriceCur(v) ? v : DEFAULT_PRICE_CUR))(storage.get(PRICECURSTORE)), // 'eur' | 'usd' | 'off'
   printView: (v => (isValidPrintView(v) ? v : DEFAULT_PRINT_VIEW))(storage.get(PRINTVIEWSTORE)),
+
+  // Where cards were ticked last, newest first, for Home's Continue (ui/home-model.js).
+  // Read once: a tick in another tab is not this tab's last one.
+  lastPlaces: readPlaces(storage.getJSON(LASTPLACESTORE, null)),
 
   // — Pokémon catalogue, runtime only —
   // The built-in lists until boot loads data/species.json (main.js), which replaces them
@@ -331,6 +337,23 @@ export function saveStandInArt() {
 }
 export function savePriceCur() {
   storage.set(PRICECURSTORE, state.priceCur);
+}
+/**
+ * The user ticked or unticked cards in `place`. Each mode calls it where it saves its ticks,
+ * so ticks that come from another tab or a migration do not count.
+ */
+export function rememberPlace(place) {
+  restorePlaces(tickedIn(state.lastPlaces, place));
+}
+/** Go back to an earlier `state.lastPlaces`: the tick since was not meant as one. */
+export function restorePlaces(places) {
+  state.lastPlaces = places;
+  storage.setJSON(LASTPLACESTORE, places);
+}
+/** Hold on to the place Home chose itself, or opening another set would change it. */
+export function settlePlace(place) {
+  state.lastPlaces = lastResort(state.lastPlaces, place);
+  if (!readPlaces(storage.getJSON(LASTPLACESTORE, null)).length) storage.setJSON(LASTPLACESTORE, state.lastPlaces);
 }
 export function savePrintView() {
   storage.set(PRINTVIEWSTORE, state.printView);
