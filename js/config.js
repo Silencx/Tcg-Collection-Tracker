@@ -10,7 +10,8 @@
 export const SCHEMA_VERSION = 1;
 // The newest backup file this version can read (ui/import-model.js); it refuses a newer one.
 // Raise it when a backup holds something an older version would drop.
-export const BACKUP_VERSION = 1;
+//   2: My binder's owned cards
+export const BACKUP_VERSION = 2;
 
 // ── APP MODES ─────────────────────────────────────────────────────────────────
 // The single source of truth for "how many modes are there".
@@ -59,6 +60,10 @@ export const CACHESTORE = 'tcgData_v24';
 export const SORTSTORE = 'tcgSort_v1';
 export const MODESTORE = 'tcgMode_v1';
 export const TMSSTORE = 'tcgTMS_v1';
+// My binder: TMSSTORE holds the cards you CHOSE, and this one those of them you have. While
+// it does not exist, nobody has told the binder what is owned (ui/binder.js, the notice).
+export const TMSOWNEDSTORE = 'tcgTMSOwned_v1';
+export const BINDERSORTSTORE = 'tcgBinderSort_v1'; // 'set', or absent = by Pokémon
 export const TMSFILTERSTORE = 'tcgTMSFilter_v1';
 export const TMSCACHESTORE = 'tcgTMSPokes_v1';
 // Single-set mode. The tcg prefix is functional — storage.keys('tcg') drives
@@ -82,7 +87,8 @@ export const SETNAVSTORE = 'tcgSetNav_v1';
 // `${cardId}#${printKey}` — see js/ui/prints-model.js for the rules that tie the two.
 export const CHKPRINTSTORE = 'tcgChkPrints_v1'; // Master Set
 export const SETCHKPRINTSTORE = 'tcgSetChkPrints_v1'; // Single set
-export const TMSPRINTSTORE = 'tcgTMSPrints_v1'; // True Master Set
+export const TMSPRINTSTORE = 'tcgTMSPrints_v1'; // My binder, chosen
+export const TMSOWNEDPRINTSTORE = 'tcgTMSOwnedPrints_v1'; // My binder, owned
 // How prints are shown: not at all (the plain checklist, and the default), as toggle
 // chips on each card, or as one tile per print. A shareable SETTING — it rides #s=.
 export const PRINTVIEWSTORE = 'tcgPrintView_v1';
