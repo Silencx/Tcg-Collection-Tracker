@@ -28,7 +28,7 @@ import { setNavReset, setNavRebuild, setNavSync } from './setnav.js';
 import { toggleBlockCollapsed, applyCollapseState, resetCollapse } from './collapse.js';
 import { cacheAge } from './notify-model.js';
 import { record as recordNotice } from './notify.js';
-import { mirrorTileId, mirrorLangs, cardListShare, mirrorNotice } from './mirror-model.js';
+import { cardPlace, mirrorTileId, mirrorLangs, cardListShare, mirrorNotice } from './mirror-model.js';
 import { getSetMeta as snapshotSetMeta } from '../api/providers/snapshot.js';
 import { openPokemonPicker as openPokemonPickerModal, openLanguagePicker, renderLangSummary } from './pickers.js';
 
@@ -470,20 +470,13 @@ function updCount(block, n) {
 
 // ── BUILD SETS MAP ────────────────────────────────────────────────────────────
 // Cards are TCGdex-shaped (providers/tcgdex.js getCards): { id, name, species, image,
-// localId, variants }, where `image` is the EN asset base
-// "https://assets.tcgdex.net/en/{series}/{setId}/{localId}". Series and set id are read
-// from that URL rather than sliced from the id: it is the path TCGdex actually serves,
-// and the id-slicing guess is wrong for a large minority of sets (tcgdexSerieSegment).
+// localId, variants }; mirror-model.cardPlace says which set a card belongs to.
 function buildSetsMap(enCards, setNamesAll, setMeta = { dates: {}, symbols: {} }) {
   const map = new Map();
   for (const card of enCards) {
-    if (!card.image) continue;
-    const parts = card.image
-      .replace(/^https?:\/\/assets\.tcgdex\.net\/[^/]+\//, '')
-      .split('/')
-      .filter(Boolean);
-    if (parts.length < 2) continue;
-    const [series, setId, localId = ''] = parts;
+    const place = cardPlace(card);
+    if (!place) continue;
+    const { series, setId, localId } = place;
 
     if (!map.has(setId)) {
       const enName = (setNamesAll['en'] || {})[setId] || setId;

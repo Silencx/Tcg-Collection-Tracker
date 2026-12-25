@@ -845,6 +845,9 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
    paint until they are near it. The intrinsic size stops the scrollbar jumping. */
 .set-picker-list .dash-exp{content-visibility:auto;contain-intrinsic-size:0 84px;}
 
+/* What does not count towards Home's "N of M": ticks outside Master set's list. */
+.dash-exp-more{color:var(--c-text-muted,#6b6b6b);white-space:nowrap;}
+
 /* ── OPEN SET: the sticky bar's second personality ──
    #set-bar holds the picker's controls while you are choosing and the set's identity once
    you have. Same element, same 34px, so nothing under it moves when you switch between

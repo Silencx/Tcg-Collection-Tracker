@@ -24,6 +24,13 @@ Pokémon and it builds the checklist for you.
 The three checklists are kept separately, so ticking a card in one never changes another.
 In Master set a **☰ Sets** sidebar jumps between sets; the 🔔 bell keeps the app's messages.
 
+### Ticking and progress
+- **Single set counts every card**, secret cards included: 151 with only its 165 main cards
+  is at 165 of 207. It says 100% when you have all of them. On the set list, a set with no
+  known size shows a number of cards.
+- **Home's expansions** count towards the cards of your Pokémon in the languages you show,
+  as the Sets sidebar does, not towards the whole expansion.
+
 ### Pick your own Pokémon
 **+ Add Pokémon** opens a picker over the full National Dex: all 1,025 species, Gens 1–9.
 Search by English name, by the name in another language ("Glurak", "ピカチュウ"), or by

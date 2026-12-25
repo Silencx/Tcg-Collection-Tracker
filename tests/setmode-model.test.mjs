@@ -1,8 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
-  setProgress,
-  percentComplete,
+  setSize,
+  setTally,
+  progressLine,
+  setDisplayName,
   buildSetList,
   matchesSetQuery,
   groupSetsBySeries,
@@ -14,24 +19,93 @@ import {
   belongsToSet,
 } from '../js/ui/setmode-model.js';
 import { SETTARGETSTORE, SETCHKSTORE, SETPICKERSTORE, CHKSTORE, TMSSTORE } from '../js/config.js';
+import { overrideSetCards, mergeSetCards } from '../js/api/overrides-model.js';
 import { readCardCount } from '../js/api/providers/tcgdex.js';
 
 // ── progress ──────────────────────────────────────────────────────────────────
-test('cards and printings are counted separately', () => {
-  // Three printings of ONE card, plus one printing of a second.
-  const ids = ['EN_sv05-003', 'DE_sv05-003', 'FR_sv05-003', 'EN_sv05-004'];
-  assert.deepEqual(setProgress(ids, 'sv05'), { printings: 4, cards: 2 });
+const ticksOf = (setId, from, to, badge = 'EN') =>
+  Array.from({ length: to - from + 1 }, (_, i) => `${badge}_${setId}-${String(from + i).padStart(3, '0')}`);
+const listOf = n => Array.from({ length: n }, (_, i) => String(i + 1).padStart(3, '0'));
+
+test('the size of a set is every card, secret cards included', () => {
+  assert.equal(setSize({ official: 165, total: 207 }), 207);
+  assert.equal(setSize({ official: 62 }), 62);
+  assert.equal(setSize({ official: 5, total: 3 }), 5, 'a total below the printed size is wrong');
+  assert.equal(setSize({ official: 149, total: 172 }, 1), 173, 'and the cards data/overrides.json adds');
+  for (const none of [null, undefined, {}, { official: 0, total: 0 }]) assert.equal(setSize(none, 2), null);
 });
 
-test('progress ignores every other set', () => {
-  const ids = ['EN_sv05-003', 'EN_base1-4', 'DE_bw4-2'];
-  assert.deepEqual(setProgress(ids, 'sv05'), { printings: 1, cards: 1 });
-  assert.deepEqual(setProgress(ids, 'base1'), { printings: 1, cards: 1 });
-  assert.deepEqual(setProgress(ids, 'nothing'), { printings: 0, cards: 0 });
+test('the 165 main cards of 151 are 165 of 207, not a complete set', () => {
+  const main = setTally(new Set(ticksOf('sv03.5', 1, 165)), 'sv03.5', 'EN', 207, listOf(207));
+  assert.deepEqual(main, { cards: 165, total: 207, pct: 80 });
+  assert.equal(progressLine(main, 'English', '1 of 9 prints'), '80% complete · 165 of 207 · English · 1 of 9 prints');
+  assert.deepEqual(setTally(ticksOf('sv03.5', 1, 165), 'sv03.5', 'EN', 207), main, 'the set list says the same');
+  assert.equal(setTally(ticksOf('sv03.5', 1, 207), 'sv03.5', 'EN', 207, listOf(207)).pct, 100);
 });
 
-test('a promo set id with its own hyphen is matched, not truncated', () => {
-  assert.deepEqual(setProgress(['EN_swshp-SWSH001'], 'swshp'), { printings: 1, cards: 1 });
+test('one missing card is never rounded up to 100%', () => {
+  assert.equal(setTally(ticksOf('big', 1, 299), 'big', 'EN', 300).pct, 99);
+});
+
+test('a count that is missing or out of date gives way to a longer card list', () => {
+  const ticks = ticksOf('new', 1, 100);
+  assert.deepEqual(setTally(ticks, 'new', 'EN', 100, listOf(120)), { cards: 100, total: 120, pct: 83 });
+  assert.deepEqual(setTally(ticks, 'new', 'EN', null, listOf(120)), { cards: 100, total: 120, pct: 83 });
+  // A list shorter than the count is a gap in the source: the set has those cards.
+  assert.deepEqual(setTally(ticks, 'new', 'EN', 102, listOf(100)), { cards: 100, total: 102, pct: 98 });
+});
+
+test('a ticked card the list no longer has does not stand in for a missing one', () => {
+  const ticks = ['EN_x-1', 'EN_x-2', 'EN_x-old'];
+  assert.deepEqual(setTally(ticks, 'x', 'EN', 3, ['1', '2', '3']), { cards: 3, total: 4, pct: 75 });
+  assert.equal(setTally([...ticks, 'EN_x-3'], 'x', 'EN', 3, ['1', '2', '3']).pct, 100);
+});
+
+test('without a size or a card list there is a number of cards, no percentage', () => {
+  const t = setTally(['EN_odd-1', 'EN_odd-A2'], 'odd', 'EN', null);
+  assert.deepEqual(t, { cards: 2, total: null, pct: null });
+  assert.equal(progressLine(t, 'English'), '2 collected · English');
+  assert.equal(setTally([], 'odd', 'EN', null, []).pct, null, 'a list still loading is no list');
+});
+
+// Every published card list, with the cards data/overrides.json adds: with any one card
+// missing, neither the open set nor the set list may read 100%.
+test('no published set reads complete with a card missing', () => {
+  const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const read = p => JSON.parse(readFileSync(resolve(ROOT, p), 'utf8'));
+  const meta = read('data/sets.json');
+  const { overrides } = read('data/overrides.json');
+  let sets = 0,
+    added = 0;
+  for (const lang of readdirSync(resolve(ROOT, 'data/cat')).filter(d => !d.includes('.'))) {
+    const lists = new Map();
+    for (const f of readdirSync(resolve(ROOT, 'data/cat', lang)).filter(f => f.startsWith('cards-')))
+      for (const [setId, localId] of read(`data/cat/${lang}/${f}`).rows)
+        (lists.get(setId) || lists.set(setId, new Map()).get(setId)).set(localId, { id: `${setId}-${localId}`, localId });
+    for (const [setId, cards] of lists) {
+      const extra = overrideSetCards(overrides, setId, lang);
+      const listed = mergeSetCards([...cards.values()], extra).map(c => c.localId);
+      const count = countFor(meta, lang, setId);
+      const rest = listed.slice(1).map(n => `EN_${setId}-${n}`);
+      const open = setTally(rest, setId, 'EN', setSize(count), listed);
+      const row = setTally(rest, setId, 'EN', setSize(count, extra.length));
+      assert.ok(open.pct < 100, `${lang} ${setId} opened: ${open.pct}%`);
+      assert.ok(row.pct < 100, `${lang} ${setId} in the set list: ${row.pct}%`);
+      sets++;
+      if (extra.length) added++;
+    }
+  }
+  assert.ok(sets > 1000 && added > 0, `${sets} sets looked at, ${added} with cards added`);
+});
+
+test('the tally is of one set in one language', () => {
+  const ids = ['EN_sv05-1', 'EN_sv05-2', 'DE_sv05-1', 'IT_sv05-9', 'EN_base1-4', 'EN_swshp-SWSH001'];
+  const cards = (setId, badge) => setTally(ids, setId, badge, null).cards;
+  assert.equal(cards('sv05', 'EN'), 2);
+  assert.equal(cards('sv05', 'DE'), 1); // its own goal
+  assert.equal(cards('sv05', 'FR'), 0);
+  assert.equal(cards('swshp', 'EN'), 1);
+  assert.equal(cards(null, 'EN'), 0);
 });
 
 test('belongsToSet: the whole set id, never a prefix of another (Clear this set uses it)', () => {
@@ -46,53 +120,14 @@ test('belongsToSet: the whole set id, never a prefix of another (Clear this set 
   assert.equal(belongsToSet('JP_cyber-judge_1', 'cyber-judge'), false); // JP ids never parse
 });
 
-test('progress with no set chosen is zero, not a crash', () => {
-  assert.deepEqual(setProgress(['EN_sv05-003'], null), { printings: 0, cards: 0 });
-  assert.deepEqual(setProgress([], 'sv05'), { printings: 0, cards: 0 });
-});
-
-test('a Set is accepted, since state.ssChecked is one', () => {
-  assert.deepEqual(setProgress(new Set(['EN_sv05-003', 'DE_sv05-003']), 'sv05'), { printings: 2, cards: 1 });
-});
-
-test('a badge scopes progress to ONE language', () => {
-  // The language is chosen in the picker, before the set, so "Temporal Forces in
-  // German" is its own goal. Without this scope a set started only in German would
-  // report progress in the English list too, against the same denominator.
-  const ids = ['EN_sv05-1', 'EN_sv05-2', 'DE_sv05-1', 'IT_sv05-9'];
-  assert.deepEqual(setProgress(ids, 'sv05', 'EN'), { printings: 2, cards: 2 });
-  assert.deepEqual(setProgress(ids, 'sv05', 'DE'), { printings: 1, cards: 1 });
-  assert.deepEqual(setProgress(ids, 'sv05', 'FR'), { printings: 0, cards: 0 });
-  // Unscoped still counts every language, which is what the dashboard wants.
-  assert.deepEqual(setProgress(ids, 'sv05'), { printings: 4, cards: 3 });
-});
-
-test('with one language per view, cards and printings are the same number', () => {
-  // Single-set mode renders one tile per card, so the two can no longer diverge — which
-  // is why the header stopped reporting them separately.
-  const ids = ['EN_sv05-1', 'EN_sv05-2', 'EN_sv05-3'];
-  const p = setProgress(ids, 'sv05', 'EN');
-  assert.equal(p.cards, p.printings);
-});
-
-// ── percent ───────────────────────────────────────────────────────────────────
-test('completion percent', () => {
-  assert.equal(percentComplete(0, 165), 0);
-  assert.equal(percentComplete(33, 165), 20);
-  assert.equal(percentComplete(165, 165), 100);
-});
-
-test('an unknown set size gives null, never a divide-by-zero or a fake 0%', () => {
-  // The picker renders '—' for null and '0 / 165' for a real zero. They mean
-  // different things and must not collapse into each other.
-  assert.equal(percentComplete(5, 0), null);
-  assert.equal(percentComplete(5, null), null);
-  assert.equal(percentComplete(5, undefined), null);
-});
-
-test('secret rares cannot push completion past 100%', () => {
-  // official is the printed run; a set can legitimately hold more cards than that.
-  assert.equal(percentComplete(200, 165), 100);
+test('a set is named in the language it is browsed in, then English, then any', () => {
+  const meta = { names: { en: { 'sv03.5': '151' }, th: { SV2a: 'การ์ด 151' }, de: { 'sv03.5': 'Karten 151' } } };
+  assert.equal(setDisplayName(meta, 'sv03.5'), '151');
+  assert.equal(setDisplayName(meta, 'sv03.5', 'de'), 'Karten 151');
+  assert.equal(setDisplayName(meta, 'sv03.5', 'fr'), '151');
+  assert.equal(setDisplayName(meta, 'SV2a', 'en'), 'การ์ด 151');
+  assert.equal(setDisplayName(meta, 'nope'), null);
+  assert.equal(setDisplayName(null, 'sv03.5'), null);
 });
 
 // ── picker list ───────────────────────────────────────────────────────────────

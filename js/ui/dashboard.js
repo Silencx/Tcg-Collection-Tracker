@@ -19,9 +19,10 @@
 // may go anywhere near innerHTML.
 // =============================================================================
 
-import { state, saveSetTarget } from '../state.js';
+import { state, saveSetTarget, loadCache } from '../state.js';
 import { getSetMeta } from '../api/providers/snapshot.js';
 import { summarise, languageBars, plural, formatSetDate, expansionRows, trackedOfCatalog } from './dashboard-model.js';
+import { setGoals } from './mirror-model.js';
 import { langColor } from './tile.js';
 import { el } from './dom.js';
 
@@ -168,6 +169,7 @@ export function expansionCard(r, { onPick, inert = false } = {}) {
 
   const foot = el('div', 'dash-exp-foot');
   foot.appendChild(el('span', 'dash-exp-count', r.total ? `${r.owned} of ${r.total}` : plural(r.owned, 'card')));
+  if (r.more) foot.appendChild(el('span', 'dash-exp-more', r.more.text));
   // The symbol goes here rather than in the art box when the logo already occupies it —
   // the two are different marks and the set is identified by both.
   if (r.pct !== null) foot.appendChild(el('span', 'dash-exp-pct', `${r.pct}%`));
@@ -182,12 +184,11 @@ export function expansionCard(r, { onPick, inert = false } = {}) {
   }
   body.appendChild(foot);
   card.appendChild(body);
-  // Distinct cards is what the denominator counts; printings only differ once you
-  // collect the same card in more than one language, so it is a footnote, not a column.
-  card.title =
-    r.printings != null && r.printings !== r.owned
-      ? `${r.name} — ${plural(r.owned, 'card')} across ${plural(r.printings, 'printing')}`
-      : `${r.name} — ${plural(r.owned, 'card')}`;
+  // Printings only differ once you collect the same card in more than one language, so
+  // they are a footnote, not a column.
+  const have = r.total ? `${r.owned} of ${plural(r.total, 'card')}` : plural(r.owned, 'card');
+  const across = r.printings != null && r.printings !== r.owned ? ` across ${plural(r.printings, 'printing')}` : '';
+  card.title = `${r.name} — ${have}${across}${r.more ? `, ${r.more.title}` : ''}`;
   return card;
 }
 
@@ -208,11 +209,9 @@ const FIRST_SETS = 6;
 
 /**
  * "Expansions": one card per set you hold, with its symbol, release date and progress
- * against the set's official size.
- *
- * The denominator is `counts` from data/sets.json — the field threaded through the
- * provider chain for single-set mode. A snapshot built before it existed carries no
- * counts, and those sets show a card total with no bar rather than a fake 0%.
+ * towards Master set's goal there: the cards of your Pokémon in the languages you show, the
+ * same numbers as its side panel. They come from the card list Master set stored. Without
+ * it (nothing loaded yet, another Pokémon added) a set shows its card total and no bar.
  */
 function expansionsSection(sum, meta) {
   const wrap = el('section', 'dash-section');
@@ -227,7 +226,9 @@ function expansionsSection(sum, meta) {
   }
 
   const grid = el('div', 'dash-exp-grid');
-  const show = limit => grid.replaceChildren(...expansionRows(sum.setsByDate, meta, limit).map(r => expansionCard(r, { onPick: openSet })));
+  const goals = setGoals(loadCache()?.cards, state.activeLangs, state.checked);
+  const show = limit =>
+    grid.replaceChildren(...expansionRows(sum.setsByDate, meta || undefined, limit, goals).map(r => expansionCard(r, { onPick: openSet })));
   show(FIRST_SETS);
   wrap.appendChild(grid);
   if (sum.sets.length > FIRST_SETS) {

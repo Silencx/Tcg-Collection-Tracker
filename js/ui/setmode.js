@@ -21,14 +21,16 @@ import { LANGUAGES } from '../config.js';
 import { router } from '../api/router.js';
 import { hostedEnKey, listedImageBase, standInBase } from '../api/card-image-model.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
+import { loadOverrides } from '../api/overrides.js';
 import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles } from './tile.js';
 import { openPreview } from './preview.js';
 import { expansionCard } from './dashboard.js';
 import { imgMeta } from '../api/img-cache.js';
 import { el, confirmUntick, labelSelectAll } from './dom.js';
 import {
-  setProgress,
-  percentComplete,
+  setTally,
+  progressLine,
+  setSize,
   buildSetList,
   matchesSetQuery,
   groupSetsBySeries,
@@ -56,6 +58,9 @@ let openSet = null; // { id, name, releaseDate, symbol, serie, count, lang }
 let openCards = []; // the provider's card array
 let pickerMeta = null; // data/sets.json, loaded once
 let pickerCopied = {}; // language code → sets whose card list is a copy (router.copiedSets)
+let pickerExtra = new Map(); // listKey → how many cards data/overrides.json adds to that set
+const seenLists = new Map(); // listKey → local ids, for the sets opened since the page loaded
+const listKey = (lang, setId) => `${lang} ${setId}`;
 let pickerRows = []; // buildSetList output for rowsCacheKey
 let rowsCacheKey = null; // the language pickerRows was built for
 let pickerQuery = '';
@@ -74,7 +79,16 @@ async function loadPickerMeta() {
   if (pickerMeta) return pickerMeta;
   // Snapshot-first, like every other read — data/sets.json covers every set, so the
   // picker normally costs no network at all.
-  [pickerMeta, pickerCopied] = await Promise.all([router.getSetMeta({ setIds: [] }), router.copiedSets().catch(() => ({}))]);
+  const [meta, copied, overrides] = await Promise.all([
+    router.getSetMeta({ setIds: [] }),
+    router.copiedSets().catch(() => ({})),
+    loadOverrides(),
+  ]);
+  [pickerMeta, pickerCopied, pickerExtra] = [meta, copied, new Map()];
+  for (const o of overrides) {
+    const k = listKey(o.lang, o.set);
+    pickerExtra.set(k, (pickerExtra.get(k) || 0) + 1);
+  }
   // Cache the denominators on state so the header can show one before the set loads.
   state.ssCardCounts = pickerMeta.counts || {};
   return pickerMeta;
@@ -182,9 +196,19 @@ function renderSetBar() {
   if (openSet?.releaseDate) {
     bar.appendChild(el('span', 'set-bar-date', formatSetDate(openSet.releaseDate)));
   }
-  const total = openSet?.count?.official || state.ssCardCounts[state.ssTarget]?.official || 0;
+  const { total } = openTally();
   if (total) bar.appendChild(el('span', 'set-bar-date', `${total} cards`));
 }
+
+/** The open set's progress, in its own language. */
+const openTally = () =>
+  setTally(
+    state.ssChecked,
+    state.ssTarget,
+    openBadge(),
+    setSize(openSet?.count || state.ssCardCounts[state.ssTarget]),
+    openCards.map(c => String(c.localId)),
+  );
 
 /**
  * The open set's status bar, docked to the bottom of the viewport (index.html explains
@@ -242,20 +266,12 @@ function pickerCard(row) {
   // started is obvious in the list — and scoped to the language being browsed, because
   // that is the language you would be completing it in.
   const badge = (LANGUAGES.find(l => l.code === state.ssPickerLang) || {}).badge || null;
-  const prog = setProgress(state.ssChecked, row.id, badge);
-  const official = row.count?.official || 0;
+  // The list itself is only known for a set you opened; the count and the cards we add to
+  // it stand in for the rest.
+  const key = listKey(state.ssPickerLang, row.id);
+  const prog = setTally(state.ssChecked, row.id, badge, setSize(row.count, pickerExtra.get(key)), seenLists.get(key));
   const card = expansionCard(
-    {
-      id: row.id,
-      name: row.name,
-      date: row.date,
-      symbol: row.symbol,
-      logo: row.logo,
-      owned: prog.cards,
-      printings: prog.printings,
-      total: official,
-      pct: percentComplete(prog.cards, official),
-    },
+    { id: row.id, name: row.name, date: row.date, symbol: row.symbol, logo: row.logo, owned: prog.cards, total: prog.total, pct: prog.pct },
     { onPick: chooseSet, inert: row.empty },
   );
   if (row.empty) {
@@ -436,28 +452,22 @@ function setPrintStats(badge) {
 /** The one place that recomputes the header numbers, from the checklist. */
 function renderSetStats() {
   const badge = openBadge();
-  // Scoped to the set's language — see the comment on setProgress. With one language
-  // per view, cards and printings are the same number.
-  const prog = setProgress(state.ssChecked, state.ssTarget, badge);
-  const official = openSet?.count?.official || state.ssCardCounts[state.ssTarget]?.official || 0;
-  const pct = percentComplete(prog.cards, official);
+  const prog = openTally();
 
   const pr = state.printView !== 'off' && openSet?.id === state.ssTarget ? setPrintStats(badge) : null;
   const stats = document.getElementById('stats');
   if (stats) {
-    stats.textContent = official ? `${prog.cards} / ${official}` : `${prog.cards}`;
+    stats.textContent = prog.total ? `${prog.cards} / ${prog.total}` : `${prog.cards}`;
     stats.appendChild(el('span', 'stats-word', ' cards'));
     if (pr) stats.appendChild(el('span', 'stats-prints', ` · ${pr.done} / ${pr.total} prints`));
   }
 
   const bar = document.getElementById('set-progress-fill');
-  if (bar) bar.style.width = `${pct ?? 0}%`;
+  if (bar) bar.style.width = `${prog.pct ?? 0}%`;
   const label = document.getElementById('set-progress-label');
   if (label) {
     const lang = (LANGUAGES.find(l => l.badge === badge) || {}).label || badge;
-    label.textContent =
-      (pct === null ? `${prog.cards} collected · ${lang}` : `${pct}% complete · ${prog.cards} of ${official} · ${lang}`) +
-      (pr ? ` · ${pr.done} of ${pr.total} prints` : '');
+    label.textContent = progressLine(prog, lang, pr ? `${pr.done} of ${pr.total} prints` : '');
   }
   const pb = document.getElementById('btn-set-print-sel');
   if (pb) pb.textContent = `Print selected (${pr ? pr.slots : prog.cards})`;
@@ -655,6 +665,11 @@ export async function renderSetMode() {
   if (!isCurrent()) return;
 
   openCards = res.cards || [];
+  if (openCards.length)
+    seenLists.set(
+      listKey(setLanguage(state.ssTarget), state.ssTarget),
+      openCards.map(c => String(c.localId)),
+    );
   openSet = {
     ...res.set,
     // The live response carries the authoritative count; sets.json is the fallback for
