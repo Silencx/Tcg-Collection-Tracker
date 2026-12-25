@@ -1359,6 +1359,69 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
 .site-credits a:hover{color:var(--c-accent-ink,#2e7d32);}
 @media print{.site-credits{display:none!important;}}
 
+/* ── SEARCH (js/ui/search.js) ──
+   The field in the header, its panel hanging under it. The bar rises over My binder's popup
+   (300) while it is open, and stays under the undo bar (320) and the preview (350). */
+.search-open,.search:not(.open) .search-close{display:none;}
+.sticky-top:has(.search.open){z-index:315;}
+.search{position:relative;flex:1 1 200px;min-width:0;max-width:400px;}
+.search-field{display:flex;align-items:center;gap:6px;height:34px;padding:0 4px 0 10px;border-radius:6px;background:var(--c-surface);color:var(--c-text-dim);}
+.search-input{flex:1;min-width:0;height:100%;border:0;background:none;color:var(--c-text);font:inherit;font-size:var(--fs-base);}
+.search-input::placeholder{color:var(--c-text-dim);opacity:1;}
+.search-input:focus{outline:none;}
+.search-field:has(.search-input:focus-visible){outline:2px solid #fff;outline-offset:2px;}
+.search-close{flex-shrink:0;width:28px;height:28px;border:0;border-radius:6px;background:none;color:inherit;font-size:var(--fs-xl);line-height:1;cursor:pointer;}
+.search-close:hover{background:var(--c-surface-3);}
+.search-panel{
+  position:absolute;top:calc(100% + 8px);right:0;z-index:100;
+  width:min(680px,calc(100vw - 48px));max-height:calc(100dvh - 72px);overflow-y:auto;overscroll-behavior:contain;
+  padding:10px 12px 12px;border-radius:10px;
+  background:var(--c-surface);color:var(--c-text);border:1px solid var(--c-border-strong);box-shadow:0 10px 30px rgba(0,0,0,.4);
+}
+.search-panel[hidden]{display:none;}
+@media (min-width:761px){body:has(#undo-bar:not([hidden])) .search-panel{padding-bottom:64px;}} /* the last result clear of the undo bar */
+.search :is(.search-panel,.search-close) :focus-visible,.search-close:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
+.sr-head{display:flex;gap:8px;}
+.sr-select{flex:1;min-width:0;height:32px;padding:0 6px;border-radius:6px;border:1px solid var(--c-border-strong);background:var(--c-surface);color:var(--c-text);font:inherit;font-size:var(--fs-base);}
+.sr-notes,.sr-status{margin-top:7px;font-size:var(--fs-base);line-height:1.45;color:var(--c-text-dim);}
+.sr-status{color:var(--c-text);}
+.sr-list{margin:8px 0 0;padding:0;list-style:none;}
+.sr-row{
+  display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;align-items:center;gap:4px 12px;
+  padding:8px 0;border-top:1px solid var(--c-border);
+}
+.sr-art{width:44px;padding:0;border:0;border-radius:4px;background:none;cursor:pointer;}
+.sr-art .img-wrap{width:44px;overflow:hidden;border-radius:4px;}
+.sr-art .custom-placeholder>:not(.cp-lang){display:none;}
+.sr-art .art-tag{display:none;}
+.sr-name{font-size:var(--fs-md);font-weight:bold;overflow-wrap:anywhere;}
+.sr-native{font-weight:normal;color:var(--c-text-dim);}
+.sr-set,.sr-also{font-size:var(--fs-base);line-height:1.45;color:var(--c-text-dim);overflow-wrap:anywhere;}
+.sr-also{color:var(--c-accent-ink);}
+.sr-lang{display:inline-block;padding:0 5px;border-radius:3px;color:#fff;font-size:var(--fs-sm);font-weight:bold;line-height:1.4;}
+.sr-price{font-size:var(--fs-base);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.sr-act{width:172px;}
+.sr-btn{
+  width:100%;min-height:34px;padding:5px 8px;border-radius:6px;border:1px solid var(--c-accent-ink);
+  background:none;color:var(--c-accent-ink);font:inherit;font-size:var(--fs-base);font-weight:bold;line-height:1.25;cursor:pointer;
+}
+.sr-btn:hover{background:var(--c-surface-3);}
+.sr-btn.on{background:var(--c-accent-ink);color:var(--c-surface);}
+.sr-btn.on:hover{filter:brightness(1.12);}
+.sr-why{font-size:var(--fs-sm);line-height:1.35;color:var(--c-text-dim);}
+.sr-more{min-width:160px;}
+/* Between a phone and a laptop: the tabs give up their pictures for the field, and the panel
+   hangs from the bar, since from the field it would run off the left of the page. */
+@media (min-width:761px) and (max-width:999px){
+  .mode-btn{padding:0 11px;}
+  .mode-btn svg.i{display:none;}
+  .header{position:relative;}
+  .search{position:static;}
+  .search-panel{right:12px;}
+}
+.sr-more[hidden]{display:none;}
+@media print{.search-open{display:none!important;}}
+
 /* ── ALSO IN (js/ui/also-in.js) ── */
 .preview-also{color:var(--ph-name,#ffd54f);font-size:var(--fs-md);text-align:center;line-height:1.45;}
 .preview-also:empty{display:none;}
@@ -1497,6 +1560,33 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
   .dash-row-left{display:none;}
   .dash-row-num{min-width:0;}
 
+  /* Search: a wide button above the bar opens it over the whole page. */
+  .search-open{
+    display:flex;align-items:center;gap:10px;width:calc(100% - 20px);min-height:44px;margin:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;padding:0 14px;
+    border:1px solid var(--c-border-strong);border-radius:8px;background:var(--c-surface);color:var(--c-text);font:inherit;font-size:var(--fs-md);text-align:left;cursor:pointer;
+  }
+  .search-open:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
+  .menu-item.phone-only{display:flex;}
+  .search{display:none;}
+  .search.open{
+    position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;max-width:none;
+    padding-top:env(safe-area-inset-top,0px);background:var(--c-surface);color:var(--c-text);
+  }
+  .search-field{flex-shrink:0;height:56px;padding:0 4px 0 14px;border-radius:0;border-bottom:1px solid var(--c-border-strong);}
+  .search-field:has(.search-input:focus-visible){outline-color:var(--c-accent-ink);outline-offset:-2px;}
+  .search-close{width:48px;height:48px;font-size:var(--fs-2xl);}
+  .search-panel{
+    position:static;flex:1;width:auto;max-height:none;min-height:0;border:0;border-radius:0;box-shadow:none;
+    padding:10px 10px calc(72px + var(--tabs-h) + var(--status-h,0px)); /* the undo bar */
+  }
+  .sr-head{flex-direction:column;}
+  .sr-select{flex:none;height:44px;}
+  .sr-places{border:1px solid var(--c-border-strong);}
+  .sr-row{grid-template-columns:56px minmax(0,1fr) auto;align-items:start;}
+  .sr-art,.sr-art .img-wrap{width:56px;}
+  .sr-art{grid-row:1/3;}
+  .sr-act{grid-column:2/4;width:auto;}
+  .sr-btn{min-height:44px;}
   .also-ask{padding-right:16px;}
   .also-ask-text{padding-right:36px;}
   .also-ask-close{top:0;right:0;width:44px;height:44px;}

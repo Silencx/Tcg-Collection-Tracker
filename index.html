@@ -8,6 +8,10 @@
 </head>
 <body>
 
+<!-- PHONE ONLY: the way into search, above the bar that stays. More has one too, for
+     further down the page. Both open #search (js/ui/search.js). -->
+<button type="button" class="search-open" id="search-open"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>Search any card, set or number</button>
+
 <!-- STICKY TOP: the bar with the tabs, and under it the page's own controls -->
 <div class="sticky-top">
 <div class="header">
@@ -22,6 +26,15 @@
   <!-- Read aloud everywhere, seen only on a phone's pages without cards: elsewhere the
        active tab, the chips or the set's name already say it. -->
   <h1 id="page-title">Pokémon TCG Collection Tracker</h1>
+  <!-- js/ui/search.js. The panel hangs under the field; on a phone both fill the screen. -->
+  <div class="search" id="search" role="search" aria-label="Cards">
+    <div class="search-field">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>
+      <input type="text" id="search-input" class="search-input" placeholder="Search any card, set or number" aria-label="Search any card, set or number" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <button type="button" class="search-close" id="search-close" aria-label="Close search" title="Close search">&times;</button>
+    </div>
+    <div class="search-panel" id="search-panel" hidden></div>
+  </div>
   <!-- PHONE ONLY, Master sets only: the page's controls that have no room in the bar.
        js/ui/menus.js moves them in here and back. -->
   <details class="more-menu filter-menu" id="filter-menu">
@@ -62,6 +75,7 @@
     <summary class="btn" id="more-summary" aria-label="More"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.1M12 12h.1M19 12h.1" stroke-width="3.5"/></svg>More<span class="notif-count" id="notif-count" hidden>0</span></summary>
     <div class="more-panel">
       <div class="sheet-head"><span>More</span><button type="button" class="sheet-close" aria-label="Close">&times;</button></div>
+      <button type="button" class="menu-item phone-only" id="more-search">Search cards</button>
       <!-- js/ui/dashboard.js setHomeView; remembered on this device. -->
       <div id="home-switch" class="menu-group">
         <span class="menu-label">Home shows</span>

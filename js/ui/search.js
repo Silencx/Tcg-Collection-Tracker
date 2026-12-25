@@ -1,0 +1,380 @@
+// =============================================================================
+// ui/search.js — find any card from any page, and tick it in ONE collection.
+//
+// The field stands in the header; its panel opens under it, and on a phone the two fill the
+// screen. The collection is chosen above the results and starts at the page you are on.
+// Finding is in api/search-model.js, one result in search-rows.js, its button in
+// search-ticks.js.
+//
+// It opens on a click, on typing or on Enter, not when the Tab key only passes through.
+// =============================================================================
+
+import { state } from '../state.js';
+import { BADGE_ORDER, LANGUAGES } from '../config.js';
+import { loadImageIndex } from '../api/local-images.js';
+import { searchList } from '../api/search.js';
+import { enoughTyped, parseQuery, searchCards, speciesWords, wordsOf } from '../api/search-model.js';
+import { loadSetNames } from './also-in.js';
+import { compareNote } from './also-in-model.js';
+import { enterDialog, leaveDialog } from './dialog.js';
+import { el } from './dom.js';
+import { mkRow, resultOf } from './search-rows.js';
+import { languageName } from './search-ticks.js';
+
+const PHONE = '(max-width:760px)'; // as in ui/menus.js
+const WAIT_MS = 180; // after the last letter
+const PAGE = 40;
+const PRICES_AT_ONCE = 4;
+const PRICE_WAIT_MS = 500; // a list that is scrolled past or typed away asks for no prices
+
+const PLACES = [
+  ['master', 'Master sets'],
+  ['set', 'Sets'],
+  ['tms', 'My binder'],
+];
+const placeName = id => PLACES.find(p => p[0] === id)[1];
+
+const $ = id => document.getElementById(id);
+const phone = () => window.matchMedia(PHONE).matches;
+
+let isOpen = false;
+let where = 'set'; // the collection searched and ticked in
+let openedOn = null; // the page it was opened on last: on another one the choices start over
+let chosen = {}; // collection → the language picked for it here, '' = my languages
+let run = 0; // an answer that arrives after a newer question is dropped
+let timer = null;
+let found = []; // every result, best first
+let rows = []; // the ones on screen
+
+// ── LANGUAGES ─────────────────────────────────────────────────────────────────
+
+const inOrder = badges => BADGE_ORDER.filter(b => badges.has(b));
+
+/** The languages you collect in, for this collection. Sets has one: that of its list of sets. */
+function myLanguages() {
+  if (where === 'set') return [LANGUAGES.find(l => l.code === state.ssPickerLang)?.badge || 'EN'];
+  const inBinder = new Set([...state.tmsIncluded].map(id => id.slice(0, id.indexOf('_'))));
+  const mine = inOrder(where === 'tms' && inBinder.size ? inBinder : state.activeLangs);
+  return mine.length ? mine : ['EN'];
+}
+
+const languages = () => (chosen[where] ? [chosen[where]] : myLanguages());
+
+function languageSelect() {
+  const box = el('select', 'sr-select');
+  box.id = 'search-lang';
+  box.setAttribute('aria-label', 'Language of the cards');
+  const add = (value, text) => {
+    const o = el('option', '', text);
+    o.value = value;
+    box.append(o);
+  };
+  const mine = myLanguages();
+  if (mine.length > 1) add('', `My languages (${mine.join(', ')})`);
+  for (const b of BADGE_ORDER) if (where !== 'set' || b !== 'JP') add(b, languageName(b));
+  box.value = chosen[where] || (mine.length > 1 ? '' : mine[0]);
+  box.addEventListener('change', () => {
+    chosen[where] = box.value;
+    search();
+  });
+  return box;
+}
+
+// ── THE PANEL ─────────────────────────────────────────────────────────────────
+
+function placeSwitch() {
+  const box = el('div', 'view-switch sr-places');
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Collection to search and tick in');
+  for (const [id, name] of PLACES) {
+    const b = el('button', 'view-opt', name);
+    b.type = 'button';
+    b.classList.toggle('active', id === where);
+    b.setAttribute('aria-pressed', String(id === where));
+    b.addEventListener('click', () => {
+      if (id === where) return;
+      where = id;
+      drawHead();
+      search();
+      document.querySelector('.sr-places .active').focus({ preventScroll: true });
+    });
+    box.append(b);
+  }
+  return box;
+}
+
+/** What is said once above the results, about all of them. */
+function headNotes() {
+  const byPrint = state.printView !== 'off' ? ' This ticks the card; name the print on its page.' : '';
+  const notes = [`Ticks here go into ${placeName(where)} only.${byPrint}`];
+  if (state.showAlsoIn) notes.push(...languages().map(b => compareNote(b, where)));
+  return [...new Set(notes.filter(Boolean))].map(t => el('p', 'sr-note', t));
+}
+
+function drawHead() {
+  const top = el('div', 'sr-head');
+  top.append(placeSwitch(), languageSelect());
+  const notes = el('div', 'sr-notes');
+  notes.id = 'search-notes';
+  notes.append(...headNotes());
+  $('search-head').replaceChildren(top, notes);
+}
+
+function drawPanel() {
+  const head = el('div'),
+    status = el('p', 'sr-status'),
+    list = el('ul', 'sr-list'),
+    more = el('button', 'btn-plain sr-more', 'Show more');
+  head.id = 'search-head';
+  status.id = 'search-status';
+  status.setAttribute('role', 'status');
+  list.id = 'search-list';
+  list.setAttribute('aria-label', 'Cards found');
+  more.id = 'search-more';
+  more.type = 'button';
+  more.hidden = true;
+  more.addEventListener('click', () => {
+    const at = rows.length;
+    addRows();
+    rows[at]?.node.querySelector('button').focus({ preventScroll: true });
+  });
+  $('search-panel').append(head, status, list, more);
+}
+
+/** The status line: a text, and perhaps something to do about it. */
+function say(text, label, act) {
+  const box = $('search-status');
+  box.replaceChildren(text);
+  if (!label) return;
+  const b = el('button', 'dash-link', label);
+  b.type = 'button';
+  b.addEventListener('click', act);
+  box.append(' ', b);
+}
+
+// ── SEARCHING ─────────────────────────────────────────────────────────────────
+
+/** A card in each language asked for. The one whose name was typed ("glurak") goes first. */
+function inLanguages(cards, query) {
+  const words = parseQuery(query).map(t => t.word);
+  const named = (card, b) => {
+    const own = card.names?.[b] && wordsOf(card.names[b]).replaceAll(' ', '');
+    const english = wordsOf(card.name).replaceAll(' ', '');
+    return !!own && words.some(w => w.length > 2 && own.includes(w) && !english.includes(w));
+  };
+  return cards.flatMap(card => {
+    const first = card.langs.filter(b => named(card, b));
+    return [...inOrder(new Set(first)), ...inOrder(new Set(card.langs.filter(b => !first.includes(b))))].map(b => resultOf(card, b));
+  });
+}
+
+function clearRows() {
+  found = [];
+  rows = [];
+  $('search-list').replaceChildren();
+  $('search-more').hidden = true;
+}
+
+function sayFound(loose) {
+  const n = found.length,
+    of = languages().map(languageName).join(', ');
+  if (n) {
+    const count = `${n.toLocaleString()} ${n === 1 ? 'card' : 'cards'} found.`;
+    say(loose ? `No set has ${loose.toUpperCase()} cards, so this is every card with that number. ${count}` : count);
+    return;
+  }
+  const kana = /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test($('search-input').value);
+  if (where === 'set' && kana) {
+    say('Sets has no Japanese cards. Choose Master sets or My binder for those.');
+    return;
+  }
+  const scope = languages().length > 1 ? 'your languages' : of;
+  say(
+    `No card found in ${scope}. Check the spelling, leave out a word, or choose another language. A card added this week may not be in search yet.`,
+  );
+}
+
+async function search() {
+  clearTimeout(timer);
+  const query = $('search-input').value,
+    mine = ++run;
+  if (!isOpen) return;
+  $('search-notes').replaceChildren(...headNotes());
+  if (!enoughTyped(query)) {
+    clearRows();
+    say('Type a name, a number or a set, in any order. For example: charizard 199, pikachu 25 151, or 199/165.');
+    return;
+  }
+  const slow = setTimeout(() => mine === run && say('Loading the card lists…'), 250);
+  try {
+    const [list] = await Promise.all([searchList(where === 'set', languages()), loadImageIndex(), loadSetNames()]);
+    if (mine !== run) return;
+    const { cards, loose } = searchCards(list, query, speciesWords(state.speciesCatalog, state.nativeNames));
+    clearRows();
+    found = inLanguages(cards, query);
+    addRows();
+    $('search-panel').scrollTop = 0;
+    sayFound(loose);
+  } catch (e) {
+    console.warn('[search] card lists failed:', e.message);
+    if (mine !== run) return;
+    clearRows();
+    say('The card lists could not be loaded, so nothing was searched.', 'Try again', () => {
+      $('search-input').focus(); // the button goes
+      search();
+    });
+  } finally {
+    clearTimeout(slow);
+  }
+}
+
+function searchSoon() {
+  clearTimeout(timer);
+  timer = setTimeout(search, WAIT_MS);
+}
+
+// ── RESULTS ───────────────────────────────────────────────────────────────────
+
+function addRows() {
+  const next = found.slice(rows.length, rows.length + PAGE).map(r => mkRow(r, where, acted));
+  rows.push(...next);
+  $('search-list').append(...next.map(r => r.node));
+  next.forEach(r => watcher.observe(r.node));
+  $('search-more').hidden = rows.length >= found.length;
+}
+
+const repaint = () => rows.forEach(r => r.paint());
+
+/** A result's button was pressed. Its page follows, as after an undo. */
+function acted({ leaves }) {
+  if (leaves) {
+    close();
+    return;
+  }
+  repaint();
+  document.dispatchEvent(new CustomEvent('tcg:ticks-synced'));
+}
+
+// Prices: only of results that stay in view, a few at a time.
+const queue = new Set();
+let busy = 0;
+const watcher = new IntersectionObserver(entries => {
+  for (const { target, isIntersecting } of entries) {
+    if (isIntersecting) queue.add(target);
+    else queue.delete(target);
+  }
+  setTimeout(nextPrice, PRICE_WAIT_MS);
+});
+
+function nextPrice() {
+  while (busy < PRICES_AT_ONCE && queue.size) {
+    const [node] = queue;
+    queue.delete(node);
+    const row = rows.find(r => r.node === node);
+    if (!row) continue;
+    watcher.unobserve(node);
+    busy++;
+    row.price().finally(() => {
+      busy--;
+      nextPrice();
+    });
+  }
+}
+
+function pricesAgain() {
+  for (const { node, clearPrice } of rows) {
+    clearPrice();
+    watcher.unobserve(node);
+    watcher.observe(node);
+  }
+}
+
+// ── OPEN AND CLOSED ───────────────────────────────────────────────────────────
+
+/** The collection of the page; on Home the one ticked in last. */
+const pagePlace = () => (state.appMode === 'dash' ? state.lastPlaces[0]?.mode || 'set' : state.appMode);
+
+function open() {
+  if (isOpen) return;
+  isOpen = true;
+  if (openedOn !== state.appMode) {
+    where = pagePlace();
+    chosen = {};
+  }
+  openedOn = state.appMode;
+  drawHead();
+  $('search').classList.add('open');
+  $('search-panel').hidden = false;
+  if (phone()) {
+    $('search').setAttribute('aria-modal', 'true');
+    $('search').setAttribute('role', 'dialog');
+    enterDialog($('search'), close, $('search-input'));
+  }
+  searchList(where === 'set', languages()).catch(() => {}); // a head start; search() says so if it fails
+  search();
+}
+
+function close() {
+  if (!isOpen) return;
+  isOpen = false;
+  run++;
+  clearTimeout(timer);
+  $('search').classList.remove('open');
+  $('search-panel').hidden = true;
+  $('search').removeAttribute('aria-modal');
+  $('search').setAttribute('role', 'search');
+  leaveDialog($('search'));
+}
+
+/** Clicks and focus elsewhere close it on a wide screen, but not in what stands over it. */
+function onLeave(e) {
+  if (!isOpen || phone()) return;
+  if (e.target.closest?.('#search,#undo-bar,#preview-overlay') || !e.target.isConnected) return;
+  close();
+}
+
+function onKey(e) {
+  if (e.key === 'Escape' && isOpen) {
+    e.stopPropagation();
+    $('search-input').focus();
+    close();
+    return;
+  }
+  if (e.target.id !== 'search-input' || (e.key !== 'Enter' && e.key !== 'ArrowDown') || e.isComposing) return;
+  e.preventDefault();
+  if (!isOpen) {
+    open();
+    return;
+  }
+  // The first result, or on a phone just the keyboard out of the way.
+  if (e.key === 'Enter' && phone()) $('search-input').blur();
+  else rows[0]?.node.querySelector('button').focus();
+}
+
+/** Wire search. Called once at boot, when the page's own controls are in place. */
+export function initSearch() {
+  drawPanel();
+  const input = $('search-input');
+  input.addEventListener('click', open);
+  input.addEventListener('input', () => {
+    open();
+    searchSoon();
+  });
+  $('search').addEventListener('keydown', onKey);
+  $('search-close').addEventListener('click', () => {
+    input.focus();
+    close();
+  });
+  $('search-open').addEventListener('click', open);
+  $('more-search').addEventListener('click', () => {
+    $('more-summary').focus(); // where the focus goes back to
+    open();
+  });
+  document.addEventListener('pointerdown', onLeave);
+  document.addEventListener('focusin', onLeave);
+  window.matchMedia(PHONE).addEventListener('change', close);
+  document.addEventListener('tcg:set-mode', close);
+  document.addEventListener('tcg:ticks-synced', () => isOpen && repaint());
+  document.addEventListener('tcg:also-in', () => isOpen && repaint());
+  document.addEventListener('tcg:price-cur', () => isOpen && pricesAgain());
+}
