@@ -200,7 +200,8 @@ function toggle(tile, cardId, key) {
 
 function preview(cardId, print) {
   const card = binderCards().find(c => c.id === cardId);
-  if (card) openPreview(metaOf(card), { cardId, print }, { label: 'Remove from My binder', run: () => takeOut(cardId, print) });
+  if (card)
+    openPreview(metaOf(card), { cardId, print, here: 'tms' }, { label: 'Remove from My binder', run: () => takeOut(cardId, print) });
 }
 
 function takeOut(cardId, key) {

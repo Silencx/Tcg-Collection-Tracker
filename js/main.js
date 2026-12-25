@@ -54,6 +54,7 @@ import { initMenus } from './ui/menus.js';
 import { renderSetMode, selectAllSet, resetSet, openSetName, syncSetTicks, showSetView } from './ui/setmode.js';
 import { setPrintView, setStandInArt, swapPrintView, syncPrintViewUI } from './ui/printview.js';
 import { initPrices, setPriceCur, swapPriceCur, syncPriceUI } from './ui/prices.js';
+import { setAlsoIn, syncAlsoInUI } from './ui/also-in.js';
 import { initSetTotal } from './ui/set-total.js';
 import { initUndo } from './ui/undo.js';
 import { migrateJpIdsOnBoot, refreshJpCacheOnBoot } from './ui/jp-migrate.js';
@@ -342,6 +343,7 @@ if (damagedLists.size) {
 }
 initSetTotal(); // an open set's "Set total"; no request until it is clicked
 initUndo(); // the bar that takes a bulk tick back
+syncAlsoInUI();
 initPrices(); // prices on hover; listeners only, no request until a card is pointed at
 installSymbolFallback(); // before the first render, so no set symbol fails unseen
 // Session restore: a #s= link overrides the per-key persisted settings. Must run
@@ -480,4 +482,6 @@ Object.assign(window, {
   // prices (Settings, the preview, and the € / $ switch in More)
   setPriceCur,
   swapPriceCur,
+  // "Also in" (Settings)
+  setAlsoIn,
 });

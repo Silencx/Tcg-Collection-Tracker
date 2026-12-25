@@ -143,6 +143,12 @@
               <button class="theme-opt cur-opt" data-cur="usd" aria-pressed="false" onclick="setPriceCur('usd')" title="TCGplayer prices, in dollars">$ Dollar</button>
               <button class="theme-opt cur-opt" data-cur="off" aria-pressed="false" onclick="setPriceCur('off')" title="Show no prices">Off</button>
             </div>
+            <!-- js/ui/also-in.js. Hide until someone says yes; Home asks once. -->
+            <span class="settings-label">Cards in other collections</span>
+            <div class="theme-grid pv-grid sia-grid" role="group" aria-label="When a card is also in another collection">
+              <button class="theme-opt also-opt" data-also="on" aria-pressed="false" onclick="setAlsoIn(true)" title="A card says which of your other collections it is in">Show</button>
+              <button class="theme-opt also-opt" data-also="off" aria-pressed="true" onclick="setAlsoIn(false)" title="Do not mention your other collections">Hide</button>
+            </div>
             <!-- Mode-specific: they act on different data. applyModeUI shows at most one. -->
             <div id="settings-master-only">
               <span class="settings-label">Master sets data</span>
@@ -245,6 +251,8 @@
     <button class="preview-close" onclick="closePreview()" aria-label="Close">×</button>
     <div id="preview-content"></div>
     <div class="preview-meta" id="preview-meta"></div>
+    <!-- js/ui/also-in.js -->
+    <div class="preview-also" id="preview-also" aria-live="polite"></div>
     <div class="preview-price" id="preview-price" hidden>
       <div class="price-switch" role="group" aria-label="Currency">
         <button type="button" class="cur-opt" data-cur="eur" aria-pressed="true" onclick="setPriceCur('eur')" title="Cardmarket prices, in euros">&euro;</button>

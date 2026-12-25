@@ -34,6 +34,7 @@ import {
   STANDINSTORE,
   PRICECURSTORE,
   LASTPLACESTORE,
+  ALSOINSTORE,
   BADGE_ORDER,
   DEFAULT_POKEMON,
   DEFAULT_MODE,
@@ -44,6 +45,7 @@ import {
   POKEMON_CATALOG,
   NATIVE_NAMES,
 } from './config.js';
+import { readAlsoIn } from './ui/also-in-model.js';
 import { prunePrints } from './ui/prints-model.js';
 import { lastResort, readPlaces, tickedIn } from './ui/home-model.js';
 import { mergeTicks } from './ticks-model.js';
@@ -131,6 +133,7 @@ export const state = {
   // 'off' | 'chips' | 'tiles'. A shareable setting, like the language filters.
   standInArt: storage.get(STANDINSTORE) !== 'off', // show another language's scan when there is none
   priceCur: (v => (isValidPriceCur(v) ? v : DEFAULT_PRICE_CUR))(storage.get(PRICECURSTORE)), // 'eur' | 'usd' | 'off'
+  showAlsoIn: readAlsoIn(storage.get(ALSOINSTORE)), // true | false | null = nobody has answered (ui/also-in.js)
   printView: (v => (isValidPrintView(v) ? v : DEFAULT_PRINT_VIEW))(storage.get(PRINTVIEWSTORE)),
 
   // Where cards were ticked last, newest first, for Home's Continue (ui/home-model.js).
@@ -345,6 +348,9 @@ export function saveTmsFilter() {
 }
 export function saveStandInArt() {
   storage.set(STANDINSTORE, state.standInArt ? 'on' : 'off');
+}
+export function saveAlsoIn() {
+  storage.set(ALSOINSTORE, state.showAlsoIn ? 'on' : 'off');
 }
 export function savePriceCur() {
   storage.set(PRICECURSTORE, state.priceCur);

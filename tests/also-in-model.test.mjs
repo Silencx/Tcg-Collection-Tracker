@@ -1,0 +1,71 @@
+// js/ui/also-in-model.js: which other collections a card is in. It reads, and never claims
+// that a card is NOT somewhere.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { alsoIn, compareNote, readAlsoIn } from '../js/ui/also-in-model.js';
+
+const pair = (cards = [], prints = []) => ({ cards: new Set(cards), prints: new Set(prints) });
+const lists = ({ master = pair(), set = pair(), tms = pair(), owned = pair() } = {}) => ({ master, set, tms: { ...tms, owned } });
+const by = { setName: (id, badge) => (id === 'sv03.5' ? (badge === 'DE' ? '151 (deutsch)' : '151') : id), byPrint: true };
+const places = (id, here, l, opts = by) => alsoIn(id, here, l, opts).places;
+
+test('names the set, the print and the binder', () => {
+  const have = lists({
+    set: pair(['EN_sv03.5-199'], ['EN_sv03.5-199#reverse', 'EN_sv03.5-1990#holo']),
+    tms: pair(['EN_sv03.5-199']),
+    owned: pair(['EN_sv03.5-199']),
+  });
+  assert.deepEqual(places('EN_sv03.5-199', 'master', have), ['151 (Reverse holo)', 'My binder']);
+});
+
+test('a German card matches a German tick, not the English one', () => {
+  const have = lists({ set: pair(['DE_sv03.5-199'], ['DE_sv03.5-199#holo']) });
+  assert.deepEqual(places('DE_sv03.5-199', 'master', have), ['151 (deutsch) (Holo)']);
+  assert.deepEqual(places('EN_sv03.5-199', 'master', have), []);
+});
+
+test('the collection you are in is not named', () => {
+  const all = pair(['EN_sv05-010']);
+  const have = lists({ master: all, set: all, tms: all, owned: all });
+  assert.deepEqual(places('EN_sv05-010', 'master', have), ['sv05', 'My binder']);
+  assert.deepEqual(places('EN_sv05-010', 'set', have), ['Master sets', 'My binder']);
+  assert.deepEqual(places('EN_sv05-010', 'tms', have), ['sv05', 'Master sets']);
+});
+
+test('a card you only chose for the binder is not reported, nor an owned mark on one not chosen', () => {
+  assert.deepEqual(places('EN_sv05-010', 'set', lists({ tms: pair(['EN_sv05-010']) })), []);
+  assert.deepEqual(places('EN_sv05-010', 'set', lists({ owned: pair(['EN_sv05-010']) })), []);
+});
+
+test('in the binder only the chosen prints you have count', () => {
+  const tms = pair(['EN_sv05-010'], ['EN_sv05-010#normal', 'EN_sv05-010#reverse']);
+  const with_ = (...prints) => lists({ tms, owned: pair(['EN_sv05-010'], prints) });
+  assert.deepEqual(places('EN_sv05-010', 'set', with_('EN_sv05-010#reverse')), ['My binder (Reverse holo)']);
+  assert.deepEqual(places('EN_sv05-010', 'set', with_('EN_sv05-010#holo')), []);
+  assert.deepEqual(places('EN_sv05-010', 'set', with_()), ['My binder']);
+  // Without tracking prints the card is what counts.
+  assert.deepEqual(places('EN_sv05-010', 'set', with_('EN_sv05-010#holo'), { ...by, byPrint: false }), ['My binder']);
+});
+
+test('Korean cards are not compared with Sets, and the text says so', () => {
+  const all = pair(['KR_sv05-010']);
+  const have = lists({ master: all, set: all, tms: all, owned: all });
+  const fromSets = alsoIn('KR_sv05-010', 'set', have, by);
+  assert.deepEqual(fromSets.places, []);
+  assert.match(fromSets.note, /^Korean cards in Sets cannot be compared/);
+  const fromMaster = alsoIn('KR_sv05-010', 'master', have, by);
+  assert.deepEqual(fromMaster.places, ['My binder']);
+  assert.match(fromMaster.note, /cannot be compared with Sets/);
+  assert.equal(compareNote('EN', 'set'), null);
+});
+
+test('Japanese cards: Sets has none, so there is nothing to explain', () => {
+  const have = lists({ tms: pair(['JP_sv2a-25']), owned: pair(['JP_sv2a-25']) });
+  assert.deepEqual(alsoIn('JP_sv2a-25', 'master', have, by), { places: ['My binder'], note: null });
+});
+
+test('only an answer counts as one', () => {
+  assert.equal(readAlsoIn('on'), true);
+  assert.equal(readAlsoIn('off'), false);
+  for (const v of [null, '', 'yes']) assert.equal(readAlsoIn(v), null);
+});

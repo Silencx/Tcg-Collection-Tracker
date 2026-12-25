@@ -4,6 +4,7 @@
 
 import { artLabel } from '../api/card-image-model.js';
 import { loadFirstImage, metaSources } from '../api/img-cache.js';
+import { showPreviewAlsoIn } from './also-in.js';
 import { enterDialog, leaveDialog } from './dialog.js';
 import { escapeHtml } from './html.js';
 import { showPreviewPrice } from './prices.js';
@@ -20,7 +21,8 @@ let opened = 0;
  * Show one card. The placeholder is there at once and the image replaces it, as in the
  * grids, so the box never opens empty.
  * @param {object} m a card's display data: names, set, number, language, image sources
- * @param {{cardId, ownSet, print}|null} price which card to price (ui/prices.js)
+ * @param {{cardId, ownSet, print, here}|null} price which card to price (ui/prices.js); `here`: the
+ *   collection it is shown in, to name the others that have it (ui/also-in.js)
  * @param {{label:string, run:()=>void}|null} action a button under the card; it closes the preview
  */
 export async function openPreview(m, price = null, action = null) {
@@ -59,6 +61,7 @@ export async function openPreview(m, price = null, action = null) {
   overlay().classList.add('open');
   enterDialog(box(), closePreview);
   showPreviewPrice(price);
+  showPreviewAlsoIn(price);
   if (!sources.length) return;
 
   const hit = await loadFirstImage(sources);

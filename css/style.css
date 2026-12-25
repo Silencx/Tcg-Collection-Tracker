@@ -1359,6 +1359,16 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
 .site-credits a:hover{color:var(--c-accent-ink,#2e7d32);}
 @media print{.site-credits{display:none!important;}}
 
+/* ── ALSO IN (js/ui/also-in.js) ── */
+.preview-also{color:var(--ph-name,#ffd54f);font-size:var(--fs-md);text-align:center;line-height:1.45;}
+.preview-also:empty{display:none;}
+.also-ask{position:relative;padding-right:52px;}
+.also-ask-text{flex:1;}
+.also-ask-later{color:var(--c-text-dim);}
+.also-ask-close{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;border-radius:8px;background:none;color:var(--c-text-dim);font-size:var(--fs-xl);line-height:1;cursor:pointer;}
+.also-ask-close:hover{background:var(--c-surface-3);}
+
+
 /* ── PHONE ── (last, so that it wins from the rules above)
    Up to 760px, keep in step with PHONE in js/ui/menus.js. The tabs go to the bottom, where a
    thumb reaches them, and the bar on top is one row: the All / Missing / Owned switch or the
@@ -1486,4 +1496,8 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
   .dash-row .dash-exp-track{flex-basis:12%;}
   .dash-row-left{display:none;}
   .dash-row-num{min-width:0;}
+
+  .also-ask{padding-right:16px;}
+  .also-ask-text{padding-right:36px;}
+  .also-ask-close{top:0;right:0;width:44px;height:44px;}
 }

@@ -93,6 +93,13 @@ test('a backup from before owned marks brings the chosen cards, and marks none a
   assert.ok(r.clear.includes(config.TMSOWNEDSTORE) && r.clear.includes(config.TMSOWNEDPRINTSTORE));
 });
 
+test('the "Also in" answer travels in a backup, and an older backup leaves yours alone', () => {
+  const r = readBackup(backup({ [config.TMSSTORE]: chosen, [config.ALSOINSTORE]: 'on' }));
+  assert.ok(r.writes.some(([k, v]) => k === config.ALSOINSTORE && v === 'on'));
+  const old = readBackup(backup({ [config.TMSSTORE]: chosen }));
+  assert.ok(!old.clear.includes(config.ALSOINSTORE) && !old.writes.some(([k]) => k === config.ALSOINSTORE));
+});
+
 test('only a backup with owned marks needs the new version', () => {
   assert.equal(backupVersion({ [config.TMSSTORE]: chosen }), 1);
   assert.equal(backupVersion({ [config.TMSSTORE]: chosen, [config.TMSOWNEDSTORE]: '[]' }), 2);
