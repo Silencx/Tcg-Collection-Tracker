@@ -1,7 +1,7 @@
 // =============================================================================
 // ui/print.js — print views for the three checklist modes.
 //   • Master Set      : printSelected (9-up card images / A4) + printChecklist (2-col text)
-//   • True Master Set : printTmsSelected + printTmsChecklist (same layouts)
+//   • My binder       : printTmsSelected + printTmsChecklist (same layouts)
 //   • Single set      : printSetSelected + printSetChecklist (same layouts)
 //
 // The modes print the SAME two documents; they differ only in where the card
@@ -30,10 +30,10 @@ import { buildPlaceholderHTML } from './tile.js';
 import { metaSources } from '../api/img-cache.js';
 import { loadImageIndex } from '../api/local-images.js';
 import { artLabel } from '../api/card-image-model.js';
-import { tmsEnKey, tmsMeta } from './tms.js';
+import { binderMetas, cardsWithoutData } from './binder.js';
 import { setModeMetas, setModeChecklist, openSetName } from './setmode.js';
 import { escapeHtml, escapeUrl } from './html.js';
-import { checklistRows, expandMeta, printsOf } from './prints-model.js';
+import { checklistRows, expandMeta } from './prints-model.js';
 
 // Card-placeholder CSS injected into the image-print documents (mm-sized for A4).
 const PLACEHOLDER_PRINT_CSS = [
@@ -297,58 +297,20 @@ function openChecklist(rows, name, missing) {
   openPrintDoc(buildChecklistDoc(missing ? left : rows, `${name} — ${what}`, missing ? 'Missing cards' : 'Card checklist'));
 }
 
-/**
- * True Master Set: included ids, resolved through the per-Pokémon card cache. A card
- * whose Pokémon popup was never opened in this browser has no data and is left out: see
- * tmsMetasOrAsk. Hosted scans are
- * looked up here, so they are only found once loadImageIndex() has resolved.
- */
-function tmsMetas() {
-  const metas = [];
-  state.tmsIncluded.forEach(id => {
-    const { c, poke } = tmsCard(id);
-    if (!c) return;
-    const m = tmsMeta(c, poke);
-    if (printsOn()) metas.push(...expandMeta(m, id, printsOf(c.variants), state.tmsPrints));
-    else metas.push(m);
-  });
-  return metas;
-}
+const BINDER_PARTS = {
+  all: { keep: () => true, none: 'No cards in My binder yet.' },
+  owned: { keep: m => m.owned, none: 'You have not ticked a card in My binder yet.' },
+  missing: { keep: m => !m.owned, none: 'Nothing is missing.' },
+};
 
-function tmsCard(id) {
-  const poke = state._tmsCardPokemon.get(id);
-  return { poke, c: state.tmsPokeCache.get(poke)?.find(x => x.id === id) };
-}
-
-/** What can be printed, or null when there is nothing or the user would rather not. */
-function tmsMetasOrAsk() {
-  const all = state.tmsIncluded.size;
-  if (!all) {
-    alert('No cards in My binder yet.\nOpen some Pokémon and include cards first.');
-    return null;
+/** May My binder be printed now? Says why not, or asks when some cards have no data. */
+function binderReady() {
+  if (!state.tmsIncluded.size) {
+    alert(BINDER_PARTS.all.none);
+    return false;
   }
-  const without = [...state.tmsIncluded].filter(id => !tmsCard(id).c).length;
-  if (without === all) {
-    alert('The card data is not loaded yet.\nOpen each Pokémon first, then try again.');
-    return null;
-  }
-  if (
-    without &&
-    !confirm(
-      `${without} of your ${all} cards cannot be printed yet: their card data is not loaded. Open those Pokémon first, or print the other ${all - without} now?`,
-    )
-  )
-    return null;
-  return tmsMetas();
-}
-
-/** Is a card included whose scan may be hosted by us? */
-function tmsMayUseHosted() {
-  for (const id of state.tmsIncluded) {
-    const { c } = tmsCard(id);
-    if (c && (c.imgKey || tmsEnKey(c))) return true;
-  }
-  return false;
+  const without = cardsWithoutData();
+  return !without || confirm(`${without} of your cards have no name or picture yet, only a set and number. Print them like this?`);
 }
 
 // Print waits for the hosted-image manifest only so long: past that, a card with only a
@@ -370,27 +332,26 @@ function printChecklist(missing = false) {
   openChecklist(masterChecklist(), state.pokemonList.join(' · '), missing);
 }
 
-async function printTmsSelected() {
-  const metas = tmsMetasOrAsk();
-  if (!metas) return;
-  if (!tmsMayUseHosted()) {
-    openPrintDoc(buildCardSheetDoc(metas));
+/** Card sheets of My binder, in the page's order. @param {'all'|'owned'|'missing'} which */
+async function printTmsSelected(which = 'all') {
+  const { keep, none } = BINDER_PARTS[which];
+  const metas = () => binderMetas().filter(keep);
+  if (!binderReady()) return;
+  if (!metas().length) {
+    alert(none);
     return;
   }
-
-  // The manifest is not loaded yet when no popup has been opened since the page loaded.
-  // The tab opens first, inside the click, and gets its document afterwards.
+  // The list of scans we host may not be loaded yet. The tab opens first, inside the click,
+  // and gets its document afterwards.
   const tab = openTab('about:blank');
   if (!tab) return;
   await Promise.race([loadImageIndex(), new Promise(r => setTimeout(r, MANIFEST_WAIT_MS))]);
-  if (!tab.closed) openPrintDoc(buildCardSheetDoc(tmsMetas()), tab);
+  if (!tab.closed) openPrintDoc(buildCardSheetDoc(metas()), tab);
 }
 
-function printTmsChecklist() {
-  const metas = tmsMetasOrAsk();
-  if (!metas) return;
-  const heading = `My Binder — ${metas.length} card${metas.length === 1 ? '' : 's'}`;
-  openPrintDoc(buildChecklistDoc(metas, heading, 'My Binder Checklist'));
+/** By set, whatever the page's order: the checklist has a heading for each set. */
+function printTmsChecklist(missing = false) {
+  if (binderReady()) openChecklist(binderMetas('set'), 'My binder', missing);
 }
 
 // Single set. `setModeMetas` lives in setmode.js because the card data it synthesises

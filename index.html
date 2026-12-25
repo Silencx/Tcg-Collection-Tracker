@@ -29,7 +29,7 @@
     <div class="more-panel"><div class="sheet-head"><span>Filter</span><button type="button" class="sheet-close" aria-label="Close">&times;</button></div><div id="filter-slot"></div></div>
   </details>
   <!-- On a phone #print-items moves into More (js/ui/menus.js). Every mode's group opens
-       with Print selected, then Print checklist: tests/palette-manifest.test.mjs. -->
+       with the card sheets, then Print checklist: tests/palette-manifest.test.mjs. -->
   <details class="more-menu" id="print-menu">
     <summary class="btn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>Print</summary>
     <div class="more-panel">
@@ -41,8 +41,12 @@
           <button class="menu-item" onclick="printChecklist(true)" title="Only the cards you still need">Print missing</button>
         </div>
         <div id="print-tms">
-          <button class="menu-item" id="btn-tms-print-sel" onclick="printTmsSelected()">Print selected (0)</button>
-          <button class="menu-item" onclick="printTmsChecklist()">Print checklist</button>
+          <!-- The numbers: js/ui/tms.js updateTmsPrintSelBtn. -->
+          <button class="menu-item" id="btn-tms-print-sel" onclick="printTmsSelected()">Print all cards</button>
+          <button class="menu-item" onclick="printTmsChecklist()" title="Every card in your binder, with your ticks">Print checklist</button>
+          <button class="menu-item" onclick="printTmsChecklist(true)" title="A checklist of only the cards you still need">Print missing</button>
+          <button class="menu-item" id="btn-tms-print-owned" onclick="printTmsSelected('owned')">Print cards you have</button>
+          <button class="menu-item" id="btn-tms-print-missing" onclick="printTmsSelected('missing')">Print cards you miss</button>
         </div>
         <div id="print-set">
           <button class="menu-item" id="btn-set-print-sel" onclick="printSetSelected()">Print selected</button>
