@@ -28,7 +28,8 @@ import {
   showMasterView,
 } from './ui/masterset.js';
 import { closePreview } from './ui/preview.js';
-import { renderTMS, updateTmsPrintSelBtn, resetTms, clearTmsCache, closeTmsPopup, syncTmsTicks } from './ui/tms.js';
+import { closeTmsPopup } from './ui/tms.js';
+import { renderBinder, syncBinder, showBinderView, untickBinder, resetTms, clearTmsCache } from './ui/binder.js';
 import { printSelected, printChecklist, printTmsSelected, printTmsChecklist, printSetSelected, printSetChecklist } from './ui/print.js';
 import { installStorageQuotaHandler } from './ui/banners.js';
 import { installSymbolFallback } from './ui/symbol-fallback.js';
@@ -157,6 +158,7 @@ const MODE_PANELS = {
   stats: '',
   'ms-view': '',
   'set-view': '',
+  'tms-view': '',
   'lang-bar': '',
   // The menus, and what is in them.
   'filter-menu': '',
@@ -168,6 +170,7 @@ const MODE_PANELS = {
   'home-switch': '',
   'more-master': '',
   'more-set': '',
+  'more-tms': '',
   'settings-master-only': '',
   'settings-tms-only': '',
   // The open set's bar at the bottom.
@@ -181,7 +184,8 @@ const MODE_VISIBLE = {
     ...['poke-bar', 'stats', 'ms-view', 'lang-bar', 'ms-title', 'dyn'],
     ...['filter-menu', 'print-menu', 'print-items', 'print-master', 'more-master', 'settings-master-only'],
   ],
-  tms: ['tms-filter-bar', 'stats', 'tms-app', 'print-menu', 'print-items', 'print-tms', 'settings-tms-only'],
+  // js/ui/binder.js hides the switch again while the binder is empty or cards are added.
+  tms: ['tms-filter-bar', 'stats', 'tms-view', 'tms-app', 'print-menu', 'print-items', 'print-tms', 'more-tms', 'settings-tms-only'],
   // renderSetMode hides what needs an open set again while the list of sets is showing
   // (OPEN_SET_PARTS in js/ui/setmode.js).
   set: ['set-bar', 'stats', 'set-view', 'set-app', 'print-menu', 'print-items', 'print-set', 'more-set', 'set-status-bar'],
@@ -258,10 +262,7 @@ const MODE_ENTER = {
     }
     enterMaster();
   },
-  tms: () => {
-    renderTMS();
-    updateTmsPrintSelBtn();
-  },
+  tms: () => renderBinder(),
   // Async and NOT awaited: it fetches, and setMode is called from an inline onclick.
   // It paints its own loading state and its own failure state, so there is nothing
   // useful for a caller to wait on. Idempotent, so a re-entry is safe.
@@ -314,6 +315,7 @@ function setMode(mode, view) {
     delete scrolled[mode]; // other cards than last time, so from the top
     if (mode === 'master') showMasterView(view);
     if (mode === 'set') showSetView(view);
+    if (mode === 'tms') showBinderView(view);
   }
   state.appMode = mode;
   saveMode();
@@ -385,7 +387,7 @@ function finishBoot() {
   document.addEventListener('tcg:settings-changed', () => applyModeTitle(state.appMode));
   // Another open tab changed the ticks. The mode on screen repaints; the others do on entry.
   document.addEventListener('tcg:ticks-synced', () => {
-    ({ dash: renderDashboard, master: syncMasterTicks, tms: syncTmsTicks, set: syncSetTicks })[state.appMode]();
+    ({ dash: renderDashboard, master: syncMasterTicks, tms: syncBinder, set: syncSetTicks })[state.appMode]();
   });
   // Home says when the last backup was.
   document.addEventListener('tcg:backed-up', () => {
@@ -449,6 +451,7 @@ Object.assign(window, {
   selectAll,
   toggleSort,
   // My binder + print
+  untickBinder,
   resetTms,
   clearTmsCache,
   closeTmsPopup,

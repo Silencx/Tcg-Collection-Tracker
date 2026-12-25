@@ -16,7 +16,7 @@ import { state, savePrintView, saveStandInArt } from '../state.js';
 import { isValidPrintView } from '../config.js';
 import { rerenderMaster, renderStats } from './masterset.js';
 import { repaintSet } from './setmode.js';
-import { rerenderTmsPopup } from './tms.js';
+import { rerenderBinder } from './binder.js';
 
 /** Inline-onclick target (gear panel): choose how prints are shown. */
 export function setPrintView(v) {
@@ -47,7 +47,7 @@ function rerenderAll() {
   rerenderMaster();
   renderStats();
   repaintSet();
-  rerenderTmsPopup();
+  rerenderBinder();
 }
 
 /** Inline-onclick target (More): flip between the two tracking views. */

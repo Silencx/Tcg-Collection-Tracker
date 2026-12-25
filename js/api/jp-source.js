@@ -132,6 +132,23 @@ export async function getJpCards(names, { live = true, keep } = {}) {
   return { rows, sets, source: 'bulbapedia' };
 }
 
+/**
+ * The names of these Japanese cards, from the catalogue and the sets we added; null when a
+ * file of the catalogue could not be read.
+ * @param {Set<string>} ids
+ * @returns {Promise<Map<string, string>|null>}
+ */
+export async function jpNames(ids) {
+  const shards = await Promise.all([...'0abcdefghijklmnopqrstuvwxyz'].map(l => loadCat(`cards-${l}.json`)));
+  if (shards.some(s => !s)) return null;
+  const extra = readJpExtra(await loadCat('../jp-extra.json'));
+  const out = new Map();
+  for (const rows of [extra.rows, ...shards.map(s => jpCardRows(s.rows, ids))]) {
+    for (const r of rows) if (ids.has(jpCardId(r[0], r[4]))) out.set(jpCardId(r[0], r[4]), r[2]);
+  }
+  return out;
+}
+
 async function addOverrideRows(names, rows, sets, seen) {
   const over = await loadOverrides();
   if (!over.some(r => r.lang === 'ja')) return;

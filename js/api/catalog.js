@@ -39,6 +39,21 @@ export async function getCatalogCards(names, { setSeries = null, dexByName = nul
   return { ...matchCatalog(shards, names, { setSeries, dexByName }), builtAt: idx.builtAt };
 }
 
+/**
+ * The English rows of these card ids ('sv05-003'), from every shard; null when a shard is
+ * missing, as an id could be in that one.
+ * @param {Set<string>} ids
+ * @returns {Promise<Map<string, Array>|null>}
+ */
+export async function catalogueRows(ids) {
+  const en = (await catalogIndex())?.langs.en;
+  const shards = en && (await loadShards('en', en.shards));
+  if (!shards) return null;
+  const out = new Map();
+  for (const rows of shards.values()) for (const r of rows) if (ids.has(`${r[0]}-${r[1]}`)) out.set(`${r[0]}-${r[1]}`, r);
+  return out;
+}
+
 /** Language code → the ids of the sets whose card list is a copy; {} with no catalogue. */
 export async function copiedSets() {
   const idx = await catalogIndex();

@@ -19,18 +19,31 @@ const bar = () => document.getElementById('undo-bar');
 
 /**
  * Run `mutate`, which changes many ticks of `book` at once, and offer to undo it.
- * @param {{cards:Set, prints:Set}} book a mode's ticks (tile.js); read again on undo
+ * @param {object} book a mode's ticks (tile.js); read again on undo. My binder's also has
+ *   `owned`, taken back in the same step, and `words` for "My binder: added 3 cards"
  * @param {string} where the checklist or set, for the bar's text
  * @param {() => void} save writes both of the book's lists
  * @param {() => void} mutate
+ * @returns {object|null} for takeBack; null when nothing changed
  */
 export function bulkTicks(book, where, save, mutate) {
   const before = copyTicks(book);
   mutate();
   const change = ticksChanged(before, book);
-  if (!change) return;
+  if (!change) return null;
   save();
-  changes = [...changes, { book, change, save, text: `${changeLabel(change)} in ${where}` }].slice(-KEEP);
+  const text = book.words ? `${where}: ${changeLabel(change, book.words)}` : `${changeLabel(change)} in ${where}`;
+  const entry = { book, change, save, text };
+  changes = [...changes, entry].slice(-KEEP);
+  show();
+  return entry;
+}
+
+/** Take one change back without the bar: a double click was not meant as a click. */
+export function takeBack(entry) {
+  changes = changes.filter(c => c !== entry);
+  revertTicks(entry.book, entry.change);
+  entry.save();
   show();
 }
 
