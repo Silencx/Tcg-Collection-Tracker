@@ -5,11 +5,13 @@
 // asked once, on Home; closing the question is a no. The rules are in also-in-model.js.
 // =============================================================================
 
-import { state, saveAlsoIn } from '../state.js';
+import { state, msetOf, msetTicks, saveAlsoIn } from '../state.js';
+import { msetIds } from '../msets.js';
 import { LANGUAGES } from '../config.js';
 import { getSetMeta } from '../api/providers/snapshot.js';
 import { alsoIn } from './also-in-model.js';
 import { el } from './dom.js';
+import { msetName } from './mset-model.js';
 import { setDisplayName } from './setmode-model.js';
 import { chosenBook } from './tms.js';
 
@@ -25,17 +27,17 @@ const setName = (setId, badge) => (names && setDisplayName(names, setId, LANGUAG
 /**
  * Which other collections have this card.
  * @param {string} cardId
- * @param {'master'|'set'|'tms'} here
+ * @param {string} here 'set', 'tms', 'master' (the open one) or 'master:<id>'
  * @returns {string|null} null while the setting is not on, '' when nowhere
  */
 export function alsoInOf(cardId, here) {
   if (!state.showAlsoIn) return null;
   const lists = {
-    master: { cards: state.checked, prints: state.msPrints },
+    masters: msetIds().map(id => ({ id, name: msetName(msetOf(id)), ...msetTicks(id) })),
     set: { cards: state.ssChecked, prints: state.ssPrints },
     tms: chosenBook,
   };
-  const places = alsoIn(cardId, here, lists, { setName, byPrint: state.printView !== 'off' });
+  const places = alsoIn(cardId, here === 'master' ? `master:${state.msId}` : here, lists, { setName, byPrint: state.printView !== 'off' });
   return places.length ? `Also in: ${places.join(' · ')}` : '';
 }
 

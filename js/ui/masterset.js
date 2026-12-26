@@ -11,10 +11,11 @@
 
 import {
   state,
+  changeMset,
+  msetOf,
+  msetPlace,
+  msetTicks,
   rememberPlace,
-  saveChk,
-  saveMsPrints,
-  savePoke,
   saveFilter,
   saveSort,
   loadCache,
@@ -45,7 +46,9 @@ import { cacheAge } from './notify-model.js';
 import { record as recordNotice } from './notify.js';
 import { cardPlace, hasTile, mirrorTileId, mirrorLangs, cardListShare, mirrorNotice, ownSetLangs } from './mirror-model.js';
 import { getSetMeta as snapshotSetMeta } from '../api/providers/snapshot.js';
-import { openPokemonPicker as openPokemonPickerModal, openLanguagePicker, renderLangSummary } from './pickers.js';
+import { msetName, partLabel, samePart } from './mset-model.js';
+import { openMsetPicker as openMsetPickerModal } from './mset-picker.js';
+import { openLanguagePicker, renderLangSummary } from './pickers.js';
 
 // Running totals behind the "N / M collected" badge: countTicks walks the tiles once per
 // render or bulk change, and a single tick adjusts them by a delta.
@@ -105,15 +108,20 @@ function renderStats() {
 
 /** A phone's title above the cards; on a wider screen the bar has the chips and the count. */
 function renderTitle() {
-  const names = state.pokemonList.join(', ');
+  const back = mkEl('button', 'set-back', '‹ All');
+  back.type = 'button';
+  back.setAttribute('aria-label', 'All master sets');
+  back.addEventListener('click', () => document.dispatchEvent(new CustomEvent('tcg:close-mset')));
   document
     .getElementById('ms-title')
-    ?.replaceChildren(mkEl('h2', '', names), mkEl('span', 'phone-title-count', painted ? `${statChecked}/${statVisible}` : ''));
+    ?.replaceChildren(back, mkEl('h2', '', setName()), mkEl('span', 'phone-title-count', painted ? `${statChecked}/${statVisible}` : ''));
 }
 
+const setName = () => msetName(msetOf(state.msId));
+
 function resetAll() {
-  if (!confirm('Clear every tick in Master sets? You can undo this until you reload the page.')) return;
-  bulkTicks(book, 'Master sets', saveTicks, () => {
+  if (!confirm(`Clear every tick in “${setName()}”? You can undo this until you reload the page.`)) return;
+  bulkMaster(setName(), () => {
     state.checked.clear();
     state.msPrints.clear();
   });
@@ -177,8 +185,9 @@ function paintMaster(data) {
   if (state.activeLangs.size && !MASTER_LANGS.some(b => state.activeLangs.has(b))) state.activeLangs = new Set(['EN']);
   renderBySet(data.cards, data.setNamesAll || {}, container, data.setMeta || { dates: {}, symbols: {} });
   const isCurrent = () => run === paintRun;
+  // These go by Pokémon only.
   const parts = [state.activeLangs.has(JP_LANG.badge) && fetchAndInjectJPCards, shownLangs(ASIAN_LANGS).length && injectAsianCards].filter(
-    Boolean,
+    add => add && state.pokemonList.length,
   );
   asianPending = parts.length > 0;
   renderLanguages();
@@ -226,10 +235,17 @@ function changeCard(el, cardId, mutate) {
   saveTicks();
 }
 
-function saveTicks() {
-  saveChk();
-  saveMsPrints();
-  rememberPlace({ mode: 'master' });
+const saveTicks = () => saveTicksOf(state.msId);
+
+function saveTicksOf(id) {
+  msetTicks(id).save();
+  rememberPlace(msetPlace(id));
+}
+
+/** Many ticks at once. The undo is for this set, also when another one is open by then. */
+export function bulkMaster(where, mutate, id = state.msId) {
+  const { cards, prints } = msetTicks(id);
+  return bulkTicks({ mset: id, cards, prints }, where, () => saveTicksOf(id), mutate);
 }
 
 /** This mode's ticks, for tile.js. A card's prints ride on its _meta entry. */
@@ -321,7 +337,7 @@ function toggleTiles(nodes, where) {
   const tiles = [...nodes],
     on = tiles.some(t => !t.classList.contains('done'));
   if (!on && !confirmUntick(tiles.length)) return;
-  bulkTicks(book, where, saveTicks, () => tickTiles(tiles, on, book));
+  bulkMaster(where, () => tickTiles(tiles, on, book));
   tiles.forEach(t => syncTile(t, book));
   tickView.touched();
   countTicks();
@@ -331,7 +347,7 @@ function selectSet(block) {
   toggleTiles(block.querySelectorAll('.card[data-id]:not(.tile-out)'), block.dataset.name);
 }
 function selectAll() {
-  toggleTiles(document.querySelectorAll(SHOWN_TILES), 'Master sets');
+  toggleTiles(document.querySelectorAll(SHOWN_TILES), setName());
 }
 
 /** Repaint every tick after an undo, a clear or another tab changed them. */
@@ -342,7 +358,7 @@ export function syncMasterTicks() {
   countTicks();
 }
 
-// ── POKÉMON SELECTOR UI ───────────────────────────────────────────────────────
+// ── WHAT IS IN THE SET ───────────────────────────────────────────────────────
 // Master Set's chips ONLY. The h1 and the document title belong to main.js's
 // applyModeTitle (one table for every mode); this returns early anywhere but Master.
 function renderPokeChips() {
@@ -350,11 +366,17 @@ function renderPokeChips() {
   const c = document.getElementById('poke-chips');
   if (!c) return;
   c.innerHTML = '';
-  // Built as nodes, not markup: pokemonList can come from a shared "#s=" link,
+  const name = document.getElementById('ms-name');
+  if (name) name.textContent = state.msName; // without one the chips already say it
+  // Built as nodes, not markup: the names can come from a shared "#s=" link,
   // which is attacker-controlled. Interpolating it into innerHTML here made a
   // crafted share link run script in the victim's page — with access to their
   // whole localStorage.
-  state.pokemonList.forEach(name => {
+  const chips = [
+    ...state.pokemonList.map(p => [p, () => removeFromSet({ pokes: state.pokemonList.filter(x => x !== p) })]),
+    ...state.msParts.map(p => [partLabel(p), () => removeFromSet({ parts: state.msParts.filter(x => !samePart(x, p)) })]),
+  ];
+  chips.forEach(([name, remove]) => {
     const chip = document.createElement('span');
     chip.className = 'poke-chip';
     chip.appendChild(document.createTextNode(name));
@@ -363,45 +385,28 @@ function renderPokeChips() {
     rm.title = `Remove ${name}`;
     rm.setAttribute('aria-label', rm.title);
     rm.textContent = '×';
-    rm.addEventListener('click', () => removePoke(name));
+    rm.addEventListener('click', remove);
     chip.appendChild(rm);
     c.appendChild(chip);
   });
   // The h1 stays STATIC rather than listing the Pokémon: every name is already a chip
   // right below it, and a list there grows without bound. The document title does list
-  // them (main.js MODE_TITLE); savePoke fires 'tcg:settings-changed', which re-applies it.
+  // them (main.js MODE_TITLE); a change fires 'tcg:settings-changed', which re-applies it.
 }
 
-/**
- * Everything that has to happen when the tracked-Pokémon list changes, whoever changed
- * it. The picker modal owns the list itself (it writes state.pokemonList and calls
- * savePoke); this is the render half, which is Master Set's business, not the modal's.
- */
-export function onPokemonListChanged() {
-  renderPokeChips();
-  // Pokémon list changed → drop cached cards so we refetch.
-  clearCardCache();
-  buildAll(false);
-}
+// A change here goes through changeMset, whose 'tcg:msets-changed' makes main.js draw the set
+// again, the same as after a change from search or another tab.
+const removeFromSet = change => changeMset(state.msId, change);
 
-/** Inline-onclick target: open the add/remove modal. */
-export function openPokemonPicker() {
-  openPokemonPickerModal(onPokemonListChanged);
+/** Inline-onclick target: add to the open set, or take out. */
+export function openMsetPicker() {
+  const id = state.msId;
+  openMsetPickerModal({
+    title: `Change “${setName()}”`,
+    set: { pokes: state.pokemonList, parts: state.msParts },
+    onChange: set => changeMset(id, set),
+  });
 }
-
-function removePoke(name) {
-  if (state.pokemonList.length <= 1) {
-    alert('You need at least one Pokémon.');
-    return;
-  }
-  state.pokemonList = state.pokemonList.filter(p => p !== name);
-  savePoke();
-  onPokemonListChanged();
-}
-
-// No name normalization here: the picker only ever hands back a state.speciesCatalog entry,
-// which already carries the real casing ('Ho-Oh', 'Tapu Koko'). Title-casing a typed
-// name got those wrong, and the API then matched nothing.
 
 // ── DOM HELPERS ───────────────────────────────────────────────────────────────
 // Which languages' tiles on an English card get art, and which a placeholder.
@@ -822,10 +827,12 @@ function syncEmptyNotice(container) {
   note.className = 'empty-note';
   if (statVisible)
     note.textContent = tickView.view === 'owned' ? 'You have none of these cards yet.' : 'Nothing is missing: you have every card here.';
+  else if (!state.pokemonList.length && !state.msParts.length) note.textContent = 'Nothing is in this master set yet. Choose + Add.';
+  else if (!state.activeLangs.size) note.textContent = 'No languages selected. Choose one with the language button to see your cards.';
   else
-    note.textContent = state.activeLangs.size
+    note.textContent = state.pokemonList.length
       ? 'No cards in the languages you chose. Choose others with the language button.'
-      : 'No languages selected. Choose one with the language button to see your cards.';
+      : 'No cards in the languages you chose. Illustrators and themes have English cards and their European printings only.';
   container.appendChild(note);
 }
 
@@ -979,9 +986,9 @@ async function injectAsianCards(container, isCurrent) {
   gridChanged(container);
 }
 
-/** The tracked Pokémon's cards and their sets, or null when a newer load has started. */
+/** The set's cards and the expansions they are in, or null when a newer load has started. */
 async function fetchMasterData(forceRefresh, isCurrent) {
-  const res = await router.getCards(state.pokemonList, { forceRefresh });
+  const res = await router.getMasterCards({ pokes: state.pokemonList, parts: state.msParts }, { forceRefresh });
   if (!isCurrent()) return null;
   // The set ids of the fetched cards ("sv05"), so getSetMeta can look up exactly their dates.
   const setIds = [

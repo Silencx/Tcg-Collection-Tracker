@@ -13,7 +13,7 @@
 import { changeLabel, copyTicks, revertTicks, ticksChanged } from '../ticks-model.js';
 
 const KEEP = 20;
-let changes = []; // [{ book, change, text, save }], oldest first
+let changes = []; // [{ text, back(), book? }], oldest first
 
 const bar = () => document.getElementById('undo-bar');
 
@@ -33,25 +33,42 @@ export function bulkTicks(book, where, save, mutate) {
   if (!change) return null;
   save();
   const text = book.words ? `${where}: ${changeLabel(change, book.words)}` : `${changeLabel(change)} in ${where}`;
-  const entry = { book, change, save, text };
+  return keep({
+    book,
+    text,
+    back() {
+      revertTicks(book, change);
+      save();
+    },
+  });
+}
+
+/** Offer the way back of something that is no list of ticks: a deleted Master set. */
+export const offerUndo = (text, back) => keep({ text, back });
+
+function keep(entry) {
   changes = [...changes, entry].slice(-KEEP);
   show();
   return entry;
 }
 
+/** The list `isGone` says yes to was deleted: what was done in it cannot be undone any more. */
+export function forgetChanges(isGone) {
+  changes = changes.filter(c => !c.book || !isGone(c.book));
+  show();
+}
+
 /** Take one change back without the bar: a double click was not meant as a click. */
 export function takeBack(entry) {
   changes = changes.filter(c => c !== entry);
-  revertTicks(entry.book, entry.change);
-  entry.save();
+  entry.back();
   show();
 }
 
 function undo() {
   const last = changes.pop();
   if (!last) return;
-  revertTicks(last.book, last.change);
-  last.save();
+  last.back();
   show();
   // The mode on screen repaints itself; the others do when they are opened (main.js).
   document.dispatchEvent(new CustomEvent('tcg:ticks-synced'));

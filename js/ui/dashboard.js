@@ -18,7 +18,8 @@
 // =============================================================================
 
 import * as storage from '../storage.js';
-import { state, saveSetTarget, saveSetPicker, loadCache, settlePlace } from '../state.js';
+import { state, msetOf, msetTicks, saveSetTarget, saveSetPicker, settlePlace } from '../state.js';
+import { MAIN, msetIds } from '../msets.js';
 import { LANGUAGES, HOMEVIEWSTORE, BACKUPSTORE } from '../config.js';
 import { getSetMeta } from '../api/providers/snapshot.js';
 import { router } from '../api/router.js';
@@ -26,14 +27,16 @@ import { loadOverrides } from '../api/overrides.js';
 import { listedImageBase } from '../api/card-image-model.js';
 import { summarise, languageBars, plural, expansionRows, trackedOfCatalog, percentComplete } from './dashboard-model.js';
 import { startedSets, extraCards } from './setmode-model.js';
-import { setGoals, cardPlace, mirrorTileId, ownSetLangs } from './mirror-model.js';
+import { listKey, msetName } from './mset-model.js';
+import { loadProgress, msetCards, msetGoals, msetProgress } from './mset-progress.js';
+import { newMset } from './mset-shelf.js';
 import { continuePlace, backupLine } from './home-model.js';
 import { expansionCard } from './expansion-card.js';
 import { exportData, importData } from './io.js';
 import { alsoInQuestion } from './also-in.js';
 import { nextInBinder } from './binder.js';
 import { countBinder } from './tms.js';
-import { JP_LANG, langColor, mkTile, mkArt, syncTile, onTiles } from './tile.js';
+import { langColor, mkTile, mkArt, syncTile, onTiles } from './tile.js';
 import { el } from './dom.js';
 
 // data/sets.json and the cards our overrides add to each set. Read once: they are build
@@ -113,30 +116,28 @@ function standing({ owned, total }) {
 
 // ── THE PLACES ────────────────────────────────────────────────────────────────
 
-/** Master sets' goal per set, from the card list it stored. */
-function masterGoals() {
-  const list = loadCache();
-  return setGoals(list?.cards, state.activeLangs, state.checked, list?.setNamesAll);
+/**
+ * One Master set. How far it is, is known once its cards are loaded (renderDashboard draws
+ * again then); until that it says how many cards are ticked.
+ */
+function masterPlace(id) {
+  const set = msetOf(id),
+    { cards } = msetTicks(id);
+  const at = msetProgress(set, cards) || { owned: cards.size, total: 0, pct: null };
+  const open = view => document.dispatchEvent(new CustomEvent('tcg:open-mset', { detail: { id, view } }));
+  return { mode: 'master', id, name: msetName(set), ...at, ticks: cards.size, open, missing: async () => missingOfMset(set, cards) };
 }
 
-/**
- * How far Master sets is. The goal is known once its card list is stored, and not with
- * Japanese or another Asian language on: those sets are not in that list.
- */
-function masterPlace(sum) {
-  const goals = [JP_LANG, ...ownSetLangs()].some(l => state.activeLangs.has(l.badge)) ? new Map() : masterGoals();
-  const total = [...goals.values()].reduce((n, g) => n + g.total, 0);
-  const owned = total ? [...goals.values()].reduce((n, g) => n + g.owned, 0) : sum.cards;
-  return {
-    mode: 'master',
-    name: state.pokemonList.join(', '),
-    owned,
-    total,
-    pct: percentComplete(owned, total),
-    open: view => go('master', view),
-    missing: async () => missingOfPokemon(),
-  };
+/** The next cards of a Master set, newest expansion first; English scans, so only with English on. */
+function missingOfMset(set, cards) {
+  if (!set.langs.includes('EN')) return [];
+  return msetCards(set, cards)
+    .filter(c => !c.owned)
+    .slice(0, NEXT);
 }
+
+/** What a Master set is called in a sentence: with only one, "Master sets" says it. */
+const msetLabel = place => (place.only ? 'Master sets' : `“${place.name}”`);
 
 function binderPlace() {
   const { owned, total } = countBinder();
@@ -164,19 +165,11 @@ async function missingOfSet({ id, lang }) {
     .map(c => ({ name: c.name, num: c.localId, image: listedImageBase(c.image) }));
 }
 
-/** The same for the tracked Pokémon, newest set first; English scans, so only with English on. */
-function missingOfPokemon() {
-  const en = LANGUAGES.find(l => l.badge === 'EN');
-  if (!state.activeLangs.has(en.badge)) return [];
-  const date = c => known.meta?.dates?.[cardPlace(c)?.setId] || '';
-  return (loadCache()?.cards || [])
-    .filter(c => {
-      const at = cardPlace(c);
-      return at && !state.checked.has(mirrorTileId(en, `${at.setId}-${at.localId}`));
-    })
-    .sort((a, b) => (date(a) < date(b) ? 1 : date(a) > date(b) ? -1 : 0))
-    .slice(0, NEXT)
-    .map(c => ({ name: c.name, num: cardPlace(c).localId, image: listedImageBase(c.image) }));
+/** To Master sets, with the search for a new one open. */
+function startMset() {
+  state.msOpen = false;
+  go('master');
+  newMset();
 }
 
 // ── CONTINUE ──────────────────────────────────────────────────────────────────
@@ -259,12 +252,18 @@ function renderContinue(root, sum, now) {
   } else near.append(el('p', 'dash-note', sum.setCards ? 'Every set you started is complete.' : 'You have not started a set yet.'));
   root.append(near, backupPanel());
 
-  const own = section('Your master set and binder');
+  const own = section('Your master sets and binder');
   const cards = el('div', 'dash-cards');
-  cards.append(
-    placeCard(now.master, sum.cards ? null : 'Nothing ticked yet'),
-    placeCard(now.binder, sum.tmsCards ? null : 'Choose exactly the cards you want'),
-  );
+  cards.append(...now.masters.map(m => placeCard(m, m.ticks || m.total ? null : 'Nothing ticked yet')));
+  if (!now.masters.length) {
+    const first = button('dash-card', null, startMset);
+    first.append(
+      el('span', 'dash-card-title', 'New master set'),
+      el('span', 'dash-card-blurb', 'Every card of a Pokémon, an illustrator or a theme'),
+    );
+    cards.append(first);
+  }
+  cards.append(placeCard(now.binder, sum.tmsCards ? null : 'Choose exactly the cards you want'));
   own.append(cards);
   root.append(own);
 }
@@ -279,7 +278,7 @@ function renderOverview(root, sum, now) {
     [sum.setCards, 'cards in Sets'],
     [now.sets.length, 'sets started'],
     [now.sets.filter(s => s.left === 0).length, 'sets complete'],
-    [sum.cards, 'cards in Master sets'],
+    now.masters.length > 1 ? [now.masters.length, 'master sets'] : [sum.cards, 'cards in Master sets'],
     [sum.tmsCards ? `${now.binder.owned} of ${now.binder.total}` : 0, 'cards in My binder'],
   ]) {
     const box = el('div', 'dash-stat');
@@ -289,9 +288,9 @@ function renderOverview(root, sum, now) {
 
   const resume = panel('Continue', 'dash-list');
   const near = now.sets.find(s => s.left !== 0);
-  const places = [now.place, near && setPlace(near), now.master, now.binder]
+  const places = [now.place, near && setPlace(near), ...now.masters, now.binder]
     .filter(Boolean)
-    .filter((p, i, all) => all.findIndex(q => q.mode === p.mode) === i);
+    .filter((p, i, all) => all.findIndex(q => q.mode === p.mode && (q.mode !== 'master' || q.id === p.id)) === i);
   for (const place of places) {
     const row = button('dash-row', null, () => place.open());
     row.append(el('span', 'dash-row-name', place.name));
@@ -303,7 +302,7 @@ function renderOverview(root, sum, now) {
   side.append(resume, backupPanel());
   const board = el('div', 'dash-board');
   board.append(setsPanel(now.sets), side);
-  root.append(stats, board, languagesPanel(sum), expansionsSection(now.dated));
+  root.append(stats, board, ...(now.master ? [languagesPanel(sum, now.master), expansionsSection(now.dated, now.master)] : []));
 }
 
 function setsPanel(sets) {
@@ -335,13 +334,14 @@ function setLine(s) {
 }
 
 /**
- * Master sets by language, as a column chart. Heights are relative to the TALLEST language,
+ * The Master set used last by language, as a column chart. Heights are relative to the TALLEST language,
  * not to the total (see languageBars), so the true proportion goes in the tooltip where it
  * cannot be misread off the bar.
  */
-function languagesPanel(sum) {
-  const p = panel('Master sets by language');
-  p.append(el('p', 'dash-note', `Pokémon tracked: ${trackedOfCatalog(state.pokemonList, state.speciesCatalog)}`));
+function languagesPanel(sum, master) {
+  const p = panel(`${msetLabel(master)} by language`);
+  const { pokes } = msetOf(master.id);
+  if (pokes.length) p.append(el('p', 'dash-note', `Pokémon tracked: ${trackedOfCatalog(pokes, state.speciesCatalog)}`));
   const bars = languageBars(sum.languages);
   if (!bars.length) {
     p.appendChild(el('p', 'dash-note', 'Nothing ticked yet.'));
@@ -350,7 +350,7 @@ function languagesPanel(sum) {
   const chart = el('div', 'dash-chart');
   for (const b of bars) {
     const col = el('div', 'dash-col');
-    col.title = `${b.key}: ${plural(b.count, 'card')} — ${b.share}% of your master sets`;
+    col.title = `${b.key}: ${plural(b.count, 'card')} — ${b.share}% of ${master.only ? 'your master set' : master.name}`;
     col.append(el('span', 'dash-col-value', String(b.count)));
     const track = el('span', 'dash-col-track');
     const fill = el('span', 'dash-col-fill');
@@ -369,19 +369,18 @@ function languagesPanel(sum) {
 const FIRST_SETS = 6;
 
 /**
- * One card per set you hold in Master sets, with its progress towards the goal there: the
- * cards of your Pokémon in the languages you show, the same numbers as its set list. They
- * come from the card list Master sets stored. Without it (nothing loaded yet, another
- * Pokémon added) a set shows its card total and no bar.
+ * One card per set you hold in the Master set used last, with its progress towards the goal there: the
+ * cards it asks for in the languages you show, the same numbers as its set list. While they
+ * are not loaded a set shows its card total and no bar.
  */
-function expansionsSection(sum) {
-  const wrap = section('Sets in Master sets', el('span', 'dash-section-count', plural(sum.setsTouched, 'set')));
+function expansionsSection(sum, master) {
+  const wrap = section(`Sets in ${msetLabel(master)}`, el('span', 'dash-section-count', plural(sum.setsTouched, 'set')));
   if (!sum.sets.length) {
-    wrap.appendChild(el('p', 'dash-note', 'No sets yet. Tick a card in Master sets.'));
+    wrap.appendChild(el('p', 'dash-note', 'No sets yet. Tick a card in it.'));
     return wrap;
   }
   const grid = el('div', 'dash-exp-grid');
-  const goals = masterGoals();
+  const goals = msetGoals(msetOf(master.id), msetTicks(master.id).cards);
   const cards = limit => expansionRows(sum.setsByDate, known.meta || undefined, limit, goals);
   const show = limit => grid.replaceChildren(...cards(limit).map(r => expansionCard(r, { onPick: id => openSet(id, r) })));
   show(FIRST_SETS);
@@ -435,7 +434,7 @@ function renderFirstRun(root) {
   const cards = el('div', 'dash-cards');
   for (const [title, blurb, open] of [
     ['Complete a set', 'Pick one expansion and tick it off.', openSetList],
-    ['Collect a Pokémon', 'See every card of your favourites, across all sets.', () => go('master')],
+    ['Make a master set', 'Every card of a Pokémon, an illustrator or a theme, across all sets.', startMset],
     ['Build my binder', 'Pick exactly the cards you want.', () => go('tms')],
   ]) {
     const card = button('dash-card', null, open);
@@ -466,18 +465,22 @@ export function setHomeView(view) {
 }
 
 /** The line of totals in the row under the tabs. */
-function renderDashBar(sum) {
+function renderDashBar(sum, masters) {
   const box = document.getElementById('dash-bar');
   if (!box) return;
   const line = el('div', 'dash-bar-text');
   const bits = [
     [sum.setCards, 'in Sets'],
-    [sum.cards, 'in Master sets'],
+    [masters.length > 1 ? 0 : sum.cards, 'in Master sets'],
   ].filter(([n]) => n > 0);
   const { owned, total } = countBinder();
   if (total) bits.push([`${owned} of ${total}`, 'in My binder']);
+  // Each is a collection of its own, so there is no total of them.
+  if (masters.length > 1) bits.push([masters.length, 'master sets', true]);
   if (!bits.length) line.textContent = 'Nothing ticked yet';
-  bits.forEach(([n, where], i) => line.append(i ? ' · ' : '', el('strong', '', String(n)), ` ${n === 1 ? 'card' : 'cards'} ${where}`));
+  bits.forEach(([n, where, noCards], i) =>
+    line.append(i ? ' · ' : '', el('strong', '', String(n)), noCards ? ` ${where}` : ` ${n === 1 ? 'card' : 'cards'} ${where}`),
+  );
   box.replaceChildren(line);
 }
 
@@ -494,10 +497,15 @@ export function renderDashboard() {
     b.classList.toggle('active', on);
     b.setAttribute('aria-pressed', String(on));
   });
-  const ids = { msIds: [...state.checked], tmsIds: [...state.tmsIncluded], setIds: [...state.ssChecked], pokemon: state.pokemonList };
+  const all = msetIds();
+  const used = state.lastPlaces.filter(p => p.mode === 'master').map(p => p.set || MAIN);
+  const last = used.find(id => all.includes(id)) || all[0]; // the Overview's lists are about this one
+  const lastIds = last ? [...msetTicks(last).cards] : [];
+  const ids = { msIds: lastIds, tmsIds: [...state.tmsIncluded], setIds: [...state.ssChecked], pokemon: last ? msetOf(last).pokes : [] };
   const sum = summarise(ids);
-  renderDashBar(sum);
-  if (sum.empty) {
+  renderDashBar(sum, all);
+  // Whoever made a second set is past the first page, ticks or not.
+  if (sum.empty && all.length < 2) {
     root.replaceChildren();
     renderFirstRun(root);
     return;
@@ -510,16 +518,35 @@ export function renderDashboard() {
 
   const { meta, extra } = known;
   const sets = startedSets(state.ssChecked, meta || {}, extra);
-  const master = masterPlace(sum),
+  const masters = all.map(id => ({ ...masterPlace(id), only: all.length === 1 })),
+    master = masters.find(m => m.id === last),
     binder = binderPlace();
-  const at = continuePlace(state.lastPlaces, { target: state.ssTarget, sets, master: sum.cards, binder: sum.tmsCards });
+  const ticks = new Map(masters.map(m => [m.id, m.ticks]));
+  const at = continuePlace(state.lastPlaces, { target: state.ssTarget, sets, masters: ticks, binder: sum.tmsCards });
   settlePlace(at);
   const row = at.mode === 'set' && sets.find(s => s.id === at.set && s.lang === at.lang);
-  const place = row ? setPlace(row) : at.mode === 'tms' ? binder : master;
-  const now = { sets, master, binder, place, dated: summarise({ ...ids, setDates: meta?.dates || {} }) };
+  const place = row ? setPlace(row) : (at.mode === 'master' && masters.find(m => m.id === (at.set || MAIN))) || binder;
+  const now = { sets, master, masters, binder, place, dated: summarise({ ...ids, setDates: meta?.dates || {} }) };
 
   root.replaceChildren();
   (view === 'overview' ? renderOverview : renderContinue)(root, sum, now);
   const question = alsoInQuestion();
   if (question) root.firstElementChild.after(question);
+  countMasters(masters);
 }
+
+let counting = 0;
+
+/** Load what the Master sets' totals need, and draw Home again when there is something new. */
+function countMasters(masters) {
+  const mine = ++counting;
+  const open = masters.filter(m => !m.total && !tried.has(askedFor(m.id)));
+  if (!open.length) return;
+  // Once each: a set that cannot be counted now must not be drawn again and again.
+  open.forEach(m => tried.add(askedFor(m.id)));
+  Promise.all(open.map(m => loadProgress(msetOf(m.id), msetTicks(m.id).cards))).then(() => {
+    if (mine === counting && state.appMode === 'dash') renderDashboard();
+  });
+}
+const tried = new Set();
+const askedFor = id => listKey(msetOf(id)) + msetOf(id).langs;

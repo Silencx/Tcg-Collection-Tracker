@@ -481,22 +481,22 @@ label.menu-item:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
    Both the standard properties and the -webkit- pseudo-elements are declared: Firefox
    only implements the former, Safari only the latter. */
 :root{--scroll-thumb:rgba(0,0,0,.22);--scroll-thumb-hover:rgba(0,0,0,.34);}
-.sb-list,.tms-popup-body,.first-run-body,.picker-body,.more-panel{
+.sb-list,.tms-popup-body,.picker-body,.more-panel{
   scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent;
 }
-.sb-list::-webkit-scrollbar,.tms-popup-body::-webkit-scrollbar,.first-run-body::-webkit-scrollbar,
+.sb-list::-webkit-scrollbar,.tms-popup-body::-webkit-scrollbar,
 .picker-body::-webkit-scrollbar,.more-panel::-webkit-scrollbar{width:9px;height:9px;}
-.sb-list::-webkit-scrollbar-track,.tms-popup-body::-webkit-scrollbar-track,.first-run-body::-webkit-scrollbar-track,
+.sb-list::-webkit-scrollbar-track,.tms-popup-body::-webkit-scrollbar-track,
 .picker-body::-webkit-scrollbar-track,.more-panel::-webkit-scrollbar-track{background:transparent;}
 /* The transparent border + background-clip is what insets the thumb from the track
    edge, so it reads as a floating pill rather than a full-width bar. */
-.sb-list::-webkit-scrollbar-thumb,.tms-popup-body::-webkit-scrollbar-thumb,.first-run-body::-webkit-scrollbar-thumb,
+.sb-list::-webkit-scrollbar-thumb,.tms-popup-body::-webkit-scrollbar-thumb,
 .picker-body::-webkit-scrollbar-thumb,.more-panel::-webkit-scrollbar-thumb{
   background:var(--scroll-thumb);border-radius:6px;
   border:2px solid transparent;background-clip:padding-box;
 }
 .sb-list::-webkit-scrollbar-thumb:hover,.tms-popup-body::-webkit-scrollbar-thumb:hover,
-.first-run-body::-webkit-scrollbar-thumb:hover,.picker-body::-webkit-scrollbar-thumb:hover,
+.picker-body::-webkit-scrollbar-thumb:hover,
 .more-panel::-webkit-scrollbar-thumb:hover{background:var(--scroll-thumb-hover);background-clip:padding-box;}
 /* The PAGE scrollbar is deliberately left to color-scheme (set per palette above)
    rather than scrolled-colour here: scrollbar-color on the root element resolves its
@@ -671,7 +671,46 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
 @media (prefers-reduced-motion:reduce){
   .dash-card{transition:none;}
 }
-@media print{#dash{display:none!important;}}
+@media print{#dash,#ms-shelf{display:none!important;}}
+
+/* ── ALL MASTER SETS (js/ui/mset-shelf.js) ── */
+#ms-shelf{display:none;}
+/* That page has no controls of its own. */
+body[data-mode=master]:not(.ms-open) .page-bar{display:none;}
+body[data-mode=master]:not(.ms-open) .header{border-radius:12px;}
+#ms-back{flex-shrink:0;max-width:45%;}
+#ms-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-md);}
+.mset-intro p{max-width:46em;margin-top:6px;font-size:var(--fs-md);line-height:1.5;color:var(--c-text-dim);}
+.mset-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:12px;}
+.mset-tile{position:relative;display:flex;min-height:128px;background:var(--c-surface);border:1px solid var(--c-border-tint);border-radius:12px;}
+.mset-tile:hover{border-color:var(--c-accent-ink);box-shadow:0 4px 14px rgba(0,0,0,.10);}
+/* The room on the right is the ⋯ button's, which cannot be inside another button. */
+.mset-open{display:flex;flex:1;align-items:center;gap:14px;min-width:0;padding:14px 48px 14px 14px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;}
+.mset-fan{position:relative;flex:none;width:96px;height:100px;}
+.mset-fan-card{position:absolute;left:17px;top:6px;width:62px;height:87px;overflow:hidden;border-radius:4px;background:var(--c-surface-3);border:1px solid var(--c-border-strong);}
+.mset-fan-card img{display:block;width:100%;height:100%;object-fit:cover;}
+.mset-fan-card:nth-child(1){transform:rotate(-10deg) translateX(-15px);}
+.mset-fan-card:nth-child(2){transform:rotate(10deg) translateX(15px);}
+.mset-text{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0;}
+.mset-name{font-size:var(--fs-lg);font-weight:bold;overflow-wrap:anywhere;}
+.mset-of,.mset-count{font-size:var(--fs-base);line-height:1.4;color:var(--c-text-dim);overflow-wrap:anywhere;}
+.mset-count{font-variant-numeric:tabular-nums;}
+.mset-text .dash-exp-track{display:block;margin:2px 0;}
+.mset-text .dash-exp-fill{display:block;}
+.mset-menu{position:absolute;top:4px;right:4px;}
+.mset-menu>summary{display:grid;place-items:center;width:44px;height:44px;border-radius:8px;list-style:none;font-size:var(--fs-xl);font-weight:bold;color:var(--c-text-dim);cursor:pointer;}
+.mset-menu>summary::-webkit-details-marker{display:none;}
+.mset-menu>summary:hover{background:var(--c-surface-3);}
+.mset-menu-items{position:absolute;z-index:6;top:100%;right:0;min-width:160px;padding:6px;border:1px solid var(--c-border-strong);border-radius:10px;background:var(--c-surface);box-shadow:0 10px 30px rgba(0,0,0,.25);}
+.mset-new{min-height:128px;border:2px dashed var(--c-border-strong);border-radius:12px;background:none;color:var(--c-accent-ink);font:inherit;font-size:var(--fs-md);font-weight:bold;cursor:pointer;}
+.mset-new:hover{border-color:var(--c-accent-ink);background:var(--c-surface);}
+#ms-shelf :focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
+.picker-tile.picker-tall{flex-direction:column;align-items:flex-start;gap:2px;}
+.picker-tall .picker-tile-name{flex:none;max-width:100%;}
+.picker-tall .picker-tile-meta{flex-shrink:1;text-align:left;}
+.picker-note{margin-top:10px;font-size:var(--fs-sm);line-height:1.5;color:var(--c-text-muted);}
+.picker-foot .picker-name{flex:1;min-width:0;margin:0;}
+.picker-foot .btn-main:disabled{opacity:.5;cursor:default;filter:none;}
 
 /* ── SINGLE-SET MODE ──
    #set-app is the fourth render container. The card grid reuses .cards-grid/.card
@@ -688,7 +727,7 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
 }
 .set-picker-search{flex:1 1 220px;min-width:60px;}
 .set-picker-search:focus,.tms-search:focus{border-color:var(--c-accent-ink);box-shadow:0 0 0 1px var(--c-accent-ink);}
-.set-picker-search::placeholder,.tms-search::placeholder,.picker-search::placeholder,.first-run-search::placeholder{color:var(--c-text-muted);opacity:1;}
+.set-picker-search::placeholder,.tms-search::placeholder,.picker-search::placeholder{color:var(--c-text-muted);opacity:1;}
 .set-picker-lang,.set-picker-sort{
   flex-shrink:0;height:32px;padding:0 10px;border-radius:6px;cursor:pointer;font:inherit;
   font-size:var(--fs-base);white-space:nowrap;line-height:1;
@@ -981,7 +1020,7 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
 .card.done .img-wrap{filter:none;}
 @media (prefers-reduced-motion:reduce){ .card .img-wrap{transition:none;} }
 /* Focusable now that the tile is the control. */
-.card:focus-visible,.tms-popup-card:focus-visible,.tms-poke-tile:focus-visible,.first-run-tile:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
+.card:focus-visible,.tms-popup-card:focus-visible,.tms-poke-tile:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
 
 .img-wrap{width:100%;display:flex;justify-content:center;overflow:hidden;position:relative;}
 /* Card image fills the cell width, maintains card aspect ratio */
@@ -1216,7 +1255,7 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
 /* min(…,100%) matches .cards-grid: without it a single tile wider than the viewport
    forces the page to scroll sideways. */
 .tms-poke-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(95px,100%),1fr));gap:7px;}
-.tms-poke-tile,.first-run-tile{font:inherit;color:inherit;width:100%;}   /* buttons */
+.tms-poke-tile{font:inherit;color:inherit;width:100%;}   /* buttons */
 .tms-poke-tile{background:var(--c-surface,#fff);border:2px solid var(--c-border,#e0e0e0);border-radius:8px;padding:7px 5px;cursor:pointer;text-align:center;transition:border-color .12s,background .12s,transform .08s;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;}
 .tms-poke-tile:hover{border-color:var(--c-card-hover-border,#81c784);background:var(--c-card-hover,#f0f8f0);transform:translateY(-1px);}
 .tms-poke-tile.has-cards{border-color:var(--c-pick);background:var(--c-pick-bg);}
@@ -1284,39 +1323,25 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
 .tms-act-btn:disabled{opacity:.4;cursor:not-allowed;}
 
 /* ── FIRST-RUN MODAL ── */
-.first-run-overlay,.picker-overlay{display:none;position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.72);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;}
-.first-run-overlay.open,.picker-overlay.open{display:flex;}
-.first-run-modal{background:var(--c-surface,#fff);border-radius:12px;width:min(94vw,560px);max-height:88vh;box-shadow:0 12px 60px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden;}
-.first-run-head{position:relative;background:linear-gradient(135deg,var(--c-accent1,#1b5e20),var(--c-accent2,#2e7d32));color:white;padding:16px 18px;flex-shrink:0;}
+.picker-overlay{display:none;position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.72);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;}
+.picker-overlay.open{display:flex;}
 /* Only rendered when there is somewhere to go back to — the picker is now reached by
    clicking into Master set, not by loading the app, so backing out has to be possible. */
-.first-run-close,.picker-close{
+.picker-close{
   position:absolute;top:8px;right:10px;background:none;border:none;line-height:1;
   color:#fff;font-size:var(--fs-2xl);cursor:pointer;padding:0 4px;min-width:36px;min-height:36px;
 }
-.first-run-close:hover,.picker-close:hover{color:#fff;}
-.first-run-title,.picker-title{font-size:var(--fs-xl);font-weight:bold;}
-.first-run-sub{font-size:var(--fs-md);margin-top:4px;}
-.first-run-body,.picker-body{padding:12px 18px;overflow-y:auto;flex:1;}
-.first-run-search,.picker-search{width:100%;padding:6px 12px;border-radius:20px;border:1.5px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);color:var(--c-text,#1a1a1a);font-size:var(--fs-md);outline:none;box-sizing:border-box;margin-bottom:10px;}
-.first-run-search:focus,.picker-search:focus{border-color:var(--c-accent-ink);}
-.first-run-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(95px,100%),1fr));gap:7px;}
-.first-run-tile{background:var(--c-surface-2,#fafafa);border:2px solid var(--c-border,#e0e0e0);border-radius:8px;padding:7px 5px;cursor:pointer;text-align:center;transition:border-color .12s,background .12s,transform .08s;user-select:none;}
-.first-run-tile:hover{border-color:var(--c-card-hover-border,#81c784);background:var(--c-card-hover,#f0f8f0);transform:translateY(-1px);}
-.first-run-tile.selected{border-color:var(--c-card-done-border,#43a047);background:var(--c-card-done-bg,#e8f5e9);}
-.first-run-tile-name,.first-run-tile-dex{display:block;}
-.first-run-tile-name{font-size:var(--fs-base);font-weight:bold;color:var(--c-text,#1a1a1a);line-height:1.3;word-break:break-word;}
-.first-run-tile-dex{font-size:var(--fs-xs);color:var(--c-text-muted);}
-.first-run-empty{grid-column:1/-1;padding:24px;text-align:center;color:var(--c-text-muted);font-size:var(--fs-md);}
+.picker-close:hover{color:#fff;}
+.picker-title{font-size:var(--fs-xl);font-weight:bold;}
+.picker-body{padding:12px 18px;overflow-y:auto;flex:1;}
+.picker-search{width:100%;padding:6px 12px;border-radius:20px;border:1.5px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);color:var(--c-text,#1a1a1a);font-size:var(--fs-md);outline:none;box-sizing:border-box;margin-bottom:10px;}
+.picker-search:focus{border-color:var(--c-accent-ink);}
 /* #ms-empty: no language chosen, so this is the only thing on the page. */
 .empty-note{padding:28px 16px;text-align:center;color:var(--c-text-muted);font-size:var(--fs-md);}
-.first-run-foot{padding:10px 18px 16px;border-top:1px solid var(--c-border-soft,#eee);flex-shrink:0;}
-.first-run-hint{font-size:var(--fs-sm);color:var(--c-text-muted);line-height:1.5;margin:0 0 10px;}
-.first-run-actions{display:flex;justify-content:flex-end;gap:8px;}
 
 /* ── PICKER MODALS (js/ui/pickers.js) ──
-   The Pokémon add/remove list and the language list, in the first-run modal's shell.
-   z-index 400 is the modal tier, matching .first-run-overlay and above .tms-overlay. */
+   What is in a Master set, and the language list.
+   z-index 400 is the modal tier, above .tms-overlay. */
 .picker-modal{background:var(--c-surface,#fff);border-radius:12px;width:min(94vw,560px);max-height:86vh;box-shadow:0 12px 60px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden;}
 .picker-head{position:relative;background:linear-gradient(135deg,var(--c-accent1,#1b5e20),var(--c-accent2,#2e7d32));color:#fff;padding:14px 18px;flex-shrink:0;}
 .picker-sub{font-size:var(--fs-md);margin-top:3px;padding-right:22px;}
@@ -1456,11 +1481,11 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
     position:static;flex:1;width:auto;height:auto;margin:0;clip:auto;order:1;
     font-size:var(--fs-xl);line-height:44px;text-overflow:ellipsis;
   }
-  body[data-mode=master] #page-title,body[data-mode=set].set-open #page-title,body[data-mode=tms].binder-open #page-title{flex:0;position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
+  body.ms-open #page-title,body[data-mode=set].set-open #page-title,body[data-mode=tms].binder-open #page-title{flex:0;position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
   .view-slot{order:1;flex:1;min-width:0;}
   .stats{order:2;}
   .stats-prints{color:inherit;}
-  body[data-mode=master] .stats,body[data-mode=set].set-open .stats,body[data-mode=tms].binder-open .stats,#dash-bar,body[data-mode=set].set-open #set-bar{display:none!important;}
+  body.ms-open .stats,body[data-mode=set].set-open .stats,body[data-mode=tms].binder-open .stats,#dash-bar,#ms-back,body[data-mode=set].set-open #set-bar{display:none!important;}
   .more-menu{order:3;}
   #print-menu{display:none!important;} /* its items are in More */
   .btn{height:44px;}
@@ -1482,7 +1507,7 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
   #set-bar{flex-wrap:wrap;}
   .set-picker-search{flex:1 1 100%;}
   .set-picker-lang{flex:1 1 0;max-width:none;min-width:0;}
-  .set-picker-search,.set-picker-lang,.set-picker-sort,.tms-search,.tms-gen-btn,.sb-search,.picker-search,.first-run-search{height:44px;}
+  .set-picker-search,.set-picker-lang,.set-picker-sort,.tms-search,.tms-gen-btn,.sb-search,.picker-search{height:44px;}
   /* 16px: iOS zooms the page in on a field with smaller text. */
   input,select{font-size:max(1rem,var(--fs-md))!important;}
 
@@ -1499,7 +1524,7 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
 
   /* Menus come up from the bottom, over a dimmed page. */
   .more-menu{position:static;}
-  body[data-mode=master] .filter-menu{display:block;}
+  body.ms-open .filter-menu{display:block;}
   .more-menu[open]::before{content:'';position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.55);}
   .more-panel{
     position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:82dvh;
@@ -1524,19 +1549,19 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
   .filter-pill{min-width:44px;min-height:40px;}
 
   /* The page's name above the cards: the bar has no room for it. */
-  .phone-title{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:2px 4px 8px;}
-  .phone-title h2{min-width:0;font-size:var(--fs-xl);overflow-wrap:anywhere;}
+  .phone-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 4px 8px;}
+  .phone-title h2{flex:1;min-width:0;font-size:var(--fs-xl);overflow-wrap:anywhere;}
   .phone-title-count{flex-shrink:0;font-weight:bold;font-variant-numeric:tabular-nums;}
 
   .set-head{min-height:48px;padding:2px 8px;}
   .set-chevron{min-width:40px;min-height:40px;}
-  .picker-tile,.first-run-tile{min-height:44px;}
+  .picker-tile{min-height:44px;}
   .set-select-btn{min-height:44px;}
   .preview-btn{min-width:44px;min-height:44px;}
   .pchip{min-width:44px;min-height:44px;}
-  .notif-close,.notif-clear,.undo-btn,.undo-close,.set-back,.btn-plain,.btn-main,.tms-act-btn,.picker-act,.first-run-foot button{min-height:44px;}
-  .notif-close,.undo-close,.preview-close,.tms-popup-close,.picker-close,.first-run-close{min-width:44px;min-height:44px;}
-  .preview-close,.tms-popup-close,.picker-close,.first-run-close{top:0;right:0;}
+  .notif-close,.notif-clear,.undo-btn,.undo-close,.set-back,.btn-plain,.btn-main,.tms-act-btn,.picker-act{min-height:44px;}
+  .notif-close,.undo-close,.preview-close,.tms-popup-close,.picker-close{min-width:44px;min-height:44px;}
+  .preview-close,.tms-popup-close,.picker-close{top:0;right:0;}
   .preview-box{padding-top:44px;}
   .price-switch .cur-opt{min-width:44px;min-height:44px;}
   .sb-row{min-height:44px;}

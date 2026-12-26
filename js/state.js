@@ -12,9 +12,6 @@
 
 import * as storage from './storage.js';
 import {
-  CHKSTORE,
-  POKESTORE,
-  FILTERSTORE,
   CACHESTORE,
   SORTSTORE,
   MODESTORE,
@@ -27,7 +24,6 @@ import {
   SETTARGETSTORE,
   SETCHKSTORE,
   SETPICKERSTORE,
-  CHKPRINTSTORE,
   SETCHKPRINTSTORE,
   TMSPRINTSTORE,
   PRINTVIEWSTORE,
@@ -48,6 +44,8 @@ import {
 import { readAlsoIn } from './ui/also-in-model.js';
 import { prunePrints } from './ui/prints-model.js';
 import { lastResort, readPlaces, tickedIn } from './ui/home-model.js';
+import { listKey, readMset } from './ui/mset-model.js';
+import { MAIN, freeId, idOfDefinition, keysOfMset, msetExists, msetIds, readStored, tickKeys, writeStored } from './msets.js';
 import { mergeTicks } from './ticks-model.js';
 
 // Persisted blobs are read back defensively. `new Set(nonIterable)` throws, and
@@ -84,13 +82,19 @@ const pickerPrefs = (() => {
 
 // ── THE STATE OBJECT ──────────────────────────────────────────────────────────
 export const state = {
-  // — Master Set, persisted —
-  checked: new Set(storedTicks(CHKSTORE)), // Set<cardId>
-  pokemonList: persistedArray(POKESTORE, null) || [...DEFAULT_POKEMON],
-  // English only on a fresh profile. The grid renders one tile PER LANGUAGE per card
+  // — Master sets, persisted —
+  // What stands here is ONE of them, the current one: `msId`, the set that is open or was
+  // last. openMset() below puts another in its place. The sets themselves: msets.js.
+  msId: MAIN,
+  msOpen: false, // the Master sets page shows this set; false = the page with all of them (runtime)
+  msName: '', // '' = called after what is in it (ui/mset-model.js)
+  msParts: [], // [kind, value][]: illustrators, rarities, words (api/themes-model.js)
+  pokemonList: [...DEFAULT_POKEMON],
+  // English only on a new set. The grid renders one tile PER LANGUAGE per card
   // (12 badges), so an all-on default buried the cards most people actually want under
   // eleven other printings. Extra languages are added from the language picker.
-  activeLangs: new Set(persistedArray(FILTERSTORE, ['EN'])), // MS language filter
+  activeLangs: new Set(['EN']), // MS language filter
+  checked: new Set(), // Set<cardId>: the very list of msetTicks(msId), never replaced
   sortDesc: storage.get(SORTSTORE) !== 'asc', // true = newest sets first (default)
   // Boot ALWAYS lands on the dashboard — a product decision, not a fallback. MODESTORE
   // is still written on every switch, because the mode is part of the shareable session
@@ -126,7 +130,7 @@ export const state = {
   // — Per-print tracking, persisted (see js/ui/prints-model.js) —
   // One print set per card checklist, ids `${cardId}#${printKey}`. Filled below, once the
   // card sets exist, because a print whose card is not ticked is dropped on the way in.
-  msPrints: new Set(), // Set<printId>, Master Set     (beside `checked`)
+  msPrints: new Set(), // Set<printId>, Master set     (beside `checked`, and like it)
   ssPrints: new Set(), // Set<printId>, Single set     (beside `ssChecked`)
   tmsPrints: new Set(), // Set<printId>, My binder, chosen (beside `tmsIncluded`)
   tmsOwnedPrints: new Set(), // Set<printId>, My binder, owned (beside `tmsOwned`)
@@ -158,7 +162,6 @@ export const state = {
 // Restore the print sets. prunePrints keeps the first rule true on load: a print
 // whose card is not ticked (a hand edit, a partial import) would otherwise show as owned
 // on a card that is not.
-state.msPrints = new Set(prunePrints(storedTicks(CHKPRINTSTORE) || [], state.checked));
 state.ssPrints = new Set(prunePrints(storedTicks(SETCHKPRINTSTORE) || [], state.ssChecked));
 state.tmsPrints = new Set(prunePrints(storedTicks(TMSPRINTSTORE) || [], state.tmsIncluded));
 state.tmsOwnedPrints = new Set(prunePrints(storedTicks(TMSOWNEDPRINTSTORE) || [], state.tmsOwned));
@@ -233,14 +236,15 @@ const tickLists = new Map(); // storage key → take over a value another tab wr
 const ticksSynced = () => document.dispatchEvent(new CustomEvent('tcg:ticks-synced'));
 
 /**
- * The debounced write of one tick list, `state[prop]`. Another open tab may have changed
+ * The debounced write of one tick list, `listOf()`. Another open tab may have changed
  * the stored list, so a write applies only this tab's own ticks to it (ticks-model.js).
+ * @param {() => boolean} [exists] false: what the list belongs to was deleted, write nothing
  */
-function tickList(key, prop) {
+function tickList(key, listOf, exists = () => true) {
   let base = new Set(storedTicks(key) || []);
   /** Bring the live list in line with `stored`; true when that changed it. */
   const take = stored => {
-    const live = state[prop],
+    const live = listOf(),
       merged = mergeTicks(stored, base, live);
     if (merged.size === live.size && [...merged].every(id => live.has(id))) return false;
     live.clear();
@@ -260,39 +264,179 @@ function tickList(key, prop) {
     return changed;
   });
   return debouncedWrite(key, null, () => {
+    if (!exists()) return;
     // Nothing stored any more: keep what this tab has, never empty a list by accident.
     const changed = take(storedTicks(key) || base);
-    if (storage.setJSON(key, [...state[prop]])) base = new Set(state[prop]);
+    if (storage.setJSON(key, [...listOf()])) base = new Set(listOf());
     if (changed) ticksSynced();
   });
 }
 
-const [saveChkInner, flushChk] = tickList(CHKSTORE, 'checked');
+// ── THE MASTER SETS ───────────────────────────────────────────────────────────
+
+const msetLists = new Map(); // id → its ticks, for the sets that were looked at
+
+/**
+ * One Master set's own ticks. Always the same two Sets, whichever set is open, so an undo or
+ * a tick from search lands in the set it was meant for.
+ * @returns {{cards:Set<string>, prints:Set<string>, save:()=>void, flush:()=>void, cancel:()=>void}}
+ */
+export function msetTicks(id) {
+  const had = msetLists.get(id);
+  if (had) return had;
+  const keys = tickKeys(id);
+  const cards = new Set(storedTicks(keys.cards));
+  // prunePrints: a print whose card is not ticked would show as owned on a card that is not.
+  const prints = new Set(prunePrints(storedTicks(keys.prints) || [], cards));
+  // The first set has no record to be deleted from under it: its ticks are what makes it exist.
+  const exists = () => id === MAIN || msetExists(id);
+  const [saveCards, flushCards, cancelCards] = tickList(keys.cards, () => cards, exists);
+  const [savePrints, flushPrints, cancelPrints] = tickList(keys.prints, () => prints, exists);
+  const ticks = {
+    cards,
+    prints,
+    saveCards,
+    savePrints,
+    save() {
+      saveCards();
+      savePrints();
+    },
+    flush() {
+      flushCards();
+      flushPrints();
+    },
+    cancel() {
+      cancelCards();
+      cancelPrints();
+    },
+  };
+  msetLists.set(id, ticks);
+  return ticks;
+}
+
+/** What a set is made of, as it is now. */
+export const msetOf = id =>
+  id === state.msId && msetExists(id)
+    ? { ...readStored(id), name: state.msName, pokes: state.pokemonList, parts: state.msParts, langs: [...state.activeLangs] }
+    : readStored(id);
+
+const msetsChanged = (id, what) => document.dispatchEvent(new CustomEvent('tcg:msets-changed', { detail: { id, what } }));
+
+/** Put a set's contents on `state`. */
+function showMset(id) {
+  const set = readStored(id),
+    ticks = msetTicks(id);
+  state.msId = id;
+  state.msName = set.name;
+  state.msParts = set.parts;
+  state.pokemonList = set.pokes;
+  state.activeLangs = new Set(set.langs);
+  state.checked = ticks.cards;
+  state.msPrints = ticks.prints;
+}
+
+/** Make another set the current one. It draws nothing: main.js does, on entry. */
+export function openMset(id) {
+  if (id === state.msId) return;
+  flushAll();
+  showMset(id);
+  settingsChanged();
+}
+
+/**
+ * Change what a set is, open or not.
+ * @param {Partial<import('./ui/mset-model.js').Mset>} change
+ */
+export function changeMset(id, change) {
+  writeStored(id, readMset({ ...msetOf(id), ...change }));
+  if (id === state.msId) showMset(id);
+  settingsChanged();
+  msetsChanged(id, 'pokes' in change || 'parts' in change ? 'cards' : 'langs' in change ? 'langs' : 'name');
+}
+
+/** @returns {string|null} the new set's id; null when there was no room for it */
+export function addMset(set) {
+  const id = freeId();
+  if (!writeStored(id, readMset({ ...set, made: set.made || Date.now() }))) return null;
+  if (id === state.msId) showMset(id);
+  msetsChanged(id, 'added');
+  return id;
+}
+
+/** Delete a set and its ticks. @returns {{set, cards:string[], prints:string[]}} for restoreMset */
+export function deleteMset(id) {
+  const ticks = msetTicks(id);
+  const was = { set: msetOf(id), cards: [...ticks.cards], prints: [...ticks.prints] };
+  for (const key of keysOfMset(id)) storage.remove(key);
+  forgetMset(id);
+  msetsChanged(id, 'gone');
+  return was;
+}
+
+function forgetMset(id) {
+  const { cards, prints } = tickKeys(id);
+  msetLists.get(id)?.cancel(); // or a write still waiting would bring its ticks back
+  msetLists.delete(id);
+  tickLists.delete(cards);
+  tickLists.delete(prints);
+  if (id !== state.msId) return;
+  state.msOpen = false;
+  showMset(msetIds()[0] || MAIN);
+}
+
+/** Undo of deleteMset. @returns {string|null} its id, another one than before */
+export function restoreMset({ set, cards, prints }) {
+  const id = addMset(set);
+  if (!id) return null;
+  const ticks = msetTicks(id);
+  cards.forEach(c => ticks.cards.add(c));
+  prints.forEach(p => ticks.prints.add(p));
+  ticks.save();
+  ticks.flush();
+  msetsChanged(id, 'added');
+  return id;
+}
+
+/** Another tab changed, made or deleted a set. */
+function msetFromElsewhere(id) {
+  if (!msetExists(id)) forgetMset(id);
+  else if (id === state.msId) showMset(id);
+  settingsChanged();
+  msetsChanged(id, msetExists(id) ? 'cards' : 'gone');
+}
+
+msetIds().forEach(msetTicks); // all of them now, so a damaged list is reported at boot
+// Start with the set that was ticked in last.
+showMset([...state.lastPlaces.filter(p => p.mode === 'master').map(p => p.set || MAIN), ...msetIds()].find(msetExists) || MAIN);
+
+/** For state.lastPlaces: the first set's place has no id, as when it was the only one. */
+export const msetPlace = id => (id === MAIN ? { mode: 'master' } : { mode: 'master', set: id });
+
 // Same treatment, same reason: saveTms fired on every single card click in the TMS
 // popup, and saveTmsCache re-stringified the entire multi-Pokémon card cache — the
 // biggest blob the app writes — on every popup fetch.
-const [saveTmsInner, flushTms] = tickList(TMSSTORE, 'tmsIncluded');
+const [saveTmsInner, flushTms] = tickList(TMSSTORE, () => state.tmsIncluded);
 const [saveTmsCacheInner, flushTmsCache, cancelTmsCache] = debouncedWrite(TMSCACHESTORE, () =>
   [...state.tmsPokeCache].map(([k, v]) => [k, v, state.tmsCacheTimes.get(k) || 0]),
 );
 // Same treatment as the other two checklists: one write per burst of ticks, not one per tick.
-const [saveSetChkInner, flushSetChk] = tickList(SETCHKSTORE, 'ssChecked');
+const [saveSetChkInner, flushSetChk] = tickList(SETCHKSTORE, () => state.ssChecked);
 // The print sets change on the same clicks as their card sets, so they are debounced the
 // same way and flushed alongside them.
-const [saveMsPrintsInner, flushMsPrints] = tickList(CHKPRINTSTORE, 'msPrints');
-const [saveSsPrintsInner, flushSsPrints] = tickList(SETCHKPRINTSTORE, 'ssPrints');
-const [saveTmsPrintsInner, flushTmsPrints] = tickList(TMSPRINTSTORE, 'tmsPrints');
-const [saveTmsOwnedInner, flushTmsOwned] = tickList(TMSOWNEDSTORE, 'tmsOwned');
-const [saveTmsOwnedPrintsInner, flushTmsOwnedPrints] = tickList(TMSOWNEDPRINTSTORE, 'tmsOwnedPrints');
+const [saveSsPrintsInner, flushSsPrints] = tickList(SETCHKPRINTSTORE, () => state.ssPrints);
+const [saveTmsPrintsInner, flushTmsPrints] = tickList(TMSPRINTSTORE, () => state.tmsPrints);
+const [saveTmsOwnedInner, flushTmsOwned] = tickList(TMSOWNEDSTORE, () => state.tmsOwned);
+const [saveTmsOwnedPrintsInner, flushTmsOwnedPrints] = tickList(TMSOWNEDPRINTSTORE, () => state.tmsOwnedPrints);
 
-export { flushChk, flushTms, flushTmsCache, flushSetChk };
+export { flushTms, flushTmsCache, flushSetChk };
+/** The current Master set's ticks. */
 export function saveChk() {
-  saveChkInner();
+  msetTicks(state.msId).saveCards();
 }
 // Print sets. No event of their own: each is only ever saved together with its card
 // set, whose save already fires the event the UI listens for.
 export function saveMsPrints() {
-  saveMsPrintsInner();
+  msetTicks(state.msId).savePrints();
 }
 export function saveSsPrints() {
   saveSsPrintsInner();
@@ -303,11 +447,10 @@ export function saveTmsPrints() {
 
 /** Write every pending debounced blob out. */
 export function flushAll() {
-  flushChk();
+  for (const ticks of msetLists.values()) ticks.flush();
   flushTms();
   flushTmsCache();
   flushSetChk();
-  flushMsPrints();
   flushSsPrints();
   flushTmsPrints();
   flushTmsOwned();
@@ -321,17 +464,17 @@ if (typeof window !== 'undefined') {
   // Another tab wrote a list: take its ticks over now. This tab's unsaved ones stay.
   window.addEventListener('storage', e => {
     if (tickLists.get(e.key)?.(e.newValue)) ticksSynced();
+    const id = idOfDefinition(e.key);
+    if (id) msetFromElsewhere(id);
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushAll();
   });
 }
-export function savePoke() {
-  storage.setJSON(POKESTORE, state.pokemonList);
-  settingsChanged();
-}
+/** Save the current Master set's languages after a change in place. */
 export function saveFilter() {
-  storage.setJSON(FILTERSTORE, [...state.activeLangs]);
+  const { msId: id } = state;
+  if (msetExists(id)) writeStored(id, msetOf(id));
   settingsChanged();
 }
 export function saveSort() {
@@ -429,10 +572,12 @@ export function saveBinderSort() {
 }
 
 // ── EN CARD-DATA CACHE (24h TTL, enforced by masterset.buildAll) ──────────────
-/** @returns the cache blob {ts, cards, ...} or null if absent/malformed. */
+// There is one, of the Master set opened last: `of` says for which Pokémon and parts it is.
+const cacheOf = () => listKey({ pokes: state.pokemonList, parts: state.msParts });
+/** @returns the cache blob {ts, cards, ...} or null if absent, malformed or another set's. */
 export function loadCache() {
   const d = storage.getJSON(CACHESTORE, null);
-  return d && d.ts && d.cards ? d : null;
+  return d && d.ts && d.cards && d.of === cacheOf() ? d : null;
 }
 export function saveCache(d) {
   // A CACHESTORE bump orphans the previous version's blob, which is the single largest
@@ -441,7 +586,7 @@ export function saveCache(d) {
     .keys('tcgData')
     .filter(k => k !== CACHESTORE)
     .forEach(storage.remove);
-  storage.setJSON(CACHESTORE, { ts: Date.now(), ...d });
+  storage.setJSON(CACHESTORE, { ts: Date.now(), of: cacheOf(), ...d });
 }
 /** Remove all EN card-data cache entries (current + any old versions: tcgData*). */
 export function clearCardCache() {

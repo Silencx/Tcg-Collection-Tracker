@@ -6,6 +6,7 @@
 // places at once.
 // =============================================================================
 
+import { MAIN, tickKeys } from './msets.js';
 import {
   CHKSTORE,
   CHKPRINTSTORE,
@@ -28,5 +29,17 @@ export const COLLECTIONS = [
   { name: 'My binder', ticks: { cards: TMSSTORE, prints: TMSPRINTSTORE }, owned: { cards: TMSOWNEDSTORE, prints: TMSOWNEDPRINTSTORE } },
 ];
 
-/** Every card list with its prints. */
+/** One more Master set, for collectionsWith. */
+const msetCollection = ({ id, name }) => ({ name: `Master set “${name}”`, ticks: tickKeys(id) });
+
+/**
+ * The table with every Master set in it, each a collection of its own.
+ * @param {Array<{id:string, name:string}>} msets the first one ('main') included, if it is there
+ */
+export function collectionsWith(msets) {
+  if (!msets.some(m => m.id !== MAIN)) return COLLECTIONS;
+  return [...msets.map(msetCollection), ...COLLECTIONS.slice(1)];
+}
+
+/** Every card list with its prints, without the Master sets after the first. */
 export const LIST_PAIRS = COLLECTIONS.flatMap(c => [c.ticks, c.owned].filter(Boolean));

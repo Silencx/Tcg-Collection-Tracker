@@ -194,6 +194,19 @@ export async function getVariants(cards, names, { signal, dexByName = null } = {
   await attachVariants(cards, pokemonFilters(names, dexByName), signal);
 }
 
+// TCGdex's filter for each kind of part (api/themes-model.js). It may find more than was asked
+// for; only the cards given get anything from it.
+const PART_FILTERS = { artist: 'illustrator', rarity: 'rarity', word: 'name' };
+
+/** The same for cards found by illustrator, rarity or a word in the name. */
+export async function getPartVariants(cards, parts, { signal } = {}) {
+  await attachVariants(
+    cards,
+    parts.map(([kind, value]) => ({ [PART_FILTERS[kind]]: value })),
+    signal,
+  );
+}
+
 const asList = data => (Array.isArray(data) ? data : data?.data || []);
 
 /**
@@ -632,4 +645,4 @@ export async function getSetCards(setId, { signal, withVariants = true, lang = '
   };
 }
 
-export const tcgdex = { getCards, getSetCards, getSetMeta, getVariants, namesSpecies, readCardCount };
+export const tcgdex = { getCards, getSetCards, getSetMeta, getVariants, getPartVariants, namesSpecies, readCardCount };

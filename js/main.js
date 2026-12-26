@@ -11,22 +11,22 @@
 // function the markup expects to exist — treat it as the wiring manifest.
 // =============================================================================
 
-import { state, saveMode, damagedLists, clearCardCache } from './state.js';
+import { state, saveMode, damagedLists, msetOf, openMset } from './state.js';
 import * as storage from './storage.js';
-import { PALETTE_KEY, POKESTORE, DEFAULT_MODE, isValidMode } from './config.js';
+import { PALETTE_KEY, DEFAULT_MODE, isValidMode } from './config.js';
 import {
   buildAll,
   renderPokeChips,
   updateSortBtn,
   clearCache,
   doRefresh,
-  openPokemonPicker,
+  openMsetPicker,
   resetAll,
   selectAll,
   toggleSort,
   syncMasterTicks,
   showMasterView,
-  onPokemonListChanged,
+  renderStats,
   rerenderMaster,
 } from './ui/masterset.js';
 import { closePreview } from './ui/preview.js';
@@ -45,7 +45,8 @@ import {
   applySession,
   migrateCheckedOnBoot,
 } from './ui/io.js';
-import { showFirstRunModal } from './ui/onboarding.js';
+import { listKey, madeOf, msetName } from './ui/mset-model.js';
+import { removeMset, renameMset, renderShelf } from './ui/mset-shelf.js';
 import { initSetNav, toggleSetNav, setNavApplyMode } from './ui/setnav.js';
 import { toggleCollapseAll } from './ui/collapse.js';
 import { collapseButtonLabel } from './ui/collapse-model.js';
@@ -152,9 +153,11 @@ const MODE_PANELS = {
   dash: 'block',
   'tms-app': 'block',
   'set-app': 'block',
+  'ms-shelf': 'block',
   dyn: '',
   'ms-title': '',
   // The row under the tabs.
+  'ms-back': '',
   'poke-bar': '',
   'tms-filter-bar': '',
   'set-bar': '',
@@ -184,8 +187,10 @@ const MODE_PANELS = {
 /** Which of the above each mode shows. Anything not listed is hidden. */
 const MODE_VISIBLE = {
   dash: ['dash', 'dash-bar', 'home-switch'],
+  // Master sets with all of them on the page, and with one open.
+  shelf: ['ms-shelf'],
   master: [
-    ...['poke-bar', 'stats', 'ms-view', 'lang-bar', 'ms-title', 'dyn'],
+    ...['ms-back', 'poke-bar', 'stats', 'ms-view', 'lang-bar', 'ms-title', 'dyn'],
     ...['filter-menu', 'print-menu', 'print-items', 'print-master', 'more-master', 'settings-master-only'],
   ],
   // js/ui/binder.js hides the switch again while the binder is empty or cards are added.
@@ -206,16 +211,22 @@ const MODE_BUTTONS = { 'btn-mode-dash': 'dash', 'btn-mode-master': 'master', 'bt
 const MODE_TITLE = {
   dash: { h1: () => 'Home', doc: () => 'Pokémon TCG Collection Tracker' },
   master: {
-    h1: () => `Master sets: ${state.pokemonList.join(', ')}`,
-    doc: () => (state.pokemonList.length ? `${state.pokemonList.join(', ')} — Master sets` : 'Master sets — Pokémon TCG'),
+    h1: () => (state.msOpen ? `Master set: ${openMsetName()}` : 'Master sets'),
+    doc: () => (state.msOpen ? `${openMsetName()} — Master set` : 'Master sets — Pokémon TCG'),
   },
   tms: { h1: () => 'My binder', doc: () => 'My Binder — Pokémon TCG' },
   set: { h1: () => openSetName() || 'Sets', doc: () => (openSetName() ? `${openSetName()} — Set Checklist` : 'Sets — Pokémon TCG') },
 };
 
+function openMsetName() {
+  const set = msetOf(state.msId);
+  return set.name ? `${set.name} (${madeOf(set)})` : msetName(set);
+}
+
 /** Cosmetic half of mode switching: which chrome and which render container are shown. */
 function applyModeUI(mode) {
-  const visible = MODE_VISIBLE[mode] || MODE_VISIBLE[DEFAULT_MODE];
+  const shelf = mode === 'master' && !state.msOpen;
+  const visible = MODE_VISIBLE[shelf ? 'shelf' : mode] || MODE_VISIBLE[DEFAULT_MODE];
   for (const [id, shown] of Object.entries(MODE_PANELS)) {
     // Guarded: #tms-app and #dash exist in the markup, but a partial page (tests, a
     // future trimmed build) should skip rather than throw.
@@ -229,7 +240,8 @@ function applyModeUI(mode) {
     else btn.removeAttribute('aria-current');
   }
   document.body.dataset.mode = mode; // for the stylesheet: a phone's bar differs per mode
-  setNavApplyMode(mode);
+  document.body.classList.toggle('ms-open', mode === 'master' && !shelf);
+  setNavApplyMode(shelf ? 'shelf' : mode);
   syncPrintViewUI(); // the chips/tiles switch belongs to the three checklist modes only
   syncPriceUI(); // and so does the € / $ one
 }
@@ -241,9 +253,10 @@ function applyModeTitle(mode) {
   document.title = t.doc();
 }
 
-// Whether Master Set's heavy render has run this session. applyModeUI only toggles
-// `display`, so the rendered grid stays in the DOM and is not rebuilt on every visit.
-let masterRendered = false;
+// The Master set whose cards are on the page, and what it was made of then. applyModeUI only
+// toggles `display`, so the rendered grid stays in the DOM and is not rebuilt on every visit.
+let drawn = null; // {id, key}
+const isDrawn = () => drawn?.id === state.msId && drawn.key === listKey(msetOf(state.msId));
 
 /**
  * The render half, one entry per mode. This was an unguarded `else` meaning Master,
@@ -254,18 +267,7 @@ const MODE_ENTER = {
   // Cheap, and it reads state.checked, which changes while you are away in Master mode.
   // So it re-renders on every entry rather than caching like the two below.
   dash: () => renderDashboard(),
-  // The first-run Pokémon picker is asked HERE, not at boot. state.pokemonList is a
-  // Master-sets concept — Home, My binder and Sets neither read nor write it —
-  // so blocking the whole app on it made every first-time visitor name a Pokémon line
-  // before they could see the dashboard they had actually landed on. Cancelling returns
-  // to Home and saves nothing, so the question is asked again next time.
-  master: () => {
-    if (storage.get(POKESTORE) === null) {
-      showFirstRunModal(enterMaster, () => setMode('dash'));
-      return;
-    }
-    enterMaster();
-  },
+  master: () => enterMaster(),
   tms: () => renderBinder(),
   // Async and NOT awaited: it fetches, and setMode is called from an inline onclick.
   // It paints its own loading state and its own failure state, so there is nothing
@@ -273,24 +275,68 @@ const MODE_ENTER = {
   set: () => renderSetMode(),
 };
 
-/**
- * Master set's real entry, split out so the first-run picker can call it as its
- * completion callback. renderPokeChips/applyModeTitle run again because the picker
- * resolves AFTER setMode has already painted the chrome from the old (empty) list.
- */
+/** Draw Master sets as it is now: the page with all sets, or the open one. */
 function enterMaster() {
+  if (!state.msOpen) {
+    renderShelf();
+    return;
+  }
   renderPokeChips();
+  if (isDrawn()) {
+    syncMasterTicks(); // another tab may have ticked while this mode was away
+    return;
+  }
+  drawn = { id: state.msId, key: listKey(msetOf(state.msId)) };
+  buildAll(false);
+}
+
+/** The page changed between all sets and one of them, without leaving Master sets. */
+function turnMaster() {
+  applyModeUI('master');
   applyModeTitle('master');
-  if (!masterRendered) {
-    masterRendered = true;
-    buildAll(false);
-  } else syncMasterTicks(); // another tab may have ticked while this mode was away
+  enterMaster();
+  window.scrollTo(0, 0);
+}
+
+/** @param {string} id @param {string} [view] 'missing' and so on; another set than last time opens on all its cards */
+function openMsetPage(id, view) {
+  const other = id !== state.msId;
+  openMset(id);
+  state.msOpen = true;
+  if (other || view) showMasterView(view || 'all');
+  if (state.appMode === 'master') turnMaster();
+  else setMode('master');
+}
+
+/** Inline-onclick target: back to the page with all sets. */
+function closeMset() {
+  state.msOpen = false;
+  turnMaster();
+  document.querySelector('#ms-shelf button')?.focus({ preventScroll: true });
+}
+
+/** A set was made, changed or deleted: here, from search, or in another tab. */
+function onMsetsChanged({ id, what }) {
+  // Its languages are no part of listKey: draw it again on the next visit.
+  if (what === 'langs' && id === state.msId && state.appMode !== 'master') drawn = null;
+  if (state.appMode === 'dash') renderDashboard();
+  if (state.appMode !== 'master') return;
+  const showsOpen = document.body.classList.contains('ms-open');
+  if (showsOpen !== state.msOpen)
+    turnMaster(); // the open one was deleted
+  else if (!state.msOpen) renderShelf();
+  else if (id === state.msId) {
+    renderPokeChips();
+    if (!isDrawn()) enterMaster();
+    else if (what === 'name') renderStats();
+    else rerenderMaster();
+  }
 }
 
 // Where each mode was scrolled to. The page is one scroller, so without this Home opened
 // halfway down after a look at Master set, and Master set lost its place.
 const scrolled = {}; // mode → {y, set}
-const openedSet = mode => (mode === 'set' ? state.ssTarget : null);
+const openedSet = mode => (mode === 'set' ? state.ssTarget : mode === 'master' && state.msOpen ? state.msId : null);
 
 function restoreScroll(mode, rendered) {
   const was = scrolled[mode];
@@ -332,6 +378,8 @@ function setMode(mode, view) {
 // Home's cards ask for a mode switch through this event rather than by
 // importing setMode — main.js imports dashboard.js, so a direct call would be a cycle.
 document.addEventListener('tcg:set-mode', e => setMode(e.detail?.mode, e.detail?.view));
+document.addEventListener('tcg:open-mset', e => openMsetPage(e.detail.id, e.detail.view));
+document.addEventListener('tcg:close-mset', closeMset);
 
 // ── BOOT ──────────────────────────────────────────────────────────────────────
 // `<script type="module">` is deferred, so the DOM is parsed by the time this runs.
@@ -359,14 +407,7 @@ window.addEventListener('hashchange', () => {
 });
 migrateCheckedOnBoot(); // one-time: upgrade any old pokemontcg.io checklist ids → TCGdex
 
-/**
- * Second half of boot: palette, chrome, initial render.
- *
- * This used to be gated behind showFirstRunModal() for anyone with no saved Pokémon
- * list, which meant a first-time visitor could not see ANY mode until they had answered
- * a Master-Set-only question. The picker moved into MODE_ENTER.master; boot is
- * unconditional again.
- */
+/** Second half of boot: palette, chrome, initial render. */
 function finishBoot() {
   restorePalette();
   renderPokeChips();
@@ -387,25 +428,16 @@ function finishBoot() {
   // build into a display:none container the user might never look at — and it would have
   // done exactly the same for the dashboard.
   MODE_ENTER[state.appMode]();
-  // Master's document title names the tab after the Pokémon list, which changes without
-  // a mode switch. savePoke fires this event, so one listener keeps the title in step
+  // Master's document title names the tab after the open set, which changes without
+  // a mode switch. Every change of it fires this event, so one listener keeps the title in step
   // without renderPokeChips having to own it again.
   document.addEventListener('tcg:settings-changed', () => applyModeTitle(state.appMode));
   // Another open tab changed the ticks. The mode on screen repaints; the others do on entry.
   document.addEventListener('tcg:ticks-synced', () => {
-    ({ dash: renderDashboard, master: syncMasterTicks, tms: syncBinder, set: syncSetTicks })[state.appMode]();
+    const master = state.msOpen ? syncMasterTicks : renderShelf;
+    ({ dash: renderDashboard, master, tms: syncBinder, set: syncSetTicks })[state.appMode]();
   });
-  // Search added a Pokémon (`cards`) or a language to Master sets.
-  document.addEventListener('tcg:master-changed', e => {
-    const { cards } = e.detail;
-    if (state.appMode === 'master') {
-      if (cards) onPokemonListChanged();
-      else rerenderMaster();
-      return;
-    }
-    if (cards) clearCardCache();
-    masterRendered = false; // drawn again on the next visit
-  });
+  document.addEventListener('tcg:msets-changed', e => onMsetsChanged(e.detail));
   // Home says when the last backup was.
   document.addEventListener('tcg:backed-up', () => {
     if (state.appMode === 'dash') renderDashboard();
@@ -463,7 +495,10 @@ Object.assign(window, {
   clearCache,
   closePreview,
   doRefresh,
-  openPokemonPicker,
+  openMsetPicker,
+  closeMset,
+  renameMset,
+  removeMset,
   resetAll,
   selectAll,
   toggleSort,

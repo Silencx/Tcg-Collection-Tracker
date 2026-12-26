@@ -46,11 +46,21 @@ export async function getCatalogCards(names, { setSeries = null, dexByName = nul
  * @returns {Promise<Map<string, Array>|null>}
  */
 export async function catalogueRows(ids) {
+  const all = await allEnglishRows();
+  return all && new Map([...ids].filter(id => all.has(id)).map(id => [id, all.get(id)]));
+}
+
+let english = null;
+
+/** Every English row by its card id, from every shard; null when one of them is missing. */
+export async function allEnglishRows() {
+  if (english) return english;
   const en = (await catalogIndex())?.langs.en;
   const shards = en && (await loadShards('en', en.shards));
   if (!shards) return null;
   const out = new Map();
-  for (const rows of shards.values()) for (const r of rows) if (ids.has(`${r[0]}-${r[1]}`)) out.set(`${r[0]}-${r[1]}`, r);
+  for (const rows of shards.values()) for (const r of rows) out.set(`${r[0]}-${r[1]}`, r);
+  english = out;
   return out;
 }
 

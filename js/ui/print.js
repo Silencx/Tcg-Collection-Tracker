@@ -25,7 +25,8 @@
 // link, so everything interpolated below goes through escapeHtml/escapeUrl.
 // =============================================================================
 
-import { state } from '../state.js';
+import { state, msetOf } from '../state.js';
+import { msetName } from './mset-model.js';
 import { buildPlaceholderHTML } from './tile.js';
 import { metaSources } from '../api/img-cache.js';
 import { loadImageIndex } from '../api/local-images.js';
@@ -329,7 +330,7 @@ function printSelected() {
 }
 
 function printChecklist(missing = false) {
-  openChecklist(masterChecklist(), state.pokemonList.join(' · '), missing);
+  openChecklist(masterChecklist(), msetName(msetOf(state.msId)), missing);
 }
 
 /** Card sheets of My binder, in the page's order. @param {'all'|'owned'|'missing'} which */

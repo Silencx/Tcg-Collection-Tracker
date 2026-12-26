@@ -1,0 +1,168 @@
+// =============================================================================
+// ui/mset-picker.js — the one search a Master set is made with: Pokémon, illustrators and
+// themes together. The same dialog makes a new set and changes an open one.
+//
+// EMPTY UNTIL YOU TYPE: a thousand Pokémon and four hundred illustrators are no list to
+// scroll. What is in the set already is shown at once, since taking something out is the other
+// half of what this is for.
+// =============================================================================
+
+import { state } from '../state.js';
+import { foldName, searchSpecies } from '../api/species-model.js';
+import { searchParts } from '../api/themes-model.js';
+import { englishCards, loadThemes, themesNow } from '../api/themes.js';
+import { el } from './dom.js';
+import { NAME_MAX, msetName, partLabel, samePart, tidyName } from './mset-model.js';
+import { hint, sectionLabel, showModal, tileGrid } from './pickers.js';
+
+const MOST_POKES = 36;
+const MOST_ARTISTS = 12;
+
+let english = null; // every English card, for counting the names with a word
+
+function tile({ key, label, note, on, press, tall = false }) {
+  const b = el('button', ['picker-tile', on && 'selected', tall && 'picker-tall'].filter(Boolean).join(' '));
+  b.type = 'button';
+  b.dataset.key = key;
+  b.setAttribute('aria-pressed', String(on));
+  b.title = on ? `Take ${label} out` : `Add ${label}`;
+  b.append(el('span', 'picker-tile-name', label), el('span', 'picker-tile-meta', on && !tall ? '✓' : note)); // text: names come from links too
+  b.addEventListener('click', press);
+  return b;
+}
+
+function footButton(cls, text, run) {
+  const b = el('button', cls, text);
+  b.type = 'button';
+  b.addEventListener('click', run);
+  return b;
+}
+
+function nameInput() {
+  const field = el('input', 'picker-search picker-name');
+  field.type = 'text';
+  field.maxLength = NAME_MAX;
+  field.autocomplete = 'off';
+  field.setAttribute('aria-label', 'Name of the set (optional)');
+  return field;
+}
+
+/** The two lists, asked for once; what fails says so in the dialog. */
+async function loadSources() {
+  try {
+    const [themes, cards] = await Promise.all([loadThemes(), englishCards()]);
+    english = cards;
+    return !!themes && !!cards;
+  } catch {
+    return false;
+  }
+}
+
+const cardCount = n => `${n.toLocaleString()} ${n === 1 ? 'card' : 'cards'}`;
+
+/**
+ * @param {object} opts
+ * @param {string} opts.title
+ * @param {{pokes:string[], parts:[string,string][]}} opts.set what is in it to begin with
+ * @param {(set:{pokes, parts}) => void} [opts.onChange] called on every change: the open set
+ * @param {(set:{pokes, parts, name}) => void} [opts.onCreate] instead: a new set, once it is done
+ */
+export function openMsetPicker({ title, set, onChange, onCreate }) {
+  let { pokes, parts } = set;
+  let createBtn = null,
+    nameField = null,
+    failed = false;
+
+  function changed(next) {
+    ({ pokes, parts } = { pokes, parts, ...next });
+    const key = document.activeElement?.dataset?.key;
+    onChange?.({ pokes, parts });
+    syncFoot();
+    modal.repaint();
+    // The tile that was pressed was drawn again: keep the keyboard on it.
+    if (key) [...modal.list.querySelectorAll('.picker-tile')].find(t => t.dataset.key === key)?.focus({ preventScroll: true });
+  }
+
+  const pokeTile = (name, note = '') => {
+    const on = pokes.includes(name);
+    const press = () => changed({ pokes: on ? pokes.filter(p => p !== name) : [...pokes, name] });
+    return tile({ key: `poke:${name}`, label: name, note, on, press });
+  };
+  const partTile = (part, note = '') => {
+    const on = parts.some(p => samePart(p, part));
+    const press = () => changed({ parts: on ? parts.filter(p => !samePart(p, part)) : [...parts, part] });
+    return tile({ key: part.join(':'), label: partLabel(part), note: note && on ? `✓ ${note}` : note, on, press, tall: !!note });
+  };
+
+  function paintFound(q, list) {
+    const species = searchSpecies(state.speciesCatalog, q, { native: state.nativeNames });
+    const { artists, themes } = searchParts(q, themesNow(), english || []);
+    // "pikachu" as a word is the Pokémon again, with fewer cards.
+    const whole = species.some(p => foldName(p.name) === foldName(q));
+    const shown = whole ? themes.filter(t => t.part[0] !== 'word') : themes;
+    const group = (name, tiles) => tiles.length && list.append(sectionLabel(name), tileGrid(tiles));
+    group(
+      'Pokémon',
+      species.slice(0, MOST_POKES).map(p => pokeTile(p.name, `#${String(p.dex).padStart(3, '0')}`)),
+    );
+    group(
+      'Illustrators',
+      artists.slice(0, MOST_ARTISTS).map(a => partTile(a.part, [a.style, cardCount(a.count)].filter(Boolean).join(' · '))),
+    );
+    group(
+      'Themes',
+      shown.map(t => partTile(t.part, `${t.part[0] === 'word' ? 'in the name' : 'rarity'} · ${cardCount(t.count)}`)),
+    );
+    if (species.length || artists.length || shown.length) return;
+    list.append(hint(english || failed ? 'Nothing found. Try another name, or one word of it.' : 'Loading illustrators and themes…'));
+  }
+
+  function paint(q, list) {
+    list.textContent = '';
+    if (q) paintFound(q, list);
+    else list.append(hint('Type a Pokémon, an illustrator or a theme. For example: Pikachu, Yuka Morii, clay, Rocket or Radiant.'));
+    if (failed) list.append(hint('Illustrators and themes could not be loaded, so this finds Pokémon only.'));
+    const n = pokes.length + parts.length;
+    if (!n) return;
+    list.append(sectionLabel(`In this set (${n})`), tileGrid([...pokes.map(p => pokeTile(p)), ...parts.map(p => partTile(p))]));
+    if (parts.length)
+      list.append(
+        el(
+          'p',
+          'picker-note',
+          'Illustrators and themes give English cards and their European printings. Japanese and other Asian cards come with Pokémon only.',
+        ),
+      );
+  }
+
+  function syncFoot() {
+    if (!createBtn) return;
+    createBtn.disabled = !(pokes.length + parts.length);
+    nameField.placeholder = createBtn.disabled ? 'Name (optional)' : msetName({ name: '', pokes, parts });
+  }
+
+  const modal = showModal({
+    title,
+    sub: 'Everything you pick goes in this one set, with ticks of its own.',
+    search: 'Search Pokémon, illustrators, themes…',
+    paint,
+    foot(foot) {
+      if (!onCreate) {
+        foot.append(footButton('picker-act', 'Done', () => modal.close()));
+        return;
+      }
+      nameField = nameInput();
+      createBtn = footButton('btn-main', 'Create set', () => {
+        modal.close();
+        onCreate({ pokes, parts, name: tidyName(nameField.value) });
+      });
+      foot.append(nameField, createBtn);
+      syncFoot();
+    },
+  });
+
+  loadSources().then(ok => {
+    failed = !ok;
+    modal.repaint();
+  });
+}

@@ -16,19 +16,19 @@ Your collections are saved in your own browser, so make a backup now and then: *
 - **Home** — the checklist or set you last ticked or chose a card in, the next cards you miss, and
   the sets closest to complete. **More** → **Home shows** switches to **Overview**, with all the numbers. When
   nothing is ticked yet it explains how to start.
-- **Master sets** — the classic checklist: every card of your Pokémon, in every set,
-  once per language. Good for "have I got this card at all" tracking.
+- **Master sets** — every card of what you choose, in every set, once per language: a
+  Pokémon, an illustrator, or a theme such as Rocket or Radiant. Make as many as you like.
 - **Sets** — pick one expansion (and one language) and complete it card by card.
 - **My binder** — a binder you curate. Choose the cards you want once, under **Add cards**:
   open a Pokémon and pick exactly which of its cards, in which languages, belong in it.
   After that the page shows only those, and a click means "I have it": 12 of 40.
 
-The three checklists are kept separately, so ticking a card in one never changes another.
-Each page opens where you left it. The pages are tabs at the top, or at the bottom on a
+Every checklist is kept separately, each master set too, so ticking a card in one never
+changes another. Each page opens where you left it. The pages are tabs at the top, or at the bottom on a
 phone. **Print** has the checklists; **More** has everything used less often: sort,
 refresh, messages, backup and settings. On a phone Print is in More too.
 
-In Master sets the list of sets stands beside the cards, with how many you have of each;
+In an open master set the list of sets stands beside the cards, with how many you have of each;
 **Hide set list** gives the cards its room. On a phone it is **Filter** → **Jump to set**.
 
 ### Find a card
@@ -38,13 +38,14 @@ accents do not matter. On a phone it is above the page's title, and under **More
 
 - It searches the languages you track; the list beside the choices has the others.
 - You see one collection at a time: choose **Master sets**, **Sets** or **My binder** above
-  the results. It starts with the page you came from, and a tick goes only into the one chosen.
+  the results, and with more than one master set also which. It starts with the page you
+  came from, and a tick goes only into the one chosen.
 - **In My binder** a card you have not chosen yet says **Add to binder**. After that you can
   tick it.
 - A brand-new card can take up to a week to show in search. It is on its page as usual.
-- **In Master sets** a card of a Pokémon or language that is not on your list offers to add
+- **In Master sets** a card of a Pokémon or language that is not in the set offers to add
   that first, so that you can always find your tick again. Trainer and Energy cards can
-  only be ticked in Sets.
+  be ticked in Sets, and in a master set whose illustrator or theme has them.
 - **Japanese cards** are in Master sets and My binder. Sets does not have them.
 - A tick here is for the card. Name its print on the card's own page.
 
@@ -75,14 +76,29 @@ From My binder only cards you have count.
 - **Sets counts every card**, secret cards included: 151 with only its 165 main cards
   is at 165 of 207. It says 100% when you have all of them. On the set list, a set with no
   known size shows a number of cards.
-- **Sets in Master sets**, on Home's Overview, count towards the cards of your Pokémon in the
-  languages you show, as the list of sets does, not towards the whole expansion.
+- **Sets in a master set**, on Home's Overview, count towards the cards of the master set you
+  used last, in the languages it shows, as the list of sets does, not towards the whole expansion.
 
-### Pick your own Pokémon
-**+ Add Pokémon** opens a picker over the full National Dex: all 1,025 species, Gens 1–9.
-Search by English name, by the name in another language ("Glurak", "ピカチュウ"), or by
-dex number ("25"). Your list is saved locally and can hold as many Pokémon as you like.
-My binder uses the same catalogue.
+### Make a master set
+**+ New master set** opens one search. Pick as many things as you like; together they are one
+set, and a card that fits two of them is in it once.
+
+- **Pokémon**: all 1,025 species, by English name, the name in another language ("Glurak",
+  "ピカチュウ") or dex number ("25"). My binder uses the same catalogue.
+- **Illustrators**: every card someone drew, Trainer and Energy cards included. "clay" finds
+  Yuka Morii and "crochet" Asako Ito. Which illustrator works in what is a short list made
+  by hand, as the card data does not say it.
+- **Themes**: a rarity ("Radiant Rare", "Illustration rare") or a word in the card's name
+  ("Rocket", "Dark").
+
+Illustrators and themes cover the English cards and their German, French, Spanish, Italian
+and Portuguese printings. The Japanese and other Asian cards come with Pokémon only. About
+3% of the English cards have no illustrator at the source and cannot be found by one.
+
+**+ Add** in an open set changes what is in it. Renaming and deleting are under **⋯** on the
+set, and under **More** when it is open. Deleting takes its ticks along, asks first, and can
+be undone until you reload the page. The list you had before there could be several is your
+first set, with every tick as it was. For cards you pick one by one there is My binder.
 
 ### Languages, and cameo appearances
 - **English, German, French, Spanish, Italian, Portuguese** show real card images from
@@ -309,6 +325,7 @@ can't be reassigned across files). The markup uses inline `onclick="fn()"` handl
 | `tools/en-images.mjs` (by hand; after `tools/ptcg-data-probe.mjs`) | pokemon-tcg-data (cached) and its image site, `data/cat/en/`, `data/sets.json` | `img/en/`, `data/img-index.json` (committed) | none |
 | `tools/build-species.mjs` (`npm run build-species`; one-off, per new generation) | PokéAPI | `data/species.json` | none |
 | `tools/missing-card.mjs` (run by `missing-card.yml`) | an issue body, `data/` | `data/overrides.json` | none |
+| `tools/build-themes.mjs` (`npm run build-themes`) | TCGdex, `data/cat/` | `data/themes.json` | none |
 | `tools/build-search.mjs` (`npm run build-search`) | `data/cat/`, `data/jp-cat/` and the other card lists in `data/` | `data/search/` | none |
 | `tools/prune-overrides.mjs` | `data/overrides.json`, `data/cat/`, `data/jp-cat/` | `data/overrides.json` | none |
 | `tools/tcgcsv-probe.mjs` (Mondays, and by hand) | TCGplayer via TCGCSV, `data/cat/en/`, `tools/tcgcsv-baseline.json` | `[coverage]` log lines, report (local); the baseline with `--update-baseline` | none |
@@ -688,7 +705,7 @@ prints: the rows live in the same file.
 
 ### Pokémon catalogue
 
-The add-Pokémon picker, the first-run modal, My binder, Home's
+The search a master set is made with, My binder, Home's
 "N of M" and the native names on placeholder tiles all read one list: every species from
 [PokéAPI](https://pokeapi.co/), built by `tools/build-species.mjs` into
 `data/species.json` (dex number, generation, English name, and the name in each language
@@ -893,6 +910,21 @@ collection is in `js/ui/search-ticks.js`: it never stores a tick the page would 
 
 **Withdrawing it.** Delete `data/search/` and the "Build search files" workflow step, and
 remove `initSearch()` from `js/main.js` with the search markup in `index.html`.
+
+### Several master sets
+
+`js/msets.js` knows where each set is stored. The first one keeps the storage the only one had
+(`tcgPokemon_v1`, `tcgFilter_v1`, `tcgChk_v1`, `tcgChkPrints_v1`), so the update moved no tick;
+`tcgMset_main` holds its name, illustrators and themes. Every other set has `tcgMset_<id>`,
+`tcgMsetChk_<id>` and `tcgMsetPrints_<id>`. `msetTicks(id)` in `js/state.js` is the one way to
+a set's ticks, open or not. A backup holds all sets (version 3). Restoring an older backup
+removes the sets it does not have, and says so first. A shared link adds a new set to yours.
+
+`data/themes.json` has the English card ids per illustrator and per rarity, built from TCGdex
+by `tools/build-themes.mjs` every Monday (190 KB, 60 KB gzipped). It is loaded only when a set
+or the search needs it. Spellings of one name are joined; Common, Uncommon and TCG Pocket
+cards are left out. Words in a name need no file. Who works in clay or crochet is `STYLES`
+in `js/api/themes-model.js`.
 
 ### Prices
 

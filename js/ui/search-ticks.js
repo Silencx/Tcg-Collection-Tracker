@@ -3,17 +3,22 @@
 //
 // A tick goes into the one collection chosen above the results, through the same rules and
 // undo as on its page. A tick that its page could not show again is never made: the button
-// then first adds the Pokémon or the language to Master sets, or says why there is none.
+// then first adds the Pokémon or the language to that Master set, or says why there is none.
 // The search files can be a week behind the pages, so a new tick first checks (`listed`)
 // that the card is still in the list its page shows.
 // =============================================================================
 
-import { state, rememberPlace, saveChk, saveFilter, saveMsPrints, savePoke, saveSetChk, saveSsPrints, tmsOwnedKnown } from '../state.js';
-import * as storage from '../storage.js';
-import { LANGUAGES, POKESTORE } from '../config.js';
+import { state, addMset, changeMset, msetOf, msetTicks, rememberPlace, saveSetChk, saveSsPrints, tmsOwnedKnown } from '../state.js';
+import { MAIN, msetExists, msetIds } from '../msets.js';
+import { LANGUAGES } from '../config.js';
 import { cardIsSpecies, dexByNameFrom } from '../api/match-model.js';
-import { inPokemonList, inSetList } from '../api/still-listed.js';
+import { hasOwnSets } from '../api/printed-model.js';
+import { inEnglishList, inPokemonList, inSetList } from '../api/still-listed.js';
+import { inParts } from '../api/themes-model.js';
+import { themesNow } from '../api/themes.js';
 import { binderCard, tickInBinder } from './binder.js';
+import { bulkMaster } from './masterset.js';
+import { msetName } from './mset-model.js';
 import { applyCard } from './prints-model.js';
 import { chooseWithUndo } from './tms.js';
 import { bulkTicks } from './undo.js';
@@ -52,7 +57,6 @@ const tick = (on, where, run, listed) => ({
   ...(!on && listed && { listed }),
 });
 const goTo = mode => document.dispatchEvent(new CustomEvent('tcg:set-mode', { detail: { mode } }));
-const masterChanged = cards => document.dispatchEvent(new CustomEvent('tcg:master-changed', { detail: { cards } }));
 
 /** Trainers and Energy: only Sets has them, and that has no Japanese cards. */
 const noPokemon = (where, badge) => ({
@@ -61,50 +65,42 @@ const noPokemon = (where, badge) => ({
 
 // ── MASTER SETS ───────────────────────────────────────────────────────────────
 
-const masterBook = {
-  get cards() {
-    return state.checked;
-  },
-  get prints() {
-    return state.msPrints;
-  },
-};
+/** For the undo bar; with one set there is nothing to tell apart. */
+const nameOf = id => (msetIds().length > 1 ? `“${msetName(msetOf(id))}”` : 'Master sets');
 
-function saveMaster() {
-  saveChk();
-  saveMsPrints();
-  rememberPlace({ mode: 'master' });
+function addPokemon(id, name) {
+  // Nobody has made a set yet: this makes the first one.
+  if (!msetExists(id)) addMset({ pokes: [name], langs: [...state.activeLangs] });
+  else changeMset(id, { pokes: [...msetOf(id).pokes, name] });
 }
 
-function addPokemon(name) {
-  // Nobody has chosen yet: what stands in the list is only the example.
-  state.pokemonList = storage.get(POKESTORE) === null ? [name] : [...state.pokemonList, name];
-  savePoke();
-  masterChanged(true);
+/** Does the set have this card by its illustrator, rarity or name? English cards and their printings only. */
+function hasPart(set, { card, badge }) {
+  const lang = LANGUAGES.find(l => l.badge === badge);
+  return !!lang && !hasOwnSets(lang.code) && inParts(set.parts, card, themesNow());
 }
 
-function showLanguage(badge) {
-  state.activeLangs.add(badge);
-  saveFilter();
-  masterChanged(false);
-}
-
-function inMaster(result) {
+/** @param {string} [mset] which Master set; without one the first */
+function inMaster(result, mset = MAIN) {
   const { id, badge, card } = result,
-    on = state.checked.has(id);
-  const names = storage.get(POKESTORE) === null ? [] : state.pokemonList.filter(p => shows(result, p)),
-    tracked = names.length > 0;
-  if (on || (tracked && state.activeLangs.has(badge)))
+    set = msetExists(mset) ? msetOf(mset) : { pokes: [], parts: [], langs: [] },
+    { cards, prints } = msetTicks(mset),
+    on = cards.has(id),
+    where = msetIds().length > 1 ? 'this set' : 'Master sets'; // the choice above the results names it
+  const names = set.pokes.filter(p => shows(result, p)),
+    byPart = !names.length && hasPart(set, result),
+    tracked = names.length > 0 || byPart;
+  if (on || (tracked && set.langs.includes(badge)))
     return tick(
       on,
-      'Master sets',
-      () => flip(masterBook, 'Master sets', id, saveMaster),
-      () => inPokemonList(card.id, badge, names),
+      where,
+      () => bulkMaster(nameOf(mset), () => applyCard(cards, prints, id, !cards.has(id)), mset),
+      () => (byPart ? inEnglishList(card.id) : inPokemonList(card.id, badge, names)),
     );
-  if (tracked) return { label: `Show ${languageName(badge)} in Master sets`, run: () => showLanguage(badge) };
+  if (tracked) return { label: `Show ${languageName(badge)} in ${where}`, run: () => changeMset(mset, { langs: [...set.langs, badge] }) };
   const name = pokemonOf(result);
-  if (!name) return noPokemon('Master sets', badge);
-  return { label: `Add ${name} to Master sets`, run: () => addPokemon(name) };
+  if (!name) return { why: `Not a Pokémon card, so there is no Pokémon to add for it.${badge === 'JP' ? '' : ' Sets has every card.'}` };
+  return { label: `Add ${name} to ${where}`, run: () => addPokemon(mset, name) };
 }
 
 // ── SETS ──────────────────────────────────────────────────────────────────────
@@ -154,10 +150,13 @@ function inBinder(result) {
 
 /**
  * What the button of a result does now.
- * @param {'master'|'set'|'tms'} where
+ * @param {string} where 'set', 'tms' or 'master:<id>'
  * @param {{id:string, badge:string, card:object}} result
  * @returns {{label:string, on?:boolean, run:()=>void, listed?:()=>Promise<boolean|null>, leaves?:boolean} | {why:string}}
  *   `on`: it is a tick, and this is its state. `listed`: to be asked before `run`; only a
  *   true answer lets it go on. `leaves`: it opens a page. `why`: there is no button
  */
-export const actionFor = (where, result) => ({ master: inMaster, set: inSets, tms: inBinder })[where](result);
+export function actionFor(where, result) {
+  const [collection, mset] = where.split(':');
+  return { master: inMaster, set: inSets, tms: inBinder }[collection](result, mset);
+}

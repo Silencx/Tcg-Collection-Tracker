@@ -93,8 +93,11 @@ test('a cache that does not fit is left out, the ticks still arrive', async () =
 
 test('ids an older version padded are put right once at boot, in all lists', () => {
   store.clear(); // what the import above wrote belongs to a page that has reloaded since
-  state.checked = new Set(['EN_swsh7-005', 'EN_sv05-001']);
-  state.msPrints = new Set(['EN_swsh7-005#holo']);
+  state.checked.clear(); // the lists themselves: they are one Master set's
+  state.msPrints.clear();
+  ['EN_swsh7-005', 'EN_sv05-001'].forEach(id => state.checked.add(id));
+  state.msPrints.add('EN_swsh7-005#holo');
+  store.set('tcgPokemon_v1', '["Mew"]');
   state.ssChecked = new Set(['EN_swsh4-010']);
   state.tmsIncluded = new Set(['EN_swsh1-001', 'EN_swsh9-001']);
   state.tmsOwned = new Set(['EN_swsh1-001']);
@@ -111,7 +114,7 @@ test('ids an older version padded are put right once at boot, in all lists', () 
   assert.ok(state.checked.has('EN_swsh7-005'), 'runs once');
 });
 
-test('a shared link is used once, and asks before it replaces a saved list', async () => {
+test('a shared link is used once, and asks before it adds a Master set to yours', async () => {
   const { encodeSessionPayload } = await import('../js/ui/session-codec.js');
   const link = { v: 1, pokes: ['Pikachu'], msf: ['EN'] };
   const asked = [];
@@ -131,15 +134,28 @@ test('a shared link is used once, and asks before it replaces a saved list', asy
   assert.deepEqual(p, link);
   assert.equal(io.takeSessionFromUrl(), null, 'gone from the address, so a reload does not apply it again');
 
-  store.delete('tcgPokemon_v1');
+  store.clear();
   assert.equal(io.acceptsSession(p), true); // nothing of your own to lose
-  store.set('tcgPokemon_v1', '["Pikachu"]');
+  const mine = name => {
+    store.set('tcgPokemon_v1', JSON.stringify([name]));
+    state.pokemonList = [name];
+  };
+  mine('Pikachu');
   assert.equal(io.acceptsSession(p), true); // same list
   assert.equal(asked.length, 0);
-  store.set('tcgPokemon_v1', '["Mew"]');
+  mine('Mew');
   assert.equal(io.acceptsSession(p), false);
-  assert.match(asked[0], /Mew/);
+  assert.match(asked[0], /adds a new master set, “Pikachu”/);
   answer = true;
   assert.equal(io.acceptsSession(p), true);
   assert.equal(io.acceptsSession(null), false);
+
+  document.body.className = '';
+  io.applySession({ ...p, parts: [['artist', 'Yuka Morii']], name: 'Theirs' });
+  assert.equal(store.get('tcgPokemon_v1'), '["Mew"]', 'your own set is as it was');
+  assert.notEqual(state.msId, 'main');
+  assert.deepEqual([state.msName, state.pokemonList, state.msParts], ['Theirs', ['Pikachu'], [['artist', 'Yuka Morii']]]);
+  const id = state.msId;
+  io.applySession({ ...p, parts: [['artist', 'Yuka Morii']] });
+  assert.equal(state.msId, id, 'the same set again is not added twice');
 });

@@ -8,7 +8,7 @@
 
 import { LANGUAGES } from '../config.js';
 import { hasAsianCard } from './asian-source.js';
-import { getCatalogCards } from './catalog.js';
+import { catalogueRows, getCatalogCards } from './catalog.js';
 import { hasJpCard } from './jp-source.js';
 import { loadOverrides } from './overrides.js';
 import { overrideCards } from './overrides-model.js';
@@ -34,6 +34,13 @@ export function inSetList(id, set, lang) {
     () => null,
   );
 }
+
+/**
+ * For a Master set that has the card by its illustrator, rarity or name: is it in the English
+ * card list?
+ * @returns {Promise<boolean|null>} null: the list could not be loaded
+ */
+export const inEnglishList = id => catalogueRows(new Set([id])).then(rows => rows && rows.has(id));
 
 /**
  * For Master sets and My binder: is it among the cards of one of these Pokémon?

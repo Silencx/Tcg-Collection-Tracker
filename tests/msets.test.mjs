@@ -1,0 +1,153 @@
+// Several Master sets, with the real state.js: each keeps its own ticks, and the first one the
+// storage it always had.
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { CHKSTORE, CHKPRINTSTORE, POKESTORE, FILTERSTORE } from '../js/config.js';
+import { msetName, madeOf, readMset, sameContents } from '../js/ui/mset-model.js';
+
+const store = new Map();
+globalThis.localStorage = new Proxy(
+  { getItem: k => store.get(k) ?? null, setItem: (k, v) => void store.set(k, String(v)), removeItem: k => void store.delete(k) },
+  { ownKeys: () => [...store.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) },
+);
+let heard = [];
+let events = [];
+globalThis.window = { addEventListener: (type, fn) => type === 'storage' && heard.push(fn) };
+globalThis.CustomEvent = class {
+  constructor(type, init) {
+    Object.assign(this, { type, detail: init?.detail });
+  }
+};
+globalThis.document = { dispatchEvent: e => events.push(e), addEventListener() {}, getElementById: () => null };
+
+const { msetIds } = await import('../js/msets.js');
+let n = 0;
+const openTab = () => import(`../js/state.js?mset=${++n}`);
+const stored = key => (store.has(key) ? JSON.parse(store.get(key)) : null);
+const OLD = { [CHKSTORE]: '["EN_a-1","EN_a-2"]', [CHKPRINTSTORE]: '["EN_a-1#holo"]', [POKESTORE]: '["Mew"]', [FILTERSTORE]: '["EN","DE"]' };
+const CLAY = { name: 'Clay', pokes: [], parts: [['artist', 'Yuka Morii']], langs: ['EN'] };
+
+beforeEach(() => {
+  store.clear();
+  heard = [];
+  events = [];
+});
+
+test('what was there before is the first set, and not one stored byte of it changes', async () => {
+  Object.entries(OLD).forEach(([k, v]) => store.set(k, v));
+  const tab = await openTab();
+  assert.deepEqual(msetIds(), ['main']);
+  assert.deepEqual(
+    [[...tab.state.checked], tab.state.pokemonList, [...tab.state.activeLangs]],
+    [['EN_a-1', 'EN_a-2'], ['Mew'], ['EN', 'DE']],
+  );
+  const id = tab.addMset(CLAY);
+  tab.openMset(id);
+  tab.flushAll();
+  tab.openMset('main');
+  tab.flushAll();
+  for (const [k, v] of Object.entries(OLD)) assert.equal(store.get(k), v, k);
+});
+
+test('a tick lands in the set that is open, and in no other', async () => {
+  Object.entries(OLD).forEach(([k, v]) => store.set(k, v));
+  const tab = await openTab();
+  const id = tab.addMset(CLAY);
+  tab.state.checked.add('EN_mine-1');
+  tab.saveChk(); // still waiting to be written when another set opens
+  tab.openMset(id);
+  assert.equal(tab.state.checked.size, 0);
+  tab.state.checked.add('EN_b-1');
+  tab.saveChk();
+  tab.flushAll();
+  assert.deepEqual(stored(CHKSTORE), ['EN_a-1', 'EN_a-2', 'EN_mine-1']);
+  assert.deepEqual(stored(`tcgMsetChk_${id}`), ['EN_b-1']);
+  assert.deepEqual(tab.state.msParts, CLAY.parts);
+});
+
+test('changing one set leaves the others alone, open or not', async () => {
+  Object.entries(OLD).forEach(([k, v]) => store.set(k, v));
+  const tab = await openTab();
+  const id = tab.addMset(CLAY);
+  tab.changeMset(id, { pokes: ['Pikachu'], langs: ['FR'] });
+  assert.deepEqual([tab.state.pokemonList, [...tab.state.activeLangs]], [['Mew'], ['EN', 'DE']]);
+  assert.deepEqual([tab.msetOf(id).pokes, tab.msetOf(id).langs, tab.msetOf(id).name], [['Pikachu'], ['FR'], 'Clay']);
+  tab.changeMset('main', { name: 'Mine', parts: [['word', 'Rocket']] });
+  assert.equal(store.get(POKESTORE), '["Mew"]');
+  assert.deepEqual([tab.state.msName, tab.state.msParts], ['Mine', [['word', 'Rocket']]]);
+});
+
+test('a deleted set takes its ticks with it, and undo brings both back', async () => {
+  Object.entries(OLD).forEach(([k, v]) => store.set(k, v));
+  const tab = await openTab();
+  const id = tab.addMset(CLAY);
+  tab.openMset(id);
+  tab.state.checked.add('EN_b-1');
+  tab.state.msPrints.add('EN_b-1#holo');
+  tab.saveChk();
+  tab.saveMsPrints();
+  const was = tab.deleteMset(id); // before the ticks were written
+  tab.flushAll();
+  assert.deepEqual(
+    [...store.keys()].filter(k => k.startsWith('tcgMset')),
+    [],
+  );
+  assert.deepEqual([tab.state.msId, [...tab.state.checked]], ['main', ['EN_a-1', 'EN_a-2']]);
+  const back = tab.restoreMset(was);
+  assert.deepEqual([stored(`tcgMsetChk_${back}`), stored(`tcgMsetPrints_${back}`)], [['EN_b-1'], ['EN_b-1#holo']]);
+  assert.equal(tab.msetOf(back).name, 'Clay');
+});
+
+test('the first set can go too, and comes back with its Pokémon', async () => {
+  Object.entries(OLD).forEach(([k, v]) => store.set(k, v));
+  const tab = await openTab();
+  const id = tab.addMset(CLAY);
+  const was = tab.deleteMset('main');
+  assert.deepEqual([msetIds(), tab.state.msId, store.has(CHKSTORE)], [[id], id, false]);
+  const back = tab.restoreMset(was);
+  assert.deepEqual([tab.msetOf(back).pokes, [...tab.msetTicks(back).cards]], [['Mew'], ['EN_a-1', 'EN_a-2']]);
+  assert.equal(tab.state.checked.size, 0, 'the open set is still the other one');
+});
+
+test('two tabs with another set open each keep their own, and one that is deleted elsewhere closes', async () => {
+  Object.entries(OLD).forEach(([k, v]) => store.set(k, v));
+  const one = await openTab();
+  const id = one.addMset(CLAY);
+  const two = await openTab();
+  one.state.checked.add('EN_one-1');
+  one.saveChk();
+  two.openMset(id);
+  two.state.msOpen = true;
+  two.state.checked.add('EN_two-1');
+  two.saveChk();
+  one.flushAll();
+  two.flushAll();
+  assert.deepEqual(stored(CHKSTORE), ['EN_a-1', 'EN_a-2', 'EN_one-1']);
+  assert.deepEqual(stored(`tcgMsetChk_${id}`), ['EN_two-1']);
+
+  two.state.checked.add('EN_two-2');
+  two.saveChk();
+  one.deleteMset(id);
+  heard[1]({ key: `tcgMset_${id}`, newValue: null });
+  two.flushAll();
+  assert.deepEqual([two.state.msId, two.state.msOpen], ['main', false]);
+  assert.equal(store.has(`tcgMsetChk_${id}`), false, 'its last tick does not bring it back');
+  assert.equal(events.at(-1).detail.what, 'gone');
+});
+
+test('nobody has made a set yet: the first one made gets the place the only one had', async () => {
+  const tab = await openTab();
+  assert.deepEqual(msetIds(), []);
+  assert.equal(tab.addMset({ pokes: ['Pikachu'], langs: ['EN'] }), 'main');
+  assert.equal(store.get(POKESTORE), '["Pikachu"]');
+  assert.deepEqual(tab.state.pokemonList, ['Pikachu']);
+});
+
+test('a set without a name is called after what is in it', () => {
+  const set = readMset({ pokes: ['Seedot', 'Mew'], parts: [['artist', 'Yuka Morii'], ['word', 'Rocket']] }); // prettier-ignore
+  assert.equal(msetName(set), 'Seedot, Mew, Yuka Morii and 1 more');
+  assert.equal(msetName({ ...set, name: 'Mine' }), 'Mine');
+  assert.equal(madeOf(readMset({ parts: [['word', 'Rocket']] })), '“Rocket” cards');
+  assert.ok(sameContents(set, { ...set, pokes: ['Mew', 'Seedot'], name: 'x' }));
+  assert.ok(!sameContents(set, { ...set, parts: [] }));
+});

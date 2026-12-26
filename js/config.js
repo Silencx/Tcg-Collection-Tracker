@@ -11,7 +11,8 @@ export const SCHEMA_VERSION = 1;
 // The newest backup file this version can read (ui/import-model.js); it refuses a newer one.
 // Raise it when a backup holds something an older version would drop.
 //   2: My binder's owned cards
-export const BACKUP_VERSION = 2;
+//   3: more than one Master set
+export const BACKUP_VERSION = 3;
 
 // ── APP MODES ─────────────────────────────────────────────────────────────────
 // The single source of truth for "how many modes are there".
@@ -216,7 +217,7 @@ export const ERA_MAP = {
 };
 
 // ── POKéMON CATALOGUE (Gen 1–9, dex# + gen) ───────────────────────────────────
-// The FALLBACK catalogue: the add-Pokémon picker, the first-run modal, the TMS browser and the
+// The FALLBACK catalogue: the search for a Master set, the TMS browser and the
 // dashboard's "N of M" read state.speciesCatalog, which boot fills from data/species.json
 // (the full National Dex). This hand-picked subset of 357 is what stays without that file.
 export const POKEMON_CATALOG = [

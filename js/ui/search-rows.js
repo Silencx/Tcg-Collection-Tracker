@@ -107,7 +107,7 @@ function pressing({ act, result, where, paint, onDone }) {
 
 /**
  * @param {object} result resultOf's
- * @param {'master'|'set'|'tms'} where the collection chosen above the results
+ * @param {string} where the collection chosen above the results: 'set', 'tms' or 'master:<id>'
  * @param {(did:object) => void} onDone told after its button did something
  * @returns {{node:HTMLElement, result:object, paint:()=>void, price:()=>Promise<void>, clearPrice:()=>void}}
  */

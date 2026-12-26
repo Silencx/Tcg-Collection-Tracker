@@ -5,9 +5,13 @@ import assert from 'node:assert/strict';
 import { alsoIn, readAlsoIn } from '../js/ui/also-in-model.js';
 
 const pair = (cards = [], prints = []) => ({ cards: new Set(cards), prints: new Set(prints) });
-const lists = ({ master = pair(), set = pair(), tms = pair(), owned = pair() } = {}) => ({ master, set, tms: { ...tms, owned } });
+const lists = ({ master = pair(), set = pair(), tms = pair(), owned = pair() } = {}) => ({
+  masters: [{ id: 'main', name: 'Mew', ...master }],
+  set,
+  tms: { ...tms, owned },
+});
 const by = { setName: (id, badge) => (id === 'sv03.5' ? (badge === 'DE' ? '151 (deutsch)' : '151') : id), byPrint: true };
-const places = (id, here, l, opts = by) => alsoIn(id, here, l, opts);
+const places = (id, here, l, opts = by) => alsoIn(id, here === 'master' ? 'master:main' : here, l, opts);
 
 test('names the set, the print and the binder', () => {
   const have = lists({
@@ -65,4 +69,12 @@ test('only an answer counts as one', () => {
   assert.equal(readAlsoIn('on'), true);
   assert.equal(readAlsoIn('off'), false);
   for (const v of [null, '', 'yes']) assert.equal(readAlsoIn(v), null);
+});
+
+test('with more than one Master set each is named, and only the one you are in is not', () => {
+  const have = pair(['EN_sv05-010'], ['EN_sv05-010#holo']);
+  const l = lists({ master: have });
+  l.masters.push({ id: 'b', name: 'Clay', ...have }, { id: 'c', name: 'Empty', ...pair() });
+  assert.deepEqual(alsoIn('EN_sv05-010', 'master:b', l, by), ['Master set “Mew” (Holo)']);
+  assert.deepEqual(alsoIn('EN_sv05-010', 'tms', l, by), ['Master set “Mew” (Holo)', 'Master set “Clay” (Holo)']);
 });
