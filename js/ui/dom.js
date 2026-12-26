@@ -14,8 +14,8 @@ export function el(tag, cls, text) {
 }
 
 /** Ask before a bulk button unticks `n` cards. ui/undo.js can take it back, until a reload. */
-export function confirmUntick(n) {
-  return n < 2 || confirm(`Untick ${n} cards? You can undo this until you reload the page.`);
+export function confirmUntick(n, question = `Untick ${n} cards?`) {
+  return n < 2 || confirm(`${question} You can undo this until you reload the page.`);
 }
 
 /**

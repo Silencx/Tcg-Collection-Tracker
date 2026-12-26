@@ -1,5 +1,5 @@
 // =============================================================================
-// ui/tick-view.js — the All / Missing / Owned switch of Master sets and an open set.
+// ui/tick-view.js — the All / Missing / Owned switch of Master sets, an open set and My binder.
 //
 // It only hides tiles (.tile-out): the totals, the side panel's counts and the print
 // sheets go on about the whole list.
@@ -22,7 +22,8 @@ const VIEWS = [
 
 /**
  * One mode's switch.
- * @param {object} book the mode's ticks (tile.js)
+ * @param {object} book the mode's ticks (tile.js); with `inView(view, cardId, key)` when it
+ *   has a rule of its own for what is missing
  * @param {() => void} onPick another view was chosen, or the same one again
  */
 export function createTickView(book, onPick) {
@@ -59,11 +60,9 @@ export function createTickView(book, onPick) {
 
   const keysOf = cardId => (state.printView === 'off' ? [] : book.keysOf(cardId));
 
-  const belongs = tile => {
-    const cardId = cardIdOf(tile);
-    // Without per-print tracking a card is one thing, whatever prints were ticked before.
-    return inTickView(view, book.cards, book.prints, cardId, tile.dataset.print, keysOf(cardId));
-  };
+  // Without per-print tracking a card is one thing, whatever prints were ticked before.
+  const inView = book.inView || ((v, cardId, key) => inTickView(v, book.cards, book.prints, cardId, key, keysOf(cardId)));
+  const belongs = tile => inView(view, cardIdOf(tile), tile.dataset.print);
 
   return {
     el: box,
@@ -81,7 +80,7 @@ export function createTickView(book, onPick) {
       counts = next;
       paint();
     },
-    isMissing: cardId => inTickView('missing', book.cards, book.prints, cardId, undefined, keysOf(cardId)),
+    isMissing: cardId => inView('missing', cardId),
     /** Show or hide a tile by the view: a new one, or all of them after a choice. */
     place: tile => void tile.classList.toggle('tile-out', !belongs(tile)),
     /** Ticks changed from elsewhere (an undo, another tab): show what belongs again, hide nothing. */

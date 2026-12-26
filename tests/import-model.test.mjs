@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readBackup, EXPORT_TOOL, TICK_STORES } from '../js/ui/import-model.js';
+import { readBackup, backupVersion, describeLists, EXPORT_TOOL, TICK_STORES } from '../js/ui/import-model.js';
 import * as config from '../js/config.js';
 
 const backup = keys => JSON.stringify({ tool: EXPORT_TOOL, keys });
@@ -10,7 +10,8 @@ test('ticks of cards this device has never shown are kept', () => {
   const ids = ['EN_sv05-001', 'EN_base1-1', 'JP_cyber-judge_1', 'KR_sv05-001', 'EN_swsh7-5'];
   const r = readBackup(backup({ [config.CHKSTORE]: JSON.stringify(ids) }));
   assert.deepEqual(written(r, config.CHKSTORE), ids);
-  assert.equal(r.cards, ids.length);
+  assert.match(r.holds, /Master sets/);
+  assert.match(r.holds, /5/);
 });
 
 test('old and wrongly padded ids move to the current ones, prints with their card', () => {
@@ -44,6 +45,12 @@ test('a damaged file is refused as a whole', () => {
   for (const text of bad) assert.ok(readBackup(text).error, text);
 });
 
+test('a backup from a newer version is refused, one from this version or before is not', () => {
+  const file = schemaVersion => JSON.stringify({ tool: EXPORT_TOOL, schemaVersion, keys: { [config.CHKSTORE]: '["EN_sv05-001"]' } });
+  assert.match(readBackup(file(config.BACKUP_VERSION + 1)).error, /newer version/);
+  for (const v of [config.BACKUP_VERSION, 1, undefined, null, 'x']) assert.equal(readBackup(file(v)).error, undefined, String(v));
+});
+
 test('unknown keys, wrong types and the big card cache are not written', () => {
   const r = readBackup(
     backup({
@@ -75,4 +82,25 @@ test('every stored key in config.js is one an import knows', () => {
       `${key} is lost on import`,
     );
   }
+});
+
+const chosen = JSON.stringify(['EN_sv05-001', 'EN_sv05-002']);
+
+test('a backup from before owned marks brings the chosen cards, and marks none as owned', () => {
+  const r = readBackup(JSON.stringify({ tool: EXPORT_TOOL, schemaVersion: 1, keys: { [config.TMSSTORE]: chosen } }));
+  assert.deepEqual(written(r, config.TMSSTORE), ['EN_sv05-001', 'EN_sv05-002']);
+  // Cleared, not written empty: the notice about earlier ticks has to show again.
+  assert.ok(r.clear.includes(config.TMSOWNEDSTORE) && r.clear.includes(config.TMSOWNEDPRINTSTORE));
+});
+
+test('only a backup with owned marks needs the new version', () => {
+  assert.equal(backupVersion({ [config.TMSSTORE]: chosen }), 1);
+  assert.equal(backupVersion({ [config.TMSSTORE]: chosen, [config.TMSOWNEDSTORE]: '[]' }), 2);
+});
+
+test('the restore question names each collection, and what of the binder you have', () => {
+  const lists = { [config.TMSSTORE]: ['a', 'b', 'c'], [config.TMSOWNEDSTORE]: ['a'], [config.CHKSTORE]: ['x'] };
+  const text = describeLists(k => lists[k] || [], false);
+  assert.match(text, /Master sets/);
+  assert.match(text, /1 of 3/);
 });

@@ -13,14 +13,15 @@ Your collections are saved in your own browser, so make a backup now and then: *
 ## For collectors
 
 ### Four pages
-- **Home** — the checklist or set you last ticked a card in, the next cards you miss, and
+- **Home** — the checklist or set you last ticked or chose a card in, the next cards you miss, and
   the sets closest to complete. **More** → **Home shows** switches to **Overview**, with all the numbers. When
   nothing is ticked yet it explains how to start.
 - **Master sets** — the classic checklist: every card of your Pokémon, in every set,
   once per language. Good for "have I got this card at all" tracking.
 - **Sets** — pick one expansion (and one language) and complete it card by card.
-- **My binder** — a binder you curate: browse the Pokémon catalogue, open a
-  Pokémon and hand-pick exactly which of its cards, in which languages, belong in it.
+- **My binder** — a binder you curate. Choose the cards you want once, under **Add cards**:
+  open a Pokémon and pick exactly which of its cards, in which languages, belong in it.
+  After that the page shows only those, and a click means "I have it": 12 of 40.
 
 The three checklists are kept separately, so ticking a card in one never changes another.
 Each page opens where you left it. The pages are tabs at the top, or at the bottom on a
@@ -30,12 +31,24 @@ refresh, messages, backup and settings. On a phone Print is in More too.
 In Master sets the list of sets stands beside the cards, with how many you have of each;
 **Hide set list** gives the cards its room. On a phone it is **Filter** → **Jump to set**.
 
+### My binder
+- **By Pokémon / By set** changes the order, and is remembered on your device.
+- To take a card out, open its preview and choose **Remove from My binder**, or click it
+  again under **Add cards**. The binder then also forgets that you have it. **Undo** brings
+  back both.
+- With **Print variants** on, every print you chose counts on its own. A card you ticked
+  without naming its print stays under Missing, outlined in dashed gold, until you do.
+- Cards you ticked before the binder asked what you have are the cards you chose. None is
+  marked as owned: tick them yourself, or choose **I have all of them** once.
+- **More** → **Untick all** keeps the cards in the binder. **Settings** → **Empty my binder**
+  takes them out.
+
 ### Ticking and progress
-- **All / Missing / Owned**, in Master sets and in an open set, shows only the cards
+- **All / Missing / Owned**, in Master sets, an open set and My binder, shows only the cards
   you still need or have. A card you tick under Missing stays in place, so you can correct
   a wrong click; press **Missing ↻** to update the list. Select all then ticks what is shown.
 - **Undo** appears after every button that changes many ticks at once: Select all, a set's
-  Tick all, include or exclude all, and the Clear buttons. It brings back exactly the cards
+  Tick all, add or remove all, and the Clear buttons. It brings back exactly the cards
   and prints you had, one step at a time, until you reload the page.
 - **Sets counts every card**, secret cards included: 151 with only its 165 main cards
   is at 165 of 207. It says 100% when you have all of them. On the set list, a set with no
@@ -151,16 +164,18 @@ for a whole collection.
 - **Print selected**: a photo-accurate 9-up sheet of the cards you ticked, in the
   languages shown.
 - **Print checklist**: every card on the page as compact text, with your ticks filled in.
-  In My binder it lists the cards you included.
-- **Print missing**: only the cards you still need, for a want list or trades (Master sets
-  and Sets).
+  In My binder it lists the cards you chose.
+- **Print missing**: only the cards you still need, for a want list or trades.
+- My binder prints sheets of all your cards, of the ones you have, or of the ones you miss:
+  stand-ins for the empty slots.
 
 ### Backup, transfer, sharing and themes
 These are in **More** → **Back up, restore or share**, and the themes in **Settings**. Home
 says when your last backup was.
 - **Back up to a file** downloads everything you have ticked as one JSON file; **Restore a
   backup** puts it on another device and replaces the ticks there (old files are migrated
-  automatically). A damaged file, or one that does not fit, changes nothing.
+  automatically). It first says what is in the file and what you have now. A damaged file,
+  one that does not fit, or one from a newer version of the app changes nothing.
   The app can be open in two tabs: each takes over the ticks of the other.
 - **Share view** copies a link capturing your current page, filters, Pokémon list,
   sort order, theme, chosen set and print view — anyone who opens it sees the same

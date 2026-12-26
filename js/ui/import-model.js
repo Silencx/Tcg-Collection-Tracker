@@ -9,48 +9,60 @@
 // =============================================================================
 
 import {
-  CHKSTORE,
   POKESTORE,
   FILTERSTORE,
   SORTSTORE,
   MODESTORE,
-  TMSSTORE,
   TMSFILTERSTORE,
   TMSCACHESTORE,
   SETTARGETSTORE,
-  SETCHKSTORE,
   SETPICKERSTORE,
   PALETTE_KEY,
   SETNAVSTORE,
-  CHKPRINTSTORE,
-  SETCHKPRINTSTORE,
-  TMSPRINTSTORE,
   PRINTVIEWSTORE,
   STANDINSTORE,
   PRICECURSTORE,
   HOMEVIEWSTORE,
   LASTPLACESTORE,
   BACKUPSTORE,
+  BINDERSORTSTORE,
+  TMSOWNEDSTORE,
+  BACKUP_VERSION,
+  isValidPrintView,
 } from '../config.js';
+import { COLLECTIONS, LIST_PAIRS } from '../collections.js';
 import { migrateIdToken } from '../api/id-migration.js';
+import { binderCount } from './binder-model.js';
 import { migratePrintId, prunePrints } from './prints-model.js';
 
 export const EXPORT_TOOL = 'pokemon-master-set-tool';
 
-/** Each print store beside the card checklist it belongs to (prints-model.js, rule one). */
-export const PRINT_STORES = [
-  [CHKPRINTSTORE, CHKSTORE],
-  [SETCHKPRINTSTORE, SETCHKSTORE],
-  [TMSPRINTSTORE, TMSSTORE],
-];
 /** The user's ticks. A backup without one of these had none, so importing it clears it. */
-export const TICK_STORES = PRINT_STORES.flatMap(([prints, cards]) => [cards, prints]);
+export const TICK_STORES = LIST_PAIRS.flatMap(({ cards, prints }) => [cards, prints]);
+
+/** The version a backup needs: the oldest app that can read all of it (config.BACKUP_VERSION). */
+export const backupVersion = keys => (Object.hasOwn(keys, TMSOWNEDSTORE) ? 2 : 1);
+
+/**
+ * What a set of stored lists holds, collection by collection: "Master sets 120, Sets 80,
+ * My binder 12 of 40". Never one total: they are not one collection.
+ * @param {(key:string)=>Iterable<string>} listOf the list under a storage key
+ * @param {boolean} byPrint whether the binder counts chosen prints, as its page does
+ */
+export function describeLists(listOf, byPrint) {
+  const read = ({ cards, prints }) => ({ cards: new Set(listOf(cards)), prints: new Set(listOf(prints)) });
+  return COLLECTIONS.map(({ name, ticks, owned }) => {
+    if (!owned) return `${name} ${new Set(listOf(ticks.cards)).size}`;
+    const n = binderCount({ ...read(ticks), owned: read(owned) }, byPrint);
+    return `${name} ${n.owned} of ${n.total}`;
+  }).join(', ');
+}
 
 const NAME_LISTS = [POKESTORE, FILTERSTORE, TMSFILTERSTORE];
 const PALETTE_RE = /^(palette-[\w-]{1,40})?$/;
 const PLAIN = [
   ...[SORTSTORE, MODESTORE, SETTARGETSTORE, SETNAVSTORE, PRINTVIEWSTORE, STANDINSTORE, PRICECURSTORE],
-  ...[HOMEVIEWSTORE, BACKUPSTORE],
+  ...[HOMEVIEWSTORE, BACKUPSTORE, BINDERSORTSTORE],
 ];
 
 const strings = list => list.filter(x => typeof x === 'string');
@@ -86,9 +98,10 @@ function readCardCache(raw) {
 
 /**
  * @param {string} text the chosen file
- * @returns {{error:string} | {writes:[string,string][], clear:string[], cards:number}}
+ * @returns {{error:string} | {writes:[string,string][], clear:string[], holds:string}}
  *   `writes` has the ticks first and the card cache last, so if space runs out it is not
  *   the ticks that go missing. `clear` = tick stores this backup does not have.
+ *   `holds` says what is in it (describeLists).
  */
 export function readBackup(text) {
   let payload;
@@ -99,6 +112,10 @@ export function readBackup(text) {
   }
   if (!payload || payload.tool !== EXPORT_TOOL || !payload.keys || typeof payload.keys !== 'object') {
     return { error: 'this is not a backup file of this app.' };
+  }
+  // It may hold lists this version does not know, and would drop without a word.
+  if (Number(payload.schemaVersion) > BACKUP_VERSION) {
+    return { error: 'this backup was made by a newer version of the app. Reload this page, then try again.' };
   }
   const has = key => Object.hasOwn(payload.keys, key);
   const raw = key => payload.keys[key];
@@ -112,16 +129,19 @@ export function readBackup(text) {
   }
 
   const writes = [];
-  let cards = 0;
-  for (const [printKey, cardKey] of PRINT_STORES) {
+  const kept = new Map(); // storage key → the list as it will be written
+  for (const { cards: cardKey, prints: printKey } of LIST_PAIRS) {
     const ids = [...new Set((lists.get(cardKey) || []).map(migrateIdToken))];
-    cards += ids.length;
+    kept.set(cardKey, ids);
     if (has(cardKey)) writes.push([cardKey, JSON.stringify(ids)]);
     if (has(printKey)) {
       const prints = prunePrints(lists.get(printKey).map(migratePrintId), new Set(ids));
+      kept.set(printKey, prints);
       writes.push([printKey, JSON.stringify(prints)]);
     }
   }
+  const view = raw(PRINTVIEWSTORE);
+  const holds = describeLists(key => kept.get(key) || [], isValidPrintView(view) && view !== 'off');
   for (const key of NAME_LISTS) {
     const list = has(key) && parseArray(raw(key));
     if (list) writes.push([key, JSON.stringify(strings(list))]);
@@ -132,5 +152,5 @@ export function readBackup(text) {
   if (has(LASTPLACESTORE) && parseArray(raw(LASTPLACESTORE))) writes.push([LASTPLACESTORE, raw(LASTPLACESTORE)]);
   if (has(TMSCACHESTORE)) writes.push([TMSCACHESTORE, JSON.stringify(readCardCache(raw(TMSCACHESTORE)))]);
 
-  return { writes, clear: TICK_STORES.filter(key => !has(key)), cards };
+  return { writes, clear: TICK_STORES.filter(key => !has(key)), holds };
 }

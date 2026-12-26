@@ -29,7 +29,7 @@
     <div class="more-panel"><div class="sheet-head"><span>Filter</span><button type="button" class="sheet-close" aria-label="Close">&times;</button></div><div id="filter-slot"></div></div>
   </details>
   <!-- On a phone #print-items moves into More (js/ui/menus.js). Every mode's group opens
-       with Print selected, then Print checklist: tests/palette-manifest.test.mjs. -->
+       with the card sheets, then Print checklist: tests/palette-manifest.test.mjs. -->
   <details class="more-menu" id="print-menu">
     <summary class="btn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>Print</summary>
     <div class="more-panel">
@@ -41,8 +41,12 @@
           <button class="menu-item" onclick="printChecklist(true)" title="Only the cards you still need">Print missing</button>
         </div>
         <div id="print-tms">
-          <button class="menu-item" id="btn-tms-print-sel" onclick="printTmsSelected()">Print selected (0)</button>
-          <button class="menu-item" onclick="printTmsChecklist()">Print checklist</button>
+          <!-- The numbers: js/ui/tms.js updateTmsPrintSelBtn. -->
+          <button class="menu-item" id="btn-tms-print-sel" onclick="printTmsSelected()">Print all cards</button>
+          <button class="menu-item" onclick="printTmsChecklist()" title="Every card in your binder, with your ticks">Print checklist</button>
+          <button class="menu-item" onclick="printTmsChecklist(true)" title="A checklist of only the cards you still need">Print missing</button>
+          <button class="menu-item" id="btn-tms-print-owned" onclick="printTmsSelected('owned')">Print cards you have</button>
+          <button class="menu-item" id="btn-tms-print-missing" onclick="printTmsSelected('missing')">Print cards you miss</button>
         </div>
         <div id="print-set">
           <button class="menu-item" id="btn-set-print-sel" onclick="printSetSelected()">Print selected</button>
@@ -77,6 +81,9 @@
       <div id="more-set" class="menu-group">
         <button class="menu-item" id="btn-select-set" onclick="selectAllSet()">Select all</button>
         <button class="menu-item btn-danger" onclick="resetSet()">Clear this set</button>
+      </div>
+      <div id="more-tms" class="menu-group">
+        <button class="menu-item" onclick="untickBinder()" title="Your cards stay in the binder, as missing">Untick all</button>
       </div>
       <div class="menu-group">
         <!-- Chips ⇄ tiles, while per-print tracking is on; label from js/ui/printview.js. -->
@@ -145,7 +152,7 @@
             <div id="settings-tms-only">
               <span class="settings-label">My binder data</span>
               <button class="menu-item" onclick="clearTmsCache()" title="Clear cached card data">Clear cache</button>
-              <button class="menu-item btn-danger" onclick="resetTms()">Clear all ticks</button>
+              <button class="menu-item btn-danger" onclick="resetTms()">Empty my binder</button>
             </div>
           </div>
         </details>
@@ -170,8 +177,8 @@
     <div class="poke-chips" id="poke-chips"></div>
     <button class="poke-add-btn" onclick="openPokemonPicker()" title="Add or remove tracked Pokémon">+ Add Pokémon</button>
   </div>
-  <!-- My binder: search and generation, filled by js/ui/tms.js. The languages are chosen
-       in a Pokémon's own popup. -->
+  <!-- My binder: Add cards and the order (js/ui/binder.js), or while adding the search and
+       generation (js/ui/tms.js). The languages are chosen in a Pokémon's own popup. -->
   <div class="bar-part" id="tms-filter-bar"></div>
   <!-- Sets: the list's search, language and sort, or the open set's name. Filled by
        js/ui/setmode.js. No language filter for an open set, deliberately: the language is
@@ -183,6 +190,7 @@
   <!-- The All / Missing / Owned switch (js/ui/tick-view.js): one for each mode that has it. -->
   <div class="view-slot" id="ms-view"></div>
   <div class="view-slot" id="set-view"></div>
+  <div class="view-slot" id="tms-view"></div>
   <!-- #filter-pills holds a SUMMARY button, not twelve pills: the languages are a modal with
        flags and full names. The id gives tests/pill-scope.test.mjs a name to point at. -->
   <div class="bar-part" id="lang-bar">
@@ -244,6 +252,8 @@
       </div>
       <div class="price-rows" id="preview-price-rows" aria-live="polite"></div>
     </div>
+    <!-- My binder's "Remove from My binder" (js/ui/preview.js). -->
+    <button type="button" class="btn-plain" id="preview-action" hidden></button>
   </div>
 </div>
 

@@ -16,6 +16,7 @@ import {
   saveSsPrints,
   saveTms,
   saveTmsPrints,
+  saveTmsOwned,
   saveTmsCache,
   flushAll,
   saveMode,
@@ -40,7 +41,7 @@ import {
 } from '../config.js';
 import { migrateIdToken } from '../api/id-migration.js';
 import { migratePrintId } from './prints-model.js';
-import { EXPORT_TOOL, PRINT_STORES, readBackup } from './import-model.js';
+import { EXPORT_TOOL, backupVersion, describeLists, readBackup } from './import-model.js';
 import { encodeSessionPayload, decodeSession, safeSetId } from './session-codec.js';
 
 // ─────────────────────────── EXPORT ───────────────────────────
@@ -59,7 +60,7 @@ export function exportData() {
     const v = storage.get(k);
     if (v != null) keys[k] = v;
   });
-  const payload = { tool: EXPORT_TOOL, schemaVersion: SCHEMA_VERSION, exportedAt, keys };
+  const payload = { tool: EXPORT_TOOL, schemaVersion: backupVersion(keys), exportedAt, keys };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -94,6 +95,8 @@ export function migrateCheckedOnBoot() {
     ['ssPrints', migratePrintId, saveSsPrints],
     ['tmsIncluded', migrateIdToken, saveTms],
     ['tmsPrints', migratePrintId, saveTmsPrints],
+    ['tmsOwned', migrateIdToken, saveTmsOwned],
+    ['tmsOwnedPrints', migratePrintId, saveTmsOwned],
   ];
   for (const [name, move, save] of lists) {
     const moved = movedIds(state[name], move);
@@ -175,8 +178,12 @@ export async function importData(input) {
   }
 
   flushAll(); // or a tick made just now would be written over the backup
-  const now = PRINT_STORES.reduce((n, [, cardKey]) => n + (storage.getJSON(cardKey, [])?.length || 0), 0);
-  if (!confirm(`This backup has ${backup.cards} ticks. It will REPLACE the ${now} you have now. Continue?`)) {
+  const stored = key => {
+    const list = storage.getJSON(key, null);
+    return Array.isArray(list) ? list : [];
+  };
+  const now = describeLists(stored, state.printView !== 'off');
+  if (!confirm(`This backup will REPLACE everything you have now.\n\nIn the backup: ${backup.holds}\nYou have now: ${now}\n\nContinue?`)) {
     input.value = '';
     return;
   }

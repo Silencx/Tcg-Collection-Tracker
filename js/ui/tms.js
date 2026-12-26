@@ -1,14 +1,24 @@
 // =============================================================================
-// ui/tms.js — "True Master Set" mode: the Pokémon-catalog browser, the per-Pokémon
-// card popup (include/exclude individual prints), the sticky language filter, and
-// reset/clear. Print views live in print.js.
+// ui/tms.js — "Add cards" of My binder: the Pokémon browser and, per Pokémon, the popup in
+// which a click chooses a card or takes it out. The binder itself is binder.js, which uses
+// the card lists loaded here.
 //
 // The popup's cards come through the same paths as Master Set — the router for the
 // TCGdex languages, api/jp-source.js for Japanese — so ids match across the two modes.
 // Each Pokémon's built card list is cached in state.tmsPokeCache (persisted).
 // =============================================================================
 
-import { state, rememberPlace, saveTms, saveTmsPrints, saveTmsFilter, saveTmsCache, removeTmsCache } from '../state.js';
+import {
+  state,
+  rememberPlace,
+  saveTms,
+  saveTmsPrints,
+  saveTmsOwned,
+  saveTmsFilter,
+  saveTmsCache,
+  settleTmsOwned,
+  tmsOwnedKnown,
+} from '../state.js';
 import { LANGUAGES, BADGE_ORDER, DIGITAL_SERIES, TMS_CACHE_TTL } from '../config.js';
 import { mirrorTileId, mirrorLangs } from './mirror-model.js';
 import { limitlessJpUrl, tcgdexSymbolUrl, tcgdexSerieSegment } from '../api/images.js';
@@ -22,9 +32,10 @@ import { JP_LANG, langColor, mkTile, mkArt, syncTile, tilesOfCard, onTiles } fro
 import { openPreview } from './preview.js';
 import { enterDialog, leaveDialog } from './dialog.js';
 import { confirmUntick } from './dom.js';
-import { bulkTicks } from './undo.js';
+import { bulkTicks, takeBack } from './undo.js';
+import { binderCount, changeChosen } from './binder-model.js';
 import { searchSpecies, catalogGens } from '../api/species-model.js';
-import { printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, writeTicks, slotCount } from './prints-model.js';
+import { printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, writeTicks } from './prints-model.js';
 
 // Which languages' tiles on an English card get art, and which a placeholder.
 const TILE_LANGS = mirrorLangs();
@@ -35,17 +46,50 @@ const TILE_LANGS = mirrorLangs();
 const popupPrints = new Map();
 const popupKeys = id => (popupPrints.get(id) || []).map(p => p.key);
 
-/** This mode's ticks, for tile.js. */
-const book = {
+/** What you have, of the cards you chose. */
+export const ownedLists = {
+  get cards() {
+    return state.tmsOwned;
+  },
+  get prints() {
+    return state.tmsOwnedPrints;
+  },
+};
+
+/** What you chose, for tile.js, undo.js and binder-model.js. */
+export const chosenBook = {
   get cards() {
     return state.tmsIncluded;
   },
   get prints() {
     return state.tmsPrints;
   },
+  owned: ownedLists,
   keysOf: popupKeys,
   on: 'tms-in',
+  words: ['added', 'removed'],
 };
+const book = chosenBook;
+const WHERE = 'My binder';
+
+/**
+ * Change what is chosen. A first card in an empty binder settles that nothing is owned yet:
+ * the notice about ticks from before that (binder.js) is not for a new binder.
+ */
+function choose(mutate) {
+  const wasEmpty = !state.tmsIncluded.size;
+  changeChosen(chosenBook, mutate);
+  if (wasEmpty && state.tmsIncluded.size && !tmsOwnedKnown()) settleTmsOwned();
+}
+
+/** The same with an undo, for many cards or for one you had. @returns {object|null} for takeBack */
+export const chooseWithUndo = mutate => bulkTicks(chosenBook, WHERE, saveChosen, () => choose(mutate));
+
+/** A chosen card's data and its Pokémon; `c` is undefined while that Pokémon's list is not loaded. */
+export function tmsCard(id) {
+  const poke = state._tmsCardPokemon.get(id);
+  return { poke, c: state.tmsPokeCache.get(poke)?.find(x => x.id === id) };
+}
 
 function tmsCountForPoke(pokeName) {
   let n = 0;
@@ -74,16 +118,16 @@ function tmsCountsByPoke() {
 // Pending search debounce, at module scope so a full re-render can cancel a
 // keystroke that is still in flight against the old (now discarded) input.
 let tmsSearchTimer = null;
+let goBack = () => {}; // to the binder; it imports this module, so it hands this over
 
 // ── TMS: Render the Pokémon catalog browser ───────────────────────────────────
-function renderTMS() {
+/** @param {() => void} [back] what "‹ My binder" does */
+function renderTMS(back = goBack) {
   const app = document.getElementById('tms-app');
   if (!app) return;
+  goBack = back;
   clearTimeout(tmsSearchTimer);
   app.innerHTML = '';
-
-  // Update header stats badge
-  _updateTmsStats();
 
   // Generation filter and search, in this mode's bar so they stay in view.
   const bar = document.getElementById('tms-filter-bar');
@@ -124,7 +168,13 @@ function renderTMS() {
       renderTmsGrid();
     }, 120);
   };
-  bar.append(srch, genDiv);
+  const backBtn = document.createElement('button');
+  backBtn.type = 'button';
+  backBtn.className = 'bar-btn';
+  backBtn.id = 'binder-back';
+  backBtn.textContent = '‹ My binder';
+  backBtn.onclick = () => goBack();
+  bar.append(backBtn, srch, genDiv);
 
   // NO "Global language" ROW HERE, DELIBERATELY.
   //
@@ -134,7 +184,7 @@ function renderTMS() {
   // wide switch and was in fact a bulk edit of an invisible, order-dependent subset.
   //
   // The same job, scoped to something the user can see, is already in the popup: its
-  // language pills plus "+ Include all shown" / "− Exclude all shown".
+  // language pills plus "+ Add all shown" / "− Remove all shown".
 
   // Pokémon grid — an empty shell here; renderTmsGrid fills it and is the only
   // thing search and the gen filter need to re-run.
@@ -143,6 +193,7 @@ function renderTMS() {
   grid.id = 'tms-poke-grid';
   app.appendChild(grid);
   renderTmsGrid();
+  _updateTmsStats();
 }
 
 // Re-render ONLY the Pokémon tiles, leaving the toolbar (and therefore the
@@ -283,7 +334,7 @@ function jpCards(jp, pokeName) {
   });
 }
 
-async function fetchTmsCardsForPoke(pokeName) {
+export async function fetchTmsCardsForPoke(pokeName) {
   // A cached list is read again after a while (new cards come out), and when a source
   // failed the last time. It is also rebuilt, once, when it predates any of three fixes:
   //   • the stable JP ids (no `imgKey` on its JP cards) — it predates the catalogue,
@@ -310,6 +361,10 @@ async function fetchTmsCardsForPoke(pokeName) {
   if (failed) throw cardRes.error || new Error('card list unavailable');
   const cards = [...(await mirrorCards(cardRes.cards || [], pokeName)), ...jpCards(jp, pokeName)];
   for (const c of cards) state._tmsCardPokemon.set(c.id, pokeName);
+
+  // The prints are best effort (router.js), so a list without them keeps the ones it had.
+  const had = new Map((cached || []).map(c => [c.id, c.variants]));
+  for (const c of cards) if (!c.variants && had.get(c.id)) c.variants = had.get(c.id);
 
   // A list never gets shorter under your ticks: a card you included stays.
   const listed = new Set(cards.map(c => c.id));
@@ -356,17 +411,19 @@ function renderTmsPopup(pokeName) {
   // Action buttons
   const incAll = document.createElement('button');
   incAll.className = 'tms-act-btn success';
-  incAll.textContent = '+ Include all shown';
+  incAll.textContent = '+ Add all shown';
   incAll.onclick = () => tmsPopupBulk(true);
   toolbar.appendChild(incAll);
   const excAll = document.createElement('button');
   excAll.className = 'tms-act-btn danger';
-  excAll.textContent = '− Exclude all shown';
+  excAll.textContent = '− Remove all shown';
   excAll.onclick = () => tmsPopupBulk(false);
   toolbar.appendChild(excAll);
 
   renderTmsPopupCards(pokeName);
 }
+
+const popupLine = (pokeName, shown) => `${tmsCountForPoke(pokeName)} in My binder · ${shown} shown. Click a card to add it or take it out.`;
 
 function renderTmsPopupCards(pokeName) {
   const subEl = document.getElementById('tms-popup-sub');
@@ -430,8 +487,7 @@ function renderTmsPopupCards(pokeName) {
   body.appendChild(grid);
 
   // Update subtitle
-  const inc = tmsCountForPoke(pokeName);
-  if (subEl) subEl.textContent = `${inc} card${inc === 1 ? '' : 's'} included · ${visible.length} shown`;
+  if (subEl) subEl.textContent = popupLine(pokeName, visible.length);
 }
 
 /**
@@ -482,12 +538,39 @@ function tmsPopupTile(c, pokeName, print, chips) {
   return tile;
 }
 
-/** Change one card's ticks through `mutate`, then repaint, save and recount. */
-function changeCard(tile, cardId, mutate) {
-  mutate();
+/** Show one card's new state, and count again. */
+function repaintCard(tile, cardId) {
   if (state.tmsIncluded.has(cardId)) state._tmsCardPokemon.set(cardId, state._tmsOpenPoke);
   tilesOfCard(tile).forEach(t => syncTile(t, book));
-  afterTmsToggle();
+  showCounts();
+}
+
+let undoable = null; // what the last click took out, if you had it: a double click puts it back
+
+function toggleCard(tile, cardId, key) {
+  const on = !(key ? state.tmsPrints.has(printId(cardId, key)) : state.tmsIncluded.has(cardId));
+  const change = () =>
+    key
+      ? applyPrint(state.tmsIncluded, state.tmsPrints, cardId, key, on, popupKeys(cardId))
+      : applyCard(state.tmsIncluded, state.tmsPrints, cardId, on);
+  undoable = null;
+  // Taking out a card you have forgets that too, which a second click does not bring back.
+  if (!on && state.tmsOwned.has(cardId)) undoable = chooseWithUndo(change);
+  else {
+    choose(change);
+    saveChosen();
+  }
+  repaintCard(tile, cardId);
+}
+
+function restoreCard(tile, cardId, ticks) {
+  if (undoable) takeBack(undoable);
+  else {
+    choose(() => writeTicks(state.tmsIncluded, state.tmsPrints, cardId, ticks));
+    saveChosen();
+  }
+  undoable = null;
+  repaintCard(tile, cardId);
 }
 
 function installTiles(body) {
@@ -495,13 +578,8 @@ function installTiles(body) {
   body.dataset.delegated = '1';
   onTiles(body, '.tms-popup-card', {
     book,
-    toggle: (tile, cardId, key) =>
-      changeCard(tile, cardId, () =>
-        key
-          ? applyPrint(state.tmsIncluded, state.tmsPrints, cardId, key, !state.tmsPrints.has(printId(cardId, key)), popupKeys(cardId))
-          : applyCard(state.tmsIncluded, state.tmsPrints, cardId, !state.tmsIncluded.has(cardId)),
-      ),
-    restore: (tile, cardId, ticks) => changeCard(tile, cardId, () => writeTicks(state.tmsIncluded, state.tmsPrints, cardId, ticks)),
+    toggle: toggleCard,
+    restore: restoreCard,
     preview(cardId, print) {
       const c = state._tmsPopupAllCards.find(x => x.id === cardId);
       if (c) openPreview(tmsMeta(c, state._tmsOpenPoke), { cardId, print });
@@ -517,24 +595,20 @@ export function syncTmsTicks() {
   showCounts();
 }
 
-function saveTicks() {
+/** Choosing counts as "where you left off" on Home, as ticking does: a new binder starts with it. */
+function saveChosen() {
   saveTmsPrints();
   saveTms();
-  rememberPlace({ mode: 'tms' }); // choosing a card counts as a tick
-}
-
-function afterTmsToggle() {
-  saveTicks();
-  showCounts();
+  if (tmsOwnedKnown()) saveTmsOwned(); // or the notice in binder.js would never show
+  rememberPlace({ mode: 'tms' });
 }
 
 function showCounts() {
   // Update subtitle + tile count
   const sub = document.getElementById('tms-popup-sub');
   if (sub && state._tmsOpenPoke) {
-    const inc = tmsCountForPoke(state._tmsOpenPoke);
     const vis = state._tmsPopupAllCards.filter(c => state.tmsActiveLangs.has(c.lang)).length;
-    sub.textContent = `${inc} card${inc === 1 ? '' : 's'} included · ${vis} shown`;
+    sub.textContent = popupLine(state._tmsOpenPoke, vis);
   }
   _updateTmsTile(state._tmsOpenPoke);
   _updateTmsStats();
@@ -543,10 +617,11 @@ function showCounts() {
 // ── TMS: Bulk include/exclude all visible popup cards ─────────────────────────
 function tmsPopupBulk(include) {
   const visible = state._tmsPopupAllCards.filter(c => state.tmsActiveLangs.has(c.lang));
-  if (!include && !confirmUntick(visible.filter(c => state.tmsIncluded.has(c.id)).length)) return;
-  // In the tiles view a print tile is what you see, so "include all" includes every print.
+  const chosen = visible.filter(c => state.tmsIncluded.has(c.id)).length;
+  if (!include && !confirmUntick(chosen, `Take ${chosen} cards out of My binder?`)) return;
+  // In the tiles view a print tile is what you see, so "add all" chooses every print.
   const everyPrint = include && state.printView === 'tiles';
-  bulkTicks(book, state._tmsOpenPoke, saveTicks, () => {
+  chooseWithUndo(() => {
     visible.forEach(c => {
       if (include) {
         state.tmsIncluded.add(c.id);
@@ -557,7 +632,7 @@ function tmsPopupBulk(include) {
         }
       } else state.tmsIncluded.delete(c.id);
     });
-    // Excluded cards lose their prints — one pass, not one per card.
+    // Removed cards lose their prints — one pass, not one per card.
     if (!include) clearPrintsOf(state.tmsPrints, new Set(visible.map(c => c.id)));
   });
   renderTmsPopupCards(state._tmsOpenPoke);
@@ -586,21 +661,15 @@ function _updateTmsTile(pokeName) {
   }
 }
 
+const byPrint = () => state.printView !== 'off';
+/** "12 of 40" as numbers, counted the way the prints are shown now. */
+export const countBinder = () => binderCount(chosenBook, byPrint());
+
 function _updateTmsStats() {
-  const t = state.tmsIncluded.size;
   const el = document.getElementById('stats');
-  if (el && state.appMode === 'tms') {
-    el.textContent = `${t} card${t === 1 ? '' : 's'}`;
-    if (state.printView !== 'off') {
-      // A TMS has no fixed size, so no denominator: this is the number of binder slots —
-      // one per included print, one per included card with no print chosen.
-      const sp = document.createElement('span');
-      sp.className = 'stats-prints';
-      const n = slotCount(state.tmsIncluded, state.tmsPrints);
-      sp.textContent = ` · ${n} print${n === 1 ? '' : 's'}`;
-      el.appendChild(sp);
-    }
-  }
+  // Not while the binder itself is on the page: it shows how many of them you have.
+  if (!el || state.appMode !== 'tms' || !document.getElementById('tms-poke-grid')) return;
+  el.textContent = `${countBinder().total} in My binder`;
 }
 
 // ── TMS: Close popup ──────────────────────────────────────────────────────────
@@ -612,36 +681,17 @@ function closeTmsPopup(e) {
   leaveDialog(document.getElementById('tms-popup'));
 }
 
-function resetTms() {
-  if (!state.tmsIncluded.size) {
-    alert('No cards selected.');
-    return;
-  }
-  if (!confirm('Clear every tick in My binder? You can undo this until you reload the page.')) return;
-  bulkTicks(book, 'My binder', saveTicks, () => {
-    state.tmsIncluded.clear();
-    state.tmsPrints.clear();
-  });
-  renderTMS();
-  updateTmsPrintSelBtn();
-}
-
-// ── TMS: Clear card data cache (keep selections) ──────────────────────────────
-function clearTmsCache() {
-  if (!confirm('Clear the downloaded card lists of My binder? Your ticks stay.')) return;
-  state.tmsPokeCache.clear();
-  state.tmsCacheTimes.clear();
-  removeTmsCache();
-  renderTMS();
-}
-
-// ── TMS: Update Print Selected button count ───────────────────────────────────
+// ── The numbers in the Print menu ─────────────────────────────────────────────
 function updateTmsPrintSelBtn() {
-  const btn = document.getElementById('btn-tms-print-sel');
-  if (!btn) return;
-  // With prints on, the sheet prints one cell per included print (print.js).
-  const n = state.printView !== 'off' ? slotCount(state.tmsIncluded, state.tmsPrints) : state.tmsIncluded.size;
-  btn.textContent = `Print selected (${n})`;
+  const { owned, total } = countBinder();
+  for (const [id, label, n] of [
+    ['btn-tms-print-sel', 'Print all cards', total],
+    ['btn-tms-print-owned', 'Print cards you have', owned],
+    ['btn-tms-print-missing', 'Print cards you miss', total - owned],
+  ]) {
+    const btn = document.getElementById(id);
+    if (btn) btn.textContent = `${label} (${n})`;
+  }
 }
 
 /** Re-render the open popup in the current print view (js/ui/printview.js). */
@@ -652,7 +702,7 @@ function rerenderTmsPopup() {
 }
 
 // state.saveTms() dispatches 'tcg:tms-changed' on document (it can't call UI
-// directly); keep the "Print Selected (n)" button count in sync here.
+// directly); keep the counts in the Print menu in sync here.
 document.addEventListener('tcg:tms-changed', updateTmsPrintSelBtn);
 
-export { renderTMS, updateTmsPrintSelBtn, resetTms, clearTmsCache, closeTmsPopup, rerenderTmsPopup };
+export { renderTMS, updateTmsPrintSelBtn, closeTmsPopup, rerenderTmsPopup };

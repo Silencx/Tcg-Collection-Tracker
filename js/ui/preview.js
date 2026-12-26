@@ -21,8 +21,9 @@ let opened = 0;
  * grids, so the box never opens empty.
  * @param {object} m a card's display data: names, set, number, language, image sources
  * @param {{cardId, ownSet, print}|null} price which card to price (ui/prices.js)
+ * @param {{label:string, run:()=>void}|null} action a button under the card; it closes the preview
  */
-export async function openPreview(m, price = null) {
+export async function openPreview(m, price = null, action = null) {
   if (!m) return;
   const content = document.getElementById('preview-content');
   const line = document.getElementById('preview-meta');
@@ -46,6 +47,14 @@ export async function openPreview(m, price = null) {
   line.innerHTML = `<strong>${escapeHtml(en)}</strong>${native ? ` · ${escapeHtml(native)}` : ''}
     <br>${escapeHtml(m.setName)} &middot; ${escapeHtml(m.num)} &middot;
     <span class="preview-lang" style="background:${escapeHtml(m.langColor)}">${escapeHtml(m.lang)}</span>`;
+
+  const act = document.getElementById('preview-action');
+  act.hidden = !action;
+  act.textContent = action?.label || '';
+  act.onclick = () => {
+    closePreview();
+    action.run();
+  };
 
   overlay().classList.add('open');
   enterDialog(box(), closePreview);

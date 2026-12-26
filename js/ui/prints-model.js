@@ -77,6 +77,12 @@ function shortFor(p, withType) {
   return (withType ? [type, ...mods] : mods).join(' ');
 }
 
+/** A print from its key alone, for one you chose while its card's prints are not loaded. */
+export function printOfKey(key) {
+  const [type, ...mods] = key.split('.');
+  return { key, short: shortFor({ type, stamp: mods }, true), label: [type, ...mods].map(t => printLabel({ type: t })).join(' · ') };
+}
+
 // Plain prints the five flags stand for, and the two flags that are stamps rather than
 // types. Used when a card carries no `prints` list, and to top up one that is missing a
 // type the flags promise (an inferred BW/XY/SM reverse is only ever a flag).
@@ -192,6 +198,21 @@ export function clearPrintsOf(prints, which) {
   for (const id of [...prints]) {
     if (hit(splitPrintId(id).cardId)) prints.delete(id);
   }
+}
+
+/** The cards that have a print in this list. */
+export const cardsNamed = prints => new Set([...prints].map(id => splitPrintId(id).cardId));
+
+/** Drop the ticks of these cards and prints. A card whose only ticked print goes, goes too. */
+export function forgetPlaces({ cards, prints }, goneCards, gonePrints) {
+  const touched = new Set();
+  for (const id of gonePrints) if (prints.delete(id)) touched.add(splitPrintId(id).cardId);
+  if (touched.size) {
+    const named = cardsNamed(prints);
+    for (const id of touched) if (!named.has(id)) cards.delete(id);
+  }
+  for (const id of goneCards) cards.delete(id);
+  clearPrintsOf(prints, new Set(goneCards));
 }
 
 /**

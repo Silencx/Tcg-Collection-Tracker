@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK_STORES } from '../js/ui/import-model.js';
-import { CHKSTORE, CHKPRINTSTORE, SETCHKSTORE, TMSSTORE, TMSCACHESTORE } from '../js/config.js';
+import { CHKSTORE, CHKPRINTSTORE, SETCHKSTORE, TMSSTORE, TMSCACHESTORE, TMSOWNEDSTORE } from '../js/config.js';
 
 const store = new Map();
 let room = Infinity;
@@ -58,7 +58,7 @@ const io = await import('../js/ui/io.js');
 const ticks = () => Object.fromEntries(TICK_STORES.map(k => [k, store.get(k)]));
 const pick = blob => io.importData({ files: [blob], value: 'x' });
 
-test('export then import gives the same six lists, whatever Master set is showing', async () => {
+test('export then import gives the same lists, whatever Master set is showing', async () => {
   state._meta.set('EN_xy1-1', {}); // a render with none of these cards
   const before = ticks();
   io.exportData();
@@ -97,12 +97,14 @@ test('ids an older version padded are put right once at boot, in all lists', () 
   state.msPrints = new Set(['EN_swsh7-005#holo']);
   state.ssChecked = new Set(['EN_swsh4-010']);
   state.tmsIncluded = new Set(['EN_swsh1-001', 'EN_swsh9-001']);
+  state.tmsOwned = new Set(['EN_swsh1-001']);
   io.migrateCheckedOnBoot();
   io.exportData(); // lands the pending writes
   assert.equal(store.get(CHKSTORE), '["EN_swsh7-5","EN_sv05-001"]');
   assert.equal(store.get(CHKPRINTSTORE), '["EN_swsh7-5#holo"]');
   assert.equal(store.get(SETCHKSTORE), '["EN_swsh4-10"]');
   assert.equal(store.get(TMSSTORE), '["EN_swsh1-1","EN_swsh9-001"]');
+  assert.equal(store.get(TMSOWNEDSTORE), '["EN_swsh1-1"]');
   state.checked.add('EN_swsh7-005');
   saveChk();
   io.migrateCheckedOnBoot();

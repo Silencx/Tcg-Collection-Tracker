@@ -2,7 +2,8 @@
 // under another query string is a second tab.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHKSTORE, CHKPRINTSTORE, LASTPLACESTORE, TMSCACHESTORE } from '../js/config.js';
+import { CHKSTORE, CHKPRINTSTORE, LASTPLACESTORE, TMSCACHESTORE, TMSSTORE, TMSOWNEDSTORE, SETCHKSTORE } from '../js/config.js';
+import { binderCount } from '../js/ui/binder-model.js';
 import { copyTicks, mergeTicks, revertTicks, ticksChanged } from '../js/ticks-model.js';
 
 const store = new Map();
@@ -169,4 +170,63 @@ test('the place Home chose itself never replaces a tick from another tab', async
   one.rememberPlace({ mode: 'tms' });
   two.settlePlace({ mode: 'master' });
   assert.deepEqual(JSON.parse(store.get(LASTPLACESTORE))[0], { mode: 'tms' });
+});
+
+const binderOf = ({ state }) => ({
+  cards: state.tmsIncluded,
+  prints: state.tmsPrints,
+  owned: { cards: state.tmsOwned, prints: state.tmsOwnedPrints },
+});
+
+test('a card taken out of My binder in one tab while another ticks it is not counted', async () => {
+  store.clear();
+  store.set(TMSSTORE, '["a","b"]');
+  store.set(TMSOWNEDSTORE, '[]');
+  const one = await openTab(),
+    two = await openTab();
+  two.state.tmsOwned.add('a');
+  two.saveTmsOwned();
+  two.flushAll();
+  one.state.tmsIncluded.delete('a');
+  one.saveTms();
+  one.flushAll();
+  assert.deepEqual(binderCount(binderOf(await openTab()), false), { owned: 0, total: 1 });
+});
+
+test('a damaged list of chosen cards leaves the owned marks in storage', async () => {
+  store.clear();
+  store.set(TMSSTORE, '["a","b');
+  store.set(TMSOWNEDSTORE, '["a"]');
+  const one = await openTab();
+  assert.ok(one.damagedLists.has(TMSSTORE));
+  one.flushAll();
+  assert.deepEqual(stored(TMSOWNEDSTORE), ['a']);
+});
+
+test('earlier binder ticks are chosen, never owned, until you say so', async () => {
+  store.clear();
+  store.set(TMSSTORE, '["a","b"]');
+  const one = await openTab();
+  assert.equal(one.state.tmsOwned.size, 0);
+  assert.equal(one.tmsOwnedKnown(), false);
+  one.flushAll();
+  assert.equal(store.has(TMSOWNEDSTORE), false, 'the notice shows on the next visit too');
+  one.settleTmsOwned();
+  assert.equal(one.tmsOwnedKnown(), true);
+  assert.deepEqual(stored(TMSOWNEDSTORE), []);
+});
+
+test('ticks in My binder leave Master sets and Sets alone, and the reverse', async () => {
+  store.clear();
+  store.set(CHKSTORE, '["m"]');
+  store.set(SETCHKSTORE, '["s"]');
+  store.set(TMSSTORE, '["a","m","s"]');
+  store.set(TMSOWNEDSTORE, '[]');
+  const one = await openTab();
+  one.state.tmsOwned.add('a');
+  one.saveTmsOwned();
+  one.flushAll();
+  assert.deepEqual([stored(), stored(SETCHKSTORE)], [['m'], ['s']]);
+  tick(one, 'a', 's');
+  assert.deepEqual([stored(TMSOWNEDSTORE), stored(SETCHKSTORE)], [['a'], ['s']]);
 });

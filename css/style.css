@@ -35,6 +35,8 @@ body{font-family:Arial,Helvetica,sans-serif;background:var(--c-body-bg,#ecf5ec);
   --c-card-done-bg:#e8f5e9;--c-card-done-border:#43a047;
   --c-card-hover:#f0f8f0;--c-card-hover-border:#81c784;
   --c-divider:#e8f5e9;--c-divider-text:#2e7d32;
+  /* Choosing a card for My binder. Never the colour of having one. */
+  --c-pick:#1565c0;--c-pick-bg:#e3effb;
 
   /* ── NEUTRALS ──────────────────────────────────────────────────────────────
      Everything above is chromatic and per-palette. These are the greys, and they
@@ -147,6 +149,7 @@ body.palette-dark{
   --c-card-done-bg:#14301f;--c-card-done-border:#3f8b57;
   --c-card-hover:#222a33;--c-card-hover-border:#3b4756;
   --c-divider:#2c343e;--c-divider-text:#c3cad2;
+  --c-pick:#7db4f0;--c-pick-bg:#16283c;
   --c-text:#e6e8eb;--c-text-dim:#9aa4b0;--c-text-muted:#8b96a3;--c-danger:#ef9a9a;
   --c-surface:#171b21;--c-surface-2:#1d232b;--c-surface-3:#252d37;
   --c-border:#2c343e;--c-border-soft:#232a33;--c-border-strong:#3a4552;
@@ -973,9 +976,9 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
 
    The tile carries role="checkbox" + aria-checked, so this is a visual layer over a real
    control rather than the only signal — see mkTile in js/ui/tile.js. */
-:is(.card,.tms-popup-card) .img-wrap{filter:grayscale(.82) opacity(.72);transition:filter .18s ease;}
-@media (hover:hover){ :is(.card,.tms-popup-card):hover .img-wrap{filter:grayscale(.4) opacity(.9);} }
-:is(.card.done,.tms-popup-card.tms-in) .img-wrap{filter:none;}
+.card .img-wrap{filter:grayscale(.82) opacity(.72);transition:filter .18s ease;}
+@media (hover:hover){ .card:hover .img-wrap{filter:grayscale(.4) opacity(.9);} }
+.card.done .img-wrap{filter:none;}
 @media (prefers-reduced-motion:reduce){ .card .img-wrap{transition:none;} }
 /* Focusable now that the tile is the control. */
 .card:focus-visible,.tms-popup-card:focus-visible,.tms-poke-tile:focus-visible,.first-run-tile:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
@@ -1216,11 +1219,36 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
 .tms-poke-tile,.first-run-tile{font:inherit;color:inherit;width:100%;}   /* buttons */
 .tms-poke-tile{background:var(--c-surface,#fff);border:2px solid var(--c-border,#e0e0e0);border-radius:8px;padding:7px 5px;cursor:pointer;text-align:center;transition:border-color .12s,background .12s,transform .08s;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;}
 .tms-poke-tile:hover{border-color:var(--c-card-hover-border,#81c784);background:var(--c-card-hover,#f0f8f0);transform:translateY(-1px);}
-.tms-poke-tile.has-cards{border-color:var(--c-card-done-border,#43a047);background:var(--c-card-done-bg,#e8f5e9);}
+.tms-poke-tile.has-cards{border-color:var(--c-pick);background:var(--c-pick-bg);}
 .tms-poke-name{font-size:var(--fs-base);font-weight:bold;color:var(--c-text,#1a1a1a);line-height:1.3;word-break:break-word;}
 .tms-poke-dex{font-size:var(--fs-xs);color:var(--c-text-muted);}
-.tms-poke-count{font-size:var(--fs-sm);font-weight:bold;color:var(--c-accent-ink);}
+.tms-poke-count{font-size:var(--fs-sm);font-weight:bold;color:var(--c-pick);}
 .tms-no-results{grid-column:1/-1;padding:24px;text-align:center;color:var(--c-text-muted);font-size:var(--fs-md);}
+
+/* ── MY BINDER (js/ui/binder.js) ── */
+/* Short grids, one for each heading: see #set-app .cards-grid. */
+#tms-app .cards-grid{content-visibility:visible;}
+.view-slot[hidden],.binder-group[hidden],.binder-lost[hidden],#preview-action[hidden]{display:none!important;}
+.binder-line,.binder-lost{margin:0 4px 10px;font-size:var(--fs-base);line-height:1.5;color:var(--c-text-dim);}
+/* A heading takes the whole row, but those with one card stand side by side: by set, a binder
+   is mostly those. The columns are the ones of .cards-grid. */
+.binder-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--tile-min),100%),1fr));gap:14px 0;}
+.binder-group{grid-column:1/-1;min-width:0;display:flex;flex-direction:column;}
+.binder-group.one{grid-column:auto;}
+.binder-group.one .binder-head{flex:1;align-items:flex-end;font-size:var(--fs-base);}
+.binder-group.one .binder-head>:first-child{min-width:0;overflow-wrap:anywhere;}
+.binder-group.one .cards-grid{grid-template-columns:1fr;}
+.binder-head{display:flex;align-items:baseline;gap:8px;margin:0 4px 2px;font-size:var(--fs-lg);}
+.binder-count{font-size:var(--fs-base);font-weight:normal;color:var(--c-text-dim);font-variant-numeric:tabular-nums;}
+.binder-track{flex:0 1 130px;height:6px;margin:0 0 0 auto;}
+.binder-notice{display:flex;align-items:center;gap:12px 24px;font-size:var(--fs-md);line-height:1.5;}
+.binder-notice p{flex:1;}
+.binder-notice-acts{display:flex;flex-shrink:0;gap:8px;}
+.binder-notice .btn-plain{margin:0;}
+.binder-empty ol{margin:12px 0 18px;padding-left:22px;font-size:var(--fs-md);line-height:1.5;}
+.binder-empty li{margin-top:6px;}
+.binder-empty .dash-note{margin-top:14px;}
+#tms-app :is(.btn-main,.btn-plain,.dash-link):focus-visible,#preview-action:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
 
 /* TMS Popup Overlay */
 .tms-overlay{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.72);backdrop-filter:blur(4px);align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;}
@@ -1238,7 +1266,13 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
    which is sized in cqw. Without this they would resolve against the viewport instead. */
 .tms-popup-card{container-type:inline-size;border:2px solid var(--c-border,#e0e0e0);border-radius:7px;padding:4px;cursor:pointer;background:var(--c-surface-2,#fafafa);transition:border-color .1s,background .1s;display:flex;flex-direction:column;align-items:center;gap:2px;user-select:none;}
 .tms-popup-card:hover{border-color:var(--c-card-hover-border,#81c784);background:var(--c-card-hover,#f0f8f0);}
-.tms-popup-card.tms-in{background:var(--c-card-done-bg,#e8f5e9);border-color:var(--c-card-done-border,#43a047);}
+/* Choosing, not having: always in colour, and blue with a mark when it is in the binder. */
+.tms-popup-card.tms-in{background:var(--c-pick-bg);border-color:var(--c-pick);}
+.tms-popup-card .img-wrap::after{
+  content:'+ Add';position:absolute;top:4px;left:4px;z-index:2;padding:3px 7px;border-radius:12px;pointer-events:none;
+  font-size:var(--fs-sm);font-weight:bold;line-height:1.2;background:var(--c-surface);color:var(--c-text);border:1px solid var(--c-border-strong);
+}
+.tms-popup-card.tms-in .img-wrap::after{content:'✓ In binder';background:var(--c-pick);color:var(--c-surface);border-color:var(--c-pick);}
 .tms-popup-set-divider{grid-column:1/-1;padding:4px 2px 2px;font-size:var(--fs-sm);font-weight:bold;color:var(--c-era,#2e7d32);border-top:1px solid var(--c-border-soft,#eee);margin-top:6px;display:flex;align-items:center;gap:4px;}
 .tms-popup-set-divider:first-child{border-top:none;margin-top:0;}
 
@@ -1349,11 +1383,11 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
     position:static;flex:1;width:auto;height:auto;margin:0;clip:auto;order:1;
     font-size:var(--fs-xl);line-height:44px;text-overflow:ellipsis;
   }
-  body[data-mode=master] #page-title,body[data-mode=set].set-open #page-title{flex:0;position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
+  body[data-mode=master] #page-title,body[data-mode=set].set-open #page-title,body[data-mode=tms].binder-open #page-title{flex:0;position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
   .view-slot{order:1;flex:1;min-width:0;}
   .stats{order:2;}
   .stats-prints{color:inherit;}
-  body[data-mode=master] .stats,body[data-mode=set].set-open .stats,#dash-bar,body[data-mode=set].set-open #set-bar{display:none!important;}
+  body[data-mode=master] .stats,body[data-mode=set].set-open .stats,body[data-mode=tms].binder-open .stats,#dash-bar,body[data-mode=set].set-open #set-bar{display:none!important;}
   .more-menu{order:3;}
   #print-menu{display:none!important;} /* its items are in More */
   .btn{height:44px;}
@@ -1366,6 +1400,12 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
     order:4;flex:0 0 calc(100% + 20px);margin:0 -10px -8px;padding:6px 10px;
     background:var(--c-surface);color:var(--c-text);border-bottom:1px solid var(--c-border-tint);
   }
+  #tms-filter-bar:empty{display:none!important;}
+  .sort-switch{flex:1;width:auto;border:1px solid var(--c-border-strong);}
+  .binder-track{display:none;}
+  .binder-notice{flex-direction:column;align-items:stretch;}
+  .binder-notice-acts>*{flex:1;}
+  .binder-empty .btn-main{width:100%;}
   #set-bar{flex-wrap:wrap;}
   .set-picker-search{flex:1 1 100%;}
   .set-picker-lang{flex:1 1 0;max-width:none;min-width:0;}

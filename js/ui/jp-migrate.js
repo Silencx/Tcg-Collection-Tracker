@@ -3,7 +3,7 @@
 //
 // Runs at boot, before the first render, and only does anything while an old-format id
 // is still stored. It covers every place a JP id lives: the Master Set checklist, the
-// TMS include list, and the persisted TMS card cache (whose entry ids feed the per-
+// binder's chosen and owned lists, and the persisted TMS card cache (whose entry ids feed the per-
 // Pokémon tile counts).
 //
 // Old Master Set ids carried a render-order index, so they are resolved by replaying the
@@ -20,7 +20,7 @@
 // number did not. The popup, printing and the checklist all read that cache.
 // =============================================================================
 
-import { state, saveChk, saveTms, saveTmsCache } from '../state.js';
+import { state, saveChk, saveTms, saveTmsOwned, saveTmsCache } from '../state.js';
 import { snapshot } from '../api/providers/snapshot.js';
 import { getJpCards } from '../api/jp-source.js';
 import { currentJpCard, isOldJpId, parseOldMasterId, replayOldMasterOrder, migrateJpId } from '../api/jp-model.js';
@@ -29,6 +29,7 @@ function oldIds() {
   const out = new Set();
   for (const id of state.checked) if (isOldJpId(id)) out.add(id);
   for (const id of state.tmsIncluded) if (isOldJpId(id)) out.add(id);
+  for (const id of state.tmsOwned) if (isOldJpId(id)) out.add(id);
   for (const [, cards] of state.tmsPokeCache) for (const c of cards) if (c && isOldJpId(c.id)) out.add(c.id);
   return out;
 }
@@ -86,6 +87,11 @@ export async function migrateJpIdsOnBoot() {
   if (inc) {
     state.tmsIncluded = inc;
     saveTms();
+  }
+  const owned = remap(state.tmsOwned);
+  if (owned) {
+    state.tmsOwned = owned;
+    saveTmsOwned();
   }
 
   let cacheChanged = false;

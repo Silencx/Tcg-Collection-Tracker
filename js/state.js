@@ -19,6 +19,9 @@ import {
   SORTSTORE,
   MODESTORE,
   TMSSTORE,
+  TMSOWNEDSTORE,
+  TMSOWNEDPRINTSTORE,
+  BINDERSORTSTORE,
   TMSFILTERSTORE,
   TMSCACHESTORE,
   SETTARGETSTORE,
@@ -95,7 +98,9 @@ export const state = {
   appMode: DEFAULT_MODE,
 
   // — True Master Set, persisted —
-  tmsIncluded: new Set(storedTicks(TMSSTORE)), // Set<cardId>
+  tmsIncluded: new Set(storedTicks(TMSSTORE)), // Set<cardId>, the cards CHOSEN for My binder
+  tmsOwned: new Set(storedTicks(TMSOWNEDSTORE)), // Set<cardId>, those you have (ui/binder-model.js)
+  tmsBySet: storage.get(BINDERSORTSTORE) === 'set', // My binder's order: by set, or by Pokémon
   tmsActiveLangs: new Set(tmsFilter), // TMS sticky lang filter
   tmsPokeCache: new Map(), // pokeName → card[] (restored below)
   tmsCacheTimes: new Map(), // pokeName → when that list was read; 0 or absent = read it again
@@ -121,7 +126,8 @@ export const state = {
   // card sets exist, because a print whose card is not ticked is dropped on the way in.
   msPrints: new Set(), // Set<printId>, Master Set     (beside `checked`)
   ssPrints: new Set(), // Set<printId>, Single set     (beside `ssChecked`)
-  tmsPrints: new Set(), // Set<printId>, True Master Set (beside `tmsIncluded`)
+  tmsPrints: new Set(), // Set<printId>, My binder, chosen (beside `tmsIncluded`)
+  tmsOwnedPrints: new Set(), // Set<printId>, My binder, owned (beside `tmsOwned`)
   // 'off' | 'chips' | 'tiles'. A shareable setting, like the language filters.
   standInArt: storage.get(STANDINSTORE) !== 'off', // show another language's scan when there is none
   priceCur: (v => (isValidPriceCur(v) ? v : DEFAULT_PRICE_CUR))(storage.get(PRICECURSTORE)), // 'eur' | 'usd' | 'off'
@@ -146,12 +152,13 @@ export const state = {
   _tmsPopupAllCards: [],
 };
 
-// Restore the three print sets. prunePrints keeps the first rule true on load: a print
+// Restore the print sets. prunePrints keeps the first rule true on load: a print
 // whose card is not ticked (a hand edit, a partial import) would otherwise show as owned
 // on a card that is not.
 state.msPrints = new Set(prunePrints(storedTicks(CHKPRINTSTORE) || [], state.checked));
 state.ssPrints = new Set(prunePrints(storedTicks(SETCHKPRINTSTORE) || [], state.ssChecked));
 state.tmsPrints = new Set(prunePrints(storedTicks(TMSPRINTSTORE) || [], state.tmsIncluded));
+state.tmsOwnedPrints = new Set(prunePrints(storedTicks(TMSOWNEDPRINTSTORE) || [], state.tmsOwned));
 
 // Restore the persisted TMS per-Pokémon card cache (array of [pokeName, card[], readAt]),
 // rebuilding the reverse cardId → pokeName index as we go.
@@ -272,6 +279,8 @@ const [saveSetChkInner, flushSetChk] = tickList(SETCHKSTORE, 'ssChecked');
 const [saveMsPrintsInner, flushMsPrints] = tickList(CHKPRINTSTORE, 'msPrints');
 const [saveSsPrintsInner, flushSsPrints] = tickList(SETCHKPRINTSTORE, 'ssPrints');
 const [saveTmsPrintsInner, flushTmsPrints] = tickList(TMSPRINTSTORE, 'tmsPrints');
+const [saveTmsOwnedInner, flushTmsOwned] = tickList(TMSOWNEDSTORE, 'tmsOwned');
+const [saveTmsOwnedPrintsInner, flushTmsOwnedPrints] = tickList(TMSOWNEDPRINTSTORE, 'tmsOwnedPrints');
 
 export { flushChk, flushTms, flushTmsCache, flushSetChk };
 export function saveChk() {
@@ -298,6 +307,8 @@ export function flushAll() {
   flushMsPrints();
   flushSsPrints();
   flushTmsPrints();
+  flushTmsOwned();
+  flushTmsOwnedPrints();
 }
 
 if (typeof window !== 'undefined') {
@@ -392,6 +403,23 @@ export function saveTms() {
   // quarter-second behind the click that caused it.
   saveTmsInner();
   document.dispatchEvent(new CustomEvent('tcg:tms-changed'));
+}
+
+/** Save what you have in My binder: cards and prints. */
+export function saveTmsOwned() {
+  saveTmsOwnedPrintsInner();
+  saveTmsOwnedInner();
+  document.dispatchEvent(new CustomEvent('tcg:tms-changed'));
+}
+/** Has My binder ever been told what is owned? Not after an update, or an older backup. */
+export const tmsOwnedKnown = () => storage.has(TMSOWNEDSTORE);
+/** Say so now, whatever is owned. */
+export function settleTmsOwned() {
+  saveTmsOwned();
+  flushTmsOwned();
+}
+export function saveBinderSort() {
+  storage.set(BINDERSORTSTORE, state.tmsBySet ? 'set' : 'poke');
 }
 
 // ── EN CARD-DATA CACHE (24h TTL, enforced by masterset.buildAll) ──────────────
