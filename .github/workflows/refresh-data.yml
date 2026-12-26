@@ -166,11 +166,20 @@ jobs:
         continue-on-error: true
         run: node tools/build-search.mjs
 
+      # Which cards have the same picture (data/looks.json), for master sets in that order. Only
+      # cards that are new since the last run are compared, with the older ones of their
+      # Pokémon: at most 8,000 small scans a run, read by the runner's own Chrome.
+      - name: Compare new cards' pictures
+        if: ${{ github.event.schedule != '0 6 * * 0,2-6' }}
+        continue-on-error: true
+        timeout-minutes: 20
+        run: node tools/build-looks.mjs
+
       - name: Commit and push if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/ img/
+          git add data/ img/ tools/looks-seen.json
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
