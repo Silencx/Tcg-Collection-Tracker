@@ -582,7 +582,7 @@ function installTiles(body) {
     restore: restoreCard,
     preview(cardId, print) {
       const c = state._tmsPopupAllCards.find(x => x.id === cardId);
-      if (c) openPreview(tmsMeta(c, state._tmsOpenPoke), { cardId, print });
+      if (c) openPreview(tmsMeta(c, state._tmsOpenPoke), { cardId, print, here: 'tms' });
     },
   });
 }

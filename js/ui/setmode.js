@@ -460,7 +460,7 @@ function installTiles(root) {
     preview(cardId, print) {
       const def = openLanguage();
       const card = openCards.find(c => `${def.badge}_${c.id}` === cardId);
-      if (card) openPreview(cardMeta(card, def), { cardId, ownSet: true, print });
+      if (card) openPreview(cardMeta(card, def), { cardId, ownSet: true, print, here: 'set' });
     },
   });
 }

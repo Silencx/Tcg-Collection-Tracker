@@ -198,9 +198,24 @@ function toggle(tile, cardId, key) {
   changeCard(tile, () => tickPlaces(chosenBook, cardId, keys, on));
 }
 
+/** For search: what you have of a card. @returns {'owned'|'some'|'missing'|null} null: not chosen */
+export function binderCard(cardId) {
+  if (!state.tmsIncluded.has(cardId)) return null;
+  readLists();
+  const states = statesOf(cardId);
+  return states.every(s => s === 'owned') ? 'owned' : states.every(s => s === 'missing') ? 'missing' : 'some';
+}
+
+/** The same tick as a click on its tile, from search. */
+export function tickInBinder(cardId) {
+  const on = binderCard(cardId) !== 'owned';
+  bulkTicks(book, WHERE, saveOwned, () => tickPlaces(chosenBook, cardId, placesOf(cardId), on));
+}
+
 function preview(cardId, print) {
   const card = binderCards().find(c => c.id === cardId);
-  if (card) openPreview(metaOf(card), { cardId, print }, { label: 'Remove from My binder', run: () => takeOut(cardId, print) });
+  if (card)
+    openPreview(metaOf(card), { cardId, print, here: 'tms' }, { label: 'Remove from My binder', run: () => takeOut(cardId, print) });
 }
 
 function takeOut(cardId, key) {

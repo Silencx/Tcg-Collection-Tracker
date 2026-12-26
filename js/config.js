@@ -108,6 +108,8 @@ export const PRICECURSTORE = 'tcgPriceCur_v1';
 export const HOMEVIEWSTORE = 'tcgHomeView_v1'; // 'overview', or absent = Continue
 export const LASTPLACESTORE = 'tcgLastPlace_v1'; // where cards were ticked last, newest first: [{mode, set?, lang?}]
 export const BACKUPSTORE = 'tcgLastBackup_v1'; // ISO date of the last backup file
+// 'on' | 'off' = whether a card says which other collections it is in; absent = not asked yet
+export const ALSOINSTORE = 'tcgAlsoIn_v1';
 export const DEFAULT_PRICE_CUR = 'eur';
 /** @returns {boolean} whether `v` is a price setting this build knows. */
 export function isValidPriceCur(v) {

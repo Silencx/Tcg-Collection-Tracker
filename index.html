@@ -8,6 +8,10 @@
 </head>
 <body>
 
+<!-- PHONE ONLY: the way into search, above the bar that stays. More has one too, for
+     further down the page. Both open #search (js/ui/search.js). -->
+<button type="button" class="search-open" id="search-open"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>Search any card, set or number</button>
+
 <!-- STICKY TOP: the bar with the tabs, and under it the page's own controls -->
 <div class="sticky-top">
 <div class="header">
@@ -22,6 +26,15 @@
   <!-- Read aloud everywhere, seen only on a phone's pages without cards: elsewhere the
        active tab, the chips or the set's name already say it. -->
   <h1 id="page-title">Pokémon TCG Collection Tracker</h1>
+  <!-- js/ui/search.js. The panel hangs under the field; on a phone both fill the screen. -->
+  <div class="search" id="search" role="search" aria-label="Cards">
+    <div class="search-field">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>
+      <input type="text" id="search-input" class="search-input" placeholder="Search any card, set or number" aria-label="Search any card, set or number" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <button type="button" class="search-close" id="search-close" aria-label="Close search" title="Close search">&times;</button>
+    </div>
+    <div class="search-panel" id="search-panel" hidden></div>
+  </div>
   <!-- PHONE ONLY, Master sets only: the page's controls that have no room in the bar.
        js/ui/menus.js moves them in here and back. -->
   <details class="more-menu filter-menu" id="filter-menu">
@@ -62,6 +75,7 @@
     <summary class="btn" id="more-summary" aria-label="More"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.1M12 12h.1M19 12h.1" stroke-width="3.5"/></svg>More<span class="notif-count" id="notif-count" hidden>0</span></summary>
     <div class="more-panel">
       <div class="sheet-head"><span>More</span><button type="button" class="sheet-close" aria-label="Close">&times;</button></div>
+      <button type="button" class="menu-item phone-only" id="more-search">Search cards</button>
       <!-- js/ui/dashboard.js setHomeView; remembered on this device. -->
       <div id="home-switch" class="menu-group">
         <span class="menu-label">Home shows</span>
@@ -142,6 +156,12 @@
               <button class="theme-opt cur-opt" data-cur="eur" aria-pressed="true" onclick="setPriceCur('eur')" title="Cardmarket prices, in euros">&euro; Euro</button>
               <button class="theme-opt cur-opt" data-cur="usd" aria-pressed="false" onclick="setPriceCur('usd')" title="TCGplayer prices, in dollars">$ Dollar</button>
               <button class="theme-opt cur-opt" data-cur="off" aria-pressed="false" onclick="setPriceCur('off')" title="Show no prices">Off</button>
+            </div>
+            <!-- js/ui/also-in.js. Hide until someone says yes; Home asks once. -->
+            <span class="settings-label">Cards in other collections</span>
+            <div class="theme-grid pv-grid sia-grid" role="group" aria-label="When a card is also in another collection">
+              <button class="theme-opt also-opt" data-also="on" aria-pressed="false" onclick="setAlsoIn(true)" title="A card says which of your other collections it is in">Show</button>
+              <button class="theme-opt also-opt" data-also="off" aria-pressed="true" onclick="setAlsoIn(false)" title="Do not mention your other collections">Hide</button>
             </div>
             <!-- Mode-specific: they act on different data. applyModeUI shows at most one. -->
             <div id="settings-master-only">
@@ -245,6 +265,8 @@
     <button class="preview-close" onclick="closePreview()" aria-label="Close">×</button>
     <div id="preview-content"></div>
     <div class="preview-meta" id="preview-meta"></div>
+    <!-- js/ui/also-in.js -->
+    <div class="preview-also" id="preview-also" aria-live="polite"></div>
     <div class="preview-price" id="preview-price" hidden>
       <div class="price-switch" role="group" aria-label="Currency">
         <button type="button" class="cur-opt" data-cur="eur" aria-pressed="true" onclick="setPriceCur('eur')" title="Cardmarket prices, in euros">&euro;</button>

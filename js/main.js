@@ -11,7 +11,7 @@
 // function the markup expects to exist — treat it as the wiring manifest.
 // =============================================================================
 
-import { state, saveMode, damagedLists } from './state.js';
+import { state, saveMode, damagedLists, clearCardCache } from './state.js';
 import * as storage from './storage.js';
 import { PALETTE_KEY, POKESTORE, DEFAULT_MODE, isValidMode } from './config.js';
 import {
@@ -26,6 +26,8 @@ import {
   toggleSort,
   syncMasterTicks,
   showMasterView,
+  onPokemonListChanged,
+  rerenderMaster,
 } from './ui/masterset.js';
 import { closePreview } from './ui/preview.js';
 import { closeTmsPopup } from './ui/tms.js';
@@ -54,6 +56,8 @@ import { initMenus } from './ui/menus.js';
 import { renderSetMode, selectAllSet, resetSet, openSetName, syncSetTicks, showSetView } from './ui/setmode.js';
 import { setPrintView, setStandInArt, swapPrintView, syncPrintViewUI } from './ui/printview.js';
 import { initPrices, setPriceCur, swapPriceCur, syncPriceUI } from './ui/prices.js';
+import { setAlsoIn, syncAlsoInUI } from './ui/also-in.js';
+import { initSearch } from './ui/search.js';
 import { initSetTotal } from './ui/set-total.js';
 import { initUndo } from './ui/undo.js';
 import { migrateJpIdsOnBoot, refreshJpCacheOnBoot } from './ui/jp-migrate.js';
@@ -342,6 +346,7 @@ if (damagedLists.size) {
 }
 initSetTotal(); // an open set's "Set total"; no request until it is clicked
 initUndo(); // the bar that takes a bulk tick back
+syncAlsoInUI();
 initPrices(); // prices on hover; listeners only, no request until a card is pointed at
 installSymbolFallback(); // before the first render, so no set symbol fails unseen
 // Session restore: a #s= link overrides the per-key persisted settings. Must run
@@ -370,6 +375,7 @@ function finishBoot() {
   // buildAll (whose renderBySet fills it via setNavRebuild).
   initMenus(); // before initHScroll, which measures the rows where they end up
   initSetNav();
+  initSearch();
   // After renderPokeChips: the fades are derived from
   // measured widths, so the rows have to hold their real content first. Later changes
   // (pills rebuilt, chips added, mode switched) are picked up by its own observers.
@@ -388,6 +394,17 @@ function finishBoot() {
   // Another open tab changed the ticks. The mode on screen repaints; the others do on entry.
   document.addEventListener('tcg:ticks-synced', () => {
     ({ dash: renderDashboard, master: syncMasterTicks, tms: syncBinder, set: syncSetTicks })[state.appMode]();
+  });
+  // Search added a Pokémon (`cards`) or a language to Master sets.
+  document.addEventListener('tcg:master-changed', e => {
+    const { cards } = e.detail;
+    if (state.appMode === 'master') {
+      if (cards) onPokemonListChanged();
+      else rerenderMaster();
+      return;
+    }
+    if (cards) clearCardCache();
+    masterRendered = false; // drawn again on the next visit
   });
   // Home says when the last backup was.
   document.addEventListener('tcg:backed-up', () => {
@@ -480,4 +497,6 @@ Object.assign(window, {
   // prices (Settings, the preview, and the € / $ switch in More)
   setPriceCur,
   swapPriceCur,
+  // "Also in" (Settings)
+  setAlsoIn,
 });

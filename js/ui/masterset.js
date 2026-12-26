@@ -307,7 +307,7 @@ function installCardDelegation(container) {
       );
     },
     restore: (tile, cardId, ticks) => changeCard(tile, cardId, () => writeTicks(state.checked, state.msPrints, cardId, ticks)),
-    preview: (cardId, print) => openPreview(state._meta.get(cardId), { cardId, print }),
+    preview: (cardId, print) => openPreview(state._meta.get(cardId), { cardId, print, here: 'master' }),
   });
 }
 

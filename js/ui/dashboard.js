@@ -30,6 +30,7 @@ import { setGoals, cardPlace, mirrorTileId } from './mirror-model.js';
 import { continuePlace, backupLine } from './home-model.js';
 import { expansionCard } from './expansion-card.js';
 import { exportData, importData } from './io.js';
+import { alsoInQuestion } from './also-in.js';
 import { nextInBinder } from './binder.js';
 import { countBinder } from './tms.js';
 import { langColor, mkTile, mkArt, syncTile, onTiles } from './tile.js';
@@ -445,7 +446,7 @@ function renderFirstRun(root) {
   restore.append(file);
   const note = el('p', 'dash-note', 'Your collections are saved in this browser only. Already have a backup? ');
   note.append(restore);
-  root.append(intro, goals, note);
+  root.append(intro, goals, ...[alsoInQuestion()].filter(Boolean), note);
 }
 
 // ── HOME ──────────────────────────────────────────────────────────────────────
@@ -513,4 +514,6 @@ export function renderDashboard() {
 
   root.replaceChildren();
   (view === 'overview' ? renderOverview : renderContinue)(root, sum, now);
+  const question = alsoInQuestion();
+  if (question) root.firstElementChild.after(question);
 }

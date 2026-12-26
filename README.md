@@ -31,6 +31,29 @@ refresh, messages, backup and settings. On a phone Print is in More too.
 In Master sets the list of sets stands beside the cards, with how many you have of each;
 **Hide set list** gives the cards its room. On a phone it is **Filter** → **Jump to set**.
 
+### Find a card
+**Search any card, set or number**, at the top of every page, finds a card by name, number and
+set, in any order: `charizard 199`, `pikachu 25 151` or `199/165`. Zeros in front and
+accents do not matter. On a phone it is above the page's title, and under **More**.
+
+- It searches the languages you track; the list beside the choices has the others.
+- You see one collection at a time: choose **Master sets**, **Sets** or **My binder** above
+  the results. It starts with the page you came from, and a tick goes only into the one chosen.
+- **In My binder** a card you have not chosen yet says **Add to binder**. After that you can
+  tick it.
+- A brand-new card can take up to a week to show in search. It is on its page as usual.
+- **In Master sets** a card of a Pokémon or language that is not on your list offers to add
+  that first, so that you can always find your tick again. Trainer and Energy cards can
+  only be ticked in Sets.
+- **Japanese cards** are in Master sets and My binder. Sets does not have them.
+- A tick here is for the card. Name its print on the card's own page.
+
+**Also in.** A card's preview and the search results can say where else you have it, for
+example "Also in: 151 (Reverse holo) · My binder". Home asks once whether you want this;
+**More** → **Settings** → **Cards in other collections** changes it. It never changes a tick.
+From My binder only cards you have count. Chinese, Korean, Thai and Indonesian cards
+are numbered differently in Sets, so there the line says they cannot be compared.
+
 ### My binder
 - **By Pokémon / By set** changes the order, and is remembered on your device.
 - To take a card out, open its preview and choose **Remove from My binder**, or click it
@@ -225,6 +248,7 @@ js/                   config, state (one shared `state` object), storage, main (
   api/                data: router, the TCGdex provider + data/ snapshot reader,
                       the TCGdex card catalogue (catalog, catalog-model),
                       Japanese cards (jp-source, jp-model, bulba-jp), image URLs, variants,
+                      card search (search, search-model),
                       the Pokémon catalogue (species, species-model)
   ui/                 one module per mode and feature, plus DOM-free *-model.js halves
 data/                 the pre-built snapshot and catalogues (committed, refreshed by CI)
@@ -256,6 +280,8 @@ Start with `js/main.js` (boot, mode switching, the window handler manifest),
 - Prints no source lists: `data/print-overrides.json`, added to the English cards'
   prints after that (see "Jumbo prints" and "Stamped prints" below).
 - Prices: live TCGdex, one card at a time, when someone looks at it (see "Prices" below).
+- Card search: `data/search/{lang}.json`, only the languages searched, on the first search
+  (see "Card search" below).
 - A user-triggered **Refresh card data** skips the catalogue and snapshot and fetches EN cards and
   set data live.
 
@@ -274,6 +300,7 @@ can't be reassigned across files). The markup uses inline `onclick="fn()"` handl
 | `tools/en-images.mjs` (by hand; after `tools/ptcg-data-probe.mjs`) | pokemon-tcg-data (cached) and its image site, `data/cat/en/`, `data/sets.json` | `img/en/`, `data/img-index.json` (committed) | none |
 | `tools/build-species.mjs` (`npm run build-species`; one-off, per new generation) | PokéAPI | `data/species.json` | none |
 | `tools/missing-card.mjs` (run by `missing-card.yml`) | an issue body, `data/` | `data/overrides.json` | none |
+| `tools/build-search.mjs` (`npm run build-search`) | `data/cat/`, `data/jp-cat/` and the other card lists in `data/` | `data/search/` | none |
 | `tools/prune-overrides.mjs` | `data/overrides.json`, `data/cat/`, `data/jp-cat/` | `data/overrides.json` | none |
 | `tools/tcgcsv-probe.mjs` (Mondays, and by hand) | TCGplayer via TCGCSV, `data/cat/en/`, `tools/tcgcsv-baseline.json` | `[coverage]` log lines, report (local); the baseline with `--update-baseline` | none |
 | `tools/jumbo-prints.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/` | `data/print-overrides.json`, report and `tools/conflicts.json` (local) | none |
@@ -285,7 +312,7 @@ can't be reassigned across files). The markup uses inline `onclick="fn()"` handl
 | `tools/ptcg-data-probe.mjs`, `tools/pokemonkorea-probe.mjs`, `tools/jp-gap-size.mjs` | research probes; reports stay local | — | their own |
 
 `.github/workflows/refresh-data.yml` runs build-data, build-catalog, the TCGplayer check,
-build-jp-catalog and build-images every Monday, and the two PokéWallet steps alone on the other days (see
+build-jp-catalog, build-images and build-search every Monday, and the two PokéWallet steps alone on the other days (see
 "Daily refresh" below); every day it ends with prune-overrides (see "Missing cards"
 below) and commits `data/` and `img/` when they changed. Every
 Pokémon's card list comes from the catalogue (see "Card catalogue" below). A pre-built
@@ -441,7 +468,8 @@ npm run build-catalog                 # every language
 node tools/build-catalog.mjs en de    # just these
 ```
 
-**Withdrawing it.** Delete `data/cat/` and the "Build card catalogue" workflow step.
+**Withdrawing it.** Delete `data/cat/` and the "Build card catalogue" workflow step, then run
+`npm run build-search`, since `data/search/` holds the same names and numbers.
 TCGdex stays credited in the footer for its other data. The app needs no change: without
 `data/cat/index.json` the router goes back to the per-Pokémon shards and live TCGdex, and
 Sets simply has no fallback. To withdraw only Korean or Simplified Chinese, set
@@ -761,7 +789,7 @@ re-read within ~14 days.
 - `--refresh` re-reads every set in one go (a paid plan's quota, or several runs).
 
 **Withdrawing it.** If PokéWallet asks, revert the commit that added `data/jp-cat/` and
-drop the workflow step. The app needs no change: with the files gone it falls back to
+drop the workflow step, and delete `data/search/ja.json`. The app needs no change: with the files gone it falls back to
 Bulbapedia on its own.
 
 ```bash
@@ -830,6 +858,32 @@ node tools/en-images.mjs                   # fetch them
 
 **Withdrawing them.** `git rm -r img/en`, delete the `en/` lines of `data/img-index.json`,
 and drop pokemon-tcg-data from the footer. The app needs no change.
+
+### Card search
+`data/search/{lang}.json` has every card's name and number, one line per set: 12 files, about 1 MB
+gzipped together. English is 138 KB, German 111 KB and Japanese 192 KB. The app fetches only the
+languages a search needs, on the first search, and keeps them until the page is closed.
+
+`tools/build-search.mjs` makes them from the card lists in `data/`, without any request, and the
+data workflow runs it on Mondays and on a manual run. Run it yourself after changing `data/cat/`
+or `data/jp-cat/`.
+
+Between two builds search can be behind the pages, as the Japanese list changes daily and Sets
+asks TCGdex live. A new card is on its page at once and in search within a week. The same goes
+for a hand-added Japanese card once PokéWallet lists it and it leaves `data/overrides.json`.
+A card that was removed or renumbered is still found, so before search stores a new tick,
+`js/api/still-listed.js` looks in the list the page itself shows. When the card is not there, or the list
+cannot be loaded, nothing is stored and the result says so. A tick you have can always be
+taken away.
+
+Cards in `data/overrides.json` are added by the app, so they need no rebuild.
+
+Matching and ranking are in `js/api/search-model.js`. What a result's button does in each
+collection is in `js/ui/search-ticks.js`: it never stores a tick the page would not show.
+"Also in" is `js/ui/also-in-model.js`; the answer to its question is `tcgAlsoIn_v1`.
+
+**Withdrawing it.** Delete `data/search/` and the "Build search files" workflow step, and
+remove `initSearch()` from `js/main.js` with the search markup in `index.html`.
 
 ### Prices
 

@@ -71,6 +71,25 @@ async function fill(box, target, current) {
   if (current()) box.replaceChildren(...nodes);
 }
 
+/**
+ * A card's price in a few words, for a search result: "from €0.12" when its prints differ.
+ * @returns {Promise<{text:string, title:string}>} empty when prices are off
+ */
+export async function priceSummary(cardId, { ownSet = false } = {}) {
+  const cur = state.priceCur,
+    market = MARKETS[cur]?.name;
+  if (!on() || !canPrice({ cardId, ownSet })) return { text: '', title: '' };
+  try {
+    const { rows } = cardPrices(await getPriceDetail(cardId, { ownSet }), cur);
+    const prices = [...new Set(rows.map(r => r.price).filter(p => p !== null))];
+    if (!prices.length) return { text: 'No price', title: `No ${market} price` };
+    const low = formatPrice(Math.min(...prices), cur);
+    return { text: prices.length > 1 ? `from ${low}` : low, title: [market, languageNote(cardId)].filter(Boolean).join(' · ') };
+  } catch {
+    return { text: 'Price not loaded', title: '' };
+  }
+}
+
 // ── HOVER NOTE ────────────────────────────────────────────────────────────────
 
 let tip = null,

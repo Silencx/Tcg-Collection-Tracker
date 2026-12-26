@@ -133,6 +133,17 @@ export async function getJpCards(names, { live = true, keep } = {}) {
 }
 
 /**
+ * Is this card among the Japanese cards of these Pokémon now?
+ * @returns {Promise<boolean|null>} null when their part of the catalogue could not be read
+ */
+export async function hasJpCard(id, names) {
+  const letters = [...new Set(names.map(speciesShardLetter).filter(Boolean))];
+  const parts = await Promise.all([catalogueSets(), ...letters.map(l => loadCat(`cards-${l}.json`))]);
+  if (parts.some(p => !p)) return null;
+  return (await getJpCards(names, { live: false })).rows.some(r => r.id === id);
+}
+
+/**
  * The names of these Japanese cards, from the catalogue and the sets we added; null when a
  * file of the catalogue could not be read.
  * @param {Set<string>} ids

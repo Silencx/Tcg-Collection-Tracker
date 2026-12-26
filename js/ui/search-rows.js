@@ -1,0 +1,179 @@
+// =============================================================================
+// ui/search-rows.js — one search result: scan, name, set, number, price and its button.
+// =============================================================================
+
+import { state } from '../state.js';
+import { LANGUAGES } from '../config.js';
+import { hostedEnKey, standInBase, tcgdexCardBase } from '../api/card-image-model.js';
+import { limitlessJpUrl, tcgdexSerieSegment } from '../api/images.js';
+import { imgMeta } from '../api/img-cache.js';
+import { jpImageKeyFor } from '../api/jp-model.js';
+import { localImage } from '../api/local-images.js';
+import { alsoInOf } from './also-in.js';
+import { el } from './dom.js';
+import { openPreview } from './preview.js';
+import { priceSummary } from './prices.js';
+import { actionFor, languageName } from './search-ticks.js';
+import { langColor, mkArt } from './tile.js';
+
+/** One card in one language, as the chosen collection has it. */
+export function resultOf(card, badge) {
+  return { id: `${badge}_${card.id}`, badge, card, name: card.names?.[badge] || card.name };
+}
+
+/** The card's scans, best first, by the same rules as the page it is on. */
+function sourcesOf({ card, badge }, inSets) {
+  const at = size => {
+    if (badge === 'JP') return [limitlessJpUrl(card.set.limitless, card.num), localImage(jpImageKeyFor(card.set.id, card.numKey), size)];
+    const lang = LANGUAGES.find(l => l.badge === badge);
+    if (!inSets && lang.mirror === 'placeholder') return [];
+    const { id, serie } = card.set,
+      folder = tcgdexSerieSegment(id, serie && { [id]: serie });
+    // The scan mark is about the list's own language, and a copied list has none of its own.
+    const own = inSets && (!card.scan || card.via) ? null : tcgdexCardBase(lang.code, folder, id, card.num);
+    const other = state.standInArt ? standInBase(lang.code, folder, id, card.num, { enId: !inSets }) : null;
+    const hosted = hostedEnKey(lang.code, id, card.num, state.standInArt);
+    return [own && `${own}/${size}.webp`, other && `${other}/${size}.webp`, hosted && localImage(hosted, size)];
+  };
+  return { lo: at('low').filter(Boolean), hi: at('high').filter(Boolean) };
+}
+
+function metaOf(result, inSets) {
+  const { card, badge, name } = result,
+    { lo, hi } = sourcesOf(result, inSets);
+  const native = state.nativeNames[badge]?.[card.name] || null;
+  return {
+    name: { en: name, native: native === name ? null : native },
+    setName: card.set.name,
+    num: `#${card.num || '—'}`,
+    lang: badge,
+    langColor: langColor(badge),
+    symSrc: card.set.symbol || null,
+    ...imgMeta(lo, hi),
+  };
+}
+
+/**
+ * What a press of the result's button does. A new tick is stored only when the card is in
+ * the list its page shows now: the search files can be days older (api/still-listed.js).
+ */
+function pressing({ act, result, where, paint, onDone }) {
+  let checking = false;
+  /** Nothing was stored, and why. `forGood`: the text takes the button's place, and its focus. */
+  function refuse(text, forGood) {
+    const p = el('p', 'sr-why', text);
+    p.setAttribute('role', 'status');
+    act.querySelector('.sr-why')?.remove();
+    if (!forGood) {
+      act.append(p);
+      return;
+    }
+    result.gone = true;
+    p.tabIndex = -1;
+    const hadFocus = act.contains(document.activeElement);
+    act.replaceChildren(p);
+    if (hadFocus) p.focus({ preventScroll: true });
+  }
+  return async function press(todo) {
+    if (checking) return;
+    if (todo.listed) {
+      checking = true;
+      const listed = await todo.listed().catch(() => null);
+      checking = false;
+      if (listed === null) {
+        refuse('Could not check this card, so nothing was saved. Try again.');
+        return;
+      }
+      if (!listed) {
+        refuse('This card is no longer in the card list. Search will drop it within a week.', true);
+        return;
+      }
+      // Ticked elsewhere, or its Pokémon taken off, while this was being checked.
+      if (actionFor(where, result).label !== todo.label) {
+        paint();
+        return;
+      }
+    }
+    act.querySelector('.sr-why')?.remove();
+    todo.run();
+    onDone(todo);
+  };
+}
+
+/**
+ * @param {object} result resultOf's
+ * @param {'master'|'set'|'tms'} where the collection chosen above the results
+ * @param {(did:object) => void} onDone told after its button did something
+ * @returns {{node:HTMLElement, result:object, paint:()=>void, price:()=>Promise<void>, clearPrice:()=>void}}
+ */
+export function mkRow(result, where, onDone) {
+  const inSets = where === 'set',
+    { card, badge, id } = result;
+  const meta = metaOf(result, inSets);
+  const spoken = `${meta.name.en}, ${card.set.name}, number ${card.num || 'unknown'}, ${languageName(badge)}`;
+  const node = el('li', 'sr-row');
+
+  const art = el('button', 'sr-art');
+  art.type = 'button';
+  art.setAttribute('aria-label', `Look at ${spoken}`);
+  const shown = { name: meta.name.en, native: null, setName: card.set.name, localId: card.num || '—', badge };
+  art.append(mkArt({ ...shown, color: meta.langColor, symSrc: meta.symSrc }, meta.imgSources));
+  // A second button in this one ("try the scan again") cannot be; the preview tries again.
+  art.addEventListener('click', () => openPreview(meta, { cardId: id, ownSet: inSets, here: where }));
+
+  const text = el('div', 'sr-text'),
+    name = el('div', 'sr-name', meta.name.en),
+    line = el('div', 'sr-set', `${card.set.name} · ${meta.num}`),
+    lang = el('span', 'sr-lang', badge);
+  if (meta.name.native) name.append(el('span', 'sr-native', ` ${meta.name.native}`));
+  lang.style.background = meta.langColor;
+  lang.title = languageName(badge);
+  line.append(' ', lang);
+  const also = el('div', 'sr-also');
+  text.append(name, line, also);
+
+  const price = el('div', 'sr-price'),
+    act = el('div', 'sr-act');
+  node.append(art, text, price, act);
+
+  const press = pressing({ act, result, where, paint: () => paint(), onDone });
+
+  function paint() {
+    const found = alsoInOf(id, where)?.text || '';
+    also.hidden = !found;
+    also.textContent = found;
+    const todo = actionFor(where, result);
+    if (result.gone && !todo.on) return;
+    if (todo.why) {
+      act.replaceChildren(el('p', 'sr-why', todo.why));
+      return;
+    }
+    let b = act.querySelector('button');
+    if (!b) {
+      b = el('button', 'sr-btn');
+      b.type = 'button';
+      act.replaceChildren(b);
+    }
+    b.classList.toggle('on', !!todo.on);
+    b.replaceChildren(todo.label, el('span', 'sr-only', `: ${spoken}`));
+    b.onclick = () => press(todo);
+  }
+
+  let asked = 0; // another currency was chosen while a price was on its way
+  function clearPrice() {
+    asked++;
+    price.textContent = '';
+    price.title = '';
+  }
+  async function loadPrice() {
+    clearPrice();
+    const mine = asked,
+      got = await priceSummary(id, { ownSet: inSets });
+    if (mine !== asked) return;
+    price.textContent = got.text;
+    price.title = got.title;
+  }
+
+  paint();
+  return { node, result, paint, price: loadPrice, clearPrice };
+}
