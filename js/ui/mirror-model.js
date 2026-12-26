@@ -1,15 +1,16 @@
 // =============================================================================
 // ui/mirror-model.js — the language tiles an English card gets in Master Set and TMS,
-// and the message about the languages whose tiles there are placeholders. No DOM.
+// and the message about the languages that have none there. No DOM.
 //
-// Master Set and TMS are built from the English card list: every language gets one tile
-// per English card, `{badge}_{English card id}`. For most languages the tile asks
-// TCGdex's CDN for that card's scan. For the `mirror:'placeholder'` ones (Korean,
-// Simplified Chinese) no such scan can exist, since none of their sets shares an id with
-// English, so the tile is a placeholder and requests nothing. Their own sets and cards
-// are in Set mode.
+// Master Set and TMS are built from the English card list: a card gets one tile per language
+// it was printed in (api/printed-model.js), `{badge}_{English card id}`. A tile ticked before
+// that was checked stays, whatever the language. No Asian set is an English one, so those
+// are all an Asian language has here; its own sets and cards are in Set mode. For the
+// `mirror:'placeholder'` ones (Korean, Simplified Chinese) TCGdex has no scans at all, so
+// such a tile requests nothing.
 // =============================================================================
 
+import { printedIn, WESTERN } from '../api/printed-model.js';
 import { LANGUAGES } from '../config.js';
 import { isDigitalOnly } from './setmode-model.js';
 
@@ -20,6 +21,13 @@ import { isDigitalOnly } from './setmode-model.js';
  * @param {string} enCardId the English card's TCGdex id
  */
 export const mirrorTileId = (lang, enCardId) => `${lang.badge}_${enCardId}`;
+
+/** Does a card get a tile in `lang`: was it printed, or is it ticked already? */
+export const hasTile = (lang, setId, localId, names, ticked) =>
+  printedIn(lang.code, setId, localId, names) || ticked.has(mirrorTileId(lang, `${setId}-${localId}`));
+
+/** The languages that have no tiles of their own here: none of their sets is an English one. */
+export const ownSetLangs = (languages = LANGUAGES) => languages.filter(l => !WESTERN.includes(l.code));
 
 /**
  * Where a listed card belongs, or null. Read from its image base, "https://assets.tcgdex.net/
@@ -42,17 +50,19 @@ export function cardPlace(card) {
  * @param {Array<{image?:string}>} cards the tracked Pokémon's cards
  * @param {Set<string>} langs the badges shown
  * @param {Set<string>} ids Master set's ticks
+ * @param {object} [names] each language's sets (printedIn's)
  * @returns {Map<string, {owned:number, total:number}>} by set id
  */
-export function setGoals(cards, langs, ids, languages = LANGUAGES) {
-  const shown = languages.filter(l => langs.has(l.badge));
+export function setGoals(cards, langs, ids, names) {
+  const shown = LANGUAGES.filter(l => langs.has(l.badge));
   const goals = new Map();
   if (!shown.length) return goals;
   for (const card of cards || []) {
     const place = cardPlace(card);
     if (!place) continue;
-    const goal = goals.get(place.setId) || goals.set(place.setId, { owned: 0, total: 0 }).get(place.setId);
     for (const lang of shown) {
+      if (!hasTile(lang, place.setId, place.localId, names, ids)) continue;
+      const goal = goals.get(place.setId) || goals.set(place.setId, { owned: 0, total: 0 }).get(place.setId);
       goal.total++;
       if (ids.has(mirrorTileId(lang, `${place.setId}-${place.localId}`))) goal.owned++;
     }
@@ -86,7 +96,7 @@ export function cardListShare(meta, code) {
 }
 
 /**
- * The message for one placeholder language, as HTML (labels and links are ours,
+ * The message for one of ownSetLangs, as HTML (labels and links are ours,
  * from config.js).
  * @param {{badge:string, label:string, sources?:Array<{name:string,url:string}>}} lang
  * @param {{sets:number, withCards:number}|null} share cardListShare's answer; null
@@ -103,7 +113,7 @@ export function mirrorNotice(lang, share) {
     : `Sets shows the ${name} sets TCGdex lists.`;
   return (
     `<strong>${lang.label} (${lang.badge})</strong>: ${lists} ` +
-    `The ${lang.badge} tiles here stay placeholders, since no ${name} card is also an English card.` +
+    `Master sets and My binder have no ${lang.badge} cards: they go by the English sets, and no ${name} set is one of those. Cards you ticked before stay.` +
     (links ? ` Fuller card lists: ${links}` : '')
   );
 }

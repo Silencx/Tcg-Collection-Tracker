@@ -8,17 +8,17 @@
 //
 // WHICH LIST. Sets shows each language's own cards (ownList). Master sets and My binder show
 // every language on the English card list (ui/mirror-model.js), so there a German card is an
-// English card with its German name (mirrorList). Japanese cards are a list of their own.
+// English card with its German name (mirrorList), if it was printed in German. Japanese cards are a list of their own.
 // =============================================================================
 
 import { naturalCompare } from './catalog-model.js';
 import { jpCardId, jpNumKey } from './jp-model.js';
 import { readDexIds } from './match-model.js';
 import { numberKey } from './overrides-model.js';
+import { WESTERN, printedIn } from './printed-model.js';
 import { foldName } from './species-model.js';
 
-/** The languages whose sets have the same ids and numbers as the English ones. */
-export const WESTERN = ['en', 'de', 'fr', 'es', 'it', 'pt'];
+export { WESTERN };
 
 // ── TEXT ──────────────────────────────────────────────────────────────────────
 
@@ -122,8 +122,8 @@ export function ownList(file, lang, meta, english = null) {
 }
 
 /**
- * The English cards, each standing for its card in every language asked for: Master sets and
- * My binder.
+ * The English cards, each standing for its card in the languages asked for that it was
+ * printed in: Master sets and My binder.
  * @param {object[]} langs LANGUAGES entries
  * @param {Map<string, object>} files code → the language's own file, for its names
  */
@@ -132,7 +132,9 @@ export function mirrorList(english, langs, files, meta) {
   return [...english.sets].flatMap(([id, rows]) => {
     const set = metaSet(meta, id, 'en');
     set.texts = [...new Set([...set.texts, ...nameTexts(langs.map(l => meta.names?.[l.code]?.[id]))])];
-    return rows.map(r => {
+    return rows.flatMap(r => {
+      const printed = langs.filter(l => printedIn(l.code, id, r[0], meta.names));
+      if (!printed.length) return [];
       const card = `${id}-${r[0]}`;
       const names = Object.fromEntries(local.map(([badge, map]) => [badge, map.get(card)]).filter(([, n]) => n));
       return {
@@ -143,7 +145,7 @@ export function mirrorList(english, langs, files, meta) {
         names,
         texts: nameTexts([r[1], ...Object.values(names)]),
         code: plainCode(r[0]),
-        langs: langs.map(l => l.badge),
+        langs: printed.map(l => l.badge),
         dex: dexOf(r),
         scan: scanOf(r),
       };

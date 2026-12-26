@@ -20,7 +20,7 @@ import {
   tmsOwnedKnown,
 } from '../state.js';
 import { LANGUAGES, BADGE_ORDER, DIGITAL_SERIES, TMS_CACHE_TTL } from '../config.js';
-import { mirrorTileId, mirrorLangs } from './mirror-model.js';
+import { hasTile, mirrorTileId, mirrorLangs } from './mirror-model.js';
 import { limitlessJpUrl, tcgdexSymbolUrl, tcgdexSerieSegment } from '../api/images.js';
 import { tcgdexCardBase, isMisfiledCdnUrl, standInBase, hostedEnKey, savedCardSources } from '../api/card-image-model.js';
 import { router } from '../api/router.js';
@@ -276,10 +276,8 @@ function firstOfEach(rows) {
   return rows.filter(r => !seen.has(r.id) && seen.add(r.id));
 }
 
-/** The English-numbered cards, once for each language that shares their number. */
+/** The English-numbered cards, once for each language they were printed in. */
 async function mirrorCards(rows, pokeName) {
-  // EN ids; the TW, TH and ID sets share none with English, so those tiles mostly get no
-  // scan, as in Master set.
   const list = firstOfEach(rows.filter(c => typeof c?.id === 'string' && c.id.includes('-')));
   const setOf = id => id.slice(0, id.lastIndexOf('-'));
   const meta = await router.getSetMeta({ setIds: [...new Set(list.map(c => setOf(c.id)))] }).catch(() => ({}));
@@ -296,16 +294,18 @@ async function mirrorCards(rows, pokeName) {
       localId,
       symSrc: meta.symbols?.[setId] || tcgdexSymbolUrl(serie, setId),
       serie,
+      printed: true, // checked with hasTile; an older list was not
     };
+    const has = lang => hasTile(lang, setId, localId, meta.names, state.tmsIncluded);
     const tile = lang => ({ id: mirrorTileId(lang, c.id), ...shared, lang: lang.badge, langColor: lang.color });
     return [
-      ...TILE_LANGS.art.map(lang => {
+      ...TILE_LANGS.art.filter(has).map(lang => {
         // The CDN folder, not lang.code: TW art lives under zh-tw (card-image-model.js).
         const base = tcgdexCardBase(lang.code, serie, setId, localId);
         return { ...tile(lang), imgSrc: `${base}/low.webp`, hiSrc: `${base}/high.webp`, variants: c.variants || null };
       }),
       // KR and SC: a placeholder, no image request (mirror-model.js).
-      ...TILE_LANGS.placeholder.map(lang => ({ ...tile(lang), imgSrc: null, hiSrc: null })),
+      ...TILE_LANGS.placeholder.filter(has).map(lang => ({ ...tile(lang), imgSrc: null, hiSrc: null })),
     ];
   });
 }
@@ -336,15 +336,17 @@ function jpCards(jp, pokeName) {
 
 export async function fetchTmsCardsForPoke(pokeName) {
   // A cached list is read again after a while (new cards come out), and when a source
-  // failed the last time. It is also rebuilt, once, when it predates any of three fixes:
+  // failed the last time. It is also rebuilt, once, when it predates any of four fixes:
   //   • the stable JP ids (no `imgKey` on its JP cards) — it predates the catalogue,
   //     so refetch rather than show the old, shorter JP list;
   //   • the real CDN series (no `serie` on its other cards) — its image URLs were built
   //     from the id-slicing guess, which 404s for a large minority of sets;
-  //   • the zh-tw image folder (a TW URL under /zh-Hant/, which is always a 404).
+  //   • the zh-tw image folder (a TW URL under /zh-Hant/, which is always a 404);
+  //   • the check that a card was printed in its language (no `printed`).
   const cached = state.tmsPokeCache.get(pokeName);
   if (cached && Date.now() - (state.tmsCacheTimes.get(pokeName) || 0) < TMS_CACHE_TTL) {
-    const stale = c => c && (c.lang === 'JP' ? !c.imgKey : !c.serie || DIGITAL_SERIES.has(c.serie) || isMisfiledCdnUrl(c.imgSrc));
+    const stale = c =>
+      c && (c.lang === 'JP' ? !c.imgKey : !c.printed || !c.serie || DIGITAL_SERIES.has(c.serie) || isMisfiledCdnUrl(c.imgSrc));
     if (!cached.some(stale)) return cached;
   }
 
@@ -368,7 +370,7 @@ export async function fetchTmsCardsForPoke(pokeName) {
 
   // A list never gets shorter under your ticks: a card you included stays.
   const listed = new Set(cards.map(c => c.id));
-  for (const c of cached || []) if (state.tmsIncluded.has(c.id) && !listed.has(c.id)) cards.push(c);
+  for (const c of cached || []) if (state.tmsIncluded.has(c.id) && !listed.has(c.id)) cards.push({ ...c, printed: true });
 
   state.tmsPokeCache.set(pokeName, cards);
   // Without the Japanese catalogue the list may be short, so it is read again next time.

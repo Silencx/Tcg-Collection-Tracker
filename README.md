@@ -93,16 +93,21 @@ My binder uses the same catalogue.
 - **Traditional Chinese, Thai and Indonesian** cards show TCGdex's scan where it has one,
   which is about a third of them. These languages have their own sets, with ids that
   English does not share, so the scans appear when you open one of their sets in
-  Sets. Their tiles in Master sets and My binder use English card ids and
-  mostly show the placeholder.
+  Sets. Master sets and My binder have none of their cards.
 - **Korean and Simplified Chinese** sets come from TCGdex too: 95 Korean and 41
   Simplified Chinese sets with names, dates and sizes, but card lists for only a few of
   them (3 Korean sets and 1 Chinese one, November 2026) and no scans. 59 more Korean sets
   show a list copied from Japanese (see "Copied card lists"). Open one in
   Sets; a set with no card list at all is greyed out, and the Missing card form below adds
-  the cards TCGdex lacks. Their tiles in Master sets and My binder stay placeholders,
-  because no Korean or Chinese set shares an id with English. **More** → **Messages** says how
+  the cards TCGdex lacks. Master sets and My binder have none of their cards. **More** → **Messages** says how
   many of their sets have a card list.
+
+Master sets and My binder go by the English card list, and show a card in another language
+only when that language has its set (`js/api/printed-model.js`, from the set names in
+`data/sets.json`). No Asian set is an English one, so only Japanese, which has a list of its
+own, is there next to the European languages. A card you ticked before this was checked
+stays. Where TCGdex lists cards without naming their set in that language (German POP Series
+and EX trainer kits, nine French Arceus cards), the file has an exception.
 
 A card with no scan shows the same card in another language when TCGdex has that scan,
 marked **EN art** or **JP art** on the tile, in the preview and on printed cards: the
@@ -475,7 +480,7 @@ TCGdex stays credited in the footer for its other data. The app needs no change:
 Sets simply has no fallback. To withdraw only Korean or Simplified Chinese, set
 `hasSetsApi: false` on its entry in `js/config.js` and delete its `data/cat/` folder: the
 next build leaves its sets out of `data/sets.json` and Sets stops offering it,
-while its tiles on English cards stay placeholders, ticks and all.
+while tiles on English cards that were ticked stay.
 
 ### Copied card lists
 
