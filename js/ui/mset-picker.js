@@ -70,20 +70,36 @@ function cameoCount({ pokes }) {
   return english.filter(c => inParts(parts, c, files)).length;
 }
 
-function cameoSwitch(set, press) {
+/**
+ * The cameo switch, between the list and the buttons: always in sight, also before a Pokémon
+ * is picked. One element that is updated, not drawn again, so it keeps the keyboard.
+ * @param {(on:boolean) => void} press
+ */
+function cameoSwitch(press) {
   const row = el('label', 'picker-cameo'),
-    box = el('input'),
-    text = el('span'),
-    who = set.pokes.length === 1 ? set.pokes[0] : 'one of these Pokémon',
-    n = cameoCount(set);
+    box = el('input', 'toggle'),
+    text = el('span', 'picker-cameo-text'),
+    about = el('span');
   box.type = 'checkbox';
-  box.checked = set.cameos;
-  box.dataset.key = 'cameos';
-  box.addEventListener('change', press);
+  box.setAttribute('role', 'switch');
+  box.addEventListener('change', () => press(box.checked));
+  text.append(el('strong', '', 'Include cameo cards'), about);
+  row.append(text, box);
+  const sync = set => {
+    box.checked = set.cameos;
+    // An illustrator or a theme is in no picture.
+    box.disabled = !set.pokes.length && set.parts.length > 0;
+    about.textContent = cameoText(set, box.disabled);
+  };
+  return { row, sync };
+}
+
+function cameoText(set, off) {
+  if (off) return 'For sets with a Pokémon in them.';
+  if (!set.pokes.length) return 'Other cards that have your Pokémon in the picture.';
+  const n = cameoCount(set);
   const count = n === null ? '' : ` ${n ? `Up to ${cardCount(n)} in English.` : 'None are known in English.'}`;
-  text.append(el('strong', '', 'Include cameo cards'), el('span', '', `Other cards that have ${who} in the picture.${count}`));
-  row.append(box, text);
-  return row;
+  return `Other cards that have ${set.pokes.length === 1 ? set.pokes[0] : 'one of these Pokémon'} in the picture.${count}`;
 }
 
 const cardCount = n => `${n.toLocaleString()} ${n === 1 ? 'card' : 'cards'}`;
@@ -153,11 +169,13 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
     const n = pokes.length + parts.length;
     if (!n) return;
     list.append(sectionLabel(`In this set (${n})`), tileGrid([...pokes.map(p => pokeTile(p)), ...parts.map(p => partTile(p))]));
-    if (pokes.length) list.append(cameoSwitch({ pokes, cameos }, () => changed({ cameos: !cameos })));
     if (parts.length) list.append(el('p', 'picker-note', ENGLISH_ONLY));
   }
 
+  const cameoRow = cameoSwitch(on => changed({ cameos: on }));
+
   function syncFoot() {
+    cameoRow.sync({ pokes, parts, cameos });
     if (!createBtn) return;
     createBtn.disabled = !(pokes.length + parts.length);
     nameField.placeholder = createBtn.disabled ? 'Name (optional)' : msetName({ name: '', pokes, parts });
@@ -169,6 +187,8 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
     search: 'Search Pokémon, illustrators, themes…',
     paint,
     foot(foot) {
+      foot.before(cameoRow.row);
+      syncFoot();
       if (!onCreate) {
         foot.append(footButton('picker-act', 'Done', () => modal.close()));
         return;
@@ -185,6 +205,7 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
 
   loadSources().then(ok => {
     failed = !ok;
+    syncFoot(); // the number of cameos is known now
     modal.repaint();
   });
 }

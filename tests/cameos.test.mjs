@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { allParts, idsOfPart, inParts, readCameos } from '../js/api/themes-model.js';
 import { listKey, readMset, sameContents } from '../js/ui/mset-model.js';
-import { cameosBody, csvRows, sheetRows } from '../tools/lib/cameos.mjs';
+import { cameosBody, csvRows, packedPrints, sheetRows } from '../tools/lib/cameos.mjs';
 
 const SHEET = `Ndex,Cameo Pokémon,Card name,Set,#,Notes\r
 273,Seedot,Shiftry,Temporal Forces,163,\r
@@ -86,4 +86,14 @@ test('the built file names Pokémon the app knows and cards of the English list'
     [],
   );
   assert.ok(readCameos(json).cameo.get('Seedot').has('sv05-163'));
+});
+
+test('print variants are stored once per kind and come back per card', () => {
+  const holo = { normal: false, holo: true },
+    plain = { normal: true, holo: false };
+  const prints = packedPrints(new Map([['sv05-163', holo], ['sv05-7', plain], ['base1-4', holo]])); // prettier-ignore
+  assert.equal(prints.length, 2);
+  const { cameoPrints } = readCameos({ builtAt: 'x', pokemon: {}, prints });
+  assert.deepEqual([cameoPrints.get('sv05-163'), cameoPrints.get('base1-4'), cameoPrints.get('sv05-7')], [holo, holo, plain]);
+  assert.equal(readCameos({ builtAt: 'x', pokemon: {} }).cameoPrints.size, 0, 'a file from before has none');
 });

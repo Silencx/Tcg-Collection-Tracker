@@ -105,7 +105,7 @@ and Portuguese printings. The Japanese and other Asian cards come with Pokémon 
 the cards that show one of its Pokémon in the picture while the card is of another one:
 Seedot on Temporal Forces' Shiftry. They are marked **cameo**, and holding or opening the
 card says who is in it. It is off at first and set per master set: change it with **+ Add**,
-or under **More** → **Settings** → **This master set**. Switching it off hides those cards and
+or in **More**, where it is the first line. Switching it off hides those cards and
 keeps their ticks. The list has English cards (and so their European printings), 1,475 of
 them for 696 Pokémon in December 2026. Cards that only came out in Japanese are not in it.
 
@@ -949,6 +949,9 @@ reads it every Monday and matches each row by set, number and the start of the n
 `npm run build-cameos -- --log` lists what matched no card. The sheet has no licence, so take
 the file out if its maker asks: delete `data/cameos.json` and the "Build cameos" step, and
 a set with the switch on then only says that it could not load them.
+
+The file also has the cards' print variants (H, R, +1), from TCGdex, so that switching cameos
+on asks TCGdex nothing: asked for in the page, a hundred cards took it over four seconds.
 
 A set stores `cameos: true`, not the cards. `allParts` in `js/api/themes-model.js` turns that
 into one more part per Pokémon of the set.
