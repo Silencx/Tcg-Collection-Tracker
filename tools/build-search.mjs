@@ -2,7 +2,8 @@
 // =============================================================================
 // tools/build-search.mjs — data/search/{code}.json, the lists card search reads.
 //
-// Made from data/cat/, data/jp-cat/, data/jp-extra.json and data/sets.json; no requests.
+// Made from data/cat/, data/jp-cat/, data/jp-extra.json, data/species.json and
+// data/sets.json; no requests.
 // The data refresh runs it on Mondays, so these files may be a few days behind the Japanese
 // list; js/api/still-listed.js allows for that. A file whose cards did not change
 // is written back byte for byte, and one whose card list is gone is removed.
@@ -14,6 +15,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFile
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { asianDex, ASIAN } from './lib/asian-dex.mjs';
 import { stampBuiltAt } from './lib/built-at.mjs';
 import { countCards, formatSearch, searchBody, searchBodyJp } from './lib/search-index.mjs';
 
@@ -29,9 +31,18 @@ function bodies() {
   const meta = readJson('sets.json');
   const out = [];
   if (existsSync(resolve(DATA, 'cat', 'index.json'))) {
-    for (const code of Object.keys(readJson('cat', 'index.json').langs)) {
+    const codes = Object.keys(readJson('cat', 'index.json').langs);
+    const lists = Object.fromEntries(codes.map(code => [code, shardRows(`cat/${code}`)]));
+    const dex = asianDex(lists, readJson('species.json'));
+    for (const code of codes) {
       const copies = existsSync(resolve(DATA, 'cat', code, 'copied.json')) ? readJson('cat', code, 'copied.json').rows : [];
-      out.push(searchBody(code, shardRows(`cat/${code}`), copies, meta));
+      out.push(searchBody(code, lists[code], copies, meta, dex.get(code)));
+      if (!ASIAN.includes(code)) continue;
+      const none = [...dex.get(code)].filter(([, found]) => !found.length).map(([id]) => id);
+      if (none.length)
+        console.log(
+          `[build-search] ${code}: no Pokémon found for ${none.length} of ${dex.get(code).size} cards: ${none.slice(0, 12).join(', ')}`,
+        );
     }
   }
   if (existsSync(resolve(DATA, 'jp-cat', 'sets.json'))) {

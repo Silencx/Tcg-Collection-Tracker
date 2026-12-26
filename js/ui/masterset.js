@@ -2,7 +2,8 @@
 // ui/masterset.js — Master sets: render + interactions.
 //
 // Owns: the per-era / per-set card grid (renderBySet), the language summary button,
-// the Pokémon chips, the JP card injection (rows from api/jp-source.js, DOM built here),
+// the Pokémon chips, the Asian card injection (rows from api/jp-source.js and
+// api/asian-source.js, DOM built here),
 // the data orchestrator (buildAll) and refresh/clear/reset/sort. A tile is built in
 // tile.js and the preview is preview.js, both shared with the other modes. Card data
 // comes through api/router.js.
@@ -23,6 +24,7 @@ import {
 import { LANGUAGES, BADGE_ORDER, CACHE_TTL } from '../config.js';
 import { limitlessJpUrl, tcgdexSymbolUrl } from '../api/images.js';
 import { tcgdexCardBase, standInBase, hostedEnKey } from '../api/card-image-model.js';
+import { ASIAN_LANGS, asianArt, getAsianCards } from '../api/asian-source.js';
 import { router } from '../api/router.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
 import { getJpCards } from '../api/jp-source.js';
@@ -148,7 +150,7 @@ function rerenderMaster() {
   if (window.scrollY < y) japanese?.then(() => window.scrollTo(0, y));
 }
 let painted = null; // what paintMaster drew last; null while a list is loading
-let jpPending = false; // the Japanese sets are still on their way
+let asianPending = false; // the Japanese and other Asian sets are still on their way
 
 // Every load and every paint takes a number. An answer that arrives when a newer one has
 // started is dropped: it would add its cards to a page that has moved on.
@@ -166,7 +168,7 @@ function clearGrid() {
   return container;
 }
 
-/** Draw a card list from scratch. Returns a promise for the Japanese sets when they are shown. */
+/** Draw a card list from scratch. Returns a promise for the Asian sets when they are shown. */
 function paintMaster(data) {
   painted = data;
   const container = clearGrid(),
@@ -174,18 +176,20 @@ function paintMaster(data) {
   // Saved languages this mode does not know would show an empty page for no reason.
   if (state.activeLangs.size && !MASTER_LANGS.some(b => state.activeLangs.has(b))) state.activeLangs = new Set(['EN']);
   renderBySet(data.cards, data.setNamesAll || {}, container, data.setMeta || { dates: {}, symbols: {} });
-  jpPending = state.activeLangs.has(JP_LANG.badge);
+  const isCurrent = () => run === paintRun;
+  const parts = [state.activeLangs.has(JP_LANG.badge) && fetchAndInjectJPCards, shownLangs(ASIAN_LANGS).length && injectAsianCards].filter(
+    Boolean,
+  );
+  asianPending = parts.length > 0;
   renderLanguages();
   gridChanged(container);
-  if (!jpPending) return null;
-  return fetchAndInjectJPCards(container, () => run === paintRun)
-    .catch(e => console.warn('JP fetch failed:', e.message))
-    .then(() => {
-      if (run === paintRun) {
-        jpPending = false;
-        syncEmptyNotice(container);
-      }
-    });
+  if (!asianPending) return null;
+  const all = parts.map(add => add(container, isCurrent).catch(e => console.warn('Asian cards failed:', e.message)));
+  return Promise.all(all).then(() => {
+    if (!isCurrent()) return;
+    asianPending = false;
+    syncEmptyNotice(container);
+  });
 }
 
 /** The blocks on the page changed: the side panel, the collapse state and the totals follow. */
@@ -402,13 +406,13 @@ function removePoke(name) {
 // ── DOM HELPERS ───────────────────────────────────────────────────────────────
 // Which languages' tiles on an English card get art, and which a placeholder.
 const TILE_LANGS = mirrorLangs();
-// Every language this mode can show. Japanese sets are their own list (fetchAndInjectJPCards).
+// Every language this mode can show. Asian sets are lists of their own (injectAsianCards).
 const MASTER_LANGS = [...TILE_LANGS.art, ...TILE_LANGS.placeholder, JP_LANG].map(l => l.badge);
 const shownLangs = langs => langs.filter(l => state.activeLangs.has(l.badge));
 
 /**
- * The message on each language without cards here (TW, TH, ID, KR, SC), with how many of its
- * sets TCGdex has a card list for. data/sets.json is memoized, so after the first read this
+ * The message on each language whose card lists have gaps (TW, TH, ID, KR, SC), with how many
+ * of its sets TCGdex has one for. data/sets.json is memoized, so after the first read this
  * costs no request; without the file the note says less. Once per session.
  */
 function noteMirrorLangs() {
@@ -686,9 +690,9 @@ function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, sym
     bySeries.get(key).push(si);
   });
 
-  // Notices on the languages without cards here go to the BELL ONLY — recordNotice, not mkBanner.
+  // Notices on the languages with gaps go to the BELL ONLY — recordNotice, not mkBanner.
   //
-  // "Master sets has no KR cards" is a standing fact about the data, not an
+  // "Some KR cards can be missing" is a standing fact about the data, not an
   // event: it was true before you opened the page and will be true after. As an in-flow
   // banner it would be a permanent strip above the sets on every render, saying the same
   // thing every time. The notification log is the right home for a message you read
@@ -812,7 +816,7 @@ function countTicks() {
 // why. Inside #dyn, so it goes with the grid.
 function syncEmptyNotice(container) {
   document.getElementById('ms-empty')?.remove();
-  if (!painted || jpPending || statShown) return;
+  if (!painted || asianPending || statShown) return;
   const note = document.createElement('div');
   note.id = 'ms-empty';
   note.className = 'empty-note';
@@ -842,6 +846,7 @@ function updRefreshBtn(ts) {
 //   EN card list → router (data/ snapshot → live TCGdex)
 //   JP card list → api/jp-source.js (PokéWallet catalogue → Bulbapedia); ids are
 //                  api/jp-model.js's stable `JP_{set}_{number}`, the same in TMS
+//   TW, TH, ID, KR and SC → api/asian-source.js; ids as in Sets
 //   Images: TCGdex CDN for EN and the other TCGdex languages, then a hosted English scan
 //   (card-image-model.js, rule 4); JP from the Limitless
 //   CDN → hosted copy (img/) → placeholder.
@@ -923,6 +928,57 @@ async function fetchAndInjectJPCards(container, isCurrent) {
 
   gridChanged(container);
 }
+// The era a set belongs to is that of the English sets of its time. TCGdex files the Asian
+// sets under series of their own: S, SV and SM.
+const ASIAN_ERAS = { S: 'swsh' };
+
+/** The Asian cards by set, in the page's sort order; TW, TH and ID share most sets. */
+function asianSetsInOrder(cards) {
+  const bySet = new Map();
+  for (const c of cards) {
+    if (!bySet.has(c.setId)) {
+      const era = ASIAN_ERAS[c.serie] || String(c.serie || '').toLowerCase();
+      bySet.set(c.setId, { id: c.setId, era, date: c.date, sym: c.symbol, names: new Set(), cards: [] });
+    }
+    const set = bySet.get(c.setId);
+    set.names.add(c.setName);
+    set.cards.push(c);
+  }
+  return [...bySet.values()].sort((a, b) => (a.date === b.date ? 0 : a.date < b.date === state.sortDesc ? 1 : -1));
+}
+
+function addAsianTile(grid, c) {
+  const native = c.name === c.species ? null : c.name;
+  const shown = { cardId: c.id, name: c.species, native, names: [c.species, native].filter(Boolean).join(' · ') };
+  return addTiles(
+    grid,
+    { ...shown, setName: c.setName, localId: c.localId, badge: c.badge, color: c.color, symSrc: c.symbol },
+    asianArt(c, state.standInArt),
+  );
+}
+
+/** The cards of the Chinese, Korean, Thai and Indonesian sets, in the languages shown. */
+async function injectAsianCards(container, isCurrent) {
+  const { cards, failed } = await getAsianCards(
+    state.pokemonList,
+    shownLangs(ASIAN_LANGS).map(l => l.badge),
+  );
+  if (!isCurrent()) return;
+  if (failed.length)
+    recordNotice(`Couldn't load the ${failed.join(', ')} cards. To retry: reload the page.`, 'banner-amber', { once: 'asian-failed' });
+  if (!cards.length) return;
+  const gm = gridMetrics(container);
+  for (const si of asianSetsInOrder(cards)) {
+    // The set's code is the same in every language, and printed on the card.
+    const name = `${[...si.names].join(' | ')} (${si.id})`;
+    const block = mkSetBlock(name, name, si.sym, 'c-green');
+    block.dataset.releaseDate = new Date(si.date).getTime() || 0;
+    fillSet(block, si.cards, gm, addAsianTile);
+    container.insertBefore(block, placeInEra(container, si));
+  }
+  gridChanged(container);
+}
+
 /** The tracked Pokémon's cards and their sets, or null when a newer load has started. */
 async function fetchMasterData(forceRefresh, isCurrent) {
   const res = await router.getCards(state.pokemonList, { forceRefresh });
@@ -981,7 +1037,7 @@ async function buildAll(forceRefresh) {
     isCurrent = () => run === loadRun;
   const container = clearGrid();
   painted = null;
-  jpPending = false;
+  asianPending = false;
   resetCollapse(); // a new list starts open; the same list drawn again keeps its state
 
   // The ONLY two in-flow banners are this one and the failure banner in the catch below

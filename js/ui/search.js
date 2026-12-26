@@ -15,7 +15,6 @@ import { loadImageIndex } from '../api/local-images.js';
 import { searchList } from '../api/search.js';
 import { enoughTyped, parseQuery, searchCards, speciesWords, wordsOf } from '../api/search-model.js';
 import { loadSetNames } from './also-in.js';
-import { compareNote } from './also-in-model.js';
 import { enterDialog, leaveDialog } from './dialog.js';
 import { el } from './dom.js';
 import { mkRow, resultOf } from './search-rows.js';
@@ -107,8 +106,7 @@ function placeSwitch() {
 function headNotes() {
   const byPrint = state.printView !== 'off' ? ' This ticks the card; name the print on its page.' : '';
   const notes = [`Ticks here go into ${placeName(where)} only.${byPrint}`];
-  if (state.showAlsoIn) notes.push(...languages().map(b => compareNote(b, where)));
-  return [...new Set(notes.filter(Boolean))].map(t => el('p', 'sr-note', t));
+  return notes.map(t => el('p', 'sr-note', t));
 }
 
 function drawHead() {

@@ -3,12 +3,15 @@
 //
 // Master sets and My binder go by the English card list and show each card once per
 // language. Not every set came out in every language: Sandstorm has no Spanish cards, and no
-// Korean, Chinese, Thai or Indonesian set is an English one. So a card is shown in a
+// Korean, Chinese, Thai or Indonesian set is an English one (api/asian-source.js has those). So a card is shown in a
 // language only when that language has its set.
 // =============================================================================
 
 /** The languages whose sets have the same ids and numbers as the English ones. */
 export const WESTERN = ['en', 'de', 'fr', 'es', 'it', 'pt'];
+
+/** Does this language have sets of its own instead (api/asian-source.js)? */
+export const hasOwnSets = code => !WESTERN.includes(code);
 
 /**
  * Cards TCGdex lists in a language without naming their set there: set id → which numbers.

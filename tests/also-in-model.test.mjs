@@ -2,12 +2,12 @@
 // that a card is NOT somewhere.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alsoIn, compareNote, readAlsoIn } from '../js/ui/also-in-model.js';
+import { alsoIn, readAlsoIn } from '../js/ui/also-in-model.js';
 
 const pair = (cards = [], prints = []) => ({ cards: new Set(cards), prints: new Set(prints) });
 const lists = ({ master = pair(), set = pair(), tms = pair(), owned = pair() } = {}) => ({ master, set, tms: { ...tms, owned } });
 const by = { setName: (id, badge) => (id === 'sv03.5' ? (badge === 'DE' ? '151 (deutsch)' : '151') : id), byPrint: true };
-const places = (id, here, l, opts = by) => alsoIn(id, here, l, opts).places;
+const places = (id, here, l, opts = by) => alsoIn(id, here, l, opts);
 
 test('names the set, the print and the binder', () => {
   const have = lists({
@@ -47,21 +47,18 @@ test('in the binder only the chosen prints you have count', () => {
   assert.deepEqual(places('EN_sv05-010', 'set', with_('EN_sv05-010#holo'), { ...by, byPrint: false }), ['My binder']);
 });
 
-test('Korean cards are not compared with Sets, and the text says so', () => {
-  const all = pair(['KR_sv05-010']);
+test('an Asian card has one id in every collection', () => {
+  const all = pair(['TW_S4-001']);
   const have = lists({ master: all, set: all, tms: all, owned: all });
-  const fromSets = alsoIn('KR_sv05-010', 'set', have, by);
-  assert.deepEqual(fromSets.places, []);
-  assert.match(fromSets.note, /^Korean cards in Sets cannot be compared/);
-  const fromMaster = alsoIn('KR_sv05-010', 'master', have, by);
-  assert.deepEqual(fromMaster.places, ['My binder']);
-  assert.match(fromMaster.note, /cannot be compared with Sets/);
-  assert.equal(compareNote('EN', 'set'), null);
+  assert.deepEqual(places('TW_S4-001', 'set', have), ['Master sets', 'My binder']);
+  assert.deepEqual(places('TW_S4-001', 'master', have), ['S4', 'My binder']);
+  // A tick from before, on the English card, is not that card.
+  assert.deepEqual(places('TW_S4-001', 'set', lists({ master: pair(['TW_swsh4-001']) })), []);
 });
 
-test('Japanese cards: Sets has none, so there is nothing to explain', () => {
+test('Japanese cards: Sets has none', () => {
   const have = lists({ tms: pair(['JP_sv2a-25']), owned: pair(['JP_sv2a-25']) });
-  assert.deepEqual(alsoIn('JP_sv2a-25', 'master', have, by), { places: ['My binder'], note: null });
+  assert.deepEqual(places('JP_sv2a-25', 'master', have), ['My binder']);
 });
 
 test('only an answer counts as one', () => {
