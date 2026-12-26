@@ -1,5 +1,5 @@
 // =============================================================================
-// ui/masterset.js — Master-Set mode: render + interactions.
+// ui/masterset.js — Master sets: render + interactions.
 //
 // Owns: the per-era / per-set card grid (renderBySet), the language summary button,
 // the Pokémon chips, the JP card injection (rows from api/jp-source.js, DOM built here),
@@ -8,7 +8,18 @@
 // comes through api/router.js.
 // =============================================================================
 
-import { state, saveChk, saveMsPrints, savePoke, saveFilter, saveSort, loadCache, saveCache, clearCardCache } from '../state.js';
+import {
+  state,
+  rememberPlace,
+  saveChk,
+  saveMsPrints,
+  savePoke,
+  saveFilter,
+  saveSort,
+  loadCache,
+  saveCache,
+  clearCardCache,
+} from '../state.js';
 import { LANGUAGES, BADGE_ORDER, CACHE_TTL } from '../config.js';
 import { limitlessJpUrl, tcgdexSymbolUrl } from '../api/images.js';
 import { tcgdexCardBase, standInBase, hostedEnKey } from '../api/card-image-model.js';
@@ -21,7 +32,7 @@ import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles, cardIdOf, JP_
 import { openPreview } from './preview.js';
 import { clearImgFailures, imgMeta } from '../api/img-cache.js';
 import { escapeHtml, escapeUrl } from './html.js';
-import { confirmUntick, labelSelectAll } from './dom.js';
+import { confirmUntick, labelSelectAll, el as mkEl } from './dom.js';
 import { estimateGridHeight } from './grid-height.js';
 import { seriesNames, eraKey, eraLabel } from './era-model.js';
 import { setNavReset, setNavRebuild, setNavSync, setNavFilter } from './setnav.js';
@@ -42,6 +53,7 @@ let statVisible = 0,
 // Only shown while per-print tracking is on (state.printView !== 'off').
 let statPrints = 0,
   statPrintsDone = 0;
+let statMissing = 0; // cards with something left to get, for the switch
 let statShown = 0; // cards the All / Missing / Owned view shows
 
 // Per-set tallies from the last countTicks: block → {vis, done}, for the side panel.
@@ -60,6 +72,7 @@ function bumpBlock(block, delta) {
   const t = blockTallies.get(block);
   if (t) {
     t.done += delta;
+    updCount(block, t.vis, t.done);
     setNavSync(block, t.vis, t.done);
   }
 }
@@ -72,21 +85,12 @@ function renderStats() {
   if (state.appMode !== 'master') return;
   const el = document.getElementById('stats');
   if (el) {
-    // "collected" is in its own element so the phone layout can drop it — at 390px the
-    // identity row is within ~10px of wrapping, and this word is the difference.
-    el.textContent = `${statChecked} / ${statVisible}`;
-    const word = document.createElement('span');
-    word.className = 'stats-word';
-    word.textContent = ' collected';
-    el.appendChild(word);
-    if (state.printView !== 'off') {
-      // Its own element for the same reason as "collected": the phone layout drops it.
-      const pr = document.createElement('span');
-      pr.className = 'stats-prints';
-      pr.textContent = ` · ${statPrintsDone} / ${statPrints} prints`;
-      el.appendChild(pr);
-    }
+    el.textContent = `${statChecked}/${statVisible}`;
+    el.append(mkEl('span', 'sr-only', ' collected'));
+    if (state.printView !== 'off') el.append(mkEl('span', 'stats-prints', ` · ${statPrintsDone}/${statPrints} prints`));
   }
+  renderTitle();
+  tickView.count({ all: statVisible, missing: statMissing, owned: statChecked });
   // With prints on, Print selected prints one sheet cell per ticked print (print.js).
   const shown = new Set([...state.checked].filter(id => state._meta.has(id))); // the languages on the page
   const n = state.printView !== 'off' ? slotCount(shown, state.msPrints) : shown.size;
@@ -97,9 +101,17 @@ function renderStats() {
   labelSelectAll('btn-select-all', allDone, tickView.view === 'all' ? 'all' : 'shown');
 }
 
+/** A phone's title above the cards; on a wider screen the bar has the chips and the count. */
+function renderTitle() {
+  const names = state.pokemonList.join(', ');
+  document
+    .getElementById('ms-title')
+    ?.replaceChildren(mkEl('h2', '', names), mkEl('span', 'phone-title-count', painted ? `${statChecked}/${statVisible}` : ''));
+}
+
 function resetAll() {
-  if (!confirm('Clear every Master set tick? You can undo this until you reload the page.')) return;
-  bulkTicks(book, 'Master set', saveTicks, () => {
+  if (!confirm('Clear every tick in Master sets? You can undo this until you reload the page.')) return;
+  bulkTicks(book, 'Master sets', saveTicks, () => {
     state.checked.clear();
     state.msPrints.clear();
   });
@@ -110,7 +122,7 @@ function resetAll() {
 function updateSortBtn() {
   const btn = document.getElementById('btn-sort');
   if (!btn) return;
-  btn.textContent = state.sortDesc ? '↓ Newest first' : '↑ Oldest first';
+  btn.textContent = `Sort: ${state.sortDesc ? 'newest' : 'oldest'} sets first`;
   btn.title = state.sortDesc ? 'Currently: newest sets first. Click to reverse.' : 'Currently: oldest sets first. Click to reverse.';
 }
 function toggleSort() {
@@ -197,11 +209,13 @@ function changeCard(el, cardId, mutate) {
   const tiles = tilesOfCard(el);
   const prints = () => tiles.reduce((n, t) => n + tilePrints(t)[1], 0);
   const wasCard = state.checked.has(cardId),
+    wasMissing = tickView.isMissing(cardId),
     before = prints();
   mutate();
   tiles.forEach(t => syncTile(t, book));
   const delta = (state.checked.has(cardId) ? 1 : 0) - (wasCard ? 1 : 0);
   statPrintsDone += prints() - before;
+  statMissing += tickView.isMissing(cardId) - wasMissing;
   tickView.touched();
   bumpStats(delta);
   if (delta) bumpBlock(el.closest('.set-block'), delta);
@@ -211,6 +225,7 @@ function changeCard(el, cardId, mutate) {
 function saveTicks() {
   saveChk();
   saveMsPrints();
+  rememberPlace({ mode: 'master' });
 }
 
 /** This mode's ticks, for tile.js. A card's prints ride on its _meta entry. */
@@ -229,6 +244,12 @@ const book = {
 const SHOWN_TILES = '#dyn .card[data-id]:not(.tile-out)';
 
 const tickView = createTickView(book, showTickView);
+
+/** Open this mode on a view (Home's "Show missing cards"). */
+export function showMasterView(view) {
+  tickView.set(view);
+  showTickView(); // a no-op before the first load, which draws the view that way itself
+}
 
 /** Another view was chosen: show and hide the tiles in place, and stay at the same set. */
 function showTickView() {
@@ -306,7 +327,7 @@ function selectSet(block) {
   toggleTiles(block.querySelectorAll('.card[data-id]:not(.tile-out)'), block.dataset.name);
 }
 function selectAll() {
-  toggleTiles(document.querySelectorAll(SHOWN_TILES), 'Master set');
+  toggleTiles(document.querySelectorAll(SHOWN_TILES), 'Master sets');
 }
 
 /** Repaint every tick after an undo, a clear or another tab changed them. */
@@ -386,7 +407,7 @@ const MASTER_LANGS = [...TILE_LANGS.art, ...TILE_LANGS.placeholder, JP_LANG].map
 const shownLangs = langs => langs.filter(l => state.activeLangs.has(l.badge));
 
 /**
- * The bell's note on each placeholder language (KR, SC), with how many of its sets
+ * The message on each placeholder language (KR, SC), with how many of its sets
  * TCGdex has a card list for. data/sets.json is memoized, so after the first read this
  * costs no request; without the file the note says less. Once per session.
  */
@@ -456,12 +477,12 @@ function mkEra(parent, text, series) {
 
 // An in-flow banner at the top of #dyn. Only two exist — buildAll's "Loading…" and its
 // failure banner with a Retry button — because both describe the page you are looking
-// at; everything merely informational goes to the bell (notify.js) instead. Neither
+// at; everything merely informational goes to Messages (notify.js) instead. Neither
 // expires on a timer: the loading one is removed when the work finishes, and the failure
 // one owns a control.
 //
-// NOT recorded to the bell: "Loading…" is not news, and logging it put one more unread
-// row in the bell on every Master render. The failure path records its own message.
+// NOT recorded there: "Loading…" is not news, and logging it put one more unread
+// row in Messages on every Master render. The failure path records its own message.
 function mkBanner(parent, html, cls) {
   const e = document.createElement('div');
   e.className = `banner ${cls}`;
@@ -486,7 +507,7 @@ function mkSetBlock(name, nameText, symSrc, headClass) {
   // head already contains .set-select-btn, and nesting one interactive element inside
   // another is invalid ARIA. A native button also gets Enter and Space for free, and
   // its click bubbles to the head's delegated handler, so there is no keydown code.
-  block.innerHTML = `<div class="set-head ${headClass}"><div class="set-head-left"><div class="set-name-block"><span class="set-name-en"></span></div></div><div class="set-head-right"><button class="set-chevron" type="button" aria-expanded="true" aria-label="Collapse this set" title="Collapse this set">▾</button><span class="set-count"></span><button class="set-select-btn">☑ Set</button></div></div><div class="cards-grid"></div>`;
+  block.innerHTML = `<div class="set-head ${headClass}"><div class="set-head-left"><div class="set-name-block"><span class="set-name-en"></span></div><span class="set-count"></span></div><div class="set-head-right"><button class="set-chevron" type="button" aria-expanded="true" aria-label="Collapse this set" title="Collapse this set">▾</button><button class="set-select-btn" type="button" title="Tick every card of this set that is on the page">Tick all</button></div></div><div class="cards-grid"></div>`;
   block.querySelector('.set-name-en').textContent = nameText;
   if (symSrc) {
     const sym = document.createElement('img');
@@ -500,10 +521,13 @@ function mkSetBlock(name, nameText, symSrc, headClass) {
   }
   return block;
 }
-/** A set's card count, and how many of them the view shows when that is not all. */
-function updCount(block, n, shown) {
+/** "1/3" in a set's heading, and what its button would do. */
+function updCount(block, vis, done) {
   const e = block.querySelector('.set-count');
-  if (e) e.textContent = `${shown < n ? `${shown} of ` : ''}${n} ${n === 1 ? 'card' : 'cards'}`;
+  e.textContent = `${done}/${vis}`;
+  e.append(mkEl('span', 'sr-only', ' collected'));
+  const left = block.querySelector('.card[data-id]:not(.tile-out):not(.done)');
+  block.querySelector('.set-select-btn').textContent = left ? 'Tick all' : 'Untick all';
 }
 
 // ── BUILD SETS MAP ────────────────────────────────────────────────────────────
@@ -724,11 +748,11 @@ function renderLanguages() {
         },
       }),
   });
-  document.getElementById('ms-filter-bar').append(tickView.el);
+  document.getElementById('ms-view').append(tickView.el);
 }
 
 // NEVER query the bare .filter-pill class document-wide. It is a shared STYLE class, also
-// worn by the True master set popup's languages (#tms-popup-toolbar), so an unscoped
+// worn by My binder's popup languages (#tms-popup-toolbar), so an unscoped
 // repaint from Master's state makes those lie (tests/pill-scope.test.mjs).
 
 /**
@@ -741,6 +765,7 @@ function countTicks() {
   statChecked = 0;
   statPrints = 0;
   statPrintsDone = 0;
+  statMissing = 0;
   statShown = 0;
   let era = null,
     eraSets = 0;
@@ -764,11 +789,12 @@ function countTicks() {
       if (tile.dataset.print && !tile.dataset.pc) continue; // the card's other prints
       vis++;
       if (state.checked.has(cardIdOf(tile))) done++;
+      if (tickView.isMissing(cardIdOf(tile))) statMissing++;
     }
     statVisible += vis;
     statChecked += done;
     blockTallies.set(node, { vis, done });
-    updCount(node, vis, shown.size);
+    updCount(node, vis, done);
     setNavSync(node, vis, done);
     node.classList.toggle('set-out', !shown.size);
     if (shown.size) eraSets++;
@@ -792,21 +818,19 @@ function syncEmptyNotice(container) {
     note.textContent = tickView.view === 'owned' ? 'You have none of these cards yet.' : 'Nothing is missing: you have every card here.';
   else
     note.textContent = state.activeLangs.size
-      ? 'No cards in the languages you chose. Add one from the Language bar above.'
-      : 'No languages selected. Add one from the Language bar above to see your cards.';
+      ? 'No cards in the languages you chose. Choose others with the language button.'
+      : 'No languages selected. Choose one with the language button to see your cards.';
   container.appendChild(note);
 }
 
 // ── CACHE ─────────────────────────────────────────────────────────────────────
-// The cache age is NOT in the button label: the button sits in .sticky-top, so a
-// relative time there would be pinned on screen all session and go stale ("5m ago"
-// hours later). The bell's "Loaded from cache" entry carries the age; the tooltip
-// carries the exact timestamp.
+// The cache age is NOT in the button label, where it would go stale ("5m ago" hours
+// later). The "Loaded from cache" message carries the age; the tooltip the exact time.
 function updRefreshBtn(ts) {
   const btn = document.getElementById('btn-refresh');
   if (!btn) return;
   btn.disabled = false;
-  btn.textContent = '↺ Refresh';
+  btn.textContent = 'Refresh card data';
   btn.title = ts ? `Cached ${new Date(ts).toLocaleString()} — click to re-fetch` : 'Fetch data from TCGdex';
 }
 
@@ -920,7 +944,7 @@ async function fetchMasterData(forceRefresh, isCurrent) {
   };
 }
 
-/** Tell the bell what a fetch brought. @param {object|null} before the list it replaces, after a Refresh */
+/** Record what a fetch brought. @param {object|null} before the list it replaces, after a Refresh */
 function noteFetched({ cards, missing }, before) {
   if (before) {
     const added = detectNew(before.cards, cards),
@@ -930,9 +954,11 @@ function noteFetched({ cards, missing }, before) {
     else recordNotice('No new cards since last check.', 'banner-green');
   }
   if (missing.length)
-    recordNotice(`Couldn't load ${escapeHtml(missing.join(', '))} (TCGdex unavailable). Click Refresh to retry.`, 'banner-amber', {
-      once: 'src-partial',
-    });
+    recordNotice(
+      `Couldn't load ${escapeHtml(missing.join(', '))} (TCGdex unavailable). To retry: More, Refresh card data.`,
+      'banner-amber',
+      { once: 'src-partial' },
+    );
 }
 
 function showLoadError(container, err) {
@@ -958,7 +984,7 @@ async function buildAll(forceRefresh) {
 
   // The ONLY two in-flow banners are this one and the failure banner in the catch below
   // (see mkBanner). Everything else buildAll reports — loaded from cache, N new cards,
-  // partial results, the placeholder-language notes — is status, so it goes to the bell
+  // partial results, the placeholder-language notes — is status, so it goes to Messages
   // rather than pushing the grid down.
   const loadBanner = mkBanner(container, 'Loading…', 'banner-load');
   const btn = document.getElementById('btn-refresh');
@@ -977,7 +1003,7 @@ async function buildAll(forceRefresh) {
     if (!fresh) {
       loadBanner.remove();
       // BELL, not a banner — see the note above buildAll's loadBanner.
-      recordNotice(`Loaded from cache (${cacheAge(cached.ts)}). Click Refresh to check for new cards.`, 'banner-blue');
+      recordNotice(`Loaded from cache (${cacheAge(cached.ts)}). To check for new cards: More, Refresh card data.`, 'banner-blue');
     } else {
       loadBanner.querySelector('.banner-body').textContent = 'Fetching cards, set names and translations…';
       data = await fetchMasterData(forceRefresh, isCurrent);
@@ -1005,7 +1031,7 @@ async function buildAll(forceRefresh) {
     showLoadError(container, err);
     if (btn) {
       btn.disabled = false;
-      btn.textContent = '↺ Refresh';
+      btn.textContent = 'Refresh card data';
     }
   }
 }

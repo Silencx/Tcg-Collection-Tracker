@@ -324,7 +324,7 @@ function tmsCard(id) {
 function tmsMetasOrAsk() {
   const all = state.tmsIncluded.size;
   if (!all) {
-    alert('No cards in your True master set yet.\nOpen some Pokémon and include cards first.');
+    alert('No cards in My binder yet.\nOpen some Pokémon and include cards first.');
     return null;
   }
   const without = [...state.tmsIncluded].filter(id => !tmsCard(id).c).length;
@@ -389,8 +389,8 @@ async function printTmsSelected() {
 function printTmsChecklist() {
   const metas = tmsMetasOrAsk();
   if (!metas) return;
-  const heading = `True Master Set — ${metas.length} card${metas.length === 1 ? '' : 's'}`;
-  openPrintDoc(buildChecklistDoc(metas, heading, 'True Master Set Checklist'));
+  const heading = `My Binder — ${metas.length} card${metas.length === 1 ? '' : 's'}`;
+  openPrintDoc(buildChecklistDoc(metas, heading, 'My Binder Checklist'));
 }
 
 // Single set. `setModeMetas` lives in setmode.js because the card data it synthesises

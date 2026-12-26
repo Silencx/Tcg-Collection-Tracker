@@ -1,6 +1,6 @@
 // =============================================================================
 // ui/mirror-model.js — the language tiles an English card gets in Master Set and TMS,
-// and the bell's note on the languages whose tiles there are placeholders. No DOM.
+// and the message about the languages whose tiles there are placeholders. No DOM.
 //
 // Master Set and TMS are built from the English card list: every language gets one tile
 // per English card, `{badge}_{English card id}`. For most languages the tile asks
@@ -86,7 +86,7 @@ export function cardListShare(meta, code) {
 }
 
 /**
- * The bell's note for one placeholder language, as HTML (labels and links are ours,
+ * The message for one placeholder language, as HTML (labels and links are ours,
  * from config.js).
  * @param {{badge:string, label:string, sources?:Array<{name:string,url:string}>}} lang
  * @param {{sets:number, withCards:number}|null} share cardListShare's answer; null
@@ -99,8 +99,8 @@ export function mirrorNotice(lang, share) {
   // "Simplified Chinese (CN)" is "Simplified Chinese" inside a sentence.
   const name = lang.label.replace(/\s*\([^)]*\)\s*$/, '');
   const lists = share
-    ? `TCGdex has card lists for ${share.withCards} of ${share.sets} ${name} sets so far; Single set shows them.`
-    : `Single set shows the ${name} sets TCGdex lists.`;
+    ? `TCGdex has card lists for ${share.withCards} of ${share.sets} ${name} sets so far; Sets shows them.`
+    : `Sets shows the ${name} sets TCGdex lists.`;
   return (
     `<strong>${lang.label} (${lang.badge})</strong>: ${lists} ` +
     `The ${lang.badge} tiles here stay placeholders, since no ${name} card is also an English card.` +

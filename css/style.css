@@ -11,10 +11,10 @@ body{font-family:Arial,Helvetica,sans-serif;background:var(--c-body-bg,#ecf5ec);
 :root{
   /* placeholder card colours */
   --ph-bg1:#1a3a2a;--ph-bg2:#2d5a3d;--ph-border:#c8a400;
-  --ph-name:#ffd54f;--ph-native:#ffe082;--ph-set:#a5d6a7;--ph-num:#81c784;
+  --ph-name:#ffd54f;--ph-native:#ffe082;--ph-set:#a5d6a7;--ph-num:#a5d6a7;
   --ph-inner:rgba(200,164,0,.35);
   /* page-wide accent colours */
-  --c-accent1:#1b5e20;--c-accent2:#2e7d32;--c-accent3:#388e3c;
+  --c-accent1:#1b5e20;--c-accent2:#2e7d32;--c-accent3:#338537;
   /* ── ACCENT AS INK ──
      --c-accent1/2/3 paint the header, poke bar and sidebar, which is why the Dark
      palette pins all three to near-black (see the CONSTRAINT note on body.palette-dark).
@@ -43,9 +43,9 @@ body{font-family:Arial,Helvetica,sans-serif;background:var(--c-body-bg,#ecf5ec);
      why prefers-color-scheme was absent by design rather than by oversight.
 
      Declared here with the exact values they replace, so introducing them changes
-     nothing on screen. --c-text-muted is the lightest grey that still reads on white (5.3:1).
-     A palette overrides these eleven and every neutral surface follows. */
-  --c-text:#1a1a1a;--c-text-dim:#555;--c-text-muted:#6b6b6b;
+     nothing on screen. --c-text-muted is the lightest grey that still reads on every theme's page colour (4.5:1).
+     A palette overrides these twelve and every neutral surface follows. */
+  --c-text:#1a1a1a;--c-text-dim:#555;--c-text-muted:#666;--c-danger:#b71c1c;
   --c-surface:#fff;--c-surface-2:#fafafa;--c-surface-3:#f5f5f5;
   --c-border:#e0e0e0;--c-border-soft:#eee;--c-border-strong:#ccc;
   /* Hairline under the sticky bars. Tinted toward the theme rather than neutral,
@@ -78,18 +78,18 @@ body{
 /* Ocean */
 body.palette-ocean{
   --ph-bg1:#0d2137;--ph-bg2:#1a3d5c;--ph-border:#29b6f6;--ph-name:#81d4fa;--ph-native:#b3e5fc;--ph-set:#4fc3f7;--ph-num:#29b6f6;--ph-inner:rgba(41,182,246,.3);
-  --c-accent1:#01579b;--c-accent2:#0277bd;--c-accent3:#0288d1;
+  --c-accent1:#01579b;--c-accent2:#026aa7;--c-accent3:#0277bd;
   --c-body-bg:#e1f0fa;
-  --c-era:#0277bd;--c-era-bg:#e1f5fe;
+  --c-era:#01579b;--c-era-bg:#e1f5fe;
   --c-set-head:#0277bd;
   --c-card-done-bg:#e1f5fe;--c-card-done-border:#0288d1;
   --c-card-hover:#e8f4fd;--c-card-hover-border:#4fc3f7;
-  --c-divider:#e1f5fe;--c-divider-text:#0277bd;
+  --c-divider:#e1f5fe;--c-divider-text:#01579b;
   --c-set-head-jp:#01579b;
 }
 /* Dusk */
 body.palette-dusk{
-  --ph-bg1:#2a1a3a;--ph-bg2:#3d2d5a;--ph-border:#ce93d8;--ph-name:#e1bee7;--ph-native:#f3e5f5;--ph-set:#ce93d8;--ph-num:#ba68c8;--ph-inner:rgba(206,147,216,.3);
+  --ph-bg1:#2a1a3a;--ph-bg2:#3d2d5a;--ph-border:#ce93d8;--ph-name:#e1bee7;--ph-native:#f3e5f5;--ph-set:#ce93d8;--ph-num:#ce93d8;--ph-inner:rgba(206,147,216,.3);
   --c-accent1:#4a148c;--c-accent2:#6a1b9a;--c-accent3:#7b1fa2;
   --c-body-bg:#f3e5f5;
   --c-era:#6a1b9a;--c-era-bg:#f3e5f5;
@@ -102,13 +102,13 @@ body.palette-dusk{
 /* Fire */
 body.palette-fire{
   --ph-bg1:#3a1a0d;--ph-bg2:#5a2d1a;--ph-border:#ff8f00;--ph-name:#ffcc80;--ph-native:#ffe0b2;--ph-set:#ffb74d;--ph-num:#ffa726;--ph-inner:rgba(255,143,0,.3);
-  --c-accent1:#bf360c;--c-accent2:#d84315;--c-accent3:#e64a19;
+  --c-accent1:#b2320b;--c-accent2:#c43a0f;--c-accent3:#cf3e10;
   --c-body-bg:#fbe9e7;
-  --c-era:#d84315;--c-era-bg:#fbe9e7;
-  --c-set-head:#d84315;
+  --c-era:#b2320b;--c-era-bg:#fbe9e7;
+  --c-set-head:#c43a0f;
   --c-card-done-bg:#fbe9e7;--c-card-done-border:#e64a19;
   --c-card-hover:#fce4e0;--c-card-hover-border:#ffb74d;
-  --c-divider:#fbe9e7;--c-divider-text:#d84315;
+  --c-divider:#fbe9e7;--c-divider-text:#b2320b;
   --c-set-head-jp:#bf360c;
 }
 /* Mono */
@@ -125,10 +125,10 @@ body.palette-mono{
 }
 /* Dark
    The one palette that inverts the neutrals rather than just re-tinting them, which
-   is why the eleven neutral tokens in :root had to exist first.
+   is why the twelve neutral tokens in :root had to exist first.
 
-   CONSTRAINT: --c-accent1/2/3 must stay DARK. The header, sidebar, both
-   modal heads and the bell/gear panels all paint white or white-alpha text straight onto
+   CONSTRAINT: --c-accent1/2/3 must stay DARK. The header and both
+   modal heads all paint white or white-alpha text straight onto
    them, so a "dark theme" that lightened the accents would break every one of those
    at once. Dark here means the neutrals invert and the accents stay near-black. */
 body.palette-dark{
@@ -147,7 +147,7 @@ body.palette-dark{
   --c-card-done-bg:#14301f;--c-card-done-border:#3f8b57;
   --c-card-hover:#222a33;--c-card-hover-border:#3b4756;
   --c-divider:#2c343e;--c-divider-text:#c3cad2;
-  --c-text:#e6e8eb;--c-text-dim:#9aa4b0;--c-text-muted:#7a8592;
+  --c-text:#e6e8eb;--c-text-dim:#9aa4b0;--c-text-muted:#8b96a3;--c-danger:#ef9a9a;
   --c-surface:#171b21;--c-surface-2:#1d232b;--c-surface-3:#252d37;
   --c-border:#2c343e;--c-border-soft:#232a33;--c-border-strong:#3a4552;
   --c-border-tint:#2c343e;
@@ -163,64 +163,76 @@ body.palette-dark{
 :root:has(body.palette-dark){color-scheme:dark;}
 
 body{background:var(--c-body-bg);}
-/* ── HEADER ── */
-/* min-height reserves the control row in EVERY mode. Home and the set picker have no
-   control row (or hide it), and without this the header collapsed to one row there —
-   a 32px jump every time you switched into or out of them. See .mode-bar below for the
-   other half of keeping .sticky-top a constant height. */
-/* align-content:FLEX-START, not center. min-height reserves 73px for two rows, but on
-   Home and the single-set picker there IS no control row — .header-row2 collapses to 0 —
-   and `center` then centred the one remaining line inside the reserved box. So the mode
-   tabs sat 13px lower on those two modes than on Master set and True master set, and the
-   whole identity row visibly dropped every time you switched into them. Pinning the
-   first line to the top means the reserved space is always BELOW the tabs, where it
-   belongs, and the tabs never move. */
-.header{background:linear-gradient(135deg,var(--c-accent1) 0%,var(--c-accent2) 60%,var(--c-accent3) 100%);color:white;padding:8px 14px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;box-shadow:0 4px 16px rgba(0,0,0,.35);border-radius:12px 12px 0 0;min-height:73px;align-content:flex-start;}
-.header h1{font-size:var(--fs-md);flex:1;min-width:120px;}
-.stats{font-size:var(--fs-md);background:rgba(0,0,0,.25);padding:3px 9px;border-radius:20px;white-space:nowrap;}
-.btn{padding:4px 10px;border:1.5px solid rgba(255,255,255,.7);border-radius:5px;background:transparent;color:white;cursor:pointer;font-size:var(--fs-base);font-weight:bold;white-space:nowrap;}
-.btn:hover{background:rgba(255,255,255,.18);}
-.btn:disabled{opacity:.4;cursor:not-allowed;}
-.btn-secondary{border-color:rgba(255,255,255,.4);color:rgba(255,255,255,.85);font-weight:normal;}
-.btn-print-sel{background:rgba(255,255,255,.15);}
-/* ── POPOVER MENUS (bell, gear) — <details>, so open/close needs no JS of its own
-   (main.js only adds outside-click and Escape closing). ── */
-.more-menu{position:relative;display:inline-block;}
-.more-menu>summary{list-style:none;display:inline-block;}
-.more-menu>summary::-webkit-details-marker{display:none;}
-.more-menu>summary::marker{content:'';}
-.more-panel{
-  position:absolute;top:calc(100% + 4px);right:0;z-index:100;
-  display:flex;flex-direction:column;align-items:stretch;gap:4px;
-  min-width:150px;padding:7px;border-radius:6px;
-  background:var(--c-accent1,#1a3a2a);border:1px solid rgba(255,255,255,.25);
-  box-shadow:0 6px 18px rgba(0,0,0,.35);
+/* ── THE TOP BAR ──
+   Two rows in one card: the tabs with Print and More, and under them the page's own
+   controls. On a phone it is one row and the tabs go to the bottom: see PHONE. */
+.sr-only{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+  overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;
 }
-.more-panel .btn{text-align:left;}
+#page-title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+svg.i{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.header{background:linear-gradient(135deg,var(--c-accent1) 0%,var(--c-accent2) 60%,var(--c-accent3) 100%);color:#fff;padding:8px 12px;display:flex;align-items:center;gap:8px;border-radius:12px 12px 0 0;}
+.btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid rgba(255,255,255,.5);border-radius:6px;background:transparent;color:#fff;cursor:pointer;font-size:var(--fs-base);font-weight:bold;white-space:nowrap;}
+.btn:hover{background:rgba(0,0,0,.25);border-color:#fff;}
+.header :focus-visible{outline:2px solid #fff;outline-offset:2px;}
 
-/* ── SETTINGS PANEL ──
-   One panel at header level, so a single copy serves every mode (applyModeUI hides
-   the inactive mode rows), with the six swatches as a named grid. */
-.settings-panel{min-width:min(290px,86vw);gap:10px;}
-.settings-section{display:flex;flex-direction:column;gap:5px;}
-.settings-section + .settings-section{padding-top:9px;border-top:1px solid rgba(255,255,255,.18);}
-.settings-label{font-size:var(--fs-sm);font-weight:bold;text-transform:uppercase;letter-spacing:.6px;color:rgba(255,255,255,.6);}
-.theme-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;}
+/* The tabs. The one you are on is white in every theme. */
+.mode-toggle{display:flex;flex-shrink:0;margin-right:auto;border:1px solid rgba(255,255,255,.5);border-radius:8px;overflow:hidden;}
+.mode-btn{display:flex;align-items:center;gap:7px;height:34px;padding:0 14px;border:0;background:transparent;color:#fff;font:inherit;font-size:var(--fs-md);font-weight:bold;cursor:pointer;white-space:nowrap;}
+.mode-btn:hover:not(.active){background:rgba(0,0,0,.25);}
+.mode-btn.active{background:#fff;color:#1a1a1a;}
+.mode-btn:focus-visible{outline-offset:-4px;}
+.mode-btn.active:focus-visible{outline-color:#1a1a1a;}
+
+/* ── MENUS (Print, More; Filter on a phone) — <details>, so opening one needs no JS.
+   js/ui/menus.js closes them. ── */
+.more-menu{position:relative;}
+.filter-menu,.sheet-head{display:none;}
+.more-menu>summary{list-style:none;}
+.more-menu>summary::-webkit-details-marker{display:none;}
+.more-panel{
+  position:absolute;top:calc(100% + 6px);right:0;z-index:100;
+  width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - 72px);overflow-y:auto;overscroll-behavior:contain;
+  padding:6px;border-radius:10px;
+  background:var(--c-surface);color:var(--c-text);border:1px solid var(--c-border-strong);
+  box-shadow:0 10px 30px rgba(0,0,0,.4);
+}
+#print-menu .more-panel{width:220px;}
+.more-panel :focus-visible{outline-color:var(--c-accent-ink);outline-offset:-2px;}
+.menu-item{
+  display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:7px 10px;border:0;border-radius:6px;
+  background:none;color:inherit;font:inherit;font-size:var(--fs-md);text-align:left;cursor:pointer;
+}
+.menu-item:hover{background:var(--c-surface-3);}
+.menu-item:disabled{opacity:.55;cursor:default;}
+.menu-item[hidden]{display:none;}
+label.menu-item{position:relative;}
+label.menu-item:focus-within{outline:2px solid var(--c-accent-ink);outline-offset:-2px;}
+.menu-item.btn-danger{color:var(--c-danger);}
+.menu-group+.menu-group,#print-items+.menu-group,#print-slot:not(:empty)+.menu-group{border-top:1px solid var(--c-border);margin-top:5px;padding-top:5px;}
+.menu-label,.settings-label{display:block;padding:7px 10px 4px;font-size:var(--fs-sm);font-weight:bold;color:var(--c-text-dim);}
+.print-menu .menu-label{display:none;}
+/* A row of More that opens in place: Messages, Back up, Settings. */
+.more-sub>summary{list-style:none;}
+.more-sub>summary::-webkit-details-marker{display:none;}
+.more-sub>summary::after{content:'▾';margin-left:auto;color:var(--c-text-dim);}
+.more-sub[open]>summary::after{content:'▴';}
+.sub-body{margin:0 4px 6px;padding:4px;border-radius:8px;background:var(--c-surface-2);border:1px solid var(--c-border);}
+
+.theme-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:0 6px 6px;}
+.sia-grid{grid-template-columns:repeat(2,1fr);}
 /* Named, not just coloured: "Dusk" and "Mono" were indistinguishable as bare swatches. */
 .theme-opt{
-  display:flex;align-items:center;gap:5px;padding:5px 6px;border-radius:6px;
-  border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#fff;
-  font-size:var(--fs-sm);cursor:pointer;text-align:left;white-space:nowrap;
+  display:flex;align-items:center;gap:6px;min-height:34px;padding:5px 7px;border-radius:6px;
+  border:1px solid var(--c-border-strong);background:var(--c-surface);color:var(--c-text);
+  font:inherit;font-size:var(--fs-sm);cursor:pointer;text-align:left;
 }
-.theme-opt:hover{background:rgba(255,255,255,.2);}
-.theme-opt.active{border-color:#fff;background:rgba(255,255,255,.26);font-weight:bold;}
+.theme-opt:hover{background:var(--c-surface-3);}
+.theme-opt.active{border-color:var(--c-accent-ink);box-shadow:inset 0 0 0 1px var(--c-accent-ink);font-weight:bold;}
 .theme-dot{width:13px;height:13px;border-radius:3px;flex-shrink:0;}
-.settings-actions{display:flex;flex-wrap:wrap;gap:5px;}
-.settings-actions .btn{text-align:left;}
-.btn-danger{border-color:rgba(255,150,150,.65);color:#ffcdd2;}
-.btn-danger:hover{background:rgba(255,80,80,.25);}
 
-@media print{.header{display:none!important;}}
+@media print{.header,.page-bar{display:none!important;}}
 
 /* ── NON-WRAPPING CHROME ──
    The sticky header used to wrap into SEVEN rows on a 390px phone and the language
@@ -231,16 +243,16 @@ body{background:var(--c-body-bg);}
    Every horizontal run of chips, pills and buttons now scrolls sideways instead of
    wrapping. overflow-x:auto means the scrollbar only appears when it is actually
    needed, so nothing changes on a desktop where the row already fits. */
-.hscroll,.poke-chips,.filter-pills{
+.poke-chips,.filter-pills,.tms-gen-filter{
   display:flex;flex-wrap:nowrap;align-items:center;
   overflow-x:auto;overscroll-behavior-x:contain;
   min-width:0;flex:1;
   scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent;
 }
-.hscroll::-webkit-scrollbar,.poke-chips::-webkit-scrollbar,.filter-pills::-webkit-scrollbar{height:6px;}
-.hscroll::-webkit-scrollbar-track,.poke-chips::-webkit-scrollbar-track,.filter-pills::-webkit-scrollbar-track{background:transparent;}
-.hscroll::-webkit-scrollbar-thumb,.poke-chips::-webkit-scrollbar-thumb,.filter-pills::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border-radius:3px;}
-.hscroll>*,.poke-chips>*,.filter-pills>*{flex-shrink:0;}
+.poke-chips::-webkit-scrollbar,.filter-pills::-webkit-scrollbar{height:6px;}
+.poke-chips::-webkit-scrollbar-track,.filter-pills::-webkit-scrollbar-track{background:transparent;}
+.poke-chips::-webkit-scrollbar-thumb,.filter-pills::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border-radius:3px;}
+.poke-chips>*,.filter-pills>*,.tms-gen-filter>*{flex-shrink:0;}
 
 /* ── "THERE IS MORE THIS WAY" ──
    overflow-x:auto reserves NO gutter under the overlay scrollbars Windows 11 and macOS
@@ -249,10 +261,8 @@ body{background:var(--c-body-bg);}
    twelve pills, and the only cue was that things stopped. js/ui/hscroll.js measures each
    row and adds these classes for whichever edge still has content.
 
-   mask-image, not a gradient overlay: these three rows sit on three different
-   backgrounds (the header's 135deg gradient, the poke bar's flat green, the filter bar's
-   white surface) across six palettes, so a colour-matched overlay would be six times the
-   work and wrong the moment a palette changes. A mask is background-agnostic.
+   mask-image, not a gradient overlay: a colour-matched overlay would be wrong the moment a
+   palette changes. A mask is background-agnostic.
 
    Both the standard property and -webkit- are declared, as elsewhere in this file. */
 :root{--hs-fade:26px;}
@@ -274,36 +284,31 @@ body{background:var(--c-body-bg);}
 @media print{
   .hs-fade-start,.hs-fade-end{-webkit-mask-image:none!important;mask-image:none!important;}
 }
-/* Action buttons take a row of their own so the identity row above them stays intact.
-   flex:0 0 100% (not just flex-basis) — applyModeUI sets display:flex inline on these,
-   and without a 0 flex-grow/shrink the row expanded to its content width and pushed the
-   whole page sideways. */
-.header-row2{flex:0 0 100%;display:flex;align-items:center;gap:5px;min-width:0;}
-/* flex:1 1 auto, not flex:0 0 100%: the control rows share row 2 with the ☰ Sets toggle
-   now, so a row that claimed the full width pushed Sets onto a line of its own. */
-.control-row{flex:1 1 auto;min-width:0;gap:5px;}
-@media print{.control-row{display:none!important;}}
-
-/* ── CONTEXT BARS ── */
-.filter-bar{background:var(--c-surface,#fff);border-top:1px solid var(--c-border-tint,#d7e8d7);padding:6px 14px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;border-radius:0 0 12px 12px;box-shadow:0 4px 16px rgba(0,0,0,.18);}
-/* ── ONE HEIGHT PER BAR ──
-   A fixed height, not min-height: the point is that a bar cannot grow or shrink with its
-   own contents, so nothing under it can move while you are in a mode. Everything inside
-   scrolls sideways rather than wrapping.
-
-   overflow-x:clip, NOT overflow:hidden: anything that hangs below the bar must stay visible.
-   `clip` on one axis leaves the other genuinely visible, which `hidden` does not
-   (hidden on one axis coerces the other to auto). */
-.mode-bar{height:34px;flex-wrap:nowrap;overflow-x:clip;overflow-y:visible;border-radius:0 0 12px 12px;box-shadow:0 4px 16px rgba(0,0,0,.18);}
-/* STACKED BARS: only the LAST VISIBLE bar closes the sticky card, so #poke-bar drops the
-   rounded bottom and the drop shadow — #ms-filter-bar is always shown directly under it.
-   Keyed to the id rather than to a `+ .mode-bar` sibling selector because all five bars
-   are siblings in .sticky-top and only applyModeUI knows which are on screen; CSS would
-   see #ms-filter-bar followed by #tms-filter-bar and square off the wrong one. */
-#poke-bar{border-radius:0;box-shadow:none;}
-/* Home's bar is a summary line, not controls. */
-.dash-bar-text{font-size:var(--fs-base);color:var(--c-text-dim,#555);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.dash-bar-text strong{color:var(--c-accent-ink);font-variant-numeric:tabular-nums;}.sticky-top{position:sticky;top:8px;z-index:20;width:min(100%,var(--page-w));margin:0 auto;padding:0 12px;
+/* ── THE PAGE'S OWN CONTROLS (index.html, .page-bar) ──
+   One row, one height: what is in it scrolls sideways rather than wrapping, so nothing
+   under it moves while you are on a page. */
+.page-bar{
+  display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 12px;
+  background:var(--c-surface);border-top:1px solid var(--c-border-tint);
+  border-radius:0 0 12px 12px;box-shadow:0 4px 14px var(--c-shadow);
+}
+.bar-part{display:flex;align-items:center;gap:8px;min-width:0;}
+#poke-bar,#set-bar,#tms-filter-bar,#dash-bar{flex:1;}
+.view-slot{flex-shrink:0;}
+.bar-btn,.poke-add-btn{
+  flex-shrink:0;height:32px;padding:0 12px;border-radius:6px;border:1px solid var(--c-border-strong);
+  background:var(--c-surface);color:var(--c-text);font:inherit;font-size:var(--fs-base);font-weight:bold;white-space:nowrap;cursor:pointer;
+}
+.bar-btn:hover,.poke-add-btn:hover{background:var(--c-surface-3);border-color:var(--c-accent-ink);}
+.page-bar :focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
+.stats{flex-shrink:0;font-size:var(--fs-md);font-weight:bold;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.stats-prints{font-weight:normal;color:var(--c-text-dim);}
+/* The chips need the room more. */
+@media (max-width:999px){ body[data-mode=master] .stats-prints{display:none;} }
+.dash-bar-text{font-size:var(--fs-base);color:var(--c-text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dash-bar-text strong{color:var(--c-text);font-variant-numeric:tabular-nums;}
+.phone-only,.phone-title{display:none;}
+.sticky-top{position:sticky;top:8px;z-index:20;width:min(100%,var(--page-w));margin:0 auto;padding:0 12px;
   /* ── CHROME TYPE RAMP ──
      The top bar is chrome, not content, and chrome that keeps pace with a 4K monitor
      crowds out what it frames — at 1920px the header had reached 15.2px body / 16.8px
@@ -311,32 +316,24 @@ body{background:var(--c-body-bg);}
      display get the same bar while phones keep their slightly larger touch sizes.
 
      Redefining the TOKENS here rather than editing rules is the whole trick: every
-     descendant — header, mode toggle, poke bar, both filter bars, the bell/gear panels —
+     descendant — header, mode toggle, poke bar, the page's controls, the menus —
      inherits the tighter scale without a single selector changing. The card grid and
      the modals live outside .sticky-top and keep the full scale. */
-  --fs-3xs :clamp(.344rem, .325rem + .09vw, .40rem);   /*  5.5 → 6.4px */
-  --fs-2xs :clamp(.438rem, .415rem + .11vw, .50rem);   /*  7   → 8px   */
-  --fs-xs  :clamp(.500rem, .470rem + .14vw, .5625rem); /*  8   → 9px   */
-  --fs-sm  :clamp(.563rem, .515rem + .22vw, .66rem);   /*  9   → 10.5px */
-  --fs-base:clamp(.625rem, .590rem + .16vw, .6875rem); /* 10   → 11px  */
-  --fs-md  :clamp(.750rem, .705rem + .21vw, .8125rem); /* 12   → 13px  */
-  --fs-lg  :clamp(.813rem, .765rem + .22vw, .875rem);  /* 13   → 14px  */
-  --fs-xl  :clamp(1.00rem, .940rem + .28vw, 1.0625rem);/* 16   → 17px  */
+  --fs-3xs :clamp(.75rem, .74rem + .02vw, .765rem);
+  --fs-2xs :clamp(.75rem, .74rem + .02vw, .765rem);
+  --fs-xs  :clamp(.75rem, .74rem + .02vw, .765rem);
+  --fs-sm  :clamp(.75rem, .73rem + .06vw, .78rem);     /* 12   → 12.5px */
+  --fs-base:clamp(.8125rem, .79rem + .08vw, .84rem);   /* 13   → 13.5px */
+  --fs-md  :clamp(.875rem, .85rem + .08vw, .90rem);    /* 14   → 14.4px */
+  --fs-lg  :clamp(.9375rem, .91rem + .1vw, .97rem);    /* 15   → 15.5px */
+  --fs-xl  :clamp(1.00rem, .940rem + .28vw, 1.0625rem);/* 16   → 17px   */
 }
-/* Scrolls sideways rather than wrapping — see .hscroll. A long Pokémon list used to
-   push the poke bar to three or four rows. */
-.poke-chips{gap:4px;}
-/* The same surface treatment as every other .filter-bar control. */
-.poke-chip{display:inline-flex;align-items:center;gap:4px;background:var(--c-era-bg,#f0f8f0);border:1px solid var(--c-border-strong,#ccc);color:var(--c-text,#1a1a1a);border-radius:20px;padding:2px 4px 2px 9px;font-size:var(--fs-base);font-weight:bold;}
-.poke-chip-remove{background:none;border:none;color:var(--c-text-muted,#6b6b6b);cursor:pointer;font-size:var(--fs-lg);line-height:1;padding:0 3px;}
-.poke-chip-remove:hover{color:#e53935;}
-.poke-add-btn{padding:0 10px;height:22px;border-radius:20px;border:1px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);color:var(--c-text-dim,#555);font-size:var(--fs-base);cursor:pointer;white-space:nowrap;}
-.poke-add-btn:hover{background:var(--c-surface-3,#f5f5f5);border-color:var(--c-accent-ink);}
-@media print{#poke-bar{display:none!important;}}
+.poke-chips{gap:6px;flex:0 1 auto;}
+.poke-chip{display:inline-flex;align-items:center;gap:2px;height:30px;padding:0 3px 0 11px;border-radius:15px;background:var(--c-surface-3);border:1px solid var(--c-border-strong);font-size:var(--fs-base);font-weight:bold;}
+.poke-chip-remove{width:26px;height:26px;border:0;border-radius:50%;background:none;color:var(--c-text-dim);cursor:pointer;font-size:var(--fs-lg);line-height:1;}
+.poke-chip-remove:hover{color:var(--c-danger);background:var(--c-surface);}
+.poke-add-btn{height:30px;border-radius:15px;}
 
-/* ── FILTER BAR ── */
-
-.filter-label{font-size:var(--fs-base);font-weight:bold;color:var(--c-text-dim,#555);white-space:nowrap;}
 /* Still a scroller: the TMS card popup's pill row lives in here too, and .filter-pills is
    the shared style class. Master Set's and TMS's sticky copies now hold ONE summary
    button — see .lang-summary. */
@@ -347,15 +344,15 @@ body{background:var(--c-body-bg);}
 
 /* ── LANGUAGE SUMMARY (the sticky bar's stand-in for the pill row) ── */
 .lang-summary{
-  display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;
-  border:1px solid var(--c-border-strong,#ccc);border-radius:20px;
+  display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 10px;
+  border:1px solid var(--c-border-strong,#ccc);border-radius:6px;
   background:var(--c-surface,#fff);color:var(--c-text,#1a1a1a);
   font:inherit;font-size:var(--fs-base);cursor:pointer;white-space:nowrap;max-width:100%;
 }
 .lang-summary:hover{background:var(--c-surface-3,#f5f5f5);border-color:var(--c-accent-ink);}
 .lang-summary:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
 .lang-summary-text{overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;}
-.lang-summary-caret{color:var(--c-text-muted,#6b6b6b);font-size:var(--fs-sm);}
+.lang-summary-caret{color:var(--c-text-muted);font-size:var(--fs-sm);}
 /* The flag itself. A 1px hairline stops white-field flags (JP, KR, ID) dissolving into a
    white bar; the radius keeps it from reading as a broken image. */
 .lang-flag-wrap{display:inline-flex;flex-shrink:0;}
@@ -365,20 +362,10 @@ body{background:var(--c-body-bg);}
 }
 
 .era-label.era-hidden{display:none!important;}
-@media print{.filter-bar{display:none!important;}}
 
-/* ── SET NAVIGATION SIDEBAR ── */
-/* The panel OVERLAYS; it never displaces the page.
-   It used to reserve its width as padding on BODY, which shrank the centring box so
-   .sticky-top, main and #tms-app all re-centred in what was left — opening the panel
-   moved the whole content column sideways by half the panel width. Instead the content
-   stays centred in the full viewport at all times and the panel floats above it, parked
-   in the empty gutter beside the column wherever there is room for it. */
 :root{
   /* ── LAYOUT KNOBS ──
-     One place to tune page density. Everything that used to hardcode 1100px or a tile
-     size now reads these, INCLUDING .set-nav's parked position below, which needs half
-     the column width to park the sidebar beside it.
+     One place to tune page density.
 
      These reproduce DexTCG's card ladder (app.dextcg.com), measured off their pages:
        502px → 3 columns   788px → 4   1928px → 6   2560px → 6 (their column caps too)
@@ -386,11 +373,8 @@ body{background:var(--c-body-bg);}
      breakpoints, which is what let the old 380px and 600px grid overrides be deleted.
      The 140px floor is what gives a phone 2 large columns rather than 3 small ones.
 
-     --page-w is load-bearing beyond the three centring rules: .set-nav derives its parked
-     position from it, so widening the column eats the gutter the panel sits in. At 1500px
-     the panel had nowhere to park and overlapped the cards at 1920px; 1220px restores it.
-     Changing it no longer needs a matching breakpoint recomputed by hand — see the min()
-     on .set-nav's `right`. */
+     On a wide screen .set-nav stands in the gutter beside the column, so widening --page-w
+     means moving its breakpoint too (SET LIST below). */
   --page-w:1220px;
   /* Solved against the REAL gap and padding at each width, not their maxima: --grid-gap
      and --grid-pad are clamps too, so a narrow viewport gets a 4px gap rather than 10px
@@ -401,198 +385,99 @@ body{background:var(--c-body-bg);}
   --grid-pad:clamp(5px, .5vw, 8px);
 
   /* ── TYPE SCALE ──
-     Nine steps replacing 79 hardcoded font sizes across 18 distinct values. Each is a
+     Nine steps; none is ever under 12px, the smallest that reads on a phone. Each is a
      clamp so text grows with the viewport instead of being tuned for one width.
 
      rem, NOT px, on purpose: a px clamp silently overrides the reader's browser
-     font-size setting, a rem one scales with it. Note body is 12px while the root stays
-     at the browser default (usually 16px) — so 1rem is 16px here and every value below
-     is derived from the ORIGINAL px at that ratio, not from body's 12px. Getting that
-     backwards would rescale the whole app by 0.75.
+     font-size setting, a rem one scales with it. The root stays at the browser default,
+     so 1rem is 16px here.
 
      Card internals are deliberately absent: they use container units (cqw) so they track
      the tile rather than the viewport — see .card. */
-  --fs-3xs:clamp(.344rem, .30rem + .18vw, .44rem);   /*  5.5-7px   */
-  --fs-2xs:clamp(.438rem, .39rem + .20vw, .55rem);   /*  7-8.8px   */
-  --fs-xs :clamp(.500rem, .45rem + .22vw, .63rem);   /*  8-10px    */
-  --fs-sm :clamp(.563rem, .50rem + .26vw, .72rem);   /*  9-11.5px  */
-  --fs-base:clamp(.625rem, .56rem + .28vw, .80rem);  /* 10-12.8px  */
-  --fs-md :clamp(.750rem, .67rem + .34vw, .95rem);   /* 12-15.2px  */
-  --fs-lg :clamp(.813rem, .72rem + .38vw, 1.05rem);  /* 13-16.8px  */
-  --fs-xl :clamp(1.00rem, .89rem + .46vw, 1.28rem);  /* 16-20.5px  */
+  --fs-3xs:clamp(.75rem, .73rem + .05vw, .77rem);    /* 12-12.3px  */
+  --fs-2xs:clamp(.75rem, .73rem + .05vw, .78rem);    /* 12-12.5px  */
+  --fs-xs :clamp(.75rem, .73rem + .08vw, .79rem);    /* 12-12.6px  */
+  --fs-sm :clamp(.75rem, .72rem + .12vw, .82rem);    /* 12-13.1px  */
+  --fs-base:clamp(.8125rem, .78rem + .15vw, .88rem); /* 13-14.1px  */
+  --fs-md :clamp(.875rem, .83rem + .2vw, .97rem);    /* 14-15.5px  */
+  --fs-lg :clamp(.9375rem, .88rem + .25vw, 1.08rem); /* 15-17.3px  */
+  --fs-xl :clamp(1.0625rem, .98rem + .36vw, 1.28rem);/* 17-20.5px  */
   --fs-2xl:clamp(1.375rem, 1.22rem + .64vw, 1.75rem);/* 22-28px    */
 
-  --sb-panel-w:236px;
-  /* Matches body{padding-top:8px} and .sticky-top{top:8px}, so the docked panel lines
-     up with the gutter the rest of the page already uses. */
-  --sb-inset:8px;
-  /* Matches .header / .filter-bar, so the panel reads as the same family of surface. */
-  --sb-radius:12px;
-  /* Clearance between the parked panel and the content column. Deliberately wider than
-     --sb-inset: 50vw below counts the classic scrollbar, so the parked position runs a
-     few px optimistic on Windows and this absorbs it. */
-  --sb-gap:20px;
-  /* One knob for the whole slide, so the reduced-motion override below collapses the
-     panel and the scrim to instant together. */
-  --sb-anim:.22s;
-  --sb-ease:cubic-bezier(.2,.7,.3,1);
+  --sb-panel-w:216px;
+  --sb-gap:14px;
+  --tabs-h:0px; /* a phone's tabs at the bottom, see PHONE */
 }
-@media (prefers-reduced-motion:reduce){ :root{--sb-anim:0s;} }
-/* The panel UNROLLS: its width animates 0 ↔ --sb-panel-w, so it reads as coming out of
-   the main block rather than flying in from off-screen.
-   `display` is not animatable, so the original display:none ↔ flex could never
-   transition at all. visibility is what preserves the semantics display:none gave us —
-   hidden from the a11y tree, not focusable, not hit-testable — since a zero-width
-   element with overflow:hidden is invisible but would otherwise still be "there".
-   The `visibility 0s linear var(--sb-anim)` DELAY is the trick: opening flips it
-   instantly, closing waits until the animation has finished.
+/* ── THE COLUMNS UNDER THE BAR: the set list and the cards ── */
+.page-cols{width:min(100%,var(--page-w));margin:0 auto;}
 
-   COST, accepted deliberately: width is a layout property, so the rows inside reflow on
-   every frame and the text compresses as it opens. clip-path:inset() would give the same
-   unroll as a compositor-only wipe — swap it in if the squash ever grates. */
+/* ── SET LIST ("Jump to set", js/ui/setnav.js) ──
+   Below 1000px a drawer over the cards. */
 .set-nav{
-  position:fixed;left:0;right:auto;top:0;bottom:0;width:0;z-index:150;
-  display:flex;flex-direction:column;
-  visibility:hidden;
-  transition:width var(--sb-anim) var(--sb-ease),
-             visibility 0s linear var(--sb-anim);
-  /* The header is linear-gradient(135deg, accent1, accent2, accent3) and its LEFT edge
-     — exactly where this panel sits — is accent1. Starting here and easing to accent2
-     reads as a continuation of the same light instead of a flat slab pasted on top.
-     accent2 is lighter than accent1 in every palette, so this needs no per-theme work. */
-  background:linear-gradient(180deg,var(--c-accent1,#1a3a2a) 0%,var(--c-accent2,#2d5a3d) 100%);
-  color:#fff;
-  /* Drawer mode only the exposed edge is visible, so only it gets rounded. */
-  border-radius:0 var(--sb-radius) var(--sb-radius) 0;
-  box-shadow:2px 0 18px var(--c-shadow,rgba(0,0,0,.3));
-  /* Clips the full-bleed .sb-row hover fills to the radius — one line instead of a
-     per-row change. Safe because .sb-list owns its own scroll container. */
-  overflow:hidden;
+  position:fixed;left:0;top:0;bottom:0;width:min(82vw,300px);z-index:350;
+  display:flex;flex-direction:column;visibility:hidden;transform:translateX(-100%);
+  transition:transform .2s ease-out,visibility 0s linear .2s;
+  background:var(--c-surface);color:var(--c-text);border-right:1px solid var(--c-border-strong);
+  box-shadow:0 8px 28px var(--c-shadow);
 }
-/* Docked: a floating card in the left gutter rather than a full-height slab.
-   GATED ON THE MEDIA QUERY, NOT body.sb-docked, deliberately. applyOpenState drops
-   .sb-docked at the START of a close, so geometry keyed to that class would snap from
-   inset to flush before the panel had finished sliding out. body.sb-docked no longer
-   drives any CSS at all — it survives purely as a JS-side state marker.
-   Keep 1000px in step with DOCK_MIN_PX in js/ui/setnav.js.
-
-   ── WHICH EDGE IS PINNED, AND WHY IT IS THE RIGHT ONE ──
-   The width animates 0 ↔ --sb-panel-w, so whichever edge is pinned is the one the panel
-   grows AWAY from. Pinning `left` (as the drawer below 1000px does) makes it unroll
-   left → right, INTO the content. Pinning `right` against the content column makes it
-   unroll out of the main block, which is the reading we want at every docked width.
-
-   This used to be a `left:` park plus a second @media (min-width:1748px) that flipped to
-   `right:` — a literal hand-derived from four custom properties, with a comment warning
-   to recompute it by hand. It was also wrong in its own terms: 1748px is the width at
-   which the panel fits with the FULL --sb-gap to spare, but it already fits without
-   overlapping anything from ~1708px, so between those two the gutter was visibly wider
-   than the panel and the thing still unrolled into the content.
-
-   min() of the two candidate positions replaces both the literal and the media query:
-     • parked  — right edge one --sb-gap clear of the content column;
-     • floor   — right edge at --sb-inset + --sb-panel-w from the left, i.e. flush left,
-                 which is what keeps the panel on screen once the gutter runs out.
-   A larger `right` puts the panel further left, so min() picks whichever candidate sits
-   further RIGHT, and that is always the correct one. No threshold to keep in step.
-
-   % NOT vw in the floor, and this is load-bearing: for a position:fixed box a percentage
-   resolves against the initial containing block, which EXCLUDES the classic Windows
-   scrollbar, whereas 100vw includes it. calc(100vw - …) parks the panel a scrollbar-width
-   too far left and pushes its left edge off-screen. (The parked candidate keeps 50vw for
-   continuity — it runs a few px optimistic for the same reason, which is exactly the
-   slack --sb-gap exists to absorb.) */
+.set-nav.open{visibility:visible;transform:none;transition:transform .2s ease-out,visibility 0s;}
+/* From 1000px beside the cards, which make room for it. Keep in step with DOCK_MIN_PX. */
 @media (min-width:1000px){
-  .set-nav{
-    top:var(--sb-inset);bottom:var(--sb-inset);
-    border-radius:var(--sb-radius);
-    box-shadow:0 8px 28px var(--c-shadow,rgba(0,0,0,.28));
-    left:auto;
-    right:min(calc(50vw + var(--page-w) / 2 + var(--sb-gap)),
-              calc(100% - var(--sb-inset) - var(--sb-panel-w)));
+  .set-nav{display:none;}
+  .sb-docked .page-cols{display:flex;align-items:flex-start;}
+  .sb-docked .page-cols>main{flex:1;min-width:0;}
+  .sb-docked .set-nav.open{
+    display:flex;position:sticky;top:calc(var(--sticky-h,110px) + 20px);bottom:auto;z-index:1;
+    width:var(--sb-panel-w);flex-shrink:0;margin:12px 2px 12px 12px;
+    max-height:calc(100dvh - var(--sticky-h,110px) - 32px);
+    border:1px solid var(--c-border);border-radius:12px;box-shadow:0 1px 4px var(--c-shadow);transition:none;
   }
+  .sb-docked .sb-close{display:none;}
 }
-.set-nav.open{
-  visibility:visible;width:var(--sb-panel-w);
-  transition:width var(--sb-anim) var(--sb-ease), visibility 0s;
+/* From here there is room for it outside the column, and the cards keep their full width:
+   page-w + 2 × (panel + gap) + a scroll bar. */
+@media (min-width:1700px){
+  .sb-docked .set-nav.open{margin-left:calc(-1 * (var(--sb-panel-w) + var(--sb-gap)));margin-right:var(--sb-gap);}
 }
-@media (max-width:600px){ .set-nav.open{width:min(82vw,300px);} }
+@media (prefers-reduced-motion:reduce){ .set-nav,.set-nav.open{transition:none;} }
 
-/* Two rows: [title, ×] over [search, collapse]. One row could not hold a third control
-   in 236px without squeezing the search box to nothing. */
-.sb-head{display:flex;flex-direction:column;gap:6px;padding:8px;border-bottom:1px solid rgba(255,255,255,.15);flex-shrink:0;background:rgba(0,0,0,.14);}
-.sb-head-top{display:flex;align-items:center;justify-content:space-between;gap:5px;}
-.sb-head-row{display:flex;gap:5px;}
-.sb-title{font-size:var(--fs-sm);font-weight:bold;text-transform:uppercase;letter-spacing:.8px;color:rgba(255,255,255,.75);}
-.sb-close{
-  border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;
-  border-radius:6px;cursor:pointer;line-height:1;font-size:var(--fs-md);
-  /* A real tap target — this is the primary way out of the drawer on a phone. */
-  min-width:28px;min-height:24px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
-}
-.sb-close:hover{background:rgba(255,255,255,.28);}
-.sb-close:focus-visible{outline:2px solid #fff;outline-offset:1px;}
-.sb-search{flex:1;min-width:0;padding:4px 7px;border-radius:6px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:var(--fs-base);outline:none;}
-.sb-search::placeholder{color:rgba(255,255,255,.75);}
-.sb-search:focus{border-color:rgba(255,255,255,.8);background:rgba(255,255,255,.2);}
-.sb-collapse{padding:4px 6px;border-radius:6px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:var(--fs-sm);cursor:pointer;white-space:nowrap;}
-.sb-collapse:hover{background:rgba(255,255,255,.25);}
-.sb-list{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:6px 0 12px;}
-.sb-empty{padding:10px;font-size:var(--fs-base);color:rgba(255,255,255,.8);}
-.sb-era{font-size:var(--fs-sm);font-weight:bold;text-transform:uppercase;letter-spacing:.8px;color:rgba(255,255,255,.8);padding:9px 10px 3px;}
+.sb-head{display:flex;flex-direction:column;gap:6px;padding:10px 8px 8px;flex-shrink:0;}
+.sb-head-top{display:flex;align-items:center;justify-content:space-between;}
+.sb-title{padding-left:4px;font-size:var(--fs-base);font-weight:bold;color:var(--c-text-dim);}
+.sb-close{width:44px;height:44px;border:0;border-radius:8px;background:none;color:inherit;cursor:pointer;font-size:var(--fs-xl);line-height:1;}
+.sb-close:hover{background:var(--c-surface-3);}
+.sb-search{width:100%;height:32px;padding:0 9px;border-radius:6px;border:1px solid var(--c-border-strong);background:var(--c-surface-2);color:inherit;font:inherit;font-size:var(--fs-base);}
+.sb-search::placeholder{color:var(--c-text-dim);opacity:1;}
+.set-nav :focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:-2px;}
+.sb-list{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 4px 10px;}
+.sb-empty{padding:10px;font-size:var(--fs-base);color:var(--c-text-dim);}
+.sb-era{padding:9px 8px 3px;font-size:var(--fs-sm);font-weight:bold;color:var(--c-text-dim);}
+/* The line under a row is how far the set is, 0 to 1 in --p (setNavSync). */
 .sb-row{
-  /* Progress fills the row from the left via --p, set per row by setNavSync. No set
-     symbols here on purpose: several hundred extra <img> nodes in the panel whose
-     job is cutting render cost would defeat it. The era-coloured left border and
-     the bar carry the same information for free. */
-  position:relative;display:flex;align-items:center;gap:6px;width:100%;
-  padding:4px 9px 5px;border:none;border-left:3px solid var(--c-set-head,#2e7d32);
-  background:transparent;color:rgba(255,255,255,.85);
-  font-size:var(--fs-base);text-align:left;cursor:pointer;
-  /* Rounded on the right only, with a gutter to round into: the era-coloured left
-     border stays flush at x=0 because that stripe is what carries the era grouping. */
-  border-radius:0 8px 8px 0;margin-right:6px;width:calc(100% - 6px);
+  position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:5px 8px;
+  border:0;border-radius:6px;background:none;color:inherit;font:inherit;font-size:var(--fs-base);text-align:left;cursor:pointer;
 }
-.sb-row.jp{border-left-color:var(--c-set-head-jp,#bf360c);}
 .sb-row::after{
-  content:'';position:absolute;left:3px;right:0;bottom:0;height:2px;
-  background:var(--c-card-done-border,#43a047);
-  transform:scaleX(var(--p,0));transform-origin:left;
+  content:'';position:absolute;left:8px;right:8px;bottom:1px;height:2px;border-radius:1px;
+  background:var(--c-card-done-border);transform:scaleX(var(--p,0));transform-origin:left;
 }
 .sb-row[hidden]{display:none;}   /* display:flex above outranks [hidden] */
-.sb-row:hover{background:rgba(255,255,255,.12);color:#fff;}
-.sb-row.current{background:rgba(255,255,255,.18);color:#fff;font-weight:bold;}
-.sb-row.complete .sb-row-count{color:#c8e6c9;font-weight:bold;}
+.sb-row:hover{background:var(--c-surface-3);}
+.sb-row.current{background:var(--c-surface-3);font-weight:bold;}
 .sb-row-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.sb-row-count{font-size:var(--fs-sm);color:rgba(255,255,255,.85);flex-shrink:0;font-variant-numeric:tabular-nums;}
-/* Fades with the panel. Same visibility-delay pattern, and pointer-events:none so a
-   scrim that is merely transparent can never swallow a click. */
-.set-nav-scrim{
-  display:block;position:fixed;inset:0;z-index:149;background:rgba(0,0,0,.45);
-  opacity:0;visibility:hidden;pointer-events:none;
-  transition:opacity var(--sb-anim) linear, visibility 0s linear var(--sb-anim);
-}
-/* Drawer below the dock breakpoint: it must cover .sticky-top (z 20) and the
-   rest of the page, while staying under TMS (300),
-   preview (350), first-run (400) and the quota banner (99999). */
+.sb-row-count{flex-shrink:0;color:var(--c-text-dim);font-variant-numeric:tabular-nums;}
+.sb-row.complete .sb-row-count{color:var(--c-accent-ink);font-weight:bold;}
+.set-nav-scrim{display:none;position:fixed;inset:0;z-index:349;background:rgba(0,0,0,.55);}
 @media (max-width:999px){
   body.sb-open{overflow:hidden;}
-  body.sb-open .set-nav-scrim{
-    opacity:1;visibility:visible;pointer-events:auto;
-    transition:opacity var(--sb-anim) linear, visibility 0s;
-  }
+  body.sb-open .set-nav-scrim{display:block;}
 }
 /* ── THEMED SCROLLBARS ──
-   The panel is dark chrome, so a default light OS scrollbar sat on it like a sticker.
-   --scroll-thumb INHERITS, which is the whole trick: declaring it once on the dark
-   surfaces covers everything inside them, and the light surfaces take the :root value.
-   That is also why the thumb is an ALPHA rather than a solid colour — one pair of
-   values then works on all six palettes with no per-theme overrides, except in Dark
-   where the "light" surfaces are themselves dark and flip to a light thumb.
+   The thumb is an ALPHA rather than a solid colour: one pair of values then works on all
+   the light palettes, and only Dark has its own.
    Both the standard properties and the -webkit- pseudo-elements are declared: Firefox
    only implements the former, Safari only the latter. */
 :root{--scroll-thumb:rgba(0,0,0,.22);--scroll-thumb-hover:rgba(0,0,0,.34);}
-.set-nav,.more-panel{--scroll-thumb:rgba(255,255,255,.26);--scroll-thumb-hover:rgba(255,255,255,.44);}
 .sb-list,.tms-popup-body,.first-run-body,.picker-body,.more-panel{
   scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent;
 }
@@ -626,56 +511,85 @@ body{background:var(--c-body-bg);}
    the totals and print keep working. */
 .set-block.sb-collapsed .cards-grid{display:none;}
 @media print{
-  .set-nav,.set-nav-scrim,.sb-toggle{display:none!important;}
-  /* No body padding to undo here any more — the panel overlays rather than reserving
-     space, so a printed page has never any left gutter to begin with. */
+  .set-nav,.set-nav-scrim{display:none!important;}
+  .page-cols{display:block!important;width:100%!important;}
   /* Someone who collapsed everything and then hits Ctrl+P still wants a full sheet. */
   .set-block.sb-collapsed .cards-grid{display:grid!important;}
 }
 
 /* ── MAIN ── */
-/* No padding-left, and no transition on it. Reserving the panel's width here shifted
-   the centred column sideways whenever the sidebar opened, and animating that shift
-   relayed out the whole ~24000px page every frame. The panel overlays instead, so this
-   is a plain static rule and .sticky-top / main / #tms-app stay centred in the full
-   viewport in every state. */
 body{padding-top:8px;}
-main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
+main{padding:12px;}
 .era-label{font-size:var(--fs-base);font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:var(--c-era,#555);margin:14px 0 4px 2px;}
 
-/* ── DASHBOARD (start page) ──
-   #dash is a sibling of #dyn and #tms-app; applyModeUI shows exactly one.
-
-   Everything here sizes off auto-fit/minmax rather than breakpoints, matching how the
-   card grid does it — so the metric tiles go 4 → 2 → 1 across and the three mode cards
-   become full-width rows on a phone without a single media query. */
+/* ── HOME (js/ui/dashboard.js) ──
+   #dash is a sibling of #dyn and #tms-app; applyModeUI shows exactly one. The grids size
+   off auto-fit/minmax rather than breakpoints, as the card grid does. */
 #dash{display:none;}
-
-/* Top row: the summary panel beside the distribution chart. The chart gets the larger
-   share because up to twelve columns need the width; below ~640px they stack, and
-   auto-fit does that without a breakpoint. */
-.dash-top{
-  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));
-  gap:10px;margin-bottom:18px;align-items:start;
-}
-.dash-top > .dash-panel:last-child{grid-column:span 1;}
-@media (min-width:760px){ .dash-top{grid-template-columns:minmax(230px,1fr) 2fr;} }
 .dash-panel{
-  background:var(--c-surface,#fff);border:1px solid var(--c-border-tint,#d7e8d7);
-  border-radius:10px;padding:14px 16px;
+  background:var(--c-surface);border:1px solid var(--c-border-tint);
+  border-radius:12px;padding:14px 16px;margin-bottom:18px;
 }
-.dash-panel-title{
-  font-size:var(--fs-sm);font-weight:bold;font-style:italic;
-  color:var(--c-text-dim,#555);margin-bottom:10px;
+.dash-panel-title,.dash-section-title{font-size:var(--fs-lg);font-weight:bold;color:var(--c-text);}
+.dash-panel-title{margin-bottom:8px;}
+.dash-kicker{font-size:var(--fs-base);font-weight:bold;color:var(--c-text-dim);}
+/* Continue: what you were doing, and beside it the next cards to find. */
+.dash-continue,.dash-first{display:flex;gap:18px 32px;align-items:center;}
+.dash-continue-main,.dash-first>div:first-child{flex:1 1 300px;min-width:0;}
+.dash-continue-name{margin:4px 0;font-size:var(--fs-2xl);line-height:1.2;overflow-wrap:anywhere;}
+.dash-continue-count{font-size:var(--fs-md);color:var(--c-text-dim);font-variant-numeric:tabular-nums;}
+.dash-continue .dash-exp-track{height:8px;margin:10px 0 14px;}
+.dash-first p{max-width:46em;margin-top:6px;font-size:var(--fs-md);line-height:1.5;color:var(--c-text-dim);}
+.dash-first .dash-continue-name{margin:0;}
+.btn-main{height:40px;padding:0 18px;border:0;border-radius:8px;background:var(--c-accent-ink);color:var(--c-surface);font:inherit;font-size:var(--fs-md);font-weight:bold;cursor:pointer;}
+.dash-continue-count+.btn-main{margin-top:14px;}
+.btn-main:hover{filter:brightness(1.12);}
+#dash :focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
+.dash-next{flex:0 1 auto;min-width:0;}
+.dash-minis{display:grid;grid-template-columns:repeat(5,minmax(0,96px));gap:8px;margin-top:6px;}
+.dash-mini{min-width:0;border:0;background:none;color:inherit;font:inherit;text-align:center;cursor:pointer;}
+.dash-mini-art{position:relative;display:grid;place-items:center;aspect-ratio:63.5/88.9;padding:4px;overflow:hidden;border-radius:6px;background:var(--c-surface-3);border:1px solid var(--c-border);}
+.dash-mini:hover .dash-mini-art{border-color:var(--c-accent-ink);}
+.dash-mini-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(.82);}
+.dash-mini-art img:not([src]){display:none;}
+.dash-mini-name{font-size:var(--fs-sm);line-height:1.2;overflow-wrap:anywhere;color:var(--c-text-dim);}
+.dash-mini-num{display:block;margin-top:3px;font-size:var(--fs-sm);color:var(--c-text-dim);}
+.dash-demo{flex:0 1 400px;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.dash-demo .preview-btn{display:none;}
+
+.dash-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px;}
+.dash-card{
+  display:flex;flex-direction:column;gap:5px;min-height:44px;padding:14px 16px;text-align:left;font:inherit;color:inherit;cursor:pointer;
+  background:var(--c-surface);border:1px solid var(--c-border-tint);border-radius:12px;transition:border-color .12s,box-shadow .12s;
 }
-/* Label over value, stacked — reads as a spec sheet rather than a row of tiles. */
-.dash-stat + .dash-stat{margin-top:11px;}
-.dash-stat-label{font-size:var(--fs-base);font-weight:bold;color:var(--c-text-dim,#555);}
-.dash-stat-value{
-  font-size:var(--fs-xl);font-weight:bold;color:var(--c-accent-ink);
-  line-height:1.15;font-variant-numeric:tabular-nums;
+.dash-card:hover{border-color:var(--c-accent-ink);box-shadow:0 4px 14px rgba(0,0,0,.10);}
+.dash-card-title{font-size:var(--fs-md);font-weight:bold;}
+.dash-card .dash-exp-track{margin:2px 0;}
+.dash-card-blurb{font-size:var(--fs-base);color:var(--c-text-dim);line-height:1.45;}
+
+.dash-backup{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;font-size:var(--fs-base);line-height:1.45;}
+.dash-backup p{color:var(--c-text-dim);}
+.dash-backup .btn-plain{flex-shrink:0;margin:0;}
+.dash-link{position:relative;padding:4px 2px;border:0;background:none;color:var(--c-accent-ink);font:inherit;font-size:var(--fs-base);font-weight:bold;text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
+label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
+
+/* Overview: the numbers in a row, then lists. */
+.dash-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px;}
+.dash-stat{padding:12px 14px;border-radius:12px;background:var(--c-surface);border:1px solid var(--c-border-tint);}
+.dash-stat b{display:block;font-size:var(--fs-2xl);line-height:1.15;font-variant-numeric:tabular-nums;}
+.dash-stat span{font-size:var(--fs-base);color:var(--c-text-dim);}
+.dash-board{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:0 12px;align-items:start;}
+.dash-row{
+  display:flex;align-items:center;gap:12px;width:100%;min-height:38px;padding:4px 6px;border:0;border-top:1px solid var(--c-border-soft);
+  background:none;color:inherit;font:inherit;font-size:var(--fs-base);text-align:left;cursor:pointer;
 }
-.dash-stat-hint{font-size:var(--fs-sm);color:var(--c-text-muted,#6b6b6b);}
+.dash-row:hover{background:var(--c-surface-3);}
+.dash-row-name{flex:1 1 40%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:bold;}
+.dash-row .dash-exp-track{flex:1 1 22%;margin:0;height:6px;}
+.dash-row-num,.dash-row-left{flex-shrink:0;text-align:right;color:var(--c-text-dim);font-variant-numeric:tabular-nums;}
+.dash-row-num{min-width:58px;}
+.dash-row-left{min-width:72px;}
+.dash-list-links{display:flex;justify-content:flex-end;gap:16px;padding-top:8px;}
 
 /* Distribution: a column per language, on a shared baseline. flex-end so the columns
    grow upward from the axis; the badge and the value sit outside the track so a short
@@ -684,7 +598,7 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
   display:flex;align-items:flex-end;gap:6px;
   padding-top:4px;border-bottom:1px solid var(--c-border-tint,#d7e8d7);
 }
-.dash-col{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;min-width:0;}
+.dash-col{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;min-width:0;max-width:90px;}
 .dash-col-value{
   font-size:var(--fs-sm);color:var(--c-text-dim,#555);
   font-variant-numeric:tabular-nums;line-height:1;
@@ -694,15 +608,14 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 .dash-col-fill{display:block;width:100%;border-radius:4px 4px 0 0;min-height:2px;}
 .dash-col-badge{
   font-size:var(--fs-2xs);font-weight:bold;color:#fff;border-radius:20px;
-  padding:1px 4px;margin-bottom:-8px;position:relative;white-space:nowrap;
+  padding:1px 5px;margin-bottom:-8px;position:relative;white-space:nowrap;
 }
 
-/* Expansions. Same auto-fit as the mode cards: three across on a desktop, one per row
-   on a phone, no breakpoint. */
-.dash-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px;}
+/* Sets as cards. auto-fit again: one per row on a phone, no breakpoint. */
+.dash-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;}
 .btn-plain{display:block;margin:10px auto 0;padding:6px 14px;border-radius:8px;border:1px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);color:var(--c-accent-ink);font:inherit;font-size:var(--fs-md);cursor:pointer;}
-.dash-section-count{font-size:var(--fs-base);color:var(--c-text-muted,#6b6b6b);flex-shrink:0;}
-.dash-exp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;}
+.dash-section-count{font-size:var(--fs-base);color:var(--c-text-muted);flex-shrink:0;}
+.dash-exp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:10px;}
 /* A <button>, not a div: the whole card opens the set. text-align/font/color are reset
    because a button inherits none of them. */
 .dash-exp{
@@ -733,12 +646,12 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
    broken image rather than as a deliberately plain set. */
 .dash-exp-artid{
   font-size:var(--fs-sm);font-weight:bold;letter-spacing:.5px;text-transform:uppercase;
-  color:var(--c-text-muted,#6b6b6b);
+  color:var(--c-text-muted);
 }
 .dash-exp-body{display:flex;flex-direction:column;justify-content:center;gap:2px;flex:1;min-width:0;}
 .dash-exp-name{font-size:var(--fs-md);font-weight:bold;color:var(--c-text,#1a1a1a);overflow-wrap:anywhere;}
-.dash-exp-date{font-size:var(--fs-sm);color:var(--c-text-muted,#6b6b6b);}
-.dash-exp-track{height:4px;border-radius:20px;background:var(--c-surface-3,#f5f5f5);overflow:hidden;margin-top:6px;}
+.dash-exp-date{font-size:var(--fs-sm);color:var(--c-text-muted);}
+.dash-exp-track{height:4px;border-radius:20px;background:var(--c-surface-3,#f5f5f5);overflow:hidden;margin-top:6px;border:1px solid var(--c-border);}
 /* No count in sets.json ⇒ no bar at all. An empty track reads as 0% collected, which is
    a different claim from "this set's size is unknown". */
 .dash-exp-track.unknown{visibility:hidden;}
@@ -747,43 +660,13 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
   background:linear-gradient(90deg,var(--c-accent-ink),var(--c-accent-ink-2));
 }
 .dash-exp-foot{display:flex;justify-content:space-between;gap:8px;margin-top:4px;}
-.dash-exp-count,.dash-exp-pct{font-size:var(--fs-sm);color:var(--c-text-muted,#6b6b6b);font-variant-numeric:tabular-nums;}
+.dash-exp-count,.dash-exp-pct{font-size:var(--fs-sm);color:var(--c-text-muted);white-space:nowrap;font-variant-numeric:tabular-nums;}
 
 .dash-section{margin-bottom:18px;}
-.dash-section-title{font-size:var(--fs-md);font-weight:bold;color:var(--c-text,#1a1a1a);}
-.dash-note{font-size:var(--fs-base);color:var(--c-text-muted,#6b6b6b);margin-top:6px;}
-
-/* The three ways in. Same auto-fit trick: three across on a desktop, one full-width
-   row per card on a phone, which is why the chevron is pinned right — it reads as a
-   list row at that size and as a card above it. */
-.dash-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;}
-.dash-card{
-  position:relative;display:flex;flex-direction:column;gap:4px;
-  text-align:left;padding:14px 34px 14px 16px;
-  background:var(--c-surface,#fff);border:1px solid var(--c-border-tint,#d7e8d7);
-  border-radius:10px;cursor:pointer;font:inherit;color:inherit;
-  transition:border-color .12s,box-shadow .12s,transform .08s;
-}
-.dash-card:hover{border-color:var(--c-accent-ink);box-shadow:0 4px 14px rgba(0,0,0,.10);transform:translateY(-1px);}
-.dash-card:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
-.dash-card.accent{border-color:var(--c-accent-ink);box-shadow:0 2px 10px rgba(0,0,0,.08);}
-.dash-card-head{display:flex;align-items:center;gap:7px;}
-.dash-card-icon{font-size:var(--fs-lg);}
-.dash-card-title{font-size:var(--fs-md);font-weight:bold;}
-.dash-card-count{font-size:var(--fs-xl);font-weight:bold;color:var(--c-accent-ink);font-variant-numeric:tabular-nums;}
-.dash-card-blurb{font-size:var(--fs-base);color:var(--c-text-dim,#555);line-height:1.45;}
-.dash-card-chevron{position:absolute;top:50%;right:12px;transform:translateY(-50%);font-size:var(--fs-xl);color:var(--c-text-muted,#6b6b6b);}
-
-.dash-empty{
-  background:var(--c-surface,#fff);border:1px solid var(--c-border-tint,#d7e8d7);
-  border-radius:10px;padding:20px;margin-bottom:18px;
-}
-.dash-empty-title{font-size:var(--fs-lg);font-weight:bold;margin-bottom:6px;}
-.dash-empty-body{font-size:var(--fs-base);color:var(--c-text-dim,#555);line-height:1.55;}
+.dash-note{font-size:var(--fs-base);color:var(--c-text-muted);margin-top:6px;}
 
 @media (prefers-reduced-motion:reduce){
   .dash-card{transition:none;}
-  .dash-card:hover{transform:none;}
 }
 @media print{#dash{display:none!important;}}
 
@@ -791,44 +674,28 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
    #set-app is the fourth render container. The card grid reuses .cards-grid/.card
    wholesale, so only the picker and the set header need rules of their own. */
 #set-app{display:none;}
-.set-loading{padding:24px;text-align:center;color:var(--c-text-muted,#6b6b6b);font-size:var(--fs-md);}
+.set-loading{padding:24px;text-align:center;color:var(--c-text-muted);font-size:var(--fs-md);}
 
 /* Picker. auto-fit again rather than breakpoints — 218 sets need to stay scannable
    from a phone to a 4K monitor. */
-.set-picker-head{margin-bottom:12px;}
-.set-picker-title{font-size:var(--fs-lg);font-weight:bold;margin-bottom:8px;}
-.set-picker-search{
-  width:100%;padding:7px 10px;border-radius:8px;font-size:var(--fs-md);outline:none;
-  border:1px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);color:var(--c-text,#1a1a1a);
+/* Search, language, sort: in the row under the tabs. */
+.set-picker-search,.tms-search{
+  height:32px;padding:0 10px;border-radius:6px;font:inherit;font-size:var(--fs-base);outline:none;
+  border:1px solid var(--c-border-strong);background:var(--c-surface);color:var(--c-text);
 }
-.set-picker-search:focus{border-color:var(--c-accent-ink);}
-/* Search / language / sort. This row is NOT page content — it is injected into #set-bar,
-   a .mode-bar, which is 34px tall with overflow-x:clip and overflow-y:VISIBLE.
-
-   So the old `flex-wrap:wrap` here overrode .mode-bar's nowrap and broke out of the bar
-   in both directions: on a phone the sort button wrapped onto a second row that the bar
-   could not clip and landed on top of "Pick a set to complete", and at every width the
-   34px-tall bar held a 31px input plus 6px of its own padding, so all three controls
-   poked out through the rounded bottom edge. Both are the same bug — content taller or
-   wider than a bar with a FIXED height and one clipped axis.
-
-   Fixed by making the controls fit: nowrap, and heights that live inside 34px − 12px of
-   padding. box-sizing is global in this file, so height on the input includes its border
-   and padding. */
-.set-picker-bar{display:flex;flex-wrap:nowrap;gap:7px;align-items:center;min-width:0;}
-.set-picker-search{flex:1 1 220px;min-width:60px;height:22px;padding:2px 9px;border-radius:6px;font-size:var(--fs-base);}
+.set-picker-search{flex:1 1 220px;min-width:60px;}
+.set-picker-search:focus,.tms-search:focus{border-color:var(--c-accent-ink);box-shadow:0 0 0 1px var(--c-accent-ink);}
+.set-picker-search::placeholder,.tms-search::placeholder,.picker-search::placeholder,.first-run-search::placeholder{color:var(--c-text-muted);opacity:1;}
 .set-picker-lang,.set-picker-sort{
-  flex-shrink:0;height:22px;padding:0 8px;border-radius:6px;cursor:pointer;font:inherit;
+  flex-shrink:0;height:32px;padding:0 10px;border-radius:6px;cursor:pointer;font:inherit;
   font-size:var(--fs-base);white-space:nowrap;line-height:1;
-  border:1px solid var(--c-border-strong,#ccc);
-  background:var(--c-surface,#fff);color:var(--c-text,#1a1a1a);
+  border:1px solid var(--c-border-strong);background:var(--c-surface);color:var(--c-text);
 }
 /* The language <select> carries a set COUNT per option ("EN · English (203)"), which is
-   what makes it 230px wide. On a phone that is over half the bar; clamp it and let the
+   what makes it 230px wide. On a phone that is over half the row; clamp it and let the
    text ellipsis rather than push the sort button off the end. */
 .set-picker-lang{max-width:min(230px,38%);text-overflow:ellipsis;}
-.set-picker-lang:focus-visible,.set-picker-sort:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
-.set-picker-sort:hover{background:var(--c-surface-3,#f5f5f5);border-color:var(--c-accent-ink);}
+.set-picker-sort:hover{background:var(--c-surface-3);border-color:var(--c-accent-ink);}
 
 .set-picker-list{display:flex;flex-direction:column;}
 /* Series heading — the same visual weight as the era labels on the Master Set page,
@@ -838,27 +705,25 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
   font-size:var(--fs-base);font-weight:bold;text-transform:uppercase;letter-spacing:1px;
   color:var(--c-era,#555);margin:16px 0 6px 2px;
 }
-.set-picker-series-count{font-weight:normal;text-transform:none;letter-spacing:0;color:var(--c-text-muted,#6b6b6b);}
-.set-picker-empty{padding:20px;text-align:center;color:var(--c-text-muted,#6b6b6b);font-size:var(--fs-base);}
+.set-picker-series-count{font-weight:normal;text-transform:none;letter-spacing:0;color:var(--c-text-muted);}
+.set-picker-empty{padding:20px;text-align:center;color:var(--c-text-muted);font-size:var(--fs-base);}
 /* 200+ cards, each with a logo <img>. lazy loading alone does not help when the grid is
    auto-fit and most cards sit just below the fold; this keeps them out of layout and
    paint until they are near it. The intrinsic size stops the scrollbar jumping. */
 .set-picker-list .dash-exp{content-visibility:auto;contain-intrinsic-size:0 84px;}
 
 /* What does not count towards Home's "N of M": ticks outside Master set's list. */
-.dash-exp-more{color:var(--c-text-muted,#6b6b6b);white-space:nowrap;}
+.dash-exp-more{font-size:var(--fs-sm);color:var(--c-text-muted);white-space:nowrap;}
 
-/* ── OPEN SET: the sticky bar's second personality ──
-   #set-bar holds the picker's controls while you are choosing and the set's identity once
-   you have. Same element, same 34px, so nothing under it moves when you switch between
-   the two — which is the entire reason it is not simply hidden for the open set. */
-.set-open-bar{gap:8px;}
+/* ── OPEN SET: its name in the row under the tabs ── */
 .set-bar-sym{height:22px;width:22px;object-fit:contain;flex-shrink:0;}
+/* "188 cards: 132 in the main set …" above the cards. */
+.set-size{margin:0 2px 10px;font-size:var(--fs-md);color:var(--c-text-dim);}
 /* flex:1 + min-width:0 is what makes the ellipsis reachable: without it a long set name
    takes its full intrinsic width and pushes the date and count off the end instead of
    truncating itself. Shared with #set-status-name in the bottom bar. */
 .set-bar-name{flex:1;min-width:0;font-size:var(--fs-md);font-weight:bold;color:var(--c-text,#1a1a1a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.set-bar-date{font-size:var(--fs-base);color:var(--c-text-muted,#6b6b6b);white-space:nowrap;flex-shrink:0;}
+.set-bar-date{font-size:var(--fs-base);color:var(--c-text-muted);white-space:nowrap;flex-shrink:0;}
 /* Progress text in the bottom bar. */
 .set-bar-sub{font-size:var(--fs-base);color:var(--c-text-dim,#555);white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums;}
 .set-back{
@@ -870,12 +735,13 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 .set-back:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
 
 /* ── ALL / MISSING / OWNED (js/ui/tick-view.js) ──
-   In Master set's language bar and in an open set's bar, so 22px high like the rest. */
-.view-switch{display:inline-flex;flex-shrink:0;height:22px;margin-left:auto;border:1px solid var(--c-border-strong,#ccc);border-radius:20px;overflow:hidden;}
+   In the row under the tabs; on a phone up in the bar itself. */
+.view-switch{display:inline-flex;flex-shrink:0;height:32px;border:1px solid var(--c-border-strong,#ccc);border-radius:6px;overflow:hidden;}
 .view-opt{
   padding:0 9px;border:0;cursor:pointer;white-space:nowrap;line-height:1;font:inherit;font-size:var(--fs-base);
   background:var(--c-surface,#fff);color:var(--c-text-dim,#555);
 }
+.view-opt small{font-size:var(--fs-sm);font-weight:normal;font-variant-numeric:tabular-nums;}
 .view-opt+.view-opt{border-left:1px solid var(--c-border-strong,#ccc);}
 .view-opt:hover{background:var(--c-surface-3,#f5f5f5);}
 .view-opt.active{background:var(--c-accent-ink);color:var(--c-surface,#fff);font-weight:bold;}
@@ -884,11 +750,12 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 .tile-out,.set-block.set-out{display:none!important;}
 
 /* ── UNDO BAR (js/ui/undo.js) ──
-   Above the True master set popup (300), whose include and exclude all it can take back;
-   under the preview (350). --status-h: Single set's bottom bar, 0 while that is hidden. */
+   Above My binder's popup (300), whose include and exclude all it can take back;
+   under the preview (350). --status-h: an open set's bottom bar, 0 while that is hidden.
+   --tabs-h: a phone's tabs, 0 elsewhere. */
 .undo-bar{
   position:fixed;left:50%;transform:translateX(-50%);z-index:320;
-  bottom:calc(12px + max(var(--status-h,0px),env(safe-area-inset-bottom,0px)));
+  bottom:calc(12px + var(--tabs-h) + max(var(--status-h,0px),env(safe-area-inset-bottom,0px)));
   display:flex;align-items:center;gap:10px;max-width:calc(100vw - 16px);width:max-content;
   padding:7px 8px 7px 14px;border-radius:10px;font-size:var(--fs-md);
   background:var(--c-surface,#fff);color:var(--c-text,#1a1a1a);
@@ -898,7 +765,7 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 .undo-btn,.undo-close{flex-shrink:0;min-height:28px;border-radius:8px;cursor:pointer;font:inherit;}
 .undo-btn{padding:0 12px;font-weight:bold;white-space:nowrap;border:1px solid var(--c-accent-ink);background:none;color:var(--c-accent-ink);}
 .undo-btn:hover{background:var(--c-surface-3,#f5f5f5);}
-.undo-close{min-width:28px;border:0;background:none;color:var(--c-text-muted,#6b6b6b);font-size:var(--fs-lg);line-height:1;}
+.undo-close{min-width:28px;border:0;background:none;color:var(--c-text-muted);font-size:var(--fs-lg);line-height:1;}
 .undo-close:hover{color:var(--c-text,#1a1a1a);}
 .undo-btn:focus-visible,.undo-close:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
 @media print{.undo-bar{display:none!important;}}
@@ -914,7 +781,7 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
    display is driven by applyModeUI / renderSetMode — see MODE_PANELS in main.js — so
    there is no `display:none` default here to fight with. */
 .set-status-bar{
-  position:fixed;left:0;right:0;bottom:0;z-index:19;
+  position:fixed;left:0;right:0;bottom:var(--tabs-h);z-index:19;
   width:min(100%,var(--page-w));margin:0 auto;
   background:var(--c-surface,#fff);
   border-top:1px solid var(--c-border-tint,#d7e8d7);
@@ -936,6 +803,8 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 }
 .set-status-row{display:flex;align-items:center;gap:10px;min-height:36px;padding:5px 0;}
 @media (prefers-reduced-motion:reduce){ .set-status-fill{transition:none;} }
+/* The row under the tabs has these on a wider screen. */
+@media (min-width:761px){ .set-status-row .set-bar-name,#set-status-back{display:none;} }
 /* SET TOTAL (js/ui/set-total.js) — opens upwards out of the bar. */
 .set-total-btn{margin-left:auto;flex-shrink:0;font-variant-numeric:tabular-nums;}
 .set-total{padding:9px 0 7px;border-bottom:1px solid var(--c-border-tint,#d7e8d7);max-height:45vh;overflow-y:auto;font-size:var(--fs-md);}
@@ -951,7 +820,7 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
    is too short to go back to where it was scrolled (main.js, restoreScroll). */
 #set-app .cards-grid{content-visibility:visible;}
 @media print{.set-status-bar{display:none!important;}}
-@media print{#set-app,#set-controls{display:none!important;}}
+@media print{#set-app{display:none!important;}}
 
 /* ── BANNERS ── */
 .banner{border-radius:6px;padding:7px 12px;margin-bottom:8px;font-size:var(--fs-base);line-height:1.5;display:flex;align-items:flex-start;gap:8px;}
@@ -968,53 +837,30 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 @media (prefers-reduced-motion:reduce){ .banner-load{animation:none;} }
 @media print{.banner{display:none!important;}}
 
-/* ── NOTIFICATION BELL ── */
-.sr-only{
-  position:absolute;width:1px;height:1px;padding:0;margin:-1px;
-  overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;
-}
-.notif-menu>summary{position:relative;}
+/* ── MESSAGES (js/ui/notify.js) — a row of the More menu, with the count on More itself ── */
+#more-summary{position:relative;}
 .notif-count{
-  position:absolute;top:-5px;right:-6px;min-width:14px;height:14px;padding:0 3px;
-  border-radius:7px;background:#c62828;color:#fff;
-  font-size:var(--fs-xs);font-weight:bold;line-height:14px;text-align:center;
+  position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;
+  border-radius:9px;background:#c62828;color:#fff;
+  font-size:var(--fs-xs);font-weight:bold;line-height:18px;text-align:center;
 }
-.notif-panel{min-width:250px;max-width:320px;gap:0;}
-/* The ROWS scroll, not the panel — a "Clear all" header inside a scrolling panel
-   scrolls out of reach the moment the log fills up. */
+.notif-count[hidden]{display:none;}
+#notif-new:not([hidden]){padding:1px 7px;border-radius:9px;background:#c62828;color:#fff;font-size:var(--fs-sm);font-weight:bold;}
+/* The ROWS scroll, not the panel: a "Clear all" in what scrolls goes out of reach. */
 .notif-rows{max-height:260px;overflow-y:auto;}
-.notif-head{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;
-  padding:0 4px 5px;margin-bottom:3px;border-bottom:1px solid rgba(255,255,255,.18);
-}
+.notif-head{display:flex;justify-content:flex-end;padding:2px 4px 4px;}
 /* .notif-head sets display:flex, which outranks the UA sheet's [hidden]{display:none}. */
 .notif-head[hidden]{display:none;}
-.notif-head-title{
-  font-size:var(--fs-sm);font-weight:bold;text-transform:uppercase;
-  letter-spacing:.6px;color:rgba(255,255,255,.85);
-}
-.notif-clear{
-  flex-shrink:0;padding:2px 6px;border:1px solid rgba(255,255,255,.35);border-radius:4px;
-  background:transparent;color:rgba(255,255,255,.85);font-size:var(--fs-sm);cursor:pointer;
-}
-.notif-clear:hover{background:rgba(255,255,255,.18);}
-.notif-close{
-  flex-shrink:0;padding:0 2px;border:none;background:transparent;
-  color:rgba(255,255,255,.8);font-size:var(--fs-md);line-height:1;cursor:pointer;
-}
-.notif-close:hover{color:#fff;}
-.notif-item{
-  display:flex;gap:8px;align-items:baseline;justify-content:space-between;
-  padding:5px 4px;border-bottom:1px solid rgba(255,255,255,.12);
-  font-size:var(--fs-base);line-height:1.45;color:rgba(255,255,255,.9);
-}
-.notif-item:last-child{border-bottom:none;}
+.notif-clear{padding:4px 8px;border:1px solid var(--c-border-strong);border-radius:6px;background:var(--c-surface);color:inherit;font:inherit;font-size:var(--fs-sm);cursor:pointer;}
+.notif-clear:hover{background:var(--c-surface-3);}
+.notif-close{flex-shrink:0;min-width:26px;min-height:26px;border:0;background:none;color:var(--c-text-dim);font-size:var(--fs-lg);line-height:1;cursor:pointer;}
+.notif-close:hover{color:var(--c-text);}
+.notif-item{display:flex;gap:8px;align-items:center;padding:5px 4px;border-top:1px solid var(--c-border);font-size:var(--fs-base);line-height:1.45;}
+.notif-item:first-child{border-top:0;}
 .notif-text{flex:1;min-width:0;overflow-wrap:anywhere;}
-.notif-when{flex-shrink:0;font-size:var(--fs-sm);color:rgba(255,255,255,.8);font-variant-numeric:tabular-nums;}
-.notif-warn .notif-text{color:#ffcc80;}
-.notif-error .notif-text{color:#ef9a9a;}
-.notif-empty{padding:8px 4px;font-size:var(--fs-base);color:rgba(255,255,255,.8);}
-@media print{.notif-menu{display:none!important;}}
+.notif-when{flex-shrink:0;font-size:var(--fs-sm);color:var(--c-text-dim);font-variant-numeric:tabular-nums;}
+.notif-error .notif-text{color:var(--c-danger);}
+.notif-empty{padding:8px 6px;font-size:var(--fs-base);color:var(--c-text-dim);}
 
 /* Storage-quota bar. Fixed and above everything (z 99999) because a failed write is
    the one message that must survive whatever else is open. Styled here rather than
@@ -1040,14 +886,14 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 /* The whole head is the collapse target, not just the chevron: on a phone a 20px
    glyph is a miss-tap, and the head is already a distinct band. user-select stops a
    double-click on the set name selecting text instead of toggling. */
-.set-head{color:white;padding:5px 12px;display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;user-select:none;}
+.set-head{color:white;min-height:38px;padding:5px 12px;display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;user-select:none;}
 .set-chevron{
-  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);color:white;
-  border-radius:4px;font-size:var(--fs-base);line-height:1;cursor:pointer;flex-shrink:0;
+  background:transparent;border:1px solid rgba(255,255,255,.35);color:white;
+  border-radius:4px;font-size:var(--fs-lg);line-height:1;cursor:pointer;flex-shrink:0;
   /* A real hit target: the glyph is tiny but the button is not. */
-  min-width:22px;min-height:20px;display:inline-flex;align-items:center;justify-content:center;
+  min-width:26px;min-height:26px;display:inline-flex;align-items:center;justify-content:center;
 }
-.set-chevron:hover{background:rgba(255,255,255,.28);}
+.set-chevron:hover{background:rgba(0,0,0,.25);}
 .set-chevron:focus-visible{outline:2px solid #fff;outline-offset:1px;}
 @media print{.set-chevron{display:none!important;}}
 .set-head.c-green{background:var(--c-set-head,#2e7d32);}.set-head.c-orange{background:var(--c-set-head-jp,#bf360c);}
@@ -1056,9 +902,9 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 .set-name-block{display:flex;flex-direction:column;min-width:0;}
 .set-name-en{font-size:var(--fs-md);font-weight:bold;white-space:normal;overflow:hidden;word-break:break-word;}
 .set-head-right{display:flex;align-items:center;gap:6px;flex-shrink:0;}
-.set-count{font-size:var(--fs-base);opacity:.75;}
-.set-select-btn{font-size:var(--fs-sm);font-weight:bold;padding:2px 7px;border-radius:3px;border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.12);color:white;cursor:pointer;white-space:nowrap;}
-.set-select-btn:hover{background:rgba(255,255,255,.25);}
+.set-count{flex-shrink:0;font-size:var(--fs-md);font-weight:bold;font-variant-numeric:tabular-nums;}
+.set-select-btn{min-height:28px;font:inherit;font-size:var(--fs-base);font-weight:bold;padding:2px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.55);background:transparent;color:white;cursor:pointer;white-space:nowrap;}
+.set-select-btn:hover{background:rgba(0,0,0,.25);}
 @media print{.set-select-btn{display:none!important;}}
 
 /* ── CARD GRID — 3 to 9 cards per row depending on viewport ── */
@@ -1164,11 +1010,11 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
    to stay readable at both ends of the tile range. The preview modal overrides these
    with its own clamp()s further down. */
 .cp-symbol{width:clamp(16px,13cqw,30px);height:clamp(16px,13cqw,30px);object-fit:contain;opacity:.5;filter:brightness(0) invert(1);margin-bottom:1px;}
-.cp-lang{font-size:clamp(6.5px,4.4cqw,11px);font-weight:bold;color:white;padding:1px clamp(3px,2.4cqw,6px);border-radius:2px;}
-.cp-name{font-size:clamp(7.5px,5.2cqw,13px);font-weight:bold;color:var(--ph-name);line-height:1.2;word-break:break-word;text-shadow:0 1px 2px rgba(0,0,0,.5);}
-.cp-native{font-size:clamp(7.5px,5.2cqw,13px);font-weight:bold;color:var(--ph-native);line-height:1.2;word-break:break-word;}
-.cp-set{font-size:clamp(6.5px,4.4cqw,11px);color:var(--ph-set);line-height:1.2;word-break:break-word;}
-.cp-num{font-size:clamp(6px,4cqw,10px);color:var(--ph-num);font-style:italic;}
+.cp-lang{font-size:clamp(12px,6cqw,13px);font-weight:bold;color:white;padding:1px clamp(3px,2.4cqw,6px);border-radius:2px;}
+.cp-name{font-size:clamp(12px,6.6cqw,14px);font-weight:bold;color:var(--ph-name);line-height:1.2;word-break:break-word;text-shadow:0 1px 2px rgba(0,0,0,.5);}
+.cp-native{font-size:clamp(12px,6.6cqw,14px);font-weight:bold;color:var(--ph-native);line-height:1.2;word-break:break-word;}
+.cp-set{font-size:clamp(12px,6cqw,13px);color:var(--ph-set);line-height:1.2;word-break:break-word;}
+.cp-num{font-size:clamp(12px,6cqw,13px);color:var(--ph-num);font-style:italic;}
 .img-retry-btn{margin-top:3px;padding:2px clamp(4px,3cqw,8px);font-size:clamp(6px,4cqw,10px);border:1px solid var(--ph-inner,rgba(200,164,0,.35));border-radius:3px;background:rgba(0,0,0,.2);color:var(--ph-set,#a5d6a7);cursor:pointer;}
 .img-retry-btn:hover{background:rgba(0,0,0,.35);}
 @media print{.img-retry-btn{display:none!important;}}
@@ -1195,21 +1041,21 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 /* ── CARD FOOTER ──
    Sized in cqw against the card, so the footer keeps the same proportion of the tile at
    every viewport instead of being tuned for one width. */
-.card-name{width:100%;font-size:clamp(7.5px,5.4cqw,12px);font-weight:bold;color:var(--c-divider-text,#2e7d32);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.card-footer{width:100%;display:flex;align-items:center;gap:clamp(2px,2cqw,5px);}
-.card-num{font-size:clamp(8px,5.5cqw,13px);color:var(--c-text-dim,#555);margin-right:auto;}
-.lang{font-size:clamp(7px,4.6cqw,11px);font-weight:bold;padding:1px clamp(3px,2.4cqw,6px);border-radius:3px;color:white;}
+.card-name{width:100%;font-size:clamp(12px,6.6cqw,14px);font-weight:bold;color:var(--c-divider-text,#2e7d32);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.card-footer{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:clamp(2px,2cqw,5px);}
+.card-num{font-size:clamp(12px,6.6cqw,14px);color:var(--c-text-dim,#555);margin-right:auto;}
+.lang{font-size:clamp(12px,6cqw,13px);font-weight:bold;padding:1px clamp(3px,2.4cqw,6px);border-radius:3px;color:white;}
 .vbadges{display:inline-flex;gap:2px;align-items:center;}
-.vbadge{font-size:clamp(6px,4cqw,10px);font-weight:bold;line-height:1.4;padding:1px clamp(2px,1.8cqw,5px);border-radius:3px;background:#3a2f00;color:#ffd54f;border:1px solid rgba(255,213,79,.45);letter-spacing:.3px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.vbadge{font-size:clamp(12px,6cqw,13px);font-weight:bold;line-height:1.4;padding:1px clamp(2px,1.8cqw,5px);border-radius:3px;background:#3a2f00;color:#ffd54f;border:1px solid rgba(255,213,79,.45);letter-spacing:.3px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 /* Inferred from the era rule, not listed by TCGdex (api/variants.js REVERSE_GAP): same
    pill, dashed outline, so "very likely" reads differently from "listed". */
 .vbadge-inferred{border-style:dashed;}
 /* The scan is another language's print of the card (js/ui/masterset.js, markArt).
    Bottom corner: the top holds the card's name and HP. */
-.art-tag{position:absolute;bottom:3%;left:4%;z-index:2;font-size:clamp(7px,5cqw,11px);font-weight:bold;line-height:1.4;padding:1px clamp(3px,2cqw,6px);border-radius:3px;background:rgba(255,255,255,.92);color:#333;border:1px dashed #777;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.art-tag{position:absolute;bottom:3%;left:4%;z-index:2;font-size:clamp(12px,6cqw,13px);font-weight:bold;line-height:1.4;padding:1px clamp(3px,2cqw,6px);border-radius:3px;background:rgba(255,255,255,.92);color:#333;border:1px dashed #777;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 /* A card listed from another language's set (js/ui/setmode-model.js, copiedNote): dashed
    like an inferred print, for the same reason. */
-.card-via{font-size:clamp(6px,4cqw,10px);line-height:1.4;padding:1px clamp(2px,1.8cqw,5px);border-radius:3px;border:1px dashed var(--c-border-strong,#ccc);color:var(--c-text-dim,#555);}
+.card-via{font-size:clamp(12px,6cqw,13px);line-height:1.4;padding:1px clamp(2px,1.8cqw,5px);border-radius:3px;border:1px dashed var(--c-border-strong,#ccc);color:var(--c-text-dim,#555);}
 .set-note{margin:0 0 12px;padding:8px 12px;border-radius:8px;border:1px dashed var(--c-border-strong,#ccc);color:var(--c-text-dim,#555);font-size:var(--fs-base);line-height:1.45;}
 
 /* ── PER-PRINT TRACKING (js/ui/prints-ui.js) ──
@@ -1219,10 +1065,10 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
    the tap target: these are the smallest controls in the app. */
 .pchips{width:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(2px,1.5cqw,4px);padding:clamp(2px,1.5cqw,4px) 0 1px;}
 .pchip{
-  font-family:inherit;font-size:clamp(7px,4.6cqw,11px);font-weight:bold;line-height:1.2;letter-spacing:.3px;cursor:pointer;
-  min-height:clamp(16px,11cqw,24px);min-width:clamp(18px,13cqw,30px);
+  font-family:inherit;font-size:clamp(12px,6cqw,13px);font-weight:bold;line-height:1.2;letter-spacing:.3px;cursor:pointer;
+  min-height:26px;min-width:28px;
   padding:1px clamp(3px,2.4cqw,7px);border-radius:4px;
-  border:1px solid rgba(200,164,0,.6);background:transparent;color:var(--c-text-muted,#6b6b6b);
+  border:1px solid rgba(200,164,0,.6);background:transparent;color:var(--c-text-muted);
   -webkit-print-color-adjust:exact;print-color-adjust:exact;
 }
 .pchip[aria-pressed="true"]{background:#3a2f00;color:#ffd54f;border-color:#c8a400;}
@@ -1230,7 +1076,7 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 .pchip:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
 @media (hover:hover){ .pchip:hover{border-color:#c8a400;color:var(--c-text,#222);} .pchip[aria-pressed="true"]:hover{color:#ffe082;} }
 /* Tiles view: the print a tile stands for, in the footer where the badges were. */
-.ptag{font-size:clamp(6px,4cqw,10px);font-weight:bold;line-height:1.4;padding:1px clamp(2px,1.8cqw,5px);border-radius:3px;background:#3a2f00;color:#ffd54f;border:1px solid rgba(255,213,79,.45);letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.ptag{font-size:clamp(12px,6cqw,13px);font-weight:bold;line-height:1.4;padding:1px clamp(2px,1.8cqw,5px);border-radius:3px;background:#3a2f00;color:#ffd54f;border:1px solid rgba(255,213,79,.45);letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 .ptag-inferred{border-style:dashed;}
 /* Owned, but no print recorded yet — every checklist saved before this feature. A hint,
    not an error: dashed gold outline on the tile (chips view) or on each print tile. */
@@ -1277,14 +1123,15 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 .preview-placeholder .cp-name{font-size:clamp(20px,4.5vw,36px)!important;}
 .preview-placeholder .cp-native{font-size:clamp(16px,3.5vw,28px)!important;}
 .preview-placeholder .cp-set{font-size:clamp(12px,2.5vw,18px)!important;}
-.preview-placeholder .cp-num{font-size:clamp(10px,2vw,15px)!important;}
+.preview-placeholder .cp-num{font-size:clamp(12px,2vw,15px)!important;}
 @media(max-width:500px){
   .preview-box{width:min(94vw,calc(75vh * 63.5 / 88.9));}
 }
 .preview-meta{color:var(--ph-set,#a5d6a7);font-size:var(--fs-md);text-align:center;line-height:1.6;}
 .preview-close{
   position:absolute;top:8px;right:10px;background:none;border:none;
-  color:rgba(255,255,255,.6);font-size:var(--fs-2xl);cursor:pointer;line-height:1;
+  color:#fff;font-size:var(--fs-2xl);cursor:pointer;line-height:1;
+  min-width:36px;min-height:28px;
 }
 .preview-close:hover{color:white;}
 /* ── PRICES (js/ui/prices.js) ── the same rows in the hover note and the preview, on the
@@ -1299,7 +1146,7 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 .price-tip[hidden],.preview-price[hidden]{display:none;}
 .price-row{display:flex;justify-content:space-between;gap:14px;}
 .price-amount{color:var(--ph-name,#ffd54f);font-weight:bold;white-space:nowrap;font-variant-numeric:tabular-nums;}
-.price-note{font-size:var(--fs-xs);opacity:.8;}
+.price-note{font-size:var(--fs-xs);}
 .preview-price{
   width:100%;display:flex;align-items:flex-start;gap:12px;padding-top:9px;
   border-top:1px solid var(--ph-inner,rgba(200,164,0,.35));
@@ -1324,54 +1171,14 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
    large card and still fits beside the checkbox on a narrow one. That is what let the
    old two-row footer split at 600px go. */
 .preview-btn{
-  font-size:clamp(9px,6cqw,14px);padding:clamp(2px,1.8cqw,5px) clamp(5px,4cqw,10px);
-  border:1px solid var(--ph-inner,rgba(200,164,0,.35));
-  border-radius:3px;background:rgba(0,0,0,.2);color:var(--ph-set,#a5d6a7);
+  font-size:clamp(12px,7cqw,15px);padding:clamp(2px,1.8cqw,5px) clamp(5px,4cqw,10px);
+  border:1px solid var(--c-border-strong);
+  border-radius:5px;background:var(--c-surface);color:var(--c-text);
   cursor:pointer;margin-top:0;line-height:1;
-  min-width:clamp(26px,17cqw,44px);min-height:clamp(24px,13cqw,32px);
+  min-width:30px;min-height:28px;
   display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
 }
-.preview-btn:hover{background:rgba(0,0,0,.35);}
-
-/* ── MOBILE ── */
-@media(max-width:600px){
-  .header h1{font-size:var(--fs-md);}
-  .btn{padding:3px 7px;font-size:var(--fs-sm);}
-  .stats{font-size:var(--fs-base);}
-  /* No per-bar `top:` here: the .filter-bars are position:static and sit inside
-     .sticky-top, which is the single sticky element. Offsets on a static element do
-     nothing — the old values were leftovers from when each bar stuck individually. */
-  /* The grid, the card padding and the two-row footer split used to be stepped here by
-     hand. --tile-min/--grid-gap/--grid-pad are clamps on vw now, and the card's own
-     contents are sized in container units, so all of that scales continuously instead —
-     including the tap targets the footer split existed to rescue. */
-  .set-name-en{font-size:var(--fs-base);}
-  main{padding:6px;}
-  /* The h1 is static now, and the mode toggle beside it already says which mode you are
-     in — so on a phone it is pure duplication, and dropping it buys the identity row the
-     space the mode toggle and the stats need to stay on one line. */
-  #page-title{display:none;}
-  .mode-long{display:none;}
-  .stats-word{display:none;}
-  .stats-prints{display:none;}
-  /* Reclaims 12px of horizontal padding and 4px of gaps — the identity row needed 349px
-     in a 338px box, so these are what let it stay a single line. */
-  .header{padding:8px;gap:6px;}
-  /* Big enough for a finger: 24px is the least WCAG 2.2 allows. */
-  button,select,.btn,input[type=text],input[type=search]{min-height:28px;}
-  summary.btn,label.btn{display:inline-flex;align-items:center;}
-  .poke-chip-remove,.notif-close,.set-chevron{min-width:26px;min-height:26px;}
-  /* The set total's button keeps its place; the line beside it gets what is left. */
-  .set-status-row{gap:8px;}
-  .set-status-row .set-bar-name{display:none;}
-  .set-status-row .set-bar-sub{flex:1 1 0;min-width:0;white-space:normal;line-height:1.3;}
-  .pchip{min-width:26px;min-height:26px;}
-  .view-switch{height:28px;}
-  .view-opt{min-height:0;}
-  /* The set's name needs the room; its size is in the bottom bar. */
-  .set-open-bar .set-bar-date{display:none;}
-  .filter-bar,#tms-filter-bar{padding-left:8px;padding-right:8px;}
-}
+.preview-btn:hover{background:var(--c-surface-3);border-color:var(--c-accent-ink);}
 
 /* ── PRINT CHECKLIST ── */
 @media print{
@@ -1395,39 +1202,13 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
   @page{size:A4 portrait;margin:7mm;}
 }
 
-/* ── MODE TOGGLE ── */
-.mode-toggle{display:flex;gap:0;border-radius:6px;overflow:hidden;border:1.5px solid rgba(255,255,255,.45);flex-shrink:0;}
-.mode-btn{padding:4px 11px;font-size:var(--fs-base);font-weight:bold;background:transparent;color:rgba(255,255,255,.9);border:none;cursor:pointer;transition:background .12s,color .12s;white-space:nowrap;}
-.mode-btn.active{background:rgba(0,0,0,.35);color:white;}
-.mode-btn:hover:not(.active){background:rgba(0,0,0,.15);}
-@media print{.mode-toggle{display:none!important;}}
-
-/* ── TMS HEADER CONTROLS ── */
-#tms-header-controls{display:none;flex-wrap:wrap;gap:5px;}
-
-/* ── TMS FILTER BAR (sticky, same style as MS filter-bar) ── */
-/* No flex-wrap:wrap here. It is a .mode-bar — 34px tall with overflow-y:visible — so a
-   wrapped second row does not get clipped, it lands on top of the page content. That is
-   exactly what .set-picker-bar used to do on a phone. */
-#tms-filter-bar{background:var(--c-surface,#fff);border-top:1px solid var(--c-border-tint,#d7e8d7);padding:6px 14px;display:none;align-items:center;gap:7px;}
-@media print{#tms-filter-bar{display:none!important;}}
-
 /* ── TMS APP ── */
-#tms-app{display:none;width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
-.tms-gen-filter{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;}
-.tms-gen-btn{flex-shrink:0;}
-label.btn{position:relative;}
-label.btn:focus-within{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
-.tms-gen-btn{padding:3px 9px;border-radius:20px;border:1.5px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);color:var(--c-text-dim,#555);font-size:var(--fs-base);cursor:pointer;transition:background .12s,color .12s;}
-.tms-gen-btn.active{background:var(--c-accent2,#2e7d32);color:white;border-color:var(--c-accent2,#2e7d32);}
+#tms-app{display:none;}
+.tms-gen-filter{gap:4px;scrollbar-width:none;}
+.tms-gen-btn{height:30px;padding:0 11px;border-radius:20px;border:1.5px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);color:var(--c-text-dim,#555);font-size:var(--fs-base);cursor:pointer;transition:background .12s,color .12s;}
+.tms-gen-btn.active{background:var(--c-accent-ink);color:var(--c-surface);border-color:var(--c-accent-ink);font-weight:bold;}
 .tms-gen-btn:hover:not(.active){background:var(--c-surface-3,#f5f5f5);}
-/* background/color are explicit, not inherited: an <input> with no declared background
-   takes the UA's `Field` colour, which stays white-on-white in a dark palette. */
-.tms-search{padding:4px 10px;border-radius:20px;border:1.5px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);color:var(--c-text,#1a1a1a);font-size:var(--fs-base);outline:none;width:150px;}
-.tms-search:focus{border-color:var(--c-accent2,#2e7d32);}
-/* .tms-lang-actions / .tms-lang-lbl / .tms-lang-btn are GONE with the "Global language"
-   row they styled — see the comment in js/ui/tms.js's renderTMS. */
-
+.tms-search{flex:0 1 220px;min-width:120px;}
 /* TMS Pokémon grid */
 /* min(…,100%) matches .cards-grid: without it a single tile wider than the viewport
    forces the page to scroll sideways. */
@@ -1437,9 +1218,9 @@ label.btn:focus-within{outline:2px solid var(--c-accent-ink);outline-offset:1px;
 .tms-poke-tile:hover{border-color:var(--c-card-hover-border,#81c784);background:var(--c-card-hover,#f0f8f0);transform:translateY(-1px);}
 .tms-poke-tile.has-cards{border-color:var(--c-card-done-border,#43a047);background:var(--c-card-done-bg,#e8f5e9);}
 .tms-poke-name{font-size:var(--fs-base);font-weight:bold;color:var(--c-text,#1a1a1a);line-height:1.3;word-break:break-word;}
-.tms-poke-dex{font-size:var(--fs-xs);color:var(--c-text-muted,#6b6b6b);}
+.tms-poke-dex{font-size:var(--fs-xs);color:var(--c-text-muted);}
 .tms-poke-count{font-size:var(--fs-sm);font-weight:bold;color:var(--c-accent-ink);}
-.tms-no-results{grid-column:1/-1;padding:24px;text-align:center;color:var(--c-text-muted,#6b6b6b);font-size:var(--fs-md);}
+.tms-no-results{grid-column:1/-1;padding:24px;text-align:center;color:var(--c-text-muted);font-size:var(--fs-md);}
 
 /* TMS Popup Overlay */
 .tms-overlay{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.72);backdrop-filter:blur(4px);align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;}
@@ -1447,13 +1228,12 @@ label.btn:focus-within{outline:2px solid var(--c-accent-ink);outline-offset:1px;
 .tms-popup{background:var(--c-surface,#fff);border-radius:12px;width:min(96vw,880px);margin:auto;box-shadow:0 12px 60px rgba(0,0,0,.45);display:flex;flex-direction:column;max-height:88vh;position:relative;}
 .tms-popup-head{background:linear-gradient(135deg,var(--c-accent1,#1b5e20),var(--c-accent2,#2e7d32));color:white;padding:11px 44px 11px 16px;border-radius:12px 12px 0 0;flex-shrink:0;}
 .tms-popup-title{font-size:var(--fs-xl);font-weight:bold;}
-.tms-popup-sub{font-size:var(--fs-base);opacity:.8;margin-top:2px;}
-.tms-popup-close{position:absolute;top:9px;right:13px;background:none;border:none;color:rgba(255,255,255,.65);font-size:var(--fs-2xl);cursor:pointer;line-height:1;z-index:1;}
+.tms-popup-sub{font-size:var(--fs-base);margin-top:2px;}
+.tms-popup-close{position:absolute;top:9px;right:13px;background:none;border:none;color:#fff;font-size:var(--fs-2xl);cursor:pointer;line-height:1;z-index:1;}
 .tms-popup-close:hover{color:white;}
 .tms-popup-toolbar{padding:7px 10px;border-bottom:1px solid var(--c-border-soft,#eee);display:flex;flex-wrap:wrap;gap:5px;align-items:center;flex-shrink:0;background:var(--c-surface-2,#fafafa);border-radius:0;}
 .tms-popup-body{overflow-y:auto;padding:8px 10px;flex:1;}
 .tms-popup-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(104px,100%),1fr));gap:5px;}
-.tms-popup-card .card-footer{flex-wrap:wrap;}
 /* Also a container: it holds the same .custom-placeholder / .cp-* markup as a grid card,
    which is sized in cqw. Without this they would resolve against the viewport instead. */
 .tms-popup-card{container-type:inline-size;border:2px solid var(--c-border,#e0e0e0);border-radius:7px;padding:4px;cursor:pointer;background:var(--c-surface-2,#fafafa);transition:border-color .1s,background .1s;display:flex;flex-direction:column;align-items:center;gap:2px;user-select:none;}
@@ -1465,8 +1245,8 @@ label.btn:focus-within{outline:2px solid var(--c-accent-ink);outline-offset:1px;
 /* Shared action buttons for TMS popup */
 .tms-act-btn{padding:3px 9px;border-radius:4px;border:1px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);color:var(--c-text,#1a1a1a);font-size:var(--fs-sm);cursor:pointer;white-space:nowrap;font-weight:bold;}
 .tms-act-btn:hover{background:var(--c-surface-3,#f5f5f5);}
-.tms-act-btn.success{color:#2e7d32;border-color:#a5d6a7;}
-.tms-act-btn.danger{color:#c62828;border-color:#ef9a9a;}
+.tms-act-btn.success{color:var(--c-accent-ink);border-color:#a5d6a7;}
+.tms-act-btn.danger{color:var(--c-danger);border-color:#ef9a9a;}
 .tms-act-btn:disabled{opacity:.4;cursor:not-allowed;}
 
 /* ── FIRST-RUN MODAL ── */
@@ -1478,11 +1258,11 @@ label.btn:focus-within{outline:2px solid var(--c-accent-ink);outline-offset:1px;
    clicking into Master set, not by loading the app, so backing out has to be possible. */
 .first-run-close,.picker-close{
   position:absolute;top:8px;right:10px;background:none;border:none;line-height:1;
-  color:rgba(255,255,255,.6);font-size:var(--fs-2xl);cursor:pointer;padding:0 4px;
+  color:#fff;font-size:var(--fs-2xl);cursor:pointer;padding:0 4px;min-width:36px;min-height:36px;
 }
 .first-run-close:hover,.picker-close:hover{color:#fff;}
 .first-run-title,.picker-title{font-size:var(--fs-xl);font-weight:bold;}
-.first-run-sub{font-size:var(--fs-md);opacity:.85;margin-top:4px;}
+.first-run-sub{font-size:var(--fs-md);margin-top:4px;}
 .first-run-body,.picker-body{padding:12px 18px;overflow-y:auto;flex:1;}
 .first-run-search,.picker-search{width:100%;padding:6px 12px;border-radius:20px;border:1.5px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);color:var(--c-text,#1a1a1a);font-size:var(--fs-md);outline:none;box-sizing:border-box;margin-bottom:10px;}
 .first-run-search:focus,.picker-search:focus{border-color:var(--c-accent-ink);}
@@ -1492,12 +1272,12 @@ label.btn:focus-within{outline:2px solid var(--c-accent-ink);outline-offset:1px;
 .first-run-tile.selected{border-color:var(--c-card-done-border,#43a047);background:var(--c-card-done-bg,#e8f5e9);}
 .first-run-tile-name,.first-run-tile-dex{display:block;}
 .first-run-tile-name{font-size:var(--fs-base);font-weight:bold;color:var(--c-text,#1a1a1a);line-height:1.3;word-break:break-word;}
-.first-run-tile-dex{font-size:var(--fs-xs);color:var(--c-text-muted,#6b6b6b);}
-.first-run-empty{grid-column:1/-1;padding:24px;text-align:center;color:var(--c-text-muted,#6b6b6b);font-size:var(--fs-md);}
+.first-run-tile-dex{font-size:var(--fs-xs);color:var(--c-text-muted);}
+.first-run-empty{grid-column:1/-1;padding:24px;text-align:center;color:var(--c-text-muted);font-size:var(--fs-md);}
 /* #ms-empty: no language chosen, so this is the only thing on the page. */
-.empty-note{padding:28px 16px;text-align:center;color:var(--c-text-muted,#6b6b6b);font-size:var(--fs-md);}
+.empty-note{padding:28px 16px;text-align:center;color:var(--c-text-muted);font-size:var(--fs-md);}
 .first-run-foot{padding:10px 18px 16px;border-top:1px solid var(--c-border-soft,#eee);flex-shrink:0;}
-.first-run-hint{font-size:var(--fs-sm);color:var(--c-text-muted,#6b6b6b);line-height:1.5;margin:0 0 10px;}
+.first-run-hint{font-size:var(--fs-sm);color:var(--c-text-muted);line-height:1.5;margin:0 0 10px;}
 .first-run-actions{display:flex;justify-content:flex-end;gap:8px;}
 
 /* ── PICKER MODALS (js/ui/pickers.js) ──
@@ -1505,10 +1285,10 @@ label.btn:focus-within{outline:2px solid var(--c-accent-ink);outline-offset:1px;
    z-index 400 is the modal tier, matching .first-run-overlay and above .tms-overlay. */
 .picker-modal{background:var(--c-surface,#fff);border-radius:12px;width:min(94vw,560px);max-height:86vh;box-shadow:0 12px 60px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden;}
 .picker-head{position:relative;background:linear-gradient(135deg,var(--c-accent1,#1b5e20),var(--c-accent2,#2e7d32));color:#fff;padding:14px 18px;flex-shrink:0;}
-.picker-sub{font-size:var(--fs-md);opacity:.85;margin-top:3px;padding-right:22px;}
-.picker-section{font-size:var(--fs-sm);font-weight:bold;text-transform:uppercase;letter-spacing:.6px;color:var(--c-text-muted,#6b6b6b);margin:10px 0 6px;}
+.picker-sub{font-size:var(--fs-md);margin-top:3px;padding-right:22px;}
+.picker-section{font-size:var(--fs-sm);font-weight:bold;text-transform:uppercase;letter-spacing:.6px;color:var(--c-text-muted);margin:10px 0 6px;}
 .picker-section:first-child{margin-top:0;}
-.picker-hint{font-size:var(--fs-md);color:var(--c-text-muted,#6b6b6b);padding:18px 4px;text-align:center;}
+.picker-hint{font-size:var(--fs-md);color:var(--c-text-muted);padding:18px 4px;text-align:center;}
 .picker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:6px;}
 /* Language tiles carry a flag and a full name, so they need more room than a bare name. */
 .lang-grid{grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));}
@@ -1524,7 +1304,7 @@ label.btn:focus-within{outline:2px solid var(--c-accent-ink);outline-offset:1px;
 .picker-tile:disabled{opacity:.45;cursor:not-allowed;}
 .picker-tile:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
 .picker-tile-name{flex:1;min-width:0;font-size:var(--fs-md);font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.picker-tile-meta{flex-shrink:0;font-size:var(--fs-sm);color:var(--c-text-muted,#6b6b6b);font-variant-numeric:tabular-nums;}
+.picker-tile-meta{flex-shrink:0;font-size:var(--fs-sm);color:var(--c-text-muted);font-variant-numeric:tabular-nums;}
 /* THE OFF STATE. Same grammar as the card grid, where an unowned card is greyscaled —
    so "colour = you have it / it is on" means one thing everywhere in the app. */
 .picker-tile.off{opacity:.62;}
@@ -1540,7 +1320,130 @@ label.btn:focus-within{outline:2px solid var(--c-accent-ink);outline-offset:1px;
 
 /* Data-source credits (index.html). Muted and small: it is a footnote, not chrome.
    Hidden in print, where the sheet is a checklist and every line costs paper. */
-.site-credits{max-width:900px;margin:28px auto 18px;padding:0 16px;font-size:var(--fs-sm);line-height:1.6;text-align:center;color:var(--c-text-muted,#6b6b6b);}
+.site-credits{max-width:900px;margin:28px auto 18px;padding:0 16px;font-size:var(--fs-sm);line-height:1.6;text-align:center;color:var(--c-text-muted);}
 .site-credits a{color:var(--c-text-dim,#555);text-decoration:underline;text-underline-offset:2px;}
 .site-credits a:hover{color:var(--c-accent-ink,#2e7d32);}
 @media print{.site-credits{display:none!important;}}
+
+/* ── PHONE ── (last, so that it wins from the rules above)
+   Up to 760px, keep in step with PHONE in js/ui/menus.js. The tabs go to the bottom, where a
+   thumb reaches them, and the bar on top is one row: the All / Missing / Owned switch or the
+   page's name, Filter and More. My binder and the list of sets have their search under it.
+   The two halves of the bar melt together (display:contents) so that one flex row can hold
+   parts of both. */
+@media (max-width:760px){
+  :root{--tabs-h:calc(56px + env(safe-area-inset-bottom,0px));}
+  body{padding-top:0;padding-bottom:var(--tabs-h);}
+  main{padding:10px 8px;}
+
+  .sticky-top{
+    top:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+    padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;color:#fff;
+    background:linear-gradient(135deg,var(--c-accent1) 0%,var(--c-accent2) 60%,var(--c-accent3) 100%);
+    box-shadow:0 2px 10px var(--c-shadow);
+  }
+  .header,.page-bar{display:contents;}
+  /* Over the undo bar (320) while a sheet is open: that sheet is inside this. */
+  .sticky-top:has(.more-menu[open]){z-index:330;}
+  #page-title{
+    position:static;flex:1;width:auto;height:auto;margin:0;clip:auto;order:1;
+    font-size:var(--fs-xl);line-height:44px;text-overflow:ellipsis;
+  }
+  body[data-mode=master] #page-title,body[data-mode=set].set-open #page-title{flex:0;position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
+  .view-slot{order:1;flex:1;min-width:0;}
+  .stats{order:2;}
+  .stats-prints{color:inherit;}
+  body[data-mode=master] .stats,body[data-mode=set].set-open .stats,#dash-bar,body[data-mode=set].set-open #set-bar{display:none!important;}
+  .more-menu{order:3;}
+  #print-menu{display:none!important;} /* its items are in More */
+  .btn{height:44px;}
+  #more-summary{padding:0 10px;}
+  .view-switch{display:flex;width:100%;height:44px;border:0;}
+  .view-opt{flex:1;padding:0 4px;}
+  .view-opt small{display:block;margin-top:3px;}
+
+  #tms-filter-bar,#set-bar{
+    order:4;flex:0 0 calc(100% + 20px);margin:0 -10px -8px;padding:6px 10px;
+    background:var(--c-surface);color:var(--c-text);border-bottom:1px solid var(--c-border-tint);
+  }
+  #set-bar{flex-wrap:wrap;}
+  .set-picker-search{flex:1 1 100%;}
+  .set-picker-lang{flex:1 1 0;max-width:none;min-width:0;}
+  .set-picker-search,.set-picker-lang,.set-picker-sort,.tms-search,.tms-gen-btn,.sb-search,.picker-search,.first-run-search{height:44px;}
+  /* 16px: iOS zooms the page in on a field with smaller text. */
+  input,select{font-size:max(1rem,var(--fs-md))!important;}
+
+  /* The tabs. */
+  .mode-toggle{
+    position:fixed;left:0;right:0;bottom:0;margin:0;padding-bottom:env(safe-area-inset-bottom,0px);
+    border:0;border-top:1px solid var(--c-border-strong);border-radius:0;background:var(--c-surface);
+  }
+  .mode-btn{flex:1;flex-direction:column;justify-content:center;gap:3px;min-width:0;height:55px;padding:0 2px;color:var(--c-text-dim);font-size:var(--fs-sm);}
+  .mode-btn svg.i{width:22px;height:22px;}
+  .mode-btn.active{background:none;color:var(--c-accent-ink);box-shadow:inset 0 3px 0 var(--c-accent-ink);}
+  .mode-btn:hover:not(.active){background:var(--c-surface-3);}
+  .mode-btn:focus-visible,.mode-btn.active:focus-visible{outline-color:var(--c-accent-ink);}
+
+  /* Menus come up from the bottom, over a dimmed page. */
+  .more-menu{position:static;}
+  body[data-mode=master] .filter-menu{display:block;}
+  .more-menu[open]::before{content:'';position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.55);}
+  .more-panel{
+    position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:82dvh;
+    padding:0 10px calc(12px + env(safe-area-inset-bottom,0px));border-radius:16px 16px 0 0;border-width:1px 0 0;
+  }
+  .sheet-head{
+    position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;
+    margin:0 -10px 4px;padding:4px 6px 4px 18px;background:inherit;background:var(--c-surface);border-bottom:1px solid var(--c-border);
+    font-size:var(--fs-lg);font-weight:bold;
+  }
+  .sheet-close{width:44px;height:44px;border:0;border-radius:8px;background:none;color:inherit;font-size:var(--fs-2xl);line-height:1;cursor:pointer;}
+  .menu-item,.theme-opt{min-height:44px;}
+  .menu-label.phone-only{display:block;}
+  .print-menu .menu-label,#print-slot .menu-label{display:block;}
+  #filter-slot{display:flex;flex-direction:column;gap:10px;padding-bottom:6px;color:var(--c-text);}
+  #filter-slot .bar-part{flex-wrap:wrap;gap:8px;}
+  #filter-slot .menu-label{flex:0 0 100%;padding-left:2px;}
+  #filter-slot .poke-chips{flex-wrap:wrap;overflow:visible;flex:0 1 auto;-webkit-mask-image:none;mask-image:none;}
+  .poke-chip{height:44px;border-radius:22px;padding-left:16px;}
+  .poke-chip-remove{width:40px;height:40px;}
+  .bar-btn,.poke-add-btn,.lang-summary{height:44px;}
+  .filter-pill{min-width:44px;min-height:40px;}
+
+  /* The page's name above the cards: the bar has no room for it. */
+  .phone-title{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:2px 4px 8px;}
+  .phone-title h2{min-width:0;font-size:var(--fs-xl);overflow-wrap:anywhere;}
+  .phone-title-count{flex-shrink:0;font-weight:bold;font-variant-numeric:tabular-nums;}
+
+  .set-head{min-height:48px;padding:2px 8px;}
+  .set-chevron{min-width:40px;min-height:40px;}
+  .picker-tile,.first-run-tile{min-height:44px;}
+  .set-select-btn{min-height:44px;}
+  .preview-btn{min-width:44px;min-height:44px;}
+  .pchip{min-width:44px;min-height:44px;}
+  .notif-close,.notif-clear,.undo-btn,.undo-close,.set-back,.btn-plain,.btn-main,.tms-act-btn,.picker-act,.first-run-foot button{min-height:44px;}
+  .notif-close,.undo-close,.preview-close,.tms-popup-close,.picker-close,.first-run-close{min-width:44px;min-height:44px;}
+  .preview-close,.tms-popup-close,.picker-close,.first-run-close{top:0;right:0;}
+  .preview-box{padding-top:44px;}
+  .price-switch .cur-opt{min-width:44px;min-height:44px;}
+  .sb-row{min-height:44px;}
+  .dash-link{min-height:44px;display:inline-flex;align-items:center;}
+  .dash-row{min-height:48px;}
+
+  /* An open set's bar sits on the tabs. Its name is above the cards. */
+  .set-status-bar{padding-bottom:0;border-radius:0;box-shadow:0 -2px 8px var(--c-shadow);}
+  .set-status-track{border-radius:0;}
+  .set-status-row{gap:8px;}
+  .set-status-row .set-bar-name{display:none;}
+  .set-status-row .set-bar-sub{flex:1 1 0;min-width:0;white-space:normal;line-height:1.3;}
+  .undo-bar{bottom:calc(8px + var(--tabs-h) + var(--status-h,0px));}
+
+  .dash-continue,.dash-first{flex-direction:column;align-items:stretch;}
+  .dash-continue-main,.dash-first>div:first-child,.dash-demo{flex:none;}
+  .dash-minis{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;}
+  .dash-continue .btn-main{width:100%;}
+  .dash-board{grid-template-columns:minmax(0,1fr);}
+  .dash-row .dash-exp-track{flex-basis:12%;}
+  .dash-row-left{display:none;}
+  .dash-row-num{min-width:0;}
+}

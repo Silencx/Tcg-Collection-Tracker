@@ -28,6 +28,9 @@ import {
   PRINTVIEWSTORE,
   STANDINSTORE,
   PRICECURSTORE,
+  HOMEVIEWSTORE,
+  LASTPLACESTORE,
+  BACKUPSTORE,
 } from '../config.js';
 import { migrateIdToken } from '../api/id-migration.js';
 import { migratePrintId, prunePrints } from './prints-model.js';
@@ -45,7 +48,10 @@ export const TICK_STORES = PRINT_STORES.flatMap(([prints, cards]) => [cards, pri
 
 const NAME_LISTS = [POKESTORE, FILTERSTORE, TMSFILTERSTORE];
 const PALETTE_RE = /^(palette-[\w-]{1,40})?$/;
-const PLAIN = [SORTSTORE, MODESTORE, SETTARGETSTORE, SETNAVSTORE, PRINTVIEWSTORE, STANDINSTORE, PRICECURSTORE];
+const PLAIN = [
+  ...[SORTSTORE, MODESTORE, SETTARGETSTORE, SETNAVSTORE, PRINTVIEWSTORE, STANDINSTORE, PRICECURSTORE],
+  ...[HOMEVIEWSTORE, BACKUPSTORE],
+];
 
 const strings = list => list.filter(x => typeof x === 'string');
 
@@ -68,7 +74,7 @@ function isJsonObject(raw) {
   }
 }
 
-/** The True master set card cache: [[pokeName, cards[], readAt], …], entries of another shape left out. */
+/** My binder's card cache: [[pokeName, cards[], readAt], …], entries of another shape left out. */
 function readCardCache(raw) {
   const pairs = (parseArray(raw) || []).filter(p => Array.isArray(p) && typeof p[0] === 'string' && Array.isArray(p[1]));
   return pairs.map(([name, cards, readAt]) => [
@@ -92,7 +98,7 @@ export function readBackup(text) {
     return { error: 'that file is not valid JSON.' };
   }
   if (!payload || payload.tool !== EXPORT_TOOL || !payload.keys || typeof payload.keys !== 'object') {
-    return { error: 'this is not a Master Set export file.' };
+    return { error: 'this is not a backup file of this app.' };
   }
   const has = key => Object.hasOwn(payload.keys, key);
   const raw = key => payload.keys[key];
@@ -123,6 +129,7 @@ export function readBackup(text) {
   for (const key of PLAIN) if (typeof raw(key) === 'string') writes.push([key, raw(key)]);
   if (typeof raw(PALETTE_KEY) === 'string' && PALETTE_RE.test(raw(PALETTE_KEY))) writes.push([PALETTE_KEY, raw(PALETTE_KEY)]);
   if (has(SETPICKERSTORE) && isJsonObject(raw(SETPICKERSTORE))) writes.push([SETPICKERSTORE, raw(SETPICKERSTORE)]);
+  if (has(LASTPLACESTORE) && parseArray(raw(LASTPLACESTORE))) writes.push([LASTPLACESTORE, raw(LASTPLACESTORE)]);
   if (has(TMSCACHESTORE)) writes.push([TMSCACHESTORE, JSON.stringify(readCardCache(raw(TMSCACHESTORE)))]);
 
   return { writes, clear: TICK_STORES.filter(key => !has(key)), cards };

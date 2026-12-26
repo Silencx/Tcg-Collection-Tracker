@@ -24,5 +24,5 @@ export function confirmUntick(n) {
  */
 export function labelSelectAll(buttonId, allTicked, what = 'all') {
   const btn = document.getElementById(buttonId);
-  if (btn) btn.textContent = allTicked ? `☐ Deselect ${what}` : `☑ Select ${what}`;
+  if (btn) btn.textContent = allTicked ? `Deselect ${what}` : `Select ${what}`;
 }

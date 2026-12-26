@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cacheAge, pushNotice, unreadCount, bellLabel, toPlainText, nextNoticeId, dropNotice } from '../js/ui/notify-model.js';
+import { cacheAge, pushNotice, unreadCount, moreLabel, toPlainText, nextNoticeId, dropNotice } from '../js/ui/notify-model.js';
 
 // ── cacheAge (moved here from masterset.js, untested until now) ───────────────
 test('cacheAge picks the coarsest unit that applies', () => {
@@ -86,8 +86,8 @@ test('dismissing an unread entry decrements the badge', () => {
 });
 
 test('the bell label carries the count, so it is not visual-only', () => {
-  assert.equal(bellLabel(0), 'Notifications');
-  assert.equal(bellLabel(3), 'Notifications, 3 unread');
+  assert.equal(moreLabel(0), 'More');
+  assert.equal(moreLabel(3), 'More, 3 unread messages');
 });
 
 // ── text extraction ───────────────────────────────────────────────────────────

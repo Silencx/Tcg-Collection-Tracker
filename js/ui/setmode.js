@@ -1,5 +1,5 @@
 // =============================================================================
-// ui/setmode.js — single-set mode: complete one expansion, start to finish.
+// ui/setmode.js — Sets: complete one expansion, start to finish.
 //
 // SEPARATE CHECKLIST, deliberately (state.ssChecked / tcgSetChk_v1). The same physical
 // card can be ticked independently here and in Master Set, and nothing reconciles them.
@@ -16,7 +16,7 @@
 // tests/pill-scope.test.mjs has nothing to say about it.
 // =============================================================================
 
-import { state, saveSetChk, saveSsPrints, saveSetTarget, saveSetPicker } from '../state.js';
+import { state, saveSetChk, saveSsPrints, saveSetTarget, saveSetPicker, rememberPlace } from '../state.js';
 import { LANGUAGES } from '../config.js';
 import { router } from '../api/router.js';
 import { hostedEnKey, listedImageBase, standInBase } from '../api/card-image-model.js';
@@ -24,7 +24,7 @@ import { loadImageIndex, localImage } from '../api/local-images.js';
 import { loadOverrides } from '../api/overrides.js';
 import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles } from './tile.js';
 import { openPreview } from './preview.js';
-import { expansionCard } from './dashboard.js';
+import { expansionCard } from './expansion-card.js';
 import { imgMeta } from '../api/img-cache.js';
 import { el, confirmUntick, labelSelectAll } from './dom.js';
 import {
@@ -38,6 +38,9 @@ import {
   belongsToSet,
   pickerLanguages,
   copiedNote,
+  listKey,
+  extraCards,
+  sizeSentence,
 } from './setmode-model.js';
 import { formatSetDate } from './dashboard-model.js';
 import {
@@ -63,7 +66,6 @@ let pickerMeta = null; // data/sets.json, loaded once
 let pickerCopied = {}; // language code → sets whose card list is a copy (router.copiedSets)
 let pickerExtra = new Map(); // listKey → how many cards data/overrides.json adds to that set
 const seenLists = new Map(); // listKey → local ids, for the sets opened since the page loaded
-const listKey = (lang, setId) => `${lang} ${setId}`;
 let pickerRows = []; // buildSetList output for rowsCacheKey
 let rowsCacheKey = null; // the language pickerRows was built for
 let pickerQuery = '';
@@ -87,11 +89,7 @@ async function loadPickerMeta() {
     router.copiedSets().catch(() => ({})),
     loadOverrides(),
   ]);
-  [pickerMeta, pickerCopied, pickerExtra] = [meta, copied, new Map()];
-  for (const o of overrides) {
-    const k = listKey(o.lang, o.set);
-    pickerExtra.set(k, (pickerExtra.get(k) || 0) + 1);
-  }
+  [pickerMeta, pickerCopied, pickerExtra] = [meta, copied, extraCards(overrides)];
   // Cache the denominators on state so the header can show one before the set loads.
   state.ssCardCounts = pickerMeta.counts || {};
   return pickerMeta;
@@ -109,15 +107,10 @@ function currentRows() {
 
 function renderPicker(root) {
   root.textContent = '';
-  const head = el('div', 'set-picker-head');
-  head.appendChild(el('h2', 'set-picker-title', 'Pick a set to complete'));
-
-  // The search / language / sort row goes in the STICKY bar, not the page body: this
-  // mode's one context bar (see the ONE CONTEXT BAR note in index.html), and it keeps
-  // the controls reachable while you scroll 200 sets.
-  const bar = document.getElementById('set-bar') || el('div', 'set-picker-bar');
+  // The search / language / sort row goes in the STICKY bar, not the page body, so it
+  // stays reachable while you scroll 200 sets.
+  const bar = document.getElementById('set-bar') || el('div');
   bar.textContent = '';
-  bar.classList.add('set-picker-bar');
   const search = el('input', 'set-picker-search');
   search.type = 'search';
   search.placeholder = 'Search by name or set id (e.g. sv05)…';
@@ -165,29 +158,19 @@ function renderPicker(root) {
   });
 
   bar.append(search, langSel, sortBtn);
-  root.append(head, list);
+  root.append(list);
   paintPickerList(list);
 }
 
-/**
- * The open set's sticky bar: which set you are looking at.
- *
- * #set-bar is shown in BOTH of this mode's states — picker controls while choosing, set
- * identity once chosen — because hiding it for one of them made .sticky-top 34px shorter
- * with a set open than in the picker, and the whole page stepped up and down every time
- * you opened a set or backed out of one.
- *
- * Its content is the set header that used to be the first thing INSIDE the grid
- * (symbol · name · release date · size), so this is a move, not a duplicate: the grid now
- * starts at the top of the page and the set's identity stays on screen while you scroll
- * 200 cards. Progress lives at the bottom, in #set-status-bar.
- */
+/** The open set's part of the row under the tabs: the way back, and which set it is. */
 function renderSetBar() {
   const bar = document.getElementById('set-bar');
   if (!bar) return;
   bar.textContent = '';
-  bar.classList.remove('set-picker-bar');
-  bar.classList.add('set-open-bar');
+  const back = el('button', 'bar-btn', '‹ All sets');
+  back.type = 'button';
+  back.addEventListener('click', changeSet);
+  bar.appendChild(back);
   if (openSet?.symbol) {
     const sym = el('img', 'set-bar-sym');
     sym.src = openSet.symbol;
@@ -195,13 +178,11 @@ function renderSetBar() {
     sym.onerror = () => sym.remove();
     bar.appendChild(sym);
   }
-  bar.appendChild(el('span', 'set-bar-name', openSet?.name || state.ssTarget || ''));
+  bar.appendChild(el('span', 'set-bar-name', openSetName() || ''));
   if (openSet?.releaseDate) {
     bar.appendChild(el('span', 'set-bar-date', formatSetDate(openSet.releaseDate)));
   }
-  const { total } = openTally();
-  if (total) bar.appendChild(el('span', 'set-bar-date', `${total} cards`));
-  bar.append(tickView.el);
+  document.getElementById('set-view').append(tickView.el);
 }
 
 /** The open set's progress, in its own language. */
@@ -305,8 +286,8 @@ export function chooseSet(setId) {
 }
 let listY = 0; // where the set list was when a set was chosen from it
 
-/** Inline-onclick target (published on window by main.js): back to the picker. */
-export function changeSet() {
+/** Back to the list of sets. */
+function changeSet() {
   // ORDER IS LOAD-BEARING: saveSetTarget fires 'tcg:settings-changed', which main.js
   // uses to re-apply the page title — and the title for this mode is openSetName().
   // Clearing openSet after that call left the h1 reading the set you had just left.
@@ -420,20 +401,36 @@ function changeCard(tile, mutate) {
   renderSetStats();
 }
 
-function saveTicks() {
+const openPlace = () => ({ mode: 'set', set: state.ssTarget, lang: openLanguage().code });
+
+function saveTicks(place = openPlace()) {
   saveSsPrints();
   saveSetChk();
+  rememberPlace(place);
+}
+
+/** saveTicks for a bulk change: its undo is about this set, whichever is open by then. */
+function saveTicksHere() {
+  const place = openPlace();
+  return () => saveTicks(place);
 }
 
 const tiles = (only = '') => [...(app()?.querySelectorAll(`.card[data-id]${only}`) || [])];
 const shownTiles = () => tiles(':not(.tile-out)');
 
-// All / Missing / Owned. Another set starts at All again (renderSetMode).
+// All / Missing / Owned. Another set starts at All again (renderSetMode), unless Home asked
+// for its missing cards.
 const tickView = createTickView(book, () => {
   tiles().forEach(tickView.place);
   syncEmptyView();
   renderSetStats();
 });
+
+let askedView = null;
+/** Open the chosen set on a view (Home's "Show missing cards"). */
+export function showSetView(view) {
+  askedView = view;
+}
 
 /** Say why the grid is empty when the view leaves nothing. */
 function syncEmptyView() {
@@ -496,10 +493,17 @@ function renderSetStats() {
   const pr = state.printView !== 'off' && openSet?.id === state.ssTarget ? setPrintStats(badge) : null;
   const stats = document.getElementById('stats');
   if (stats) {
-    stats.textContent = prog.total ? `${prog.cards} / ${prog.total}` : `${prog.cards}`;
-    stats.appendChild(el('span', 'stats-word', ' cards'));
-    if (pr) stats.appendChild(el('span', 'stats-prints', ` · ${pr.done} / ${pr.total} prints`));
+    stats.textContent = prog.total ? `${prog.cards}/${prog.total}` : `${prog.cards}`;
+    stats.appendChild(el('span', 'sr-only', ' cards'));
+    if (pr) stats.appendChild(el('span', 'stats-prints', ` · ${pr.done}/${pr.total} prints`));
   }
+  tickView.count({
+    all: prog.total ?? openCards.length,
+    missing: openCards.filter(c => tickView.isMissing(`${badge}_${c.id}`)).length,
+    owned: prog.cards,
+  });
+  const size = document.getElementById('set-size');
+  if (size) size.textContent = sizeSentence(openSet?.count, prog);
 
   const bar = document.getElementById('set-progress-fill');
   if (bar) bar.style.width = `${prog.pct ?? 0}%`;
@@ -519,13 +523,9 @@ function renderSetStats() {
   syncSetTotal();
 }
 
-// NO IN-PAGE SET HEADER, DELIBERATELY. The symbol/name/date block that used to open the
-// grid is now the contents of the sticky #set-bar (renderSetBar), so it stays on screen
-// for all 200 cards instead of scrolling away after the first row.
-
 // ── NO LANGUAGE FILTER HERE, DELIBERATELY ─────────────────────────────────────
 //
-// This mode used to carry a copy of Master Set's twelve language pills. That was
+// This mode used to carry a copy of Master sets' twelve language pills. That was
 // incoherent: you choose the language in the PICKER, before choosing the set, so the set
 // you are looking at already has exactly one. Offering to "add German" to a set you
 // opened from the English list asked the same question twice and answered it differently.
@@ -548,7 +548,7 @@ export function selectAllSet() {
   // .done is the tile's own unit — its card, or in the tiles view its print.
   const allDone = shown.every(t => t.classList.contains('done'));
   if (allDone && !confirmUntick(shown.length)) return;
-  bulkTicks(book, openSetName(), saveTicks, () => tickTiles(shown, !allDone, book));
+  bulkTicks(book, openSetName(), saveTicksHere(), () => tickTiles(shown, !allDone, book));
   shown.forEach(t => syncTile(t, book));
   tickView.touched();
   renderSetStats();
@@ -578,7 +578,7 @@ export function resetSet() {
   const { badge, label } = openLanguage();
   if (!confirm(`Clear every ${label} tick in ${openSetName()}? You can undo this until you reload the page.`)) return;
   const mine = cardId => belongsToSet(cardId, state.ssTarget, badge);
-  bulkTicks(book, openSetName(), saveTicks, () => {
+  bulkTicks(book, openSetName(), saveTicksHere(), () => {
     for (const id of [...state.ssChecked]) if (mine(id)) state.ssChecked.delete(id);
     clearPrintsOf(state.ssPrints, mine);
   });
@@ -608,25 +608,20 @@ function setLanguage(setId) {
   return owner?.code || 'en';
 }
 
+// What only makes sense with a set open. applyModeUI (main.js) works per MODE and has shown
+// all of it; this holds until the next mode switch.
+const OPEN_SET_PARTS = ['stats', 'set-view', 'print-menu', 'print-items', 'more-set'];
+function showOpenSetParts(on) {
+  document.body.classList.toggle('set-open', on);
+  for (const id of OPEN_SET_PARTS) document.getElementById(id).style.display = on ? '' : 'none';
+}
+
 let openRun = 0; // counts renderSetMode calls, see isCurrent there
 
 /** No set chosen: the list of sets. */
-async function openPicker(root, controls, stickyBar, isCurrent) {
-  // This mode's chrome has nothing to act on. applyModeUI has already shown it (it works
-  // per MODE, and cannot know whether a set is picked); overriding here holds until the
-  // next mode switch re-runs applyModeUI.
-  if (controls) controls.style.display = 'none';
-  if (stickyBar) {
-    stickyBar.style.display = 'flex';
-    stickyBar.classList.remove('set-open-bar');
-  }
+async function openPicker(root, isCurrent) {
+  showOpenSetParts(false);
   hideStatusBar();
-  // An empty #stats still paints its rounded background, so it is hidden outright.
-  const stats = document.getElementById('stats');
-  if (stats) {
-    stats.textContent = '';
-    stats.style.display = 'none';
-  }
   root.replaceChildren(el('p', 'set-loading', 'Loading sets…'));
   try {
     await loadPickerMeta();
@@ -663,9 +658,6 @@ function showSetError(root, err) {
 export async function renderSetMode() {
   const root = app();
   if (!root) return;
-  const controls = document.getElementById('set-controls');
-
-  const stickyBar = document.getElementById('set-bar');
 
   // A mode switch or another set can land while this one is loading. Its answer is then
   // dropped: painted, it would show one set while Clear and the progress act on another.
@@ -673,29 +665,29 @@ export async function renderSetMode() {
   const isCurrent = () => run === openRun && state.appMode === 'set';
 
   if (!state.ssTarget) {
-    await openPicker(root, controls, stickyBar, isCurrent);
+    await openPicker(root, isCurrent);
     return;
   }
-
-  if (controls) controls.style.display = 'flex';
-  // Same bar, different contents — see renderSetBar for why it is never hidden.
-  if (stickyBar) stickyBar.style.display = 'flex';
-  // Undo the picker branch's override — renderSetStats fills it in a moment.
-  const stats = document.getElementById('stats');
-  if (stats) stats.style.display = '';
 
   // Already in memory from an earlier visit to this same set — repaint without a fetch.
   // applyModeUI only toggles `display`, so switching away and back is common, and the
   // set's card list cannot change within one document.
-  if (openSet?.id === state.ssTarget && openCards.length) {
+  if (openSet?.id === state.ssTarget && openSet.lang === setLanguage(state.ssTarget) && openCards.length) {
+    if (askedView) tickView.set(askedView);
+    askedView = null;
     paintSet(root);
     return;
   }
 
+  renderSetBar(); // the way back, also when loading takes long or fails
+  showOpenSetParts(false);
+  hideStatusBar();
   root.textContent = '';
   root.appendChild(el('p', 'set-loading', 'Loading cards…'));
   forgetSet(); // or Clear would name the last set
   tickView.reset();
+  if (askedView) tickView.set(askedView);
+  askedView = null;
   setTotalTarget(null); // the last set's prices stop loading
 
   let res;
@@ -779,12 +771,18 @@ function paintSet(root) {
   root.textContent = '';
   installTiles(root);
   renderSetBar();
+  showOpenSetParts(true);
   showStatusBar();
   // ONE tile per card, in the set's own language. This used to be one tile per card per
   // language — 12× the DOM, 11 of them guaranteed 404s for any single-namespace set, and
   // a question the picker had already answered.
   const code = openSet?.lang || setLanguage(state.ssTarget);
   const def = LANGUAGES.find(l => l.code === code) || LANGUAGES[0];
+  const name = el('div', 'phone-title'); // on a wider screen the bar has it
+  name.append(el('h2', '', openSet?.name || state.ssTarget));
+  const size = el('p', 'set-size');
+  size.id = 'set-size'; // renderSetStats
+  root.append(name, size);
   openNote = copiedNote(openCards, def.label.replace(/\s*\([^)]*\)\s*$/, ''));
   if (openNote) root.appendChild(el('p', 'set-note', openNote.set));
   const grid = el('div', 'cards-grid');

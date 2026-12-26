@@ -1,5 +1,5 @@
 // =============================================================================
-// ui/tick-view.js — the All / Missing / Owned switch of Master set and an open Single set.
+// ui/tick-view.js — the All / Missing / Owned switch of Master sets and an open set.
 //
 // It only hides tiles (.tile-out): the totals, the side panel's counts and the print
 // sheets go on about the whole list.
@@ -27,7 +27,8 @@ const VIEWS = [
  */
 export function createTickView(book, onPick) {
   let view = 'all',
-    stale = false;
+    stale = false,
+    counts = null; // {all, missing, owned}, in cards
   const box = el('div', 'view-switch');
   box.setAttribute('role', 'group');
   box.setAttribute('aria-label', 'Which cards to show');
@@ -50,16 +51,18 @@ export function createTickView(book, onPick) {
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', String(on));
       b.textContent = on && stale ? `${label} ↻` : label;
+      if (counts) b.append(' ', el('small', '', String(counts[id])));
       b.title = on && stale ? 'You changed ticks since. Press again to update the list.' : title;
     }
   }
   paint();
 
+  const keysOf = cardId => (state.printView === 'off' ? [] : book.keysOf(cardId));
+
   const belongs = tile => {
     const cardId = cardIdOf(tile);
     // Without per-print tracking a card is one thing, whatever prints were ticked before.
-    const keys = state.printView === 'off' ? [] : book.keysOf(cardId);
-    return inTickView(view, book.cards, book.prints, cardId, tile.dataset.print, keys);
+    return inTickView(view, book.cards, book.prints, cardId, tile.dataset.print, keysOf(cardId));
   };
 
   return {
@@ -67,12 +70,28 @@ export function createTickView(book, onPick) {
     get view() {
       return view;
     },
+    /** Choose a view from elsewhere (Home). The tiles follow when they are drawn or placed. */
+    set(next) {
+      view = next;
+      stale = false;
+      paint();
+    },
+    /** The numbers on the switch. A card with one of its prints missing is in both of the last two. */
+    count(next) {
+      counts = next;
+      paint();
+    },
+    isMissing: cardId => inTickView('missing', book.cards, book.prints, cardId, undefined, keysOf(cardId)),
     /** Show or hide a tile by the view: a new one, or all of them after a choice. */
     place: tile => void tile.classList.toggle('tile-out', !belongs(tile)),
     /** Ticks changed from elsewhere (an undo, another tab): show what belongs again, hide nothing. */
     reveal(tiles) {
-      for (const t of tiles) if (t.classList.contains('tile-out') && belongs(t)) t.classList.remove('tile-out');
-      this.touched();
+      let stays = false; // a tile on the page that the view would leave out
+      for (const t of tiles) {
+        if (belongs(t)) t.classList.remove('tile-out');
+        else if (!t.classList.contains('tile-out')) stays = true;
+      }
+      if (stays) this.touched();
     },
     /** A tick changed while the tiles stay where they are. */
     touched() {

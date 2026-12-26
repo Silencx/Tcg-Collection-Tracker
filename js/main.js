@@ -25,6 +25,7 @@ import {
   selectAll,
   toggleSort,
   syncMasterTicks,
+  showMasterView,
 } from './ui/masterset.js';
 import { closePreview } from './ui/preview.js';
 import { renderTMS, updateTmsPrintSelBtn, resetTms, clearTmsCache, closeTmsPopup, syncTmsTicks } from './ui/tms.js';
@@ -47,8 +48,9 @@ import { toggleCollapseAll } from './ui/collapse.js';
 import { collapseButtonLabel } from './ui/collapse-model.js';
 import { initNotify, record as recordNotice } from './ui/notify.js';
 import { initHScroll } from './ui/hscroll.js';
-import { renderDashboard } from './ui/dashboard.js';
-import { renderSetMode, changeSet, selectAllSet, resetSet, openSetName, syncSetTicks } from './ui/setmode.js';
+import { renderDashboard, setHomeView } from './ui/dashboard.js';
+import { initMenus } from './ui/menus.js';
+import { renderSetMode, selectAllSet, resetSet, openSetName, syncSetTicks, showSetView } from './ui/setmode.js';
 import { setPrintView, setStandInArt, swapPrintView, syncPrintViewUI } from './ui/printview.js';
 import { initPrices, setPriceCur, swapPriceCur, syncPriceUI } from './ui/prices.js';
 import { initSetTotal } from './ui/set-total.js';
@@ -127,22 +129,6 @@ function restorePalette() {
   });
 }
 
-// ── POPOVER MENUS (bell, gear) ────────────────────────────────────────────────
-// <details> stays open until its summary is clicked again, which for a dropdown
-// means it lingers after you have used it. Close on any click outside, and on
-// Escape.
-document.addEventListener('click', e => {
-  document.querySelectorAll('.more-menu[open]').forEach(d => {
-    if (!d.contains(e.target)) d.open = false;
-  });
-});
-document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
-  document.querySelectorAll('.more-menu[open]').forEach(d => {
-    d.open = false;
-  });
-});
-
 // ── MODE SHELL ────────────────────────────────────────────────────────────────
 //
 // This was thirteen `isTms ? … : …` ternaries, every one of which really meant "not TMS
@@ -152,79 +138,71 @@ document.addEventListener('keydown', e => {
 // each, and forgetting a row hides an element rather than showing the wrong one.
 
 /**
- * Every element mode switching can show → the `display` that shows it.
- * '' means "whatever the stylesheet says", which is right for anything whose own rule
- * already sets flex/grid; the explicit values are the ones that would otherwise fall
- * back to `inline`/`block` and break their layout.
+ * Every element mode switching can show → the `display` that shows it. '' means "whatever
+ * the stylesheet says".
  */
 const MODE_PANELS = {
-  // 'block', not '': #dash and #tms-app are display:none in the stylesheet so they
-  // cannot flash before applyModeUI runs, and '' would resolve straight back to that.
+  // 'block', not '': these three are display:none in the stylesheet so they cannot flash
+  // before applyModeUI runs, and '' would resolve straight back to that.
   dash: 'block',
-  'master-controls': 'flex',
-  'tms-header-controls': 'flex',
-  'settings-master-only': '',
-  'settings-tms-only': '',
-  'poke-bar': 'flex',
-  'ms-filter-bar': 'flex',
-  'tms-filter-bar': 'flex',
-  'set-bar': 'flex',
-  'dash-bar': 'flex',
-  'set-controls': 'flex',
-  // Single set's bottom-docked status bar. renderSetMode hides it again while the PICKER
-  // is showing, exactly like #set-controls — there is no progress to report until a set
-  // is chosen.
-  'set-status-bar': 'block',
-  dyn: '',
   'tms-app': 'block',
   'set-app': 'block',
-  // #stats is WRITTEN by two modes (renderStats and _updateTmsStats) and owned by
-  // neither of them when a third is on screen, so in dash mode it just kept whatever
-  // the last mode left there — 'Loading…' on a cold boot, '2 cards included' after a
-  // visit to TMS. Hiding it is the honest form of "no mode shows another mode's chrome".
+  dyn: '',
+  'ms-title': '',
+  // The row under the tabs.
+  'poke-bar': '',
+  'tms-filter-bar': '',
+  'set-bar': '',
+  'dash-bar': '',
   stats: '',
+  'ms-view': '',
+  'set-view': '',
+  'lang-bar': '',
+  // The menus, and what is in them.
+  'filter-menu': '',
+  'print-menu': '',
+  'print-items': '',
+  'print-master': '',
+  'print-tms': '',
+  'print-set': '',
+  'home-switch': '',
+  'more-master': '',
+  'more-set': '',
+  'settings-master-only': '',
+  'settings-tms-only': '',
+  // The open set's bar at the bottom.
+  'set-status-bar': 'block',
 };
 
 /** Which of the above each mode shows. Anything not listed is hidden. */
-// One context bar each, except Master Set, which needs two — see the note in index.html.
-// What still matters is that a mode's height cannot change WITHOUT a mode switch: the
-// bars listed here are shown for as long as the mode is, and single set in particular
-// swaps the CONTENTS of #set-bar between picker and open set rather than removing it.
 const MODE_VISIBLE = {
-  dash: ['dash', 'dash-bar'],
-  master: ['master-controls', 'settings-master-only', 'poke-bar', 'ms-filter-bar', 'dyn', 'stats'],
-  tms: ['tms-header-controls', 'settings-tms-only', 'tms-filter-bar', 'tms-app', 'stats'],
-  // #set-controls and #set-status-bar are listed here but renderSetMode hides them again
-  // while the PICKER is showing — there is nothing to print, clear or report progress on
-  // until a set is chosen. #set-bar holds the picker's controls, then the open set's name.
-  set: ['set-controls', 'set-bar', 'set-status-bar', 'set-app', 'stats'],
+  dash: ['dash', 'dash-bar', 'home-switch'],
+  master: [
+    ...['poke-bar', 'stats', 'ms-view', 'lang-bar', 'ms-title', 'dyn'],
+    ...['filter-menu', 'print-menu', 'print-items', 'print-master', 'more-master', 'settings-master-only'],
+  ],
+  tms: ['tms-filter-bar', 'stats', 'tms-app', 'print-menu', 'print-items', 'print-tms', 'settings-tms-only'],
+  // renderSetMode hides what needs an open set again while the list of sets is showing
+  // (OPEN_SET_PARTS in js/ui/setmode.js).
+  set: ['set-bar', 'stats', 'set-view', 'set-app', 'print-menu', 'print-items', 'print-set', 'more-set', 'set-status-bar'],
 };
 
 /** Mode-switch button id → the mode it selects. */
 const MODE_BUTTONS = { 'btn-mode-dash': 'dash', 'btn-mode-master': 'master', 'btn-mode-tms': 'tms', 'btn-mode-set': 'set' };
 
 /**
- * The h1 and the document title, per mode. Both used to be decided inside
- * renderPokeChips with a "not TMS" branch, which quietly made Master Set the owner of
- * the title for every mode that wasn't TMS.
- *
- * BOTH are functions: Master's document title depends on the Pokémon list, and single
- * set's h1 is the chosen SET'S name. Neither changes on a mode switch, so
+ * The h1 and the document title, per mode. BOTH are functions: Master sets' titles depend
+ * on the Pokémon list, and an open set's on the set. Neither changes on a mode switch, so
  * 'tcg:settings-changed' and 'tcg:set-loaded' re-apply this (see finishBoot).
  */
 const MODE_TITLE = {
-  dash: { h1: () => 'Your collection', doc: () => 'Pokémon TCG Collection Tracker' },
+  dash: { h1: () => 'Home', doc: () => 'Pokémon TCG Collection Tracker' },
   master: {
-    h1: () => 'Master set checklist',
-    doc: () => (state.pokemonList.length ? `${state.pokemonList.join(', ')} — Master Set Checklist` : 'Pokémon TCG Master Set Checklist'),
+    h1: () => `Master sets: ${state.pokemonList.join(', ')}`,
+    doc: () => (state.pokemonList.length ? `${state.pokemonList.join(', ')} — Master sets` : 'Master sets — Pokémon TCG'),
   },
-  tms: { h1: () => 'True master set checklist', doc: () => 'True Master Set Checklist' },
-  // Named after what you are looking AT, not after the mode: 'Single set' duplicated
-  // the mode button two inches to its left and told you nothing.
-  set: {
-    h1: () => openSetName() || 'Pick a set',
-    doc: () => (openSetName() ? `${openSetName()} — Set Checklist` : 'Pick a Set — Pokémon TCG'),
-  },
+  tms: { h1: () => 'My binder', doc: () => 'My Binder — Pokémon TCG' },
+  set: { h1: () => openSetName() || 'Sets', doc: () => (openSetName() ? `${openSetName()} — Set Checklist` : 'Sets — Pokémon TCG') },
 };
 
 /** Cosmetic half of mode switching: which chrome and which render container are shown. */
@@ -239,8 +217,10 @@ function applyModeUI(mode) {
   for (const [id, m] of Object.entries(MODE_BUTTONS)) {
     const btn = document.getElementById(id);
     btn.classList.toggle('active', mode === m);
-    btn.setAttribute('aria-pressed', mode === m);
+    if (mode === m) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   }
+  document.body.dataset.mode = mode; // for the stylesheet: a phone's bar differs per mode
   setNavApplyMode(mode);
   syncPrintViewUI(); // the chips/tiles switch belongs to the three checklist modes only
   syncPriceUI(); // and so does the € / $ one
@@ -267,7 +247,7 @@ const MODE_ENTER = {
   // So it re-renders on every entry rather than caching like the two below.
   dash: () => renderDashboard(),
   // The first-run Pokémon picker is asked HERE, not at boot. state.pokemonList is a
-  // Master-Set concept — Home, True master set and single set neither read nor write it —
+  // Master-sets concept — Home, My binder and Sets neither read nor write it —
   // so blocking the whole app on it made every first-time visitor name a Pokémon line
   // before they could see the dashboard they had actually landed on. Cancelling returns
   // to Home and saves nothing, so the question is asked again next time.
@@ -320,12 +300,21 @@ function restoreScroll(mode, rendered) {
   });
 }
 
-/** setMode: persist + cosmetic switch + the relevant render for the chosen mode. */
-function setMode(mode) {
+/**
+ * Persist + cosmetic switch + the relevant render for the chosen mode.
+ * @param {string} mode
+ * @param {string} [view] open it on this All / Missing / Owned view (Home's button)
+ */
+function setMode(mode, view) {
   // An inline onclick in index.html is the only caller, but a stale bookmarked handler
   // or a future caller passing junk must not leave the app in a mode nothing renders.
   if (!isValidMode(mode)) return;
   scrolled[state.appMode] = { y: window.scrollY, set: openedSet(state.appMode) };
+  if (view) {
+    delete scrolled[mode]; // other cards than last time, so from the top
+    if (mode === 'master') showMasterView(view);
+    if (mode === 'set') showSetView(view);
+  }
   state.appMode = mode;
   saveMode();
   applyModeUI(mode);
@@ -334,9 +323,9 @@ function setMode(mode) {
   restoreScroll(mode, MODE_ENTER[mode]());
 }
 
-// The dashboard's three cards ask for a mode switch through this event rather than by
+// Home's cards ask for a mode switch through this event rather than by
 // importing setMode — main.js imports dashboard.js, so a direct call would be a cycle.
-document.addEventListener('tcg:set-mode', e => setMode(e.detail?.mode));
+document.addEventListener('tcg:set-mode', e => setMode(e.detail?.mode, e.detail?.view));
 
 // ── BOOT ──────────────────────────────────────────────────────────────────────
 // `<script type="module">` is deferred, so the DOM is parsed by the time this runs.
@@ -349,7 +338,7 @@ if (damagedLists.size) {
     'banner-error',
   );
 }
-initSetTotal(); // Single set's "Set total"; no request until it is clicked
+initSetTotal(); // an open set's "Set total"; no request until it is clicked
 initUndo(); // the bar that takes a bulk tick back
 initPrices(); // prices on hover; listeners only, no request until a card is pointed at
 installSymbolFallback(); // before the first render, so no set symbol fails unseen
@@ -377,8 +366,9 @@ function finishBoot() {
   updateSortBtn();
   // Build the sidebar shell BEFORE applyModeUI (which shows/hides it) and before
   // buildAll (whose renderBySet fills it via setNavRebuild).
+  initMenus(); // before initHScroll, which measures the rows where they end up
   initSetNav();
-  // After renderPokeChips, before the control rows are shown: the fades are derived from
+  // After renderPokeChips: the fades are derived from
   // measured widths, so the rows have to hold their real content first. Later changes
   // (pills rebuilt, chips added, mode switched) are picked up by its own observers.
   initHScroll();
@@ -397,10 +387,12 @@ function finishBoot() {
   document.addEventListener('tcg:ticks-synced', () => {
     ({ dash: renderDashboard, master: syncMasterTicks, tms: syncTmsTicks, set: syncSetTicks })[state.appMode]();
   });
-  // Single set's h1 is the set's NAME, which only exists once its fetch resolves.
+  // Home says when the last backup was.
+  document.addEventListener('tcg:backed-up', () => {
+    if (state.appMode === 'dash') renderDashboard();
+  });
+  // An open set's h1 is the set's NAME, which only exists once its fetch resolves.
   document.addEventListener('tcg:set-loaded', () => applyModeTitle(state.appMode));
-  // Keep the control-row twin of "Collapse all" labelled in step with the sidebar's copy.
-  // Both read the same event, so neither owns the state.
   document.addEventListener('tcg:collapse-changed', e => {
     const btn = document.getElementById('more-collapse-all');
     if (btn) btn.textContent = collapseButtonLabel(!!e.detail?.allCollapsed);
@@ -447,6 +439,7 @@ Promise.all([
 Object.assign(window, {
   setMode,
   setPalette,
+  setHomeView,
   // Master Set
   clearCache,
   closePreview,
@@ -455,7 +448,7 @@ Object.assign(window, {
   resetAll,
   selectAll,
   toggleSort,
-  // TMS + print
+  // My binder + print
   resetTms,
   clearTmsCache,
   closeTmsPopup,
@@ -470,19 +463,18 @@ Object.assign(window, {
   importData,
   shareSession,
   openSharedView,
-  // single-set mode
-  changeSet,
+  // Sets
   selectAllSet,
   resetSet,
-  // set-navigation sidebar
+  // the set list
   toggleSetNav,
-  // collapse (sidebar button + its control-row twin)
+  // collapse (More menu)
   toggleCollapseAll,
-  // per-print tracking (gear panel + the chips/tiles switch)
+  // per-print tracking (Settings, and the chips/tiles switch in More)
   setPrintView,
   setStandInArt,
   swapPrintView,
-  // prices (gear panel, preview, the toolbar's € / $ switch)
+  // prices (Settings, the preview, and the € / $ switch in More)
   setPriceCur,
   swapPriceCur,
 });

@@ -95,6 +95,10 @@ export const STANDINSTORE = 'tcgStandInArt_v1'; // 'off', or absent
 // Prices on hover and in the preview (ui/prices.js): Cardmarket's in euros, TCGplayer's in
 // dollars, or none. This device's choice too: not in #s=.
 export const PRICECURSTORE = 'tcgPriceCur_v1';
+// Home (ui/dashboard.js), all three this device's own: not in #s=.
+export const HOMEVIEWSTORE = 'tcgHomeView_v1'; // 'overview', or absent = Continue
+export const LASTPLACESTORE = 'tcgLastPlace_v1'; // where cards were ticked last, newest first: [{mode, set?, lang?}]
+export const BACKUPSTORE = 'tcgLastBackup_v1'; // ISO date of the last backup file
 export const DEFAULT_PRICE_CUR = 'eur';
 /** @returns {boolean} whether `v` is a price setting this build knows. */
 export function isValidPriceCur(v) {
@@ -133,13 +137,13 @@ export const LANGUAGES = [
   // api/jp-source.js (PokéWallet catalogue → Bulbapedia), not from TCGdex.
   { code: 'zh-Hant', apiCode: 'zh-tw', badge: 'TW', color: '#c62828', label: 'Traditional Chinese (TW/HK)', hasSetsApi: true },
   { code: 'th', apiCode: 'th', badge: 'TH', color: '#283593', label: 'Thai', hasSetsApi: true },
-  { code: 'id', apiCode: 'id', badge: 'ID', color: '#e65100', label: 'Indonesian', hasSetsApi: true },
+  { code: 'id', apiCode: 'id', badge: 'ID', color: '#c84600', label: 'Indonesian', hasSetsApi: true },
   // mirror:'placeholder': TCGdex lists these languages' own sets (names, dates, counts)
   // and a few of their card lists, but has no scans for them, and no Korean or Chinese
   // set shares an id with English. So on an English card in Master Set and TMS their
   // tile is a placeholder that requests no image, with the id it had before they were
   // LANGUAGES (KR_sv04-001): every saved tick still matches. Set mode shows their own
-  // sets, like any other language's. `sources`: fuller card lists, linked from the bell.
+  // sets, like any other language's. `sources`: fuller card lists, linked from Messages.
   {
     code: 'ko',
     apiCode: 'ko',

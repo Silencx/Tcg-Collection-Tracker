@@ -16,6 +16,7 @@
 // =============================================================================
 
 import { LANGUAGES } from '../config.js';
+import { state, restorePlaces } from '../state.js';
 import { artLabel } from '../api/card-image-model.js';
 import { viableSources, markBad, markGood } from '../api/img-cache.js';
 import { variantBadges, printsSummary } from '../api/variants.js';
@@ -308,7 +309,7 @@ export function onTiles(container, selector, { book, toggle, restore, preview })
       toggle(tile, cardId, chip.dataset.key);
       return;
     }
-    before = { cardId, ticks: readTicks(book.cards, book.prints, cardId) };
+    before = { cardId, ticks: readTicks(book.cards, book.prints, cardId), places: state.lastPlaces };
     toggleTile(tile);
   });
 
@@ -316,7 +317,10 @@ export function onTiles(container, selector, { book, toggle, restore, preview })
     const tile = tileAt(e);
     if (!tile || e.target.closest('.preview-btn, .img-retry-btn, .pchip')) return;
     const cardId = cardIdOf(tile);
-    if (before?.cardId === cardId) restore(tile, cardId, before.ticks);
+    if (before?.cardId === cardId) {
+      restore(tile, cardId, before.ticks);
+      restorePlaces(before.places); // a look at a card is not a tick
+    }
     preview(cardId, tile.dataset.print);
   });
 

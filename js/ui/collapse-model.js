@@ -28,9 +28,9 @@ export function isAllCollapsed(total, collapsedCount) {
   return total > 0 && collapsedCount === total;
 }
 
-/** Label for the "collapse all" control, which exists in the sidebar AND the Master control row. */
+/** Label for the "collapse all" control, in the More menu. */
 export function collapseButtonLabel(allCollapsed) {
-  return allCollapsed ? '▸ Expand all' : '▾ Collapse all';
+  return allCollapsed ? 'Expand all sets' : 'Collapse all sets';
 }
 
 /** Glyph for a single set head's disclosure control. */

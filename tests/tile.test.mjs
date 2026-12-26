@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 const { onTiles, tickTiles } = await import('../js/ui/tile.js');
+const { state, rememberPlace } = await import('../js/state.js');
 const { applyCard, applyPrint, printId, writeTicks } = await import('../js/ui/prints-model.js');
 
 const KEYS = { a: ['normal', 'reverse'], b: [] };
@@ -13,7 +14,7 @@ const cardTile = id => ({ dataset: { id } });
 const printTile = (card, print) => ({ dataset: { id: printId(card, print), card, print } });
 
 /** A container with one tile, and the events a browser sends for each gesture. */
-function setup(tile) {
+function setup(tile, saved = () => {}) {
   const book = newBook(),
     handlers = {},
     previews = [];
@@ -27,11 +28,15 @@ function setup(tile) {
     '.card',
     {
       book,
-      toggle: (t, id, key) =>
-        key
-          ? applyPrint(book.cards, book.prints, id, key, !book.prints.has(printId(id, key)), book.keysOf(id))
-          : applyCard(book.cards, book.prints, id, !book.cards.has(id)),
-      restore: (t, id, ticks) => writeTicks(book.cards, book.prints, id, ticks),
+      toggle(t, id, key) {
+        if (key) applyPrint(book.cards, book.prints, id, key, !book.prints.has(printId(id, key)), book.keysOf(id));
+        else applyCard(book.cards, book.prints, id, !book.cards.has(id));
+        saved();
+      },
+      restore(t, id, ticks) {
+        writeTicks(book.cards, book.prints, id, ticks);
+        saved();
+      },
       preview: (id, print) => previews.push([id, print]),
     },
   );
@@ -118,4 +123,13 @@ test('bulk ticks: cards, prints, and unticked cards lose their prints', () => {
   tickTiles([cardTile('a')], false, book);
   assert.deepEqual([...book.cards], ['b']);
   assert.equal(book.prints.size, 0);
+});
+
+test('a double click looks at a card, so Home still continues where a card was ticked before', () => {
+  rememberPlace({ mode: 'master' });
+  const t = cardTile('a');
+  const { double, book } = setup(t, () => rememberPlace({ mode: 'tms' }));
+  double();
+  assert.equal(book.cards.size, 0);
+  assert.deepEqual(state.lastPlaces, [{ mode: 'master' }]);
 });
