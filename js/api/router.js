@@ -27,6 +27,7 @@ import { tcgdex } from './providers/tcgdex.js';
 import { snapshot } from './providers/snapshot.js';
 import { getCatalogCards, getCatalogSetCards, copiedSets } from './catalog.js';
 import { catalogSetInfo } from './catalog-model.js';
+import { getPartCards } from './themes.js';
 import * as bulbaJp from './bulba-jp.js';
 import { mergeCardSets, mergeSource } from './merge.js';
 import { loadSpecies } from './species.js';
@@ -91,7 +92,7 @@ async function liveCards(names) {
  * costs the badges, never the list. null when there is no catalogue, or it has no card
  * of any of these Pokémon; the caller then goes on as if it did not exist.
  */
-async function catalogueCards(names) {
+async function catalogueCards(names, variants) {
   const { setSeries } = await snapshot.getSeries();
   const dex = await dexByName();
   const cat = await getCatalogCards(names, { setSeries, dexByName: dex }).catch(() => null);
@@ -114,7 +115,7 @@ async function catalogueCards(names) {
 
   const covered = new Set(shardHit?.covered || []);
   const liveNames = names.filter(n => !covered.has(n) && !cat.empty.includes(n));
-  if (liveNames.length && primaryHealthy) {
+  if (variants && liveNames.length && primaryHealthy) {
     const want = new Set(liveNames);
     const need = cards.filter(c => !c.variants && want.has(c.species));
     await withTimeout(signal => tcgdex.getVariants(need, liveNames, { signal, dexByName: dex })).catch(() => {});
@@ -140,6 +141,32 @@ async function catalogueCards(names) {
 export async function getCards(names, opts = {}) {
   const res = await withOverrides(names, await cardsFromSources(names, opts));
   return withPrints(await withoutDigital(res), 'en');
+}
+
+/**
+ * The cards of a Master set: of its Pokémon, then of its other parts (api/themes-model.js).
+ * A card that is in both is the Pokémon's. `missing` also names a part whose list could not
+ * be loaded, unless that leaves nothing at all: that throws, like a failed getCards.
+ * @param {{pokes:string[], parts:[string,string][]}} set
+ * @param {{forceRefresh?:boolean, variants?:boolean}} [opts] variants:false spares the request
+ *   for print variants, for a caller that only counts
+ */
+export async function getMasterCards({ pokes, parts }, opts = {}) {
+  const none = { cards: [], source: 'catalogue' };
+  const byPoke = pokes.length ? await getCards(pokes, opts) : none;
+  if (!parts.length) return byPoke;
+  const { setSeries } = await snapshot.getSeries();
+  const found = await getPartCards(parts, { setSeries, dexByName: await dexByName() }).catch(() => null);
+  if (!found) {
+    if (!byPoke.cards.length) throw new Error('the list of illustrators and themes could not be loaded.');
+    return { ...byPoke, missing: [...(byPoke.missing || []), ...parts.map(p => p[1])] };
+  }
+  const have = new Set(byPoke.cards.map(c => c.id));
+  const cards = found.filter(c => !have.has(c.id));
+  if (opts.variants !== false && primaryHealthy)
+    await withTimeout(signal => tcgdex.getPartVariants(cards, parts, { signal })).catch(() => {});
+  const { cards: own } = await withPrints({ cards }, 'en');
+  return { ...byPoke, cards: [...byPoke.cards, ...own] };
 }
 
 // TCG Pocket cards cannot be owned, so no source's answer keeps them. The series comes
@@ -170,10 +197,10 @@ async function withOverrides(names, res) {
   return extra.length ? { ...res, cards: mergeCardSets(names, [res.cards, extra]) } : res;
 }
 
-async function cardsFromSources(names, { forceRefresh = false } = {}) {
+async function cardsFromSources(names, { forceRefresh = false, variants = true } = {}) {
   if (forceRefresh) primaryHealthy = true;
   if (!forceRefresh) {
-    const cat = await catalogueCards(names);
+    const cat = await catalogueCards(names, variants);
     if (cat) return cat;
     let hit = null;
     try {
@@ -309,4 +336,4 @@ export async function getJpRaw(names) {
   return bulbaJp.fetchJpRaw(names);
 }
 
-export const router = { getCards, getSetCards, getSetMeta, getJpRaw, copiedSets };
+export const router = { getCards, getMasterCards, getSetCards, getSetMeta, getJpRaw, copiedSets };

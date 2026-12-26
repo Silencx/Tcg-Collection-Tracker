@@ -28,7 +28,7 @@ test('old and wrongly padded ids move to the current ones, prints with their car
 
 test('a tick store the backup lacks is cleared, not left mixed in', () => {
   const r = readBackup(backup({ [config.CHKSTORE]: '[]' }));
-  assert.deepEqual(r.clear.sort(), TICK_STORES.filter(k => k !== config.CHKSTORE).sort());
+  assert.deepEqual(r.clear.sort(), [...TICK_STORES.filter(k => k !== config.CHKSTORE), 'tcgMset_main'].sort());
 });
 
 test('a damaged file is refused as a whole', () => {
@@ -98,6 +98,33 @@ test('the "Also in" answer travels in a backup, and an older backup leaves yours
   assert.ok(r.writes.some(([k, v]) => k === config.ALSOINSTORE && v === 'on'));
   const old = readBackup(backup({ [config.TMSSTORE]: chosen }));
   assert.ok(!old.clear.includes(config.ALSOINSTORE) && !old.writes.some(([k]) => k === config.ALSOINSTORE));
+});
+
+const several = {
+  [config.POKESTORE]: '["Mew"]',
+  [config.CHKSTORE]: '["EN_sv05-001"]',
+  tcgMset_clay: JSON.stringify({ name: 'Clay', pokes: [], parts: [['artist', 'Yuka Morii']], langs: ['EN', 'DE'], made: 5 }),
+  tcgMsetChk_clay: '["EN_swsh7-005","EN_base1-1"]',
+  tcgMsetPrints_clay: '["EN_swsh7-005#holo","EN_sv05-009#holo"]',
+};
+
+test('a backup brings every Master set, each with its own ticks, and names them', () => {
+  assert.equal(backupVersion(several), 3);
+  const r = readBackup(backup(several));
+  assert.deepEqual(r.extra, ['clay']);
+  assert.deepEqual(written(r, 'tcgMsetChk_clay'), ['EN_swsh7-5', 'EN_base1-1']);
+  assert.deepEqual(written(r, 'tcgMsetPrints_clay'), ['EN_swsh7-5#holo']);
+  assert.deepEqual(written(r, config.CHKSTORE), ['EN_sv05-001']);
+  assert.equal(written(r, 'tcgMset_clay').name, 'Clay');
+  assert.match(r.holds, /Master set “Mew” 1, Master set “Clay” 2, Sets 0/);
+});
+
+test('a damaged list of any Master set refuses the whole file; a strange record is made readable', () => {
+  assert.match(readBackup(backup({ ...several, tcgMsetChk_clay: '["EN_' })).error, /damaged/);
+  const r = readBackup(backup({ ...several, tcgMset_clay: '{"name":"<b>x</b>","parts":[["evil","x"],["word","Rocket"]],"pokes":7}' }));
+  const set = written(r, 'tcgMset_clay');
+  assert.ok(!set.name.includes('<'));
+  assert.deepEqual([set.parts, set.pokes, set.langs], [[['word', 'Rocket']], [], ['EN']]);
 });
 
 test('only a backup with owned marks needs the new version', () => {

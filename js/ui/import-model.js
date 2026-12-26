@@ -31,9 +31,11 @@ import {
   BACKUP_VERSION,
   isValidPrintView,
 } from '../config.js';
-import { COLLECTIONS, LIST_PAIRS } from '../collections.js';
+import { LIST_PAIRS, collectionsWith } from '../collections.js';
+import { MAIN, extraIds, recordKey, tickKeys } from '../msets.js';
 import { migrateIdToken } from '../api/id-migration.js';
 import { binderCount } from './binder-model.js';
+import { msetName, readMset } from './mset-model.js';
 import { migratePrintId, prunePrints } from './prints-model.js';
 
 export const EXPORT_TOOL = 'pokemon-master-set-tool';
@@ -42,21 +44,28 @@ export const EXPORT_TOOL = 'pokemon-master-set-tool';
 export const TICK_STORES = LIST_PAIRS.flatMap(({ cards, prints }) => [cards, prints]);
 
 /** The version a backup needs: the oldest app that can read all of it (config.BACKUP_VERSION). */
-export const backupVersion = keys => (Object.hasOwn(keys, TMSOWNEDSTORE) ? 2 : 1);
+export function backupVersion(keys) {
+  // An older app would drop the other sets, and what the first one has besides Pokémon.
+  if (extraIds(Object.keys(keys)).length || Object.hasOwn(keys, recordKey(MAIN))) return 3;
+  return Object.hasOwn(keys, TMSOWNEDSTORE) ? 2 : 1;
+}
 
 /**
  * What a set of stored lists holds, collection by collection: "Master sets 120, Sets 80,
  * My binder 12 of 40". Never one total: they are not one collection.
  * @param {(key:string)=>Iterable<string>} listOf the list under a storage key
  * @param {boolean} byPrint whether the binder counts chosen prints, as its page does
+ * @param {Array<{id:string, name:string}>} [msets] with more than one Master set each is named
  */
-export function describeLists(listOf, byPrint) {
+export function describeLists(listOf, byPrint, msets = []) {
   const read = ({ cards, prints }) => ({ cards: new Set(listOf(cards)), prints: new Set(listOf(prints)) });
-  return COLLECTIONS.map(({ name, ticks, owned }) => {
-    if (!owned) return `${name} ${new Set(listOf(ticks.cards)).size}`;
-    const n = binderCount({ ...read(ticks), owned: read(owned) }, byPrint);
-    return `${name} ${n.owned} of ${n.total}`;
-  }).join(', ');
+  return collectionsWith(msets)
+    .map(({ name, ticks, owned }) => {
+      if (!owned) return `${name} ${new Set(listOf(ticks.cards)).size}`;
+      const n = binderCount({ ...read(ticks), owned: read(owned) }, byPrint);
+      return `${name} ${n.owned} of ${n.total}`;
+    })
+    .join(', ');
 }
 
 const NAME_LISTS = [POKESTORE, FILTERSTORE, TMSFILTERSTORE];
@@ -78,12 +87,13 @@ function parseArray(raw) {
   }
 }
 
-function isJsonObject(raw) {
+/** @returns {object|null} */
+function parsedObject(raw) {
   try {
     const v = JSON.parse(raw);
-    return !!v && typeof v === 'object' && !Array.isArray(v);
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -99,10 +109,11 @@ function readCardCache(raw) {
 
 /**
  * @param {string} text the chosen file
- * @returns {{error:string} | {writes:[string,string][], clear:string[], holds:string}}
+ * @returns {{error:string} | {writes:[string,string][], clear:string[], holds:string, extra:string[]}}
  *   `writes` has the ticks first and the card cache last, so if space runs out it is not
  *   the ticks that go missing. `clear` = tick stores this backup does not have.
- *   `holds` says what is in it (describeLists).
+ *   `holds` says what is in it (describeLists), `extra` are the ids of the Master sets in it
+ *   besides the first: whoever writes it also removes the ones it does not have.
  */
 export function readBackup(text) {
   let payload;
@@ -121,8 +132,10 @@ export function readBackup(text) {
   const has = key => Object.hasOwn(payload.keys, key);
   const raw = key => payload.keys[key];
 
+  const extra = extraIds(Object.keys(payload.keys));
+  const pairs = [...LIST_PAIRS, ...extra.map(tickKeys)];
   const lists = new Map();
-  for (const key of TICK_STORES) {
+  for (const key of pairs.flatMap(p => [p.cards, p.prints])) {
     if (!has(key)) continue;
     const ids = parseArray(raw(key));
     if (!ids) return { error: `the file is damaged ("${key}" cannot be read).` };
@@ -131,7 +144,7 @@ export function readBackup(text) {
 
   const writes = [];
   const kept = new Map(); // storage key → the list as it will be written
-  for (const { cards: cardKey, prints: printKey } of LIST_PAIRS) {
+  for (const { cards: cardKey, prints: printKey } of pairs) {
     const ids = [...new Set((lists.get(cardKey) || []).map(migrateIdToken))];
     kept.set(cardKey, ids);
     if (has(cardKey)) writes.push([cardKey, JSON.stringify(ids)]);
@@ -142,16 +155,23 @@ export function readBackup(text) {
     }
   }
   const view = raw(PRINTVIEWSTORE);
-  const holds = describeLists(key => kept.get(key) || [], isValidPrintView(view) && view !== 'off');
+  const records = new Map([MAIN, ...extra].filter(id => has(recordKey(id))).map(id => [id, readMset(parsedObject(raw(recordKey(id))))]));
+  for (const [id, set] of records) writes.push([recordKey(id), JSON.stringify(set)]);
+  const pokes = has(POKESTORE) ? parseArray(raw(POKESTORE)) || [] : [];
+  const first = msetName(readMset({ ...records.get(MAIN), pokes }));
+  const hasFirst = has(POKESTORE) || kept.get(tickKeys(MAIN).cards)?.length;
+  const msets = [...(hasFirst ? [{ id: MAIN, name: first }] : []), ...extra.map(id => ({ id, name: msetName(records.get(id)) }))];
+  const holds = describeLists(key => kept.get(key) || [], isValidPrintView(view) && view !== 'off', msets);
   for (const key of NAME_LISTS) {
     const list = has(key) && parseArray(raw(key));
     if (list) writes.push([key, JSON.stringify(strings(list))]);
   }
   for (const key of PLAIN) if (typeof raw(key) === 'string') writes.push([key, raw(key)]);
   if (typeof raw(PALETTE_KEY) === 'string' && PALETTE_RE.test(raw(PALETTE_KEY))) writes.push([PALETTE_KEY, raw(PALETTE_KEY)]);
-  if (has(SETPICKERSTORE) && isJsonObject(raw(SETPICKERSTORE))) writes.push([SETPICKERSTORE, raw(SETPICKERSTORE)]);
+  if (has(SETPICKERSTORE) && parsedObject(raw(SETPICKERSTORE))) writes.push([SETPICKERSTORE, raw(SETPICKERSTORE)]);
   if (has(LASTPLACESTORE) && parseArray(raw(LASTPLACESTORE))) writes.push([LASTPLACESTORE, raw(LASTPLACESTORE)]);
   if (has(TMSCACHESTORE)) writes.push([TMSCACHESTORE, JSON.stringify(readCardCache(raw(TMSCACHESTORE)))]);
 
-  return { writes, clear: TICK_STORES.filter(key => !has(key)), holds };
+  const clear = [...pairs.flatMap(p => [p.cards, p.prints]), recordKey(MAIN)].filter(key => !has(key));
+  return { writes, clear, holds, extra };
 }

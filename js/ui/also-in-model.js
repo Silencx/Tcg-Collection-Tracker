@@ -20,8 +20,9 @@ function inBinder({ cards, prints, owned }, cardId, byPrint) {
 
 /**
  * @param {string} cardId 'DE_sv03.5-199'
- * @param {'master'|'set'|'tms'} here the collection that is being looked at
- * @param {{master, set, tms}} lists {cards, prints} of each; `tms` also {owned}
+ * @param {string} here the collection that is being looked at: 'set', 'tms' or 'master:<id>'
+ * @param {{masters, set, tms}} lists {cards, prints} of each; `tms` also {owned}, and `masters`
+ *   is every Master set as {id, name, cards, prints}
  * @param {{setName:(setId:string, badge:string)=>string, byPrint:boolean}} by
  *   `byPrint`: whether prints are tracked
  * @returns {string[]}
@@ -41,9 +42,9 @@ export function alsoIn(cardId, here, lists, { setName, byPrint }) {
     const keys = ticked(lists.set);
     if (keys) add(setName(cardId.slice(badge.length + 1, cardId.lastIndexOf('-')), badge), keys);
   }
-  if (here !== 'master') {
-    const keys = ticked(lists.master);
-    if (keys) add('Master sets', keys);
+  for (const m of lists.masters) {
+    const keys = here !== `master:${m.id}` && ticked(m);
+    if (keys) add(lists.masters.length > 1 ? `Master set “${m.name}”` : 'Master sets', keys);
   }
   if (here !== 'tms') {
     const keys = inBinder(lists.tms, cardId, byPrint);

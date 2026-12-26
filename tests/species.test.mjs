@@ -214,7 +214,7 @@ test('the app starts from the built-in lists and only boot swaps in the file', (
   assert.match(stateSrc, /nativeNames:\s+NATIVE_NAMES,/);
   for (const rel of [
     'js/ui/pickers.js',
-    'js/ui/onboarding.js',
+    'js/ui/mset-picker.js',
     'js/ui/tms.js',
     'js/ui/dashboard.js',
     'js/ui/masterset.js',

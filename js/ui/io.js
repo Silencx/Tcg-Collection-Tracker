@@ -10,8 +10,11 @@
 
 import {
   state,
-  saveChk,
-  saveMsPrints,
+  addMset,
+  changeMset,
+  msetOf,
+  msetTicks,
+  openMset,
   saveSetChk,
   saveSsPrints,
   saveTms,
@@ -20,28 +23,19 @@ import {
   saveTmsCache,
   flushAll,
   saveMode,
-  saveFilter,
   saveTmsFilter,
-  savePoke,
   saveSort,
   clearCardCache,
   saveSetTarget,
   savePrintView,
 } from '../state.js';
 import * as storage from '../storage.js';
-import {
-  SCHEMA_VERSION,
-  CACHESTORE,
-  TMSCACHESTORE,
-  PALETTE_KEY,
-  POKESTORE,
-  BACKUPSTORE,
-  isValidMode,
-  isValidPrintView,
-} from '../config.js';
+import { extraIds, keysOfMset, msetIds } from '../msets.js';
+import { SCHEMA_VERSION, CACHESTORE, TMSCACHESTORE, PALETTE_KEY, BACKUPSTORE, isValidMode, isValidPrintView } from '../config.js';
 import { migrateIdToken } from '../api/id-migration.js';
 import { migratePrintId } from './prints-model.js';
 import { EXPORT_TOOL, backupVersion, describeLists, readBackup } from './import-model.js';
+import { madeOf, msetName, readMset, sameContents } from './mset-model.js';
 import { encodeSessionPayload, decodeSession, safeSetId } from './session-codec.js';
 
 // ─────────────────────────── EXPORT ───────────────────────────
@@ -85,12 +79,24 @@ function movedIds(ids, move) {
   return [...ids].some(id => !out.has(id)) ? out : null;
 }
 
+function replaceAll(set, ids) {
+  set.clear();
+  ids.forEach(id => set.add(id));
+}
+
 export function migrateCheckedOnBoot() {
   if (storage.get(MIGRATED_FLAG)) return;
 
+  for (const id of msetIds()) {
+    const ticks = msetTicks(id);
+    const cards = movedIds(ticks.cards, migrateIdToken),
+      prints = movedIds(ticks.prints, migratePrintId);
+    if (cards) replaceAll(ticks.cards, cards);
+    if (prints) replaceAll(ticks.prints, prints);
+    if (cards || prints) ticks.save();
+  }
+
   const lists = [
-    ['checked', migrateIdToken, saveChk],
-    ['msPrints', migratePrintId, saveMsPrints],
     ['ssChecked', migrateIdToken, saveSetChk],
     ['ssPrints', migratePrintId, saveSsPrints],
     ['tmsIncluded', migrateIdToken, saveTms],
@@ -137,8 +143,10 @@ function restoreKeys(before) {
 }
 
 /** Write a checked backup. @returns {boolean} false when it did not fit (nothing changed) */
-function writeBackup({ writes, clear }) {
-  const touched = [...writes.map(([key]) => key), ...clear];
+function writeBackup({ writes, clear, extra }) {
+  // The Master sets it does not have go: the question named them (importData).
+  const gone = extraIds(storage.keys('tcg')).filter(id => !extra.includes(id));
+  const touched = [...writes.map(([key]) => key), ...clear, ...gone.flatMap(keysOfMset)];
   const before = new Map(touched.map(key => [key, storage.get(key)]));
   // Refetched after the reload, and by far the biggest thing stored: make room first.
   clearCardCache();
@@ -182,7 +190,8 @@ export async function importData(input) {
     const list = storage.getJSON(key, null);
     return Array.isArray(list) ? list : [];
   };
-  const now = describeLists(stored, state.printView !== 'off');
+  const msets = msetIds().map(id => ({ id, name: msetName(msetOf(id)) }));
+  const now = describeLists(stored, state.printView !== 'off', msets);
   if (!confirm(`This backup will REPLACE everything you have now.\n\nIn the backup: ${backup.holds}\nYou have now: ${now}\n\nContinue?`)) {
     input.value = '';
     return;
@@ -207,9 +216,11 @@ export function encodeSession() {
   return encodeSessionPayload({
     v: SCHEMA_VERSION,
     mode: state.appMode,
-    msf: [...state.activeLangs],
+    // One Master set, and only when it is what you are looking at. Your other sets stay out.
+    ...(state.appMode === 'master' && state.msOpen
+      ? { msf: [...state.activeLangs], pokes: state.pokemonList, parts: state.msParts, name: state.msName }
+      : {}),
     tmsf: [...state.tmsActiveLangs],
-    pokes: state.pokemonList,
     sort: state.sortDesc ? 'd' : 'a',
     pal: currentPalette(),
     // Single-set mode: the chosen set IS the view. Its language follows from the set
@@ -225,16 +236,30 @@ export function encodeSession() {
 export { decodeSession };
 
 // A session payload arrives from the URL fragment, so every field in it is
-// attacker-controlled: anyone can hand a victim a "#s=…" link. `pokes` in
-// particular ends up in the page title, the Pokémon chips, the set dividers and
-// the print heading, so it is validated here as well as escaped at each sink
-// (defence in depth — one missed sink should not be exploitable).
-//
-// Deliberately conservative: Unicode letters and digits (Flabébé, Nidoran♀,
-// Porygon-Z, Mr. Mime, Type: Null all pass) plus the handful of punctuation real
-// names use. No <, >, &, ", /, =, backtick or control characters.
-const POKE_NAME_RE = /^[\p{L}\p{N} .':\-♀♂]{1,32}$/u;
+// attacker-controlled: anyone can hand a victim a "#s=…" link. The names in it end up in
+// the page title, the chips, the set dividers and the print heading, so they are checked here
+// (readMset leaves out what no name has, "<" for one) as well as escaped at each sink.
 const MAX_POKES = 50;
+
+/** The Master set a link brings, or null. A link to another page has none, or an old one's list. */
+function sharedMset(p) {
+  if (!p || (p.mode && p.mode !== 'master')) return null;
+  const set = readMset({ name: p.name, pokes: p.pokes, parts: p.parts, langs: p.msf || ['EN'] });
+  set.pokes = set.pokes.slice(0, MAX_POKES);
+  return set.pokes.length || set.parts.length ? set : null;
+}
+
+const mineLike = set => msetIds().find(id => sameContents(msetOf(id), set));
+
+/** Open the Master set of a link: yours when you have the same one, else a new one beside yours. */
+function openShared(set) {
+  const mine = mineLike(set),
+    id = mine ?? addMset(set);
+  if (!id) return;
+  openMset(id);
+  if (mine) changeMset(id, { langs: set.langs });
+  state.msOpen = true;
+}
 const PALETTE_RE = /^palette-[\w-]{1,40}$/;
 // safeSetId lives in session-codec.js — pure, and its regression needs a Node test that
 // cannot import this file (state.js reads localStorage at module load).
@@ -247,7 +272,6 @@ export function applySession(p) {
   // to be the two places that decided what a mode is, and they drifted by construction —
   // a mode added to one was silently dropped by the other.
   if (isValidMode(p.mode)) state.appMode = p.mode;
-  if (Array.isArray(p.msf)) state.activeLangs = new Set(p.msf);
   if (Array.isArray(p.tmsf)) state.tmsActiveLangs = new Set(p.tmsf);
   // Attacker-controlled like every other field here — this one is interpolated into a
   // TCGdex request path and into the page title, so it is constrained to the shape a
@@ -258,14 +282,8 @@ export function applySession(p) {
   // Whitelisted, like the mode. A link from before per-print tracking has no `pv` and
   // leaves the recipient's own choice alone.
   if (isValidPrintView(p.pv)) state.printView = p.pv;
-  if (Array.isArray(p.pokes) && p.pokes.length) {
-    const pokes = p.pokes.filter(n => typeof n === 'string' && POKE_NAME_RE.test(n)).slice(0, MAX_POKES);
-    if (pokes.length) {
-      const changed = pokes.join('|') !== state.pokemonList.join('|');
-      state.pokemonList = pokes;
-      if (changed) clearCardCache(); // different Pokémon → stale MS cache, force refetch
-    }
-  }
+  const shared = sharedMset(p);
+  if (shared) openShared(shared);
   if (p.sort) state.sortDesc = p.sort === 'd';
   if (typeof p.pal === 'string') {
     document.body.className = document.body.className
@@ -284,9 +302,7 @@ export function applySession(p) {
   }
   // Persist to the individual keys so the restored view sticks across reloads.
   saveMode();
-  saveFilter();
   saveTmsFilter();
-  savePoke();
   saveSort();
   saveSetTarget();
   savePrintView();
@@ -303,12 +319,14 @@ export function takeSessionFromUrl() {
   return decodeSession(code);
 }
 
-/** A link brings its own Pokémon list, filters and theme: ask before it replaces a saved list. */
+/** A link may bring a Master set, and has filters and a theme: ask before it adds one to yours. */
 export function acceptsSession(p) {
-  const mine = storage.getJSON(POKESTORE, null);
-  if (!p || !Array.isArray(mine) || !Array.isArray(p.pokes) || p.pokes.join('|') === mine.join('|')) return !!p;
+  const set = sharedMset(p);
+  if (!set || !msetIds().length || mineLike(set)) return !!p;
+  const name = set.name ? `“${set.name}” (${madeOf(set)})` : `“${msetName(set)}”`;
   return confirm(
-    `Open this shared view? It replaces your Pokémon list (${mine.join(', ')}), filters and theme.\n\n` + 'Your ticks are not changed.',
+    `Open this shared view? It adds a new master set, ${name}, and changes your filters and theme.\n\n` +
+      'Your own master sets and ticks are not changed.',
   );
 }
 

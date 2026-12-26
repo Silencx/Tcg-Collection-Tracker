@@ -1,26 +1,15 @@
 // =============================================================================
-// ui/pickers.js — the two sticky-bar dropdowns that outgrew the sticky bar.
+// ui/pickers.js — the dialog that a choice is made in, and the language choice.
 //
-// Both bars in Master Set used to hold their whole option set inline: a text
-// field with an eight-item autocomplete for Pokémon, and twelve language pills.
-// Neither fits a 34px row — the pills clipped mid-badge, and the autocomplete
-// asked you to already know the name you were looking for. They are modals now,
-// with room for a real list.
-//
-// ONE modal shell, two callers. The shell (open/close, backdrop click, focus: dialog.js)
-// is identical for both, and it is the same shape
-// as onboarding.js's first-run picker — that one keeps its own copy because it
-// is a one-shot with completely different footer semantics, and merging them
-// would mean a shell with two mutually exclusive modes.
+// The page's bar has no room for a list to choose from, so its choices are dialogs. ONE shell
+// (open/close, backdrop click, focus: dialog.js), used here for the languages and by
+// mset-picker.js for what is in a Master set.
 //
 // No inline onclick= for anything INSIDE a modal: these elements are created
-// here and never appear in index.html, so main.js's window manifest only needs
-// the two open* functions.
+// here and never appear in index.html, so main.js's window manifest needs none of them.
 // =============================================================================
 
-import { state, savePoke } from '../state.js';
 import { LANGUAGES, BADGE_ORDER } from '../config.js';
-import { searchSpecies } from '../api/species-model.js';
 import { flagSvg } from './flags.js';
 import { escapeHtml } from './html.js';
 import { enterDialog, leaveDialog } from './dialog.js';
@@ -37,9 +26,9 @@ let openModal = null;
  * @param {string} [opts.search]     placeholder; omitted means no search field
  * @param {(q:string, body:HTMLElement)=>void} opts.paint  fills the body for a query
  * @param {(foot:HTMLElement)=>void} [opts.foot]           optional footer controls
- * @returns {{close:()=>void, repaint:()=>void}}
+ * @returns {{close:()=>void, repaint:()=>void, list:HTMLElement}} `list`: what `paint` fills
  */
-function showModal({ title, sub, search, paint, foot }) {
+export function showModal({ title, sub, search, paint, foot }) {
   openModal?.close();
 
   const overlay = document.createElement('div');
@@ -84,81 +73,15 @@ function showModal({ title, sub, search, paint, foot }) {
   repaint();
   enterDialog(box, close, searchEl);
 
-  openModal = { close, repaint };
+  openModal = { close, repaint, list };
   return openModal;
 }
 
-// ── POKÉMON ──────────────────────────────────────────────────────────────────
-
-/**
- * Add / remove tracked Pokémon.
- *
- * EMPTY UNTIL YOU TYPE, deliberately. The catalogue is the whole National Dex; rendering all of
- * them on open buys a wall of names nobody scrolls and a visibly slow first paint, and
- * the thing you came here to do is name one Pokémon. The already-tracked ones ARE shown
- * straight away, because removing one is the other half of what this modal is for.
- *
- * `onChange` is what refetches and re-renders — masterset.js owns that, and passing it
- * in keeps this module free of a dependency on the render pipeline.
- */
-export function openPokemonPicker(onChange) {
-  showModal({
-    title: 'Tracked Pokémon',
-    sub: 'Search the National Dex and pick the Pokémon you are collecting.',
-    search: 'Search Pokémon…',
-    paint(q, list) {
-      list.textContent = '';
-      const tracked = state.pokemonList;
-      const change = names => {
-        state.pokemonList = names;
-        savePoke();
-        onChange();
-        openModal?.repaint();
-      };
-
-      // What you are looking for comes first, however long the tracked list has grown.
-      if (q) {
-        // English or native name, or a dex number (api/species-model.js).
-        const matches = searchSpecies(state.speciesCatalog, q, { native: state.nativeNames, exclude: tracked }).slice(0, 60);
-        list.appendChild(sectionLabel(matches.length ? 'Add' : 'No matches'));
-        list.appendChild(tileGrid(matches.map(p => pokeTile(p.name, false, () => change([...state.pokemonList, p.name]), false, p.dex))));
-      } else {
-        list.appendChild(hint('Type a name to add a Pokémon.'));
-      }
-
-      // At least one stays: every render path downstream assumes it, and an empty Master
-      // set is a blank page with no way back.
-      list.appendChild(sectionLabel(`Tracking (${tracked.length})`));
-      list.appendChild(
-        tileGrid(tracked.map(name => pokeTile(name, true, () => change(tracked.filter(p => p !== name)), tracked.length <= 1))),
-      );
-    },
-  });
-}
-
-function tileGrid(tiles) {
+export function tileGrid(tiles) {
   const grid = document.createElement('div');
   grid.className = 'picker-grid';
   grid.append(...tiles);
   return grid;
-}
-
-function pokeTile(name, tracked, onClick, disabled = false, dex = null) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'picker-tile' + (tracked ? ' selected' : '');
-  b.disabled = disabled;
-  b.title = disabled ? 'You need at least one Pokémon' : tracked ? `Stop tracking ${name}` : `Track ${name}`;
-  const label = document.createElement('span');
-  label.className = 'picker-tile-name';
-  label.textContent = name; // textContent: names can arrive from a shared #s= link
-  b.appendChild(label);
-  const meta = document.createElement('span');
-  meta.className = 'picker-tile-meta';
-  meta.textContent = tracked ? '✓' : dex ? `#${String(dex).padStart(3, '0')}` : '';
-  b.appendChild(meta);
-  b.addEventListener('click', onClick);
-  return b;
 }
 
 // ── LANGUAGES ────────────────────────────────────────────────────────────────
@@ -300,14 +223,14 @@ export function renderLangSummary(container, { available, active, onOpen }) {
 
 // ── SHARED BITS ──────────────────────────────────────────────────────────────
 
-function sectionLabel(text) {
+export function sectionLabel(text) {
   const d = document.createElement('div');
   d.className = 'picker-section';
   d.textContent = text;
   return d;
 }
 
-function hint(text) {
+export function hint(text) {
   const d = document.createElement('p');
   d.className = 'picker-hint';
   d.textContent = text;

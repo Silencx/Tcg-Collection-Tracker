@@ -9,14 +9,17 @@
 // It opens on a click, on typing or on Enter, not when the Tab key only passes through.
 // =============================================================================
 
-import { state } from '../state.js';
+import { state, msetOf } from '../state.js';
+import { MAIN, msetExists, msetIds } from '../msets.js';
 import { BADGE_ORDER, LANGUAGES } from '../config.js';
 import { loadImageIndex } from '../api/local-images.js';
 import { searchList } from '../api/search.js';
+import { loadThemes } from '../api/themes.js';
 import { enoughTyped, parseQuery, searchCards, speciesWords, wordsOf } from '../api/search-model.js';
 import { loadSetNames } from './also-in.js';
 import { enterDialog, leaveDialog } from './dialog.js';
 import { el } from './dom.js';
+import { msetName } from './mset-model.js';
 import { mkRow, resultOf } from './search-rows.js';
 import { languageName } from './search-ticks.js';
 
@@ -31,13 +34,13 @@ const PLACES = [
   ['set', 'Sets'],
   ['tms', 'My binder'],
 ];
-const placeName = id => PLACES.find(p => p[0] === id)[1];
 
 const $ = id => document.getElementById(id);
 const phone = () => window.matchMedia(PHONE).matches;
 
 let isOpen = false;
 let where = 'set'; // the collection searched and ticked in
+let mset = MAIN; // which Master set, while that is where
 let openedOn = null; // the page it was opened on last: on another one the choices start over
 let chosen = {}; // collection → the language picked for it here, '' = my languages
 let run = 0; // an answer that arrives after a newer question is dropped
@@ -53,7 +56,7 @@ const inOrder = badges => BADGE_ORDER.filter(b => badges.has(b));
 function myLanguages() {
   if (where === 'set') return [LANGUAGES.find(l => l.code === state.ssPickerLang)?.badge || 'EN'];
   const inBinder = new Set([...state.tmsIncluded].map(id => id.slice(0, id.indexOf('_'))));
-  const mine = inOrder(where === 'tms' && inBinder.size ? inBinder : state.activeLangs);
+  const mine = inOrder(where === 'tms' && inBinder.size ? inBinder : new Set(msetOf(where === 'master' ? mset : state.msId).langs));
   return mine.length ? mine : ['EN'];
 }
 
@@ -102,16 +105,47 @@ function placeSwitch() {
   return box;
 }
 
+/** `where`, down to the one list: 'master:<id>', 'set' or 'tms'. */
+const listOf = () => (where === 'master' ? `master:${mset}` : where);
+
+function placeName() {
+  if (where === 'master' && msetIds().length > 1) return `“${msetName(msetOf(mset))}”`;
+  return PLACES.find(p => p[0] === where)[1];
+}
+
+/** With more than one Master set: which one. null when there is nothing to choose. */
+function msetSelect() {
+  const ids = msetIds();
+  if (where !== 'master' || ids.length < 2) return null;
+  const box = el('select', 'sr-select');
+  box.id = 'search-mset';
+  box.setAttribute('aria-label', 'Master set to tick in');
+  for (const id of ids) {
+    const o = el('option', '', msetName(msetOf(id)));
+    o.value = id;
+    box.append(o);
+  }
+  box.value = mset;
+  box.addEventListener('change', () => {
+    mset = box.value;
+    delete chosen.master; // each set has its own languages
+    drawHead();
+    search();
+    $('search-mset').focus({ preventScroll: true });
+  });
+  return box;
+}
+
 /** What is said once above the results, about all of them. */
 function headNotes() {
   const byPrint = state.printView !== 'off' ? ' This ticks the card; name the print on its page.' : '';
-  const notes = [`Ticks here go into ${placeName(where)} only.${byPrint}`];
+  const notes = [`Ticks here go into ${placeName()} only.${byPrint}`];
   return notes.map(t => el('p', 'sr-note', t));
 }
 
 function drawHead() {
   const top = el('div', 'sr-head');
-  top.append(placeSwitch(), languageSelect());
+  top.append(...[placeSwitch(), msetSelect(), languageSelect()].filter(Boolean));
   const notes = el('div', 'sr-notes');
   notes.id = 'search-notes';
   notes.append(...headNotes());
@@ -234,7 +268,7 @@ function searchSoon() {
 // ── RESULTS ───────────────────────────────────────────────────────────────────
 
 function addRows() {
-  const next = found.slice(rows.length, rows.length + PAGE).map(r => mkRow(r, where, acted));
+  const next = found.slice(rows.length, rows.length + PAGE).map(r => mkRow(r, listOf(), acted));
   rows.push(...next);
   $('search-list').append(...next.map(r => r.node));
   next.forEach(r => watcher.observe(r.node));
@@ -295,10 +329,14 @@ const pagePlace = () => (state.appMode === 'dash' ? state.lastPlaces[0]?.mode ||
 function open() {
   if (isOpen) return;
   isOpen = true;
+  if (!msetExists(mset)) openedOn = null; // it was deleted since
   if (openedOn !== state.appMode) {
     where = pagePlace();
     chosen = {};
+    mset = state.msId;
   }
+  // On a set's own page it is that set; elsewhere the one chosen here before stays.
+  if (state.appMode === 'master' && state.msOpen) mset = state.msId;
   openedOn = state.appMode;
   drawHead();
   $('search').classList.add('open');
@@ -310,6 +348,8 @@ function open() {
   }
   searchList(where === 'set', languages()).catch(() => {}); // a head start; search() says so if it fails
   search();
+  // A set of an illustrator or a rarity knows its cards once this is here.
+  if (msetIds().some(id => msetOf(id).parts.length)) loadThemes().then(() => isOpen && repaint());
 }
 
 function close() {

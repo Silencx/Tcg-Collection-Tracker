@@ -90,6 +90,8 @@
         <button class="menu-item" id="more-collapse-all" onclick="toggleCollapseAll()" title="Hide every set&#8217;s cards. Collapsed sets are not reachable with Ctrl+F.">Collapse all sets</button>
         <button class="menu-item" id="btn-select-all" onclick="selectAll()">Select all</button>
         <button class="menu-item" id="btn-refresh" onclick="doRefresh()">Refresh card data</button>
+        <button class="menu-item" onclick="renameMset()">Rename this set</button>
+        <button class="menu-item btn-danger" onclick="removeMset()">Delete this set</button>
       </div>
       <!-- Clear acts ONLY on the open set's own checklist. -->
       <div id="more-set" class="menu-group">
@@ -120,7 +122,7 @@
           <div class="sub-body">
             <button class="menu-item" onclick="exportData()" title="Download all your data as one file">Back up to a file</button>
             <label class="menu-item" title="Replace what is here with a backup file">Restore a backup<input type="file" accept="application/json,.json" class="sr-only" onchange="importData(this)"></label>
-            <button class="menu-item" onclick="shareSession()" title="Copy a link to your current view: page, filters, Pokémon, sort and theme. No ticks.">Share view</button>
+            <button class="menu-item" onclick="shareSession()" title="Copy a link to your current view: page, the open master set, filters, sort and theme. No ticks.">Share view</button>
             <button class="menu-item" onclick="openSharedView()" title="Open a view someone shared with you">Open shared view</button>
           </div>
         </details>
@@ -165,7 +167,7 @@
             </div>
             <!-- Mode-specific: they act on different data. applyModeUI shows at most one. -->
             <div id="settings-master-only">
-              <span class="settings-label">Master sets data</span>
+              <span class="settings-label">This master set</span>
               <button class="menu-item" onclick="clearCache()" title="Clear cached card data and reload">Clear cache</button>
               <button class="menu-item btn-danger" onclick="resetAll()">Clear all ticks</button>
             </div>
@@ -189,13 +191,18 @@
      On a phone the pages with cards have no second row: the All / Missing / Owned switch
      goes up beside More, and the rest into Filter (css, PHONE). -->
 <div class="page-bar">
+  <div class="bar-part" id="ms-back">
+    <button class="bar-btn" onclick="closeMset()">&#8249; All master sets</button>
+    <strong id="ms-name"></strong>
+  </div>
   <button class="bar-btn" id="set-nav-toggle" aria-expanded="false" aria-controls="set-nav" onclick="toggleSetNav()">Set list</button>
-  <!-- Adding a Pokémon is a MODAL (js/ui/pickers.js), not a field in this row: it
-       searches the whole catalogue with room to show the results. -->
+  <!-- What is in the open Master set. Its name and the way back to all sets stand first in this
+       row, and on a phone above the cards (#ms-title). Adding is a MODAL
+       (js/ui/mset-picker.js), not a field in this row: it needs room for the results. -->
   <div class="bar-part" id="poke-bar">
-    <span class="menu-label phone-only">Pokémon</span>
+    <span class="menu-label phone-only">In this set</span>
     <div class="poke-chips" id="poke-chips"></div>
-    <button class="poke-add-btn" onclick="openPokemonPicker()" title="Add or remove tracked Pokémon">+ Add Pokémon</button>
+    <button class="poke-add-btn" onclick="openMsetPicker()" title="Add or remove Pokémon, illustrators and themes">+ Add</button>
   </div>
   <!-- My binder: Add cards and the order (js/ui/binder.js), or while adding the search and
        generation (js/ui/tms.js). The languages are chosen in a Pokémon's own popup. -->
@@ -230,6 +237,7 @@
 <!-- One render container per mode, siblings. applyModeUI toggles their `display`;
      nothing is ever removed, so each mode's DOM survives a switch away and back. -->
 <div id="dash"></div>
+<div id="ms-shelf"></div>
 <div class="phone-title" id="ms-title"></div>
 <div id="dyn"></div>
 <div id="tms-app"></div>
