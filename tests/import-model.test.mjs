@@ -28,7 +28,7 @@ test('old and wrongly padded ids move to the current ones, prints with their car
 
 test('a tick store the backup lacks is cleared, not left mixed in', () => {
   const r = readBackup(backup({ [config.CHKSTORE]: '[]' }));
-  assert.deepEqual(r.clear.sort(), [...TICK_STORES.filter(k => k !== config.CHKSTORE), 'tcgMset_main'].sort());
+  assert.deepEqual(r.clear.sort(), [...TICK_STORES.filter(k => k !== config.CHKSTORE), 'tcgMset_main', 'tcgBinder_main'].sort());
 });
 
 test('a damaged file is refused as a whole', () => {
@@ -111,7 +111,7 @@ const several = {
 test('a backup brings every Master set, each with its own ticks, and names them', () => {
   assert.equal(backupVersion(several), 3);
   const r = readBackup(backup(several));
-  assert.deepEqual(r.extra, ['clay']);
+  assert.deepEqual(r.extra, { msets: ['clay'], binders: [] });
   assert.deepEqual(written(r, 'tcgMsetChk_clay'), ['EN_swsh7-5', 'EN_base1-1']);
   assert.deepEqual(written(r, 'tcgMsetPrints_clay'), ['EN_swsh7-5#holo']);
   assert.deepEqual(written(r, config.CHKSTORE), ['EN_sv05-001']);
@@ -125,6 +125,28 @@ test('a damaged list of any Master set refuses the whole file; a strange record 
   const set = written(r, 'tcgMset_clay');
   assert.ok(!set.name.includes('<'));
   assert.deepEqual([set.parts, set.pokes, set.langs], [[['word', 'Rocket']], [], ['EN']]);
+});
+
+const binders = {
+  [config.TMSSTORE]: '["EN_sv05-001","EN_sv05-002"]',
+  [config.TMSOWNEDSTORE]: '["EN_sv05-001"]',
+  tcgBinder_trade: '{"name":"Trade","made":5}',
+  tcgBinderPick_trade: '["EN_swsh7-005","EN_base1-1","EN_base1-2"]',
+  tcgBinderPickPrints_trade: '["EN_swsh7-005#holo"]',
+  tcgBinderChk_trade: '["EN_swsh7-005"]',
+  tcgBinderPrints_trade: '["EN_swsh7-005#holo"]',
+};
+
+test('a backup brings every binder, with what you chose and what you have', () => {
+  assert.equal(backupVersion(binders), 4);
+  const r = readBackup(backup(binders));
+  assert.deepEqual(r.extra, { msets: [], binders: ['trade'] });
+  assert.deepEqual(written(r, 'tcgBinderPick_trade'), ['EN_swsh7-5', 'EN_base1-1', 'EN_base1-2']);
+  assert.deepEqual(written(r, 'tcgBinderChk_trade'), ['EN_swsh7-5']);
+  assert.deepEqual(written(r, 'tcgBinderPrints_trade'), ['EN_swsh7-5#holo']);
+  assert.equal(written(r, 'tcgBinder_trade').name, 'Trade');
+  assert.match(r.holds, /Binder “My binder” 1 of 2, Binder “Trade” 1 of 3$/);
+  assert.match(readBackup(backup({ ...binders, tcgBinderChk_trade: '["EN_' })).error, /damaged/);
 });
 
 test('only a backup with owned marks needs the new version', () => {

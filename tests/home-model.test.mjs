@@ -16,7 +16,7 @@ const EN = { mode: 'set', set: 'me01', lang: 'en' },
 test('Home continues where a card was ticked last', () => {
   assert.deepEqual(continuePlace([FR, EN], { sets: SETS }), FR);
   assert.deepEqual(continuePlace([MASTER, FR], { sets: SETS, masters: new Map([['main', 3]]) }), MASTER);
-  assert.deepEqual(continuePlace([BINDER, FR], { sets: SETS, binder: 1 }), BINDER);
+  assert.deepEqual(continuePlace([BINDER, FR], { sets: SETS, binders: new Map([['main', 1]]) }), BINDER);
 });
 
 test('the set that is open does not matter once there is a last tick', () => {
@@ -35,8 +35,8 @@ test('a place whose ticks are all gone gives way to the one before it', () => {
 test('ticks from before the last place was kept: the open set, the nearest set, then the checklist with ticks', () => {
   assert.deepEqual(continuePlace([], { target: 'sv08', sets: SETS, masters: new Map([['main', 5]]) }), FR);
   assert.deepEqual(continuePlace([], { target: 'gone', sets: SETS }), EN);
-  assert.deepEqual(continuePlace([], { binder: 2 }), BINDER);
-  assert.deepEqual(continuePlace([], { masters: new Map([['main', 1]]), binder: 2 }), MASTER);
+  assert.deepEqual(continuePlace([], { binders: new Map([['main', 2]]) }), BINDER);
+  assert.deepEqual(continuePlace([], { masters: new Map([['main', 1]]), binders: new Map([['main', 2]]) }), MASTER);
   assert.deepEqual(continuePlace([FR], { masters: new Map([['main', 1]]) }), MASTER, 'and when no last place has ticks');
 });
 
@@ -106,4 +106,12 @@ test('each Master set is a place of its own', () => {
   assert.deepEqual(continuePlace([CLAY, MASTER], { masters }), CLAY);
   assert.deepEqual(continuePlace([{ mode: 'master', set: 'deleted' }, MASTER], { masters }), MASTER);
   assert.deepEqual(continuePlace([], { masters: new Map([['main', 0], ['clay', 1]]) }), CLAY); // prettier-ignore
+});
+
+test('each binder is a place of its own', () => {
+  const TRADE = { mode: 'tms', set: 'trade' };
+  assert.deepEqual(tickedIn([BINDER, MASTER], TRADE), [TRADE, BINDER, MASTER]);
+  assert.deepEqual(continuePlace([TRADE, BINDER], { binders: new Map([['main', 2], ['trade', 1]]) }), TRADE); // prettier-ignore
+  assert.deepEqual(continuePlace([TRADE], { binders: new Map([['main', 2]]) }), BINDER);
+  assert.deepEqual(continuePlace([], { binders: new Map([['trade', 1]]) }), TRADE);
 });

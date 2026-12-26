@@ -11,15 +11,13 @@
 import {
   state,
   addMset,
+  binderTicks,
   changeMset,
   msetOf,
   msetTicks,
   openMset,
   saveSetChk,
   saveSsPrints,
-  saveTms,
-  saveTmsPrints,
-  saveTmsOwned,
   saveTmsCache,
   flushAll,
   saveMode,
@@ -30,6 +28,7 @@ import {
   savePrintView,
 } from '../state.js';
 import * as storage from '../storage.js';
+import { binderIds, binderName, extraBinders, keysOfBinder } from '../binders.js';
 import { extraIds, keysOfMset, msetIds } from '../msets.js';
 import { SCHEMA_VERSION, CACHESTORE, TMSCACHESTORE, PALETTE_KEY, BACKUPSTORE, isValidMode, isValidPrintView } from '../config.js';
 import { migrateIdToken } from '../api/id-migration.js';
@@ -87,8 +86,8 @@ function replaceAll(set, ids) {
 export function migrateCheckedOnBoot() {
   if (storage.get(MIGRATED_FLAG)) return;
 
-  for (const id of msetIds()) {
-    const ticks = msetTicks(id);
+  const binders = binderIds().map(binderTicks);
+  for (const ticks of [...msetIds().map(msetTicks), ...binders, ...binders.map(b => b.owned)]) {
     const cards = movedIds(ticks.cards, migrateIdToken),
       prints = movedIds(ticks.prints, migratePrintId);
     if (cards) replaceAll(ticks.cards, cards);
@@ -99,10 +98,6 @@ export function migrateCheckedOnBoot() {
   const lists = [
     ['ssChecked', migrateIdToken, saveSetChk],
     ['ssPrints', migratePrintId, saveSsPrints],
-    ['tmsIncluded', migrateIdToken, saveTms],
-    ['tmsPrints', migratePrintId, saveTmsPrints],
-    ['tmsOwned', migrateIdToken, saveTmsOwned],
-    ['tmsOwnedPrints', migratePrintId, saveTmsOwned],
   ];
   for (const [name, move, save] of lists) {
     const moved = movedIds(state[name], move);
@@ -144,9 +139,17 @@ function restoreKeys(before) {
 
 /** Write a checked backup. @returns {boolean} false when it did not fit (nothing changed) */
 function writeBackup({ writes, clear, extra }) {
-  // The Master sets it does not have go: the question named them (importData).
-  const gone = extraIds(storage.keys('tcg')).filter(id => !extra.includes(id));
-  const touched = [...writes.map(([key]) => key), ...clear, ...gone.flatMap(keysOfMset)];
+  // The Master sets and binders it does not have go: the question named them (importData).
+  const keys = storage.keys('tcg');
+  const gone = [
+    ...extraIds(keys)
+      .filter(id => !extra.msets.includes(id))
+      .flatMap(keysOfMset),
+    ...extraBinders(keys)
+      .filter(id => !extra.binders.includes(id))
+      .flatMap(keysOfBinder),
+  ];
+  const touched = [...writes.map(([key]) => key), ...clear, ...gone];
   const before = new Map(touched.map(key => [key, storage.get(key)]));
   // Refetched after the reload, and by far the biggest thing stored: make room first.
   clearCardCache();
@@ -191,7 +194,8 @@ export async function importData(input) {
     return Array.isArray(list) ? list : [];
   };
   const msets = msetIds().map(id => ({ id, name: msetName(msetOf(id)) }));
-  const now = describeLists(stored, state.printView !== 'off', msets);
+  const binders = binderIds().map(id => ({ id, name: binderName(id) }));
+  const now = describeLists(stored, state.printView !== 'off', msets, binders);
   if (!confirm(`This backup will REPLACE everything you have now.\n\nIn the backup: ${backup.holds}\nYou have now: ${now}\n\nContinue?`)) {
     input.value = '';
     return;

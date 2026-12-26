@@ -99,8 +99,11 @@ test('ids an older version padded are put right once at boot, in all lists', () 
   state.msPrints.add('EN_swsh7-005#holo');
   store.set('tcgPokemon_v1', '["Mew"]');
   state.ssChecked = new Set(['EN_swsh4-010']);
-  state.tmsIncluded = new Set(['EN_swsh1-001', 'EN_swsh9-001']);
-  state.tmsOwned = new Set(['EN_swsh1-001']);
+  store.set(TMSSTORE, '[]'); // there is a binder
+  state.tmsIncluded.clear();
+  state.tmsOwned.clear();
+  ['EN_swsh1-001', 'EN_swsh9-001'].forEach(id => state.tmsIncluded.add(id));
+  state.tmsOwned.add('EN_swsh1-001');
   io.migrateCheckedOnBoot();
   io.exportData(); // lands the pending writes
   assert.equal(store.get(CHKSTORE), '["EN_swsh7-5","EN_sv05-001"]');

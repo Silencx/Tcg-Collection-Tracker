@@ -73,13 +73,15 @@ export function msetIds() {
   return [...(msetExists(MAIN) ? [MAIN] : []), ...others.map(([id]) => id)];
 }
 
-export function freeId() {
-  if (!msetExists(MAIN)) return MAIN;
+/** An id that is not taken. */
+export function newId(taken) {
   for (;;) {
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    if (!msetExists(id)) return id;
+    if (!taken(id)) return id;
   }
 }
+
+export const freeId = () => (msetExists(MAIN) ? newId(msetExists) : MAIN);
 
 /** All keys of one set. */
 export function keysOfMset(id) {

@@ -2,7 +2,7 @@
 // ui/also-in-model.js — "Also in: 151 (Reverse holo) · My binder", DOM-free.
 //
 // Names the other collections a card is ticked in. It only reads: the collections stay
-// separate. In My binder a card counts when you have it. One you only chose is a wish.
+// separate. In a binder a card counts when you have it. One you only chose is a wish.
 // =============================================================================
 
 import { chosenKeys, placeStates } from './binder-model.js';
@@ -20,9 +20,9 @@ function inBinder({ cards, prints, owned }, cardId, byPrint) {
 
 /**
  * @param {string} cardId 'DE_sv03.5-199'
- * @param {string} here the collection that is being looked at: 'set', 'tms' or 'master:<id>'
- * @param {{masters, set, tms}} lists {cards, prints} of each; `tms` also {owned}, and `masters`
- *   is every Master set as {id, name, cards, prints}
+ * @param {string} here the collection that is being looked at: 'set', 'master:<id>' or 'tms:<id>'
+ * @param {{masters, set, binders}} lists `set` is {cards, prints}; `masters` is every Master set
+ *   as {id, name, cards, prints}, and `binders` every binder as the same with {owned}
  * @param {{setName:(setId:string, badge:string)=>string, byPrint:boolean}} by
  *   `byPrint`: whether prints are tracked
  * @returns {string[]}
@@ -46,9 +46,9 @@ export function alsoIn(cardId, here, lists, { setName, byPrint }) {
     const keys = here !== `master:${m.id}` && ticked(m);
     if (keys) add(lists.masters.length > 1 ? `Master set “${m.name}”` : 'Master sets', keys);
   }
-  if (here !== 'tms') {
-    const keys = inBinder(lists.tms, cardId, byPrint);
-    if (keys) add('My binder', keys);
+  for (const b of lists.binders) {
+    const keys = here !== `tms:${b.id}` && inBinder(b, cardId, byPrint);
+    if (keys) add(lists.binders.length > 1 ? `Binder “${b.name}”` : b.name, keys);
   }
   return places;
 }

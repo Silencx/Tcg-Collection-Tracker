@@ -113,7 +113,7 @@ export function mirrorNotice(lang, share) {
     : `TCGdex has card lists for only a part of the ${name} sets.`;
   return (
     `<strong>${lang.label} (${lang.badge})</strong>: ${lists} ` +
-    `Master sets and My binder show the cards on those lists, so some can be missing. Cards you ticked before stay.` +
+    `Master sets and binders show the cards on those lists, so some can be missing. Cards you ticked before stay.` +
     (links ? ` Fuller card lists: ${links}` : '')
   );
 }

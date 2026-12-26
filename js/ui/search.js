@@ -9,7 +9,8 @@
 // It opens on a click, on typing or on Enter, not when the Tab key only passes through.
 // =============================================================================
 
-import { state, msetOf } from '../state.js';
+import { state, binderTicks, msetOf } from '../state.js';
+import { binderExists, binderIds, binderName } from '../binders.js';
 import { MAIN, msetExists, msetIds } from '../msets.js';
 import { BADGE_ORDER, LANGUAGES } from '../config.js';
 import { loadImageIndex } from '../api/local-images.js';
@@ -32,7 +33,7 @@ const PRICE_WAIT_MS = 500; // a list that is scrolled past or typed away asks fo
 const PLACES = [
   ['master', 'Master sets'],
   ['set', 'Sets'],
-  ['tms', 'My binder'],
+  ['tms', 'My binders'],
 ];
 
 const $ = id => document.getElementById(id);
@@ -40,7 +41,7 @@ const phone = () => window.matchMedia(PHONE).matches;
 
 let isOpen = false;
 let where = 'set'; // the collection searched and ticked in
-let mset = MAIN; // which Master set, while that is where
+const which = { master: MAIN, tms: MAIN }; // the Master set and the binder, while that is where
 let openedOn = null; // the page it was opened on last: on another one the choices start over
 let chosen = {}; // collection → the language picked for it here, '' = my languages
 let run = 0; // an answer that arrives after a newer question is dropped
@@ -55,8 +56,8 @@ const inOrder = badges => BADGE_ORDER.filter(b => badges.has(b));
 /** The languages you collect in, for this collection. Sets has one: that of its list of sets. */
 function myLanguages() {
   if (where === 'set') return [LANGUAGES.find(l => l.code === state.ssPickerLang)?.badge || 'EN'];
-  const inBinder = new Set([...state.tmsIncluded].map(id => id.slice(0, id.indexOf('_'))));
-  const mine = inOrder(where === 'tms' && inBinder.size ? inBinder : new Set(msetOf(where === 'master' ? mset : state.msId).langs));
+  const inBinder = new Set(where === 'tms' ? [...binderTicks(which.tms).cards].map(id => id.slice(0, id.indexOf('_'))) : []);
+  const mine = inOrder(inBinder.size ? inBinder : new Set(msetOf(where === 'master' ? which.master : state.msId).langs));
   return mine.length ? mine : ['EN'];
 }
 
@@ -105,33 +106,40 @@ function placeSwitch() {
   return box;
 }
 
-/** `where`, down to the one list: 'master:<id>', 'set' or 'tms'. */
-const listOf = () => (where === 'master' ? `master:${mset}` : where);
+/** What there can be several of: every id, and what one is called. */
+const SEVERAL = {
+  master: { ids: msetIds, exists: msetExists, name: id => msetName(msetOf(id)), label: 'Master set to tick in' },
+  tms: { ids: binderIds, exists: binderExists, name: binderName, label: 'Binder to tick in' },
+};
+
+/** `where`, down to the one list: 'master:<id>', 'tms:<id>' or 'set'. */
+const listOf = () => (where in which ? `${where}:${which[where]}` : where);
 
 function placeName() {
-  if (where === 'master' && msetIds().length > 1) return `“${msetName(msetOf(mset))}”`;
+  if (SEVERAL[where]?.ids().length > 1) return `“${SEVERAL[where].name(which[where])}”`;
+  if (where === 'tms') return binderName(which.tms);
   return PLACES.find(p => p[0] === where)[1];
 }
 
-/** With more than one Master set: which one. null when there is nothing to choose. */
-function msetSelect() {
-  const ids = msetIds();
-  if (where !== 'master' || ids.length < 2) return null;
+/** With more than one Master set or binder: which one. null when there is nothing to choose. */
+function whichSelect() {
+  const { ids, name, label } = SEVERAL[where] || {};
+  if (!ids || ids().length < 2) return null;
   const box = el('select', 'sr-select');
-  box.id = 'search-mset';
-  box.setAttribute('aria-label', 'Master set to tick in');
-  for (const id of ids) {
-    const o = el('option', '', msetName(msetOf(id)));
+  box.id = 'search-which';
+  box.setAttribute('aria-label', label);
+  for (const id of ids()) {
+    const o = el('option', '', name(id));
     o.value = id;
     box.append(o);
   }
-  box.value = mset;
+  box.value = which[where];
   box.addEventListener('change', () => {
-    mset = box.value;
-    delete chosen.master; // each set has its own languages
+    which[where] = box.value;
+    delete chosen[where]; // each has its own languages
     drawHead();
     search();
-    $('search-mset').focus({ preventScroll: true });
+    $('search-which').focus({ preventScroll: true });
   });
   return box;
 }
@@ -145,7 +153,7 @@ function headNotes() {
 
 function drawHead() {
   const top = el('div', 'sr-head');
-  top.append(...[placeSwitch(), msetSelect(), languageSelect()].filter(Boolean));
+  top.append(...[placeSwitch(), whichSelect(), languageSelect()].filter(Boolean));
   const notes = el('div', 'sr-notes');
   notes.id = 'search-notes';
   notes.append(...headNotes());
@@ -217,7 +225,7 @@ function sayFound(loose) {
   }
   const kana = /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test($('search-input').value);
   if (where === 'set' && kana) {
-    say('Sets has no Japanese cards. Choose Master sets or My binder for those.');
+    say('Sets has no Japanese cards. Choose Master sets or My binders for those.');
     return;
   }
   const scope = languages().length > 1 ? 'your languages' : of;
@@ -329,14 +337,16 @@ const pagePlace = () => (state.appMode === 'dash' ? state.lastPlaces[0]?.mode ||
 function open() {
   if (isOpen) return;
   isOpen = true;
-  if (!msetExists(mset)) openedOn = null; // it was deleted since
+  if (Object.keys(which).some(w => !SEVERAL[w].exists(which[w]))) openedOn = null; // deleted since
   if (openedOn !== state.appMode) {
     where = pagePlace();
     chosen = {};
-    mset = state.msId;
+    which.master = state.msId;
+    which.tms = state.bdId;
   }
-  // On a set's own page it is that set; elsewhere the one chosen here before stays.
-  if (state.appMode === 'master' && state.msOpen) mset = state.msId;
+  // On its own page it is the open one; elsewhere the one chosen here before stays.
+  if (state.appMode === 'master' && state.msOpen) which.master = state.msId;
+  if (state.appMode === 'tms' && state.bdOpen) which.tms = state.bdId;
   openedOn = state.appMode;
   drawHead();
   $('search').classList.add('open');

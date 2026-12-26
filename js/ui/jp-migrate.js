@@ -20,20 +20,21 @@
 // number did not. The popup, printing and the checklist all read that cache.
 // =============================================================================
 
-import { state, msetTicks, saveTms, saveTmsOwned, saveTmsCache } from '../state.js';
+import { state, binderTicks, msetTicks, saveTmsCache } from '../state.js';
 import { MAIN, readStored } from '../msets.js';
 import { snapshot } from '../api/providers/snapshot.js';
 import { getJpCards } from '../api/jp-source.js';
 import { currentJpCard, isOldJpId, parseOldMasterId, replayOldMasterOrder, migrateJpId } from '../api/jp-model.js';
 
-// Only the first Master set can have old ids: there was no other when they were written.
+// Only the first Master set and binder can have old ids: there was no other when they were written.
 const firstSet = () => msetTicks(MAIN);
+const firstBinder = () => binderTicks(MAIN);
 
 function oldIds() {
   const out = new Set();
   for (const id of firstSet().cards) if (isOldJpId(id)) out.add(id);
-  for (const id of state.tmsIncluded) if (isOldJpId(id)) out.add(id);
-  for (const id of state.tmsOwned) if (isOldJpId(id)) out.add(id);
+  for (const id of firstBinder().cards) if (isOldJpId(id)) out.add(id);
+  for (const id of firstBinder().owned.cards) if (isOldJpId(id)) out.add(id);
   for (const [, cards] of state.tmsPokeCache) for (const c of cards) if (c && isOldJpId(c.id)) out.add(c.id);
   return out;
 }
@@ -82,22 +83,12 @@ export async function migrateJpIdsOnBoot() {
     }
     return changed ? out : null;
   };
-  const { cards, saveCards } = firstSet();
-  const chk = remap(cards);
-  if (chk) {
+  for (const { cards, saveCards } of [firstSet(), firstBinder(), firstBinder().owned]) {
+    const now = remap(cards);
+    if (!now) continue;
     cards.clear();
-    chk.forEach(id => cards.add(id));
+    now.forEach(id => cards.add(id));
     saveCards();
-  }
-  const inc = remap(state.tmsIncluded);
-  if (inc) {
-    state.tmsIncluded = inc;
-    saveTms();
-  }
-  const owned = remap(state.tmsOwned);
-  if (owned) {
-    state.tmsOwned = owned;
-    saveTmsOwned();
   }
 
   let cacheChanged = false;
