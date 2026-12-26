@@ -172,8 +172,11 @@ function variantBadgesHtml(v) {
   );
 }
 
+/** Why a card that is not the Pokémon's own is in the set: "Seedot and Mew are in the picture". */
+export const cameoLine = names => `${names.join(' and ')} ${names.length > 1 ? 'are' : 'is'} in the picture`;
+
 let footerTemplate = null; // cloned per tile, like the placeholder
-function mkFooter({ localId, badge, color, variants, print, note }) {
+function mkFooter({ localId, badge, color, variants, print, note, cameo }) {
   if (!footerTemplate) {
     footerTemplate = el('div', 'card-footer');
     footerTemplate.innerHTML =
@@ -191,6 +194,11 @@ function mkFooter({ localId, badge, color, variants, print, note }) {
     n.title = note;
     lang.before(n);
   }
+  if (cameo) {
+    const c = el('span', 'card-via', 'cameo');
+    c.title = cameoLine(cameo);
+    lang.before(c);
+  }
   if (print) lang.before(mkPrintTag(print));
   return f;
 }
@@ -205,10 +213,11 @@ function mkFooter({ localId, badge, color, variants, print, note }) {
  * @param {object} [t.print] the one print this tile stands for (tiles view)
  * @param {object[]} [t.chips] the prints to give a chip each (chips view)
  * @param {string} [t.note] why the card is marked "copy"
+ * @param {string[]} [t.cameo] the Pokémon it is in the set for, when it is not their own card
  * @param {string} [t.label] a line under the art, `labelTitle` in full when hovered
  * @param {string} [t.cls]
  */
-export function mkTile({ cardId, name, localId, badge, color, art, variants, print, chips, note, label, labelTitle, cls = 'card' }) {
+export function mkTile({ cardId, name, localId, badge, color, art, variants, print, chips, note, cameo, label, labelTitle, cls = 'card' }) {
   const tile = el('div', cls + (print ? ' card-print' : ''));
   tile.dataset.id = print ? printId(cardId, print.key) : cardId;
   tile.dataset.lang = badge;
@@ -220,7 +229,7 @@ export function mkTile({ cardId, name, localId, badge, color, art, variants, pri
   // keyboard cannot reach: so the tile is a checkbox to both.
   tile.setAttribute('role', 'checkbox');
   tile.tabIndex = 0;
-  tile.setAttribute('aria-label', `${name} #${localId} ${badge}${print ? `, ${print.label}` : ''}`);
+  tile.setAttribute('aria-label', `${name} #${localId} ${badge}${print ? `, ${print.label}` : ''}${cameo ? `, ${cameoLine(cameo)}` : ''}`);
   tile.append(art);
   if (label) {
     const line = el('div', 'card-name', label);
@@ -229,7 +238,7 @@ export function mkTile({ cardId, name, localId, badge, color, art, variants, pri
   }
   if (chips) tile.append(mkPrintChips(chips));
   // With prints tracked, the chips or the print tag say what the badges did.
-  tile.append(mkFooter({ localId, badge, color, print, note, variants: print || chips ? null : variants }));
+  tile.append(mkFooter({ localId, badge, color, print, note, cameo, variants: print || chips ? null : variants }));
   return tile;
 }
 

@@ -98,6 +98,7 @@ export const state = {
   msOpen: false, // the Master sets page shows this set; false = the page with all of them (runtime)
   msName: '', // '' = called after what is in it (ui/mset-model.js)
   msParts: [], // [kind, value][]: illustrators, rarities, words (api/themes-model.js)
+  msCameos: false, // with the cards its Pokémon are in the picture of
   pokemonList: [...DEFAULT_POKEMON],
   // English only on a new set. The grid renders one tile PER LANGUAGE per card
   // (12 badges), so an all-on default buried the cards most people actually want under
@@ -342,7 +343,14 @@ export function msetTicks(id) {
 /** What a set is made of, as it is now. */
 export const msetOf = id =>
   id === state.msId && msetExists(id)
-    ? { ...readStored(id), name: state.msName, pokes: state.pokemonList, parts: state.msParts, langs: [...state.activeLangs] }
+    ? {
+        ...readStored(id),
+        name: state.msName,
+        pokes: state.pokemonList,
+        parts: state.msParts,
+        cameos: state.msCameos,
+        langs: [...state.activeLangs],
+      }
     : readStored(id);
 
 const msetsChanged = (id, what) => document.dispatchEvent(new CustomEvent('tcg:msets-changed', { detail: { id, what } }));
@@ -354,6 +362,7 @@ function showMset(id) {
   state.msId = id;
   state.msName = set.name;
   state.msParts = set.parts;
+  state.msCameos = set.cameos;
   state.pokemonList = set.pokes;
   state.activeLangs = new Set(set.langs);
   state.checked = ticks.cards;
@@ -376,7 +385,7 @@ export function changeMset(id, change) {
   writeStored(id, readMset({ ...msetOf(id), ...change }));
   if (id === state.msId) showMset(id);
   settingsChanged();
-  msetsChanged(id, 'pokes' in change || 'parts' in change ? 'cards' : 'langs' in change ? 'langs' : 'name');
+  msetsChanged(id, 'pokes' in change || 'parts' in change || 'cameos' in change ? 'cards' : 'langs' in change ? 'langs' : 'name');
 }
 
 /** @returns {string|null} the new set's id; null when there was no room for it */
@@ -701,7 +710,7 @@ export function saveBinderSort() {
 
 // ── EN CARD-DATA CACHE (24h TTL, enforced by masterset.buildAll) ──────────────
 // There is one, of the Master set opened last: `of` says for which Pokémon and parts it is.
-const cacheOf = () => listKey({ pokes: state.pokemonList, parts: state.msParts });
+const cacheOf = () => listKey({ pokes: state.pokemonList, parts: state.msParts, cameos: state.msCameos });
 /** @returns the cache blob {ts, cards, ...} or null if absent, malformed or another set's. */
 export function loadCache() {
   const d = storage.getJSON(CACHESTORE, null);

@@ -708,6 +708,9 @@ body.on-shelf .header{border-radius:12px;}
 .picker-tile.picker-tall{flex-direction:column;align-items:flex-start;gap:2px;}
 .picker-tall .picker-tile-name{flex:none;max-width:100%;}
 .picker-tall .picker-tile-meta{flex-shrink:1;text-align:left;}
+.picker-cameo{display:flex;align-items:flex-start;gap:10px;margin-top:12px;padding:10px 12px;border:1px solid var(--c-border-strong);border-radius:8px;font-size:var(--fs-base);line-height:1.45;color:var(--c-text-dim);cursor:pointer;}
+.picker-cameo input{flex-shrink:0;width:20px;height:20px;margin:0;accent-color:var(--c-accent-ink);}
+.picker-cameo strong{display:block;color:var(--c-text);font-size:var(--fs-md);}
 .picker-note{margin-top:10px;font-size:var(--fs-sm);line-height:1.5;color:var(--c-text-muted);}
 .picker-foot .picker-name{flex:1;min-width:0;margin:0;}
 .picker-foot .btn-main:disabled{opacity:.5;cursor:default;filter:none;}

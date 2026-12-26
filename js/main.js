@@ -29,6 +29,7 @@ import {
   showMasterView,
   renderStats,
   rerenderMaster,
+  setCameos,
 } from './ui/masterset.js';
 import { closePreview } from './ui/preview.js';
 import { closeTmsPopup } from './ui/tms.js';
@@ -585,4 +586,5 @@ Object.assign(window, {
   swapPriceCur,
   // "Also in" (Settings)
   setAlsoIn,
+  setCameos,
 });

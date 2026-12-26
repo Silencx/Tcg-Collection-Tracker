@@ -9,14 +9,17 @@
 
 import { state } from '../state.js';
 import { foldName, searchSpecies } from '../api/species-model.js';
-import { searchParts } from '../api/themes-model.js';
-import { englishCards, loadThemes, themesNow } from '../api/themes.js';
+import { allParts, inParts, searchParts } from '../api/themes-model.js';
+import { englishCards, loadCameos, loadThemes, themesNow } from '../api/themes.js';
 import { el } from './dom.js';
 import { NAME_MAX, msetName, partLabel, samePart, tidyName } from './mset-model.js';
 import { hint, sectionLabel, showModal, tileGrid } from './pickers.js';
 
 const MOST_POKES = 36;
 const MOST_ARTISTS = 12;
+const START = 'Type a Pokémon, an illustrator or a theme. For example: Pikachu, Yuka Morii, clay, Rocket or Radiant.';
+const ENGLISH_ONLY =
+  'Illustrators and themes give English cards and their European printings. Japanese and other Asian cards come with Pokémon only.';
 
 let english = null; // every English card, for counting the names with a word
 
@@ -50,7 +53,8 @@ function nameInput() {
 /** The two lists, asked for once; what fails says so in the dialog. */
 async function loadSources() {
   try {
-    const [themes, cards] = await Promise.all([loadThemes(), englishCards()]);
+    // Without the cameo list the switch only has no number.
+    const [themes, cards] = await Promise.all([loadThemes(), englishCards(), loadCameos().catch(() => null)]);
     english = cards;
     return !!themes && !!cards;
   } catch {
@@ -58,29 +62,53 @@ async function loadSources() {
   }
 }
 
+/** The English cards a set gets with cameos on and not without; null while the list is not there. */
+function cameoCount({ pokes }) {
+  const files = themesNow();
+  if (!files?.cameo || !english) return null;
+  const parts = allParts({ pokes, cameos: true });
+  return english.filter(c => inParts(parts, c, files)).length;
+}
+
+function cameoSwitch(set, press) {
+  const row = el('label', 'picker-cameo'),
+    box = el('input'),
+    text = el('span'),
+    who = set.pokes.length === 1 ? set.pokes[0] : 'one of these Pokémon',
+    n = cameoCount(set);
+  box.type = 'checkbox';
+  box.checked = set.cameos;
+  box.dataset.key = 'cameos';
+  box.addEventListener('change', press);
+  const count = n === null ? '' : ` ${n ? `Up to ${cardCount(n)} in English.` : 'None are known in English.'}`;
+  text.append(el('strong', '', 'Include cameo cards'), el('span', '', `Other cards that have ${who} in the picture.${count}`));
+  row.append(box, text);
+  return row;
+}
+
 const cardCount = n => `${n.toLocaleString()} ${n === 1 ? 'card' : 'cards'}`;
 
 /**
  * @param {object} opts
  * @param {string} opts.title
- * @param {{pokes:string[], parts:[string,string][]}} opts.set what is in it to begin with
- * @param {(set:{pokes, parts}) => void} [opts.onChange] called on every change: the open set
- * @param {(set:{pokes, parts, name}) => void} [opts.onCreate] instead: a new set, once it is done
+ * @param {{pokes:string[], parts:[string,string][], cameos:boolean}} opts.set what is in it to begin with
+ * @param {(set:{pokes, parts, cameos}) => void} [opts.onChange] called on every change: the open set
+ * @param {(set:{pokes, parts, cameos, name}) => void} [opts.onCreate] instead: a new set, once it is done
  */
 export function openMsetPicker({ title, set, onChange, onCreate }) {
-  let { pokes, parts } = set;
+  let { pokes, parts, cameos } = set;
   let createBtn = null,
     nameField = null,
     failed = false;
 
   function changed(next) {
-    ({ pokes, parts } = { pokes, parts, ...next });
+    ({ pokes, parts, cameos } = { pokes, parts, cameos, ...next });
     const key = document.activeElement?.dataset?.key;
-    onChange?.({ pokes, parts });
+    onChange?.({ pokes, parts, cameos });
     syncFoot();
     modal.repaint();
     // The tile that was pressed was drawn again: keep the keyboard on it.
-    if (key) [...modal.list.querySelectorAll('.picker-tile')].find(t => t.dataset.key === key)?.focus({ preventScroll: true });
+    if (key) [...modal.list.querySelectorAll('[data-key]')].find(t => t.dataset.key === key)?.focus({ preventScroll: true });
   }
 
   const pokeTile = (name, note = '') => {
@@ -120,19 +148,13 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
   function paint(q, list) {
     list.textContent = '';
     if (q) paintFound(q, list);
-    else list.append(hint('Type a Pokémon, an illustrator or a theme. For example: Pikachu, Yuka Morii, clay, Rocket or Radiant.'));
+    else list.append(hint(START));
     if (failed) list.append(hint('Illustrators and themes could not be loaded, so this finds Pokémon only.'));
     const n = pokes.length + parts.length;
     if (!n) return;
     list.append(sectionLabel(`In this set (${n})`), tileGrid([...pokes.map(p => pokeTile(p)), ...parts.map(p => partTile(p))]));
-    if (parts.length)
-      list.append(
-        el(
-          'p',
-          'picker-note',
-          'Illustrators and themes give English cards and their European printings. Japanese and other Asian cards come with Pokémon only.',
-        ),
-      );
+    if (pokes.length) list.append(cameoSwitch({ pokes, cameos }, () => changed({ cameos: !cameos })));
+    if (parts.length) list.append(el('p', 'picker-note', ENGLISH_ONLY));
   }
 
   function syncFoot() {
@@ -154,7 +176,7 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
       nameField = nameInput();
       createBtn = footButton('btn-main', 'Create set', () => {
         modal.close();
-        onCreate({ pokes, parts, name: tidyName(nameField.value) });
+        onCreate({ pokes, parts, cameos, name: tidyName(nameField.value) });
       });
       foot.append(nameField, createBtn);
       syncFoot();

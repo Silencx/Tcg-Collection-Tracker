@@ -97,11 +97,11 @@ export async function pooledForEach(items, limit, worker) {
 const GQL = `${API}/graphql`;
 const GQL_PAGE = 1000;
 const GQL_MAX_PAGES = 5;
-const GQL_QUERY =
-  'query($f:CardsFilters,$p:Int!,$k:Int){ cards(filters:$f, pagination:{page:$p,itemsPerPage:$k}){ ' +
+const GQL_VARIANT_FIELDS =
   'id localId name suffix rarity category trainerType dexId set{id} ' +
   'variants{normal reverse holo firstEdition wPromo} ' +
-  'variants_detailed{type subtype stamp size foil} } }';
+  'variants_detailed{type subtype stamp size foil}';
+const GQL_QUERY = `query($f:CardsFilters,$p:Int!,$k:Int){ cards(filters:$f, pagination:{page:$p,itemsPerPage:$k}){ ${GQL_VARIANT_FIELDS} } }`;
 
 // Variants are a footer badge; the card list is the page. Give the variant step its own
 // budget inside the caller's, so a slow GraphQL answer costs the badges, never the cards
@@ -198,13 +198,41 @@ export async function getVariants(cards, names, { signal, dexByName = null } = {
 // for; only the cards given get anything from it.
 const PART_FILTERS = { artist: 'illustrator', rarity: 'rarity', word: 'name' };
 
-/** The same for cards found by illustrator, rarity or a word in the name. */
-export async function getPartVariants(cards, parts, { signal } = {}) {
-  await attachVariants(
-    cards,
-    parts.map(([kind, value]) => ({ [PART_FILTERS[kind]]: value })),
-    signal,
+// Cards that only their ids have in common (cameos): so many in one question.
+const GQL_IDS = 100;
+async function attachById(cards, signal) {
+  const byId = new Map(cards.map(c => [c.id, c]));
+  const ids = [...byId.keys()].filter(id => /^[\w.!?-]+$/.test(id)); // they go into the query's text
+  const chunks = Array.from({ length: Math.ceil(ids.length / GQL_IDS) }, (_, i) => ids.slice(i * GQL_IDS, (i + 1) * GQL_IDS));
+  await Promise.allSettled(
+    chunks.map(async chunk => {
+      const query = `{ ${chunk.map((id, i) => `c${i}: card(id:"${id}"){ ${GQL_VARIANT_FIELDS} }`).join(' ')} }`;
+      const r = await fetch(GQL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ query }),
+        signal,
+      });
+      const found = r.ok ? (await r.json())?.data : null;
+      for (const d of Object.values(found || {})) {
+        const v = d && normalizeVariants(d);
+        if (v && byId.has(d.id)) byId.get(d.id).variants = v;
+      }
+    }),
   );
+}
+
+/** The same for cards found by illustrator, rarity, a word in the name, or as a cameo. */
+export async function getPartVariants(cards, parts, { signal } = {}) {
+  const asked = cards.filter(c => !c.cameo),
+    filters = parts.filter(([kind]) => PART_FILTERS[kind]).map(([kind, value]) => ({ [PART_FILTERS[kind]]: value }));
+  await Promise.all([
+    attachVariants(asked, filters, signal),
+    attachById(
+      cards.filter(c => c.cameo),
+      budgetSignal(signal),
+    ),
+  ]);
 }
 
 const asList = data => (Array.isArray(data) ? data : data?.data || []);

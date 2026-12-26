@@ -28,6 +28,7 @@ import { snapshot } from './providers/snapshot.js';
 import { getCatalogCards, getCatalogSetCards, copiedSets } from './catalog.js';
 import { catalogSetInfo } from './catalog-model.js';
 import { getPartCards } from './themes.js';
+import { allParts } from './themes-model.js';
 import * as bulbaJp from './bulba-jp.js';
 import { mergeCardSets, mergeSource } from './merge.js';
 import { loadSpecies } from './species.js';
@@ -144,14 +145,17 @@ export async function getCards(names, opts = {}) {
 }
 
 /**
- * The cards of a Master set: of its Pokémon, then of its other parts (api/themes-model.js).
+ * The cards of a Master set: of its Pokémon, then of its other parts and its cameos
+ * (api/themes-model.js, allParts).
  * A card that is in both is the Pokémon's. `missing` also names a part whose list could not
  * be loaded, unless that leaves nothing at all: that throws, like a failed getCards.
- * @param {{pokes:string[], parts:[string,string][]}} set
+ * @param {{pokes:string[], parts:[string,string][], cameos?:boolean}} set
  * @param {{forceRefresh?:boolean, variants?:boolean}} [opts] variants:false spares the request
  *   for print variants, for a caller that only counts
  */
-export async function getMasterCards({ pokes, parts }, opts = {}) {
+export async function getMasterCards(set, opts = {}) {
+  const { pokes } = set,
+    parts = allParts(set);
   const none = { cards: [], source: 'catalogue' };
   const byPoke = pokes.length ? await getCards(pokes, opts) : none;
   if (!parts.length) return byPoke;
@@ -159,7 +163,8 @@ export async function getMasterCards({ pokes, parts }, opts = {}) {
   const found = await getPartCards(parts, { setSeries, dexByName: await dexByName() }).catch(() => null);
   if (!found) {
     if (!byPoke.cards.length) throw new Error('the list of illustrators and themes could not be loaded.');
-    return { ...byPoke, missing: [...(byPoke.missing || []), ...parts.map(p => p[1])] };
+    const names = new Set(parts.map(([kind, value]) => (kind === 'cameo' ? 'cameo' : value)));
+    return { ...byPoke, missing: [...(byPoke.missing || []), ...names] };
   }
   const have = new Set(byPoke.cards.map(c => c.id));
   const cards = found.filter(c => !have.has(c.id));

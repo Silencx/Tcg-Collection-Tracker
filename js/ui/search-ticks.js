@@ -27,7 +27,7 @@ import { LANGUAGES } from '../config.js';
 import { cardIsSpecies, dexByNameFrom } from '../api/match-model.js';
 import { hasOwnSets } from '../api/printed-model.js';
 import { inEnglishList, inPokemonList, inSetList } from '../api/still-listed.js';
-import { inParts } from '../api/themes-model.js';
+import { allParts, inParts } from '../api/themes-model.js';
 import { themesNow } from '../api/themes.js';
 import { binderCard, tickInBinder } from './binder.js';
 import { bulkMaster } from './masterset.js';
@@ -90,7 +90,7 @@ function addPokemon(id, name) {
 /** Does the set have this card by its illustrator, rarity or name? English cards and their printings only. */
 function hasPart(set, { card, badge }) {
   const lang = LANGUAGES.find(l => l.badge === badge);
-  return !!lang && !hasOwnSets(lang.code) && inParts(set.parts, card, themesNow());
+  return !!lang && !hasOwnSets(lang.code) && inParts(allParts(set), card, themesNow());
 }
 
 /** @param {string} [mset] which Master set; without one the first */
