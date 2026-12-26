@@ -65,6 +65,7 @@ export const TMSSTORE = 'tcgTMS_v1';
 // My binder: TMSSTORE holds the cards you CHOSE, and this one those of them you have. While
 // it does not exist, nobody has told the binder what is owned (ui/binder.js, the notice).
 export const TMSOWNEDSTORE = 'tcgTMSOwned_v1';
+export const MSETORDERSTORE = 'tcgMsetOrder_v1'; // 'picture', or absent = per set
 export const BINDERSORTSTORE = 'tcgBinderSort_v1'; // 'set', or absent = by Pokémon
 export const TMSFILTERSTORE = 'tcgTMSFilter_v1';
 export const TMSCACHESTORE = 'tcgTMSPokes_v1';

@@ -101,6 +101,10 @@ Illustrators and themes cover the English cards and their German, French, Spanis
 and Portuguese printings. The Japanese and other Asian cards come with Pokémon only. About
 3% of the English cards have no illustrator at the source and cannot be found by one.
 
+**Languages** are chosen in the same dialog, with the flags above the cameo switch. A new set
+starts in the languages of the set you were in last, or in English. Change them later with
+**+ Add** or the language button.
+
 **Cameo cards**: switch **Include cameo cards** on when you make a set, and the set also has
 the cards that show one of its Pokémon in the picture while the card is of another one:
 Seedot on Temporal Forces' Shiftry. They are marked **cameo**, and holding or opening the
@@ -113,6 +117,12 @@ them for 696 Pokémon in December 2026. Cards that only came out in Japanese are
 set, and under **More** when it is open. Deleting takes its ticks along, asks first, and can
 be undone until you reload the page. The list you had before there could be several is your
 first set, with every tick as it was. For cards you pick one by one there are binders.
+
+**Per set** or **Same picture together**, above the cards, is the order of an open set. By
+picture there are no headings: cards that look the same stand next to each other, such as Base
+Set's Pikachu in English and Japanese and its reprint in Evolutions, each with its set's name
+under it. The oldest card is first, and the pictures go by their first card, newest or oldest
+first as you chose under **More**. The choice is for all your master sets on this device.
 
 ### Languages, and cameo appearances
 - **English, German, French, Spanish, Italian, Portuguese** show real card images from
@@ -955,6 +965,20 @@ on asks TCGdex nothing: asked for in the page, a hundred cards took it over four
 
 A set stores `cameos: true`, not the cards. `allParts` in `js/api/themes-model.js` turns that
 into one more part per Pokémon of the set.
+
+### Same pictures
+
+`data/looks.json` says which English and Japanese cards have the same picture. No source has
+that, so `tools/build-looks.mjs` compares the scans: it keeps a 40 x 56 pixel copy of each, and two
+cards of one Pokémon (or of one name, for a Trainer) are the same picture when the upper part of
+their copies matches for 0.80 or more, or 0.86 for a Pokémon with over 200 cards, at one of 35
+small offsets (`tools/lib/looks.mjs`). It
+needs Chrome or Edge to read the scans, from TCGdex, Limitless and `img/`.
+
+Mondays it compares only cards that are not in `tools/looks-seen.json`. `npm run build-looks --
+--all` does everything again: about 50,000 small scans and ten minutes the first time, then from
+`tools/.cache/looks/`. A card without a scan stands on its own. Other languages follow their English card
+(`lookOf` in `js/api/looks-model.js`), or the Japanese set with the same code (`codes` in the file).
 
 ### Several binders
 

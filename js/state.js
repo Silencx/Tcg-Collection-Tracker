@@ -18,6 +18,7 @@ import {
   TMSSTORE,
   TMSOWNEDSTORE,
   BINDERSORTSTORE,
+  MSETORDERSTORE,
   TMSFILTERSTORE,
   TMSCACHESTORE,
   SETTARGETSTORE,
@@ -106,6 +107,7 @@ export const state = {
   activeLangs: new Set(['EN']), // MS language filter
   checked: new Set(), // Set<cardId>: the very list of msetTicks(msId), never replaced
   sortDesc: storage.get(SORTSTORE) !== 'asc', // true = newest sets first (default)
+  msByLook: storage.get(MSETORDERSTORE) === 'picture', // Master sets: same picture together, or per set
   // Boot ALWAYS lands on the dashboard — a product decision, not a fallback. MODESTORE
   // is still written on every switch, because the mode is part of the shareable session
   // (io.js encodeSession) and of the export envelope; it is simply not read back as a
@@ -619,6 +621,10 @@ export function saveFilter() {
 export function saveSort() {
   storage.set(SORTSTORE, state.sortDesc ? 'desc' : 'asc');
   settingsChanged();
+}
+export function saveMsetOrder() {
+  if (state.msByLook) storage.set(MSETORDERSTORE, 'picture');
+  else storage.remove(MSETORDERSTORE);
 }
 export function saveMode() {
   storage.set(MODESTORE, state.appMode);
