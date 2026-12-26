@@ -78,6 +78,14 @@ jobs:
         continue-on-error: true
         run: node tools/build-catalog.mjs
 
+      # Who drew each English card, and its rarity (data/themes.json), for master sets made of
+      # an illustrator or a theme. Keyless, about six requests, and only cards the catalogue
+      # above has. A thin or failed answer keeps the committed file.
+      - name: Build illustrators and themes
+        if: ${{ github.event.schedule != '0 6 * * 0,2-6' }}
+        continue-on-error: true
+        run: node tools/build-themes.mjs
+
       # A second source, for checking only (docs/card-coverage-plan.md, Phase 6):
       # TCGplayer's catalogue via TCGCSV, diffed against the English catalogue just built.
       # The log gets [coverage] lines for what tools/tcgcsv-baseline.json does not already
