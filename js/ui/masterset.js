@@ -363,6 +363,7 @@ export function syncMasterTicks() {
 // applyModeTitle (one table for every mode); this returns early anywhere but Master.
 function renderPokeChips() {
   if (state.appMode !== 'master') return;
+  syncCameosUI();
   const c = document.getElementById('poke-chips');
   if (!c) return;
   c.innerHTML = '';
@@ -403,8 +404,21 @@ export function openMsetPicker() {
   const id = state.msId;
   openMsetPickerModal({
     title: `Change “${setName()}”`,
-    set: { pokes: state.pokemonList, parts: state.msParts },
+    set: { pokes: state.pokemonList, parts: state.msParts, cameos: state.msCameos },
     onChange: set => changeMset(id, set),
+  });
+}
+
+/** Inline-onclick target (Settings): the open set with or without its cameos. */
+export function setCameos(on) {
+  if (on !== state.msCameos) changeMset(state.msId, { cameos: on });
+}
+
+function syncCameosUI() {
+  document.querySelectorAll('.cameo-opt').forEach(b => {
+    const on = (b.dataset.cameo === 'on') === state.msCameos;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
   });
 }
 
@@ -579,6 +593,7 @@ function buildSetsMap(enCards, setNamesAll, setMeta = { dates: {}, symbols: {} }
       species: card.species || card.name,
       // Checklist id, TCGdex format ("sv05-163").
       id: `${setId}-${localId}`,
+      cameo: card.cameo || null, // whose set it is in, when only for being in the picture
       variants: card.variants || null, // api/variants.js shape: five flags (+ prints, inferred)
     });
   }
@@ -610,6 +625,7 @@ function addTiles(grid, c, art, { variants = null, list = [] } = {}) {
     lang: c.badge,
     langColor: c.color,
     symSrc: c.symSrc,
+    cameo: c.cameo,
     ...imgMeta(art.lo, art.hi),
     ...(tracks ? { printList: list, printKeys: list.map(p => p.key) } : {}),
   });
@@ -654,6 +670,7 @@ function addMirrorTiles(grid, card, si) {
     badge: lang.badge,
     color: lang.color,
     symSrc: si.symSrc,
+    cameo: card.cameo,
   });
   const langs = shownLangs(si.langsOf(card.localId));
   let n = 0;
@@ -988,7 +1005,7 @@ async function injectAsianCards(container, isCurrent) {
 
 /** The set's cards and the expansions they are in, or null when a newer load has started. */
 async function fetchMasterData(forceRefresh, isCurrent) {
-  const res = await router.getMasterCards({ pokes: state.pokemonList, parts: state.msParts }, { forceRefresh });
+  const res = await router.getMasterCards({ pokes: state.pokemonList, parts: state.msParts, cameos: state.msCameos }, { forceRefresh });
   if (!isCurrent()) return null;
   // The set ids of the fetched cards ("sv05"), so getSetMeta can look up exactly their dates.
   const setIds = [

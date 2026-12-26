@@ -101,6 +101,14 @@ Illustrators and themes cover the English cards and their German, French, Spanis
 and Portuguese printings. The Japanese and other Asian cards come with Pokémon only. About
 3% of the English cards have no illustrator at the source and cannot be found by one.
 
+**Cameo cards**: switch **Include cameo cards** on when you make a set, and the set also has
+the cards that show one of its Pokémon in the picture while the card is of another one:
+Seedot on Temporal Forces' Shiftry. They are marked **cameo**, and holding or opening the
+card says who is in it. It is off at first and set per master set: change it with **+ Add**,
+or under **More** → **Settings** → **This master set**. Switching it off hides those cards and
+keeps their ticks. The list has English cards (and so their European printings), 1,475 of
+them for 696 Pokémon in December 2026. Cards that only came out in Japanese are not in it.
+
 **+ Add** in an open set changes what is in it. Renaming and deleting are under **⋯** on the
 set, and under **More** when it is open. Deleting takes its ticks along, asks first, and can
 be undone until you reload the page. The list you had before there could be several is your
@@ -197,8 +205,8 @@ prints one entry per ticked print. Turning it off hides the prints but keeps the
 they are included in a backup.
 
 ### Prices
-Point at a card to see what each of its prints costs, or open its preview (double-click,
-or 🔍), which works on a phone too. **More** → **Show prices in euros /
+Point at a card to see what each of its prints costs, or open its preview: double-click
+it or press 🔍, and on a phone hold the card. **More** → **Show prices in euros /
 dollars** switches between Cardmarket and TCGplayer; **Settings** → **Prices** can also turn
 them off.
 These are two markets, not one price converted, so they can be far apart.
@@ -931,6 +939,19 @@ by `tools/build-themes.mjs` every Monday (190 KB, 60 KB gzipped). It is loaded o
 or the search needs it. Spellings of one name are joined; Common, Uncommon and TCG Pocket
 cards are left out. Words in a name need no file. Who works in clay or crochet is `STYLES`
 in `js/api/themes-model.js`.
+
+### Cameos
+
+`data/cameos.json` has, per Pokémon, the English cards it is in the picture of. It comes from
+[RotomAmiti's Cameo Pokémon Card Database](https://docs.google.com/spreadsheets/d/18nIkOgqQrHZTz0TrH_gL1e1nL1RcHiCmPF5finAjToY),
+a public sheet one collector keeps, credited in the site's footer. `tools/build-cameos.mjs`
+reads it every Monday and matches each row by set, number and the start of the name;
+`npm run build-cameos -- --log` lists what matched no card. The sheet has no licence, so take
+the file out if its maker asks: delete `data/cameos.json` and the "Build cameos" step, and
+a set with the switch on then only says that it could not load them.
+
+A set stores `cameos: true`, not the cards. `allParts` in `js/api/themes-model.js` turns that
+into one more part per Pokémon of the set.
 
 ### Several binders
 

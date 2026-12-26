@@ -170,6 +170,10 @@
             <!-- Mode-specific: they act on different data. applyModeUI shows at most one. -->
             <div id="settings-master-only">
               <span class="settings-label">This master set</span>
+              <div class="theme-grid pv-grid sia-grid" role="group" aria-label="Cameo cards in this master set">
+                <button class="theme-opt cameo-opt" data-cameo="on" aria-pressed="false" onclick="setCameos(true)" title="Also cards that have one of its Pokémon in the picture">With cameos</button>
+                <button class="theme-opt cameo-opt" data-cameo="off" aria-pressed="true" onclick="setCameos(false)" title="Only the cards of its Pokémon">No cameos</button>
+              </div>
               <button class="menu-item" onclick="clearCache()" title="Clear cached card data and reload">Clear cache</button>
               <button class="menu-item btn-danger" onclick="resetAll()">Clear all ticks</button>
             </div>
@@ -315,6 +319,7 @@
   and <a href="https://pokewallet.io/" target="_blank" rel="noopener">PokéWallet</a>
   · English scans TCGdex lacks: <a href="https://github.com/PokemonTCG/pokemon-tcg-data" target="_blank" rel="noopener">pokemon-tcg-data</a>
   · Pokémon names: <a href="https://pokeapi.co/" target="_blank" rel="noopener">PokéAPI</a>
+  · Cameos: <a href="https://docs.google.com/spreadsheets/d/18nIkOgqQrHZTz0TrH_gL1e1nL1RcHiCmPF5finAjToY" target="_blank" rel="noopener">RotomAmiti's Cameo Pokémon Card Database</a>
   · Cards no source lists: reported by collectors (<a href="https://github.com/Silencx/Tcg-Collection-Tracker/issues/new?template=missing-card.yml" target="_blank" rel="noopener">report a missing card</a>)
   · Prints TCGdex lacks and the reverse holo check: <a href="https://www.tcgplayer.com/" target="_blank" rel="noopener">TCGplayer</a> via <a href="https://tcgcsv.com/" target="_blank" rel="noopener">TCGCSV</a>
   · Prices: <a href="https://www.cardmarket.com/" target="_blank" rel="noopener">Cardmarket</a> (€)

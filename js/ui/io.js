@@ -222,7 +222,13 @@ export function encodeSession() {
     mode: state.appMode,
     // One Master set, and only when it is what you are looking at. Your other sets stay out.
     ...(state.appMode === 'master' && state.msOpen
-      ? { msf: [...state.activeLangs], pokes: state.pokemonList, parts: state.msParts, name: state.msName }
+      ? {
+          msf: [...state.activeLangs],
+          pokes: state.pokemonList,
+          parts: state.msParts,
+          name: state.msName,
+          ...(state.msCameos && { cam: true }),
+        }
       : {}),
     tmsf: [...state.tmsActiveLangs],
     sort: state.sortDesc ? 'd' : 'a',
@@ -248,7 +254,7 @@ const MAX_POKES = 50;
 /** The Master set a link brings, or null. A link to another page has none, or an old one's list. */
 function sharedMset(p) {
   if (!p || (p.mode && p.mode !== 'master')) return null;
-  const set = readMset({ name: p.name, pokes: p.pokes, parts: p.parts, langs: p.msf || ['EN'] });
+  const set = readMset({ name: p.name, pokes: p.pokes, parts: p.parts, langs: p.msf || ['EN'], cameos: p.cam === true });
   set.pokes = set.pokes.slice(0, MAX_POKES);
   return set.pokes.length || set.parts.length ? set : null;
 }

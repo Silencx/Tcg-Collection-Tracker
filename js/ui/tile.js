@@ -15,6 +15,7 @@
 //   { cards: Set, prints: Set, keysOf(cardId) → print keys, on: class of a ticked tile }
 // =============================================================================
 
+import { onHold } from './hold.js';
 import { LANGUAGES } from '../config.js';
 import { state, restorePlaces } from '../state.js';
 import { artLabel } from '../api/card-image-model.js';
@@ -172,8 +173,11 @@ function variantBadgesHtml(v) {
   );
 }
 
+/** Why a card that is not the Pokémon's own is in the set: "Seedot and Mew are in the picture". */
+export const cameoLine = names => `${names.join(' and ')} ${names.length > 1 ? 'are' : 'is'} in the picture`;
+
 let footerTemplate = null; // cloned per tile, like the placeholder
-function mkFooter({ localId, badge, color, variants, print, note }) {
+function mkFooter({ localId, badge, color, variants, print, note, cameo }) {
   if (!footerTemplate) {
     footerTemplate = el('div', 'card-footer');
     footerTemplate.innerHTML =
@@ -191,6 +195,11 @@ function mkFooter({ localId, badge, color, variants, print, note }) {
     n.title = note;
     lang.before(n);
   }
+  if (cameo) {
+    const c = el('span', 'card-via', 'cameo');
+    c.title = cameoLine(cameo);
+    lang.before(c);
+  }
   if (print) lang.before(mkPrintTag(print));
   return f;
 }
@@ -205,10 +214,11 @@ function mkFooter({ localId, badge, color, variants, print, note }) {
  * @param {object} [t.print] the one print this tile stands for (tiles view)
  * @param {object[]} [t.chips] the prints to give a chip each (chips view)
  * @param {string} [t.note] why the card is marked "copy"
+ * @param {string[]} [t.cameo] the Pokémon it is in the set for, when it is not their own card
  * @param {string} [t.label] a line under the art, `labelTitle` in full when hovered
  * @param {string} [t.cls]
  */
-export function mkTile({ cardId, name, localId, badge, color, art, variants, print, chips, note, label, labelTitle, cls = 'card' }) {
+export function mkTile({ cardId, name, localId, badge, color, art, variants, print, chips, note, cameo, label, labelTitle, cls = 'card' }) {
   const tile = el('div', cls + (print ? ' card-print' : ''));
   tile.dataset.id = print ? printId(cardId, print.key) : cardId;
   tile.dataset.lang = badge;
@@ -220,7 +230,7 @@ export function mkTile({ cardId, name, localId, badge, color, art, variants, pri
   // keyboard cannot reach: so the tile is a checkbox to both.
   tile.setAttribute('role', 'checkbox');
   tile.tabIndex = 0;
-  tile.setAttribute('aria-label', `${name} #${localId} ${badge}${print ? `, ${print.label}` : ''}`);
+  tile.setAttribute('aria-label', `${name} #${localId} ${badge}${print ? `, ${print.label}` : ''}${cameo ? `, ${cameoLine(cameo)}` : ''}`);
   tile.append(art);
   if (label) {
     const line = el('div', 'card-name', label);
@@ -229,7 +239,7 @@ export function mkTile({ cardId, name, localId, badge, color, art, variants, pri
   }
   if (chips) tile.append(mkPrintChips(chips));
   // With prints tracked, the chips or the print tag say what the badges did.
-  tile.append(mkFooter({ localId, badge, color, print, note, variants: print || chips ? null : variants }));
+  tile.append(mkFooter({ localId, badge, color, print, note, cameo, variants: print || chips ? null : variants }));
   return tile;
 }
 
@@ -275,7 +285,7 @@ export function tickTiles(tiles, on, { cards, prints, keysOf }) {
  * What the mouse and the keyboard do to the tiles in `container`, now and later:
  *   click, Space, Enter   tick the tile's card or print
  *   a chip                tick that print, never the card under it
- *   🔍 or a double click  open the preview
+ *   🔍 or a double click  open the preview; on a touch screen, holding the tile (hold.js)
  * A double click is not told apart by delaying the first one, since ticking hundreds of
  * tiles is the core of the app. So the first click ticks, and the double click puts the
  * card back as it was.
@@ -285,14 +295,15 @@ export function tickTiles(tiles, on, { cards, prints, keysOf }) {
  * @param {object} on.book
  * @param {(tile, cardId:string, key:string|null)=>void} on.toggle a print, or the card (key null)
  * @param {(tile, cardId:string, ticks:object)=>void} on.restore
- * @param {(cardId:string, key:string|undefined)=>void} on.preview
+ * @param {(cardId:string, key:string|undefined)=>void} [on.preview] without it a tile cannot be opened
  */
-export function onTiles(container, selector, { book, toggle, restore, preview }) {
+export function onTiles(container, selector, { book, toggle, restore, preview = null }) {
   let before = null;
   const tileAt = e => {
     const tile = e.target.closest?.(selector);
     return tile && container.contains(tile) ? tile : null;
   };
+  if (preview) onHold(container, tileAt, tile => preview(cardIdOf(tile), tile.dataset.print));
   const toggleTile = tile => toggle(tile, cardIdOf(tile), tile.dataset.print || null);
 
   container.addEventListener('click', e => {
@@ -300,7 +311,7 @@ export function onTiles(container, selector, { book, toggle, restore, preview })
     if (!tile) return;
     const cardId = cardIdOf(tile);
     if (e.target.closest('.preview-btn')) {
-      preview(cardId, tile.dataset.print);
+      preview?.(cardId, tile.dataset.print);
       return;
     }
     if (e.detail > 1) return; // the second click of a double click
@@ -321,7 +332,7 @@ export function onTiles(container, selector, { book, toggle, restore, preview })
       restore(tile, cardId, before.ticks);
       restorePlaces(before.places); // a look at a card is not a tick
     }
-    preview(cardId, tile.dataset.print);
+    preview?.(cardId, tile.dataset.print);
   });
 
   container.addEventListener('keydown', e => {

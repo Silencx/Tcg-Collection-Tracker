@@ -12,6 +12,13 @@ import { foldName } from './species-model.js';
 
 export const PART_KINDS = ['artist', 'rarity', 'word'];
 
+/**
+ * Everything a set asks for beside its Pokémon's own cards: its parts, and with cameos on also
+ * ['cameo', 'Seedot'] for each of its Pokémon: the cards Seedot is in the picture of. Those are
+ * never stored: they follow the set's Pokémon.
+ */
+export const allParts = ({ parts = [], pokes = [], cameos = false }) => [...parts, ...(cameos ? pokes.map(p => ['cameo', p]) : [])];
+
 /** One name however it is spelled: TCGdex has "Miki Tanaka" and "MikiTanaka". */
 export const foldArtist = name => foldName(name.normalize('NFKC')).replace(/[^\p{L}\p{N}]/gu, '');
 
@@ -41,29 +48,34 @@ const STYLES = [
 ];
 export const styleOf = artist => STYLES.find(s => s.artist === artist)?.style || null;
 
+/** { name: { set id: 'n n n' } } → name → Set of card ids */
+const readIds = lists =>
+  new Map(
+    Object.entries(lists).map(([name, sets]) => [
+      name,
+      new Set(
+        Object.entries(sets).flatMap(([set, nums]) =>
+          String(nums)
+            .split(' ')
+            .map(n => `${set}-${n}`),
+        ),
+      ),
+    ]),
+  );
+
+/** data/cameos.json, read: {cameo: Map(Pokémon → ids)}, or null when it is not a built file. */
+export const readCameos = json => (json?.builtAt && json.pokemon ? { cameo: readIds(json.pokemon) } : null);
+
 /** data/themes.json, read, or null when it is not a built file. */
 export function readThemes(json) {
   if (!json?.builtAt || !json.artists || !json.rarities) return null;
-  const read = lists =>
-    new Map(
-      Object.entries(lists).map(([name, sets]) => [
-        name,
-        new Set(
-          Object.entries(sets).flatMap(([set, nums]) =>
-            String(nums)
-              .split(' ')
-              .map(n => `${set}-${n}`),
-          ),
-        ),
-      ]),
-    );
-  const artists = read(json.artists);
-  return { artist: artists, rarity: read(json.rarities), artistKeys: new Map([...artists.keys()].map(n => [foldArtist(n), n])) };
+  const artists = readIds(json.artists);
+  return { artist: artists, rarity: readIds(json.rarities), artistKeys: new Map([...artists.keys()].map(n => [foldArtist(n), n])) };
 }
 
-/** The ids of an illustrator's or a rarity's cards; empty for one the file no longer has. */
+/** The ids of an illustrator's, a rarity's or a cameo's cards; empty for one the files do not have. */
 export function idsOfPart(themes, [kind, value]) {
-  const name = kind === 'artist' ? themes?.artistKeys.get(foldArtist(value)) : value;
+  const name = kind === 'artist' ? themes?.artistKeys?.get(foldArtist(value)) : value;
   return themes?.[kind]?.get(name) || new Set();
 }
 

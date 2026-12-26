@@ -15,7 +15,8 @@ import { MAIN, msetExists, msetIds } from '../msets.js';
 import { BADGE_ORDER, LANGUAGES } from '../config.js';
 import { loadImageIndex } from '../api/local-images.js';
 import { searchList } from '../api/search.js';
-import { loadThemes } from '../api/themes.js';
+import { loadFor } from '../api/themes.js';
+import { allParts } from '../api/themes-model.js';
 import { enoughTyped, parseQuery, searchCards, speciesWords, wordsOf } from '../api/search-model.js';
 import { loadSetNames } from './also-in.js';
 import { enterDialog, leaveDialog } from './dialog.js';
@@ -359,7 +360,8 @@ function open() {
   searchList(where === 'set', languages()).catch(() => {}); // a head start; search() says so if it fails
   search();
   // A set of an illustrator or a rarity knows its cards once this is here.
-  if (msetIds().some(id => msetOf(id).parts.length)) loadThemes().then(() => isOpen && repaint());
+  const parts = msetIds().flatMap(id => allParts(msetOf(id)));
+  if (parts.length) loadFor(parts).then(() => isOpen && repaint());
 }
 
 function close() {

@@ -3,13 +3,15 @@
 // DOM-free.
 //
 // There are no kinds of set. A set is every card of what was put in it: Pokémon, and parts
-// (api/themes-model.js): illustrators, rarities, words in the card's name.
+// (api/themes-model.js): illustrators, rarities, words in the card's name. With `cameos` on it is
+// also every card one of its Pokémon is in the picture of.
 // =============================================================================
 
 import { BADGE_ORDER } from '../config.js';
 import { PART_KINDS } from '../api/themes-model.js';
 
-/** @typedef {{name:string, pokes:string[], parts:[string,string][], langs:string[], made:number}} Mset
+/** @typedef {{name:string, pokes:string[], parts:[string,string][], langs:string[],
+ *    cameos:boolean, made:number}} Mset
  *    `name` '' = called after what is in it */
 
 export const NAME_MAX = 40;
@@ -47,6 +49,7 @@ export function readMset(raw) {
       partKey,
     ).slice(0, MAX_PARTS),
     langs: Array.isArray(r.langs) ? langs : ['EN'],
+    cameos: r.cameos === true,
     made: Number(r.made) || 0,
   };
 }
@@ -68,9 +71,9 @@ export const msetName = set => set.name || madeOf(set) || 'Empty master set';
 
 /** The same cards asked for, in whatever order. */
 export function sameContents(a, b) {
-  const key = s => [...s.pokes.map(p => `poke:${p}`), ...s.parts.map(partKey)].sort().join('|');
+  const key = s => [...s.pokes.map(p => `poke:${p}`), ...s.parts.map(partKey), ...(s.cameos ? ['cameos'] : [])].sort().join('|');
   return key(a) === key(b);
 }
 
 /** What a stored card list was made for: another order gives other cards for a shared one. */
-export const listKey = set => JSON.stringify([set.pokes, set.parts]);
+export const listKey = set => JSON.stringify([set.pokes, set.parts, ...(set.cameos ? ['cameos'] : [])]);

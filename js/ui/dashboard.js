@@ -433,7 +433,7 @@ function demoCards() {
     if (!book.cards.delete(id)) book.cards.add(id);
     syncTile(tile, book);
   };
-  onTiles(box, '.card', { book, toggle: flip, restore: () => {}, preview: () => {} });
+  onTiles(box, '.card', { book, toggle: flip, restore: () => {} });
   return box;
 }
 

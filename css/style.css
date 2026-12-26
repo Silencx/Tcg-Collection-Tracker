@@ -708,6 +708,9 @@ body.on-shelf .header{border-radius:12px;}
 .picker-tile.picker-tall{flex-direction:column;align-items:flex-start;gap:2px;}
 .picker-tall .picker-tile-name{flex:none;max-width:100%;}
 .picker-tall .picker-tile-meta{flex-shrink:1;text-align:left;}
+.picker-cameo{display:flex;align-items:flex-start;gap:10px;margin-top:12px;padding:10px 12px;border:1px solid var(--c-border-strong);border-radius:8px;font-size:var(--fs-base);line-height:1.45;color:var(--c-text-dim);cursor:pointer;}
+.picker-cameo input{flex-shrink:0;width:20px;height:20px;margin:0;accent-color:var(--c-accent-ink);}
+.picker-cameo strong{display:block;color:var(--c-text);font-size:var(--fs-md);}
 .picker-note{margin-top:10px;font-size:var(--fs-sm);line-height:1.5;color:var(--c-text-muted);}
 .picker-foot .picker-name{flex:1;min-width:0;margin:0;}
 .picker-foot .btn-main:disabled{opacity:.5;cursor:default;filter:none;}
@@ -1221,6 +1224,12 @@ body.on-shelf .header{border-radius:12px;}
   display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
 }
 .preview-btn:hover{background:var(--c-surface-3);border-color:var(--c-accent-ink);}
+/* A touch screen: hold the card instead (js/ui/hold.js). The button stays for screen readers,
+   whose double tap and hold do not reach the page. */
+@media (hover:none) and (pointer:coarse){
+  .preview-btn{position:absolute;width:1px;height:1px;min-width:0;min-height:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);}
+  .card,.tms-popup-card{position:relative;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+}
 
 /* ── PRINT CHECKLIST ── */
 @media print{
@@ -1559,7 +1568,7 @@ body.on-shelf .header{border-radius:12px;}
   .set-chevron{min-width:40px;min-height:40px;}
   .picker-tile{min-height:44px;}
   .set-select-btn{min-height:44px;}
-  .preview-btn{min-width:44px;min-height:44px;}
+  @media (hover:hover),(pointer:fine){.preview-btn{min-width:44px;min-height:44px;}}
   .pchip{min-width:44px;min-height:44px;}
   .notif-close,.notif-clear,.undo-btn,.undo-close,.set-back,.btn-plain,.btn-main,.tms-act-btn,.picker-act{min-height:44px;}
   .notif-close,.undo-close,.preview-close,.tms-popup-close,.picker-close{min-width:44px;min-height:44px;}

@@ -10,7 +10,7 @@ import { foldArtist } from '../../js/api/themes-model.js';
 const LEFT_OUT = new Set(['None', 'Common', 'Uncommon']);
 
 /** name → { set id → 'n n n' }, names and sets in a fixed order. */
-function packed(byName) {
+export function packedIds(byName) {
   const out = {};
   for (const name of [...byName.keys()].sort(naturalCompare)) {
     const bySet = new Map();
@@ -54,5 +54,5 @@ export function themesBody(cards, listed) {
       all.flatMap(([, ids]) => ids),
     );
   }
-  return { builtAt: null, cards: known, artists: packed(artists), rarities: packed(rarities) };
+  return { builtAt: null, cards: known, artists: packedIds(artists), rarities: packedIds(rarities) };
 }

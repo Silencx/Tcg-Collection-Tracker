@@ -58,10 +58,11 @@ export function readStored(id) {
 }
 
 /** @returns {boolean} false when it did not fit; storage.js has told the user then */
-export function writeStored(id, { name, pokes, parts, langs, made }) {
-  if (id !== MAIN) return storage.setJSON(recordKey(id), { name, pokes, parts, langs, made });
+export function writeStored(id, { name, pokes, parts, langs, cameos, made }) {
+  const on = cameos ? { cameos } : {}; // only what is on
+  if (id !== MAIN) return storage.setJSON(recordKey(id), { name, pokes, parts, langs, made, ...on });
   const ok = storage.setJSON(POKESTORE, pokes) && storage.setJSON(FILTERSTORE, langs);
-  if (name || parts.length) return storage.setJSON(recordKey(MAIN), { name, parts }) && ok;
+  if (name || parts.length || cameos) return storage.setJSON(recordKey(MAIN), { name, parts, ...on }) && ok;
   storage.remove(recordKey(MAIN));
   return ok;
 }

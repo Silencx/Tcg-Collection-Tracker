@@ -23,7 +23,7 @@ const open = id => document.dispatchEvent(new CustomEvent('tcg:open-mset', { det
 export function newMset() {
   openMsetPicker({
     title: 'New master set',
-    set: { pokes: [], parts: [] },
+    set: { pokes: [], parts: [], cameos: false },
     onCreate(set) {
       // In the languages of the set you were in: who collects in German does so in the next one.
       const langs = msetExists(state.msId) ? [...state.activeLangs] : ['EN'];
