@@ -41,7 +41,7 @@ import { createTickView } from './tick-view.js';
 import { toggleBlockCollapsed, applyCollapseState, resetCollapse } from './collapse.js';
 import { cacheAge } from './notify-model.js';
 import { record as recordNotice } from './notify.js';
-import { cardPlace, mirrorTileId, mirrorLangs, cardListShare, mirrorNotice } from './mirror-model.js';
+import { cardPlace, hasTile, mirrorTileId, mirrorLangs, cardListShare, mirrorNotice, ownSetLangs } from './mirror-model.js';
 import { getSetMeta as snapshotSetMeta } from '../api/providers/snapshot.js';
 import { openPokemonPicker as openPokemonPickerModal, openLanguagePicker, renderLangSummary } from './pickers.js';
 
@@ -407,15 +407,15 @@ const MASTER_LANGS = [...TILE_LANGS.art, ...TILE_LANGS.placeholder, JP_LANG].map
 const shownLangs = langs => langs.filter(l => state.activeLangs.has(l.badge));
 
 /**
- * The message on each placeholder language (KR, SC), with how many of its sets
- * TCGdex has a card list for. data/sets.json is memoized, so after the first read this
+ * The message on each language without cards here (TW, TH, ID, KR, SC), with how many of its
+ * sets TCGdex has a card list for. data/sets.json is memoized, so after the first read this
  * costs no request; without the file the note says less. Once per session.
  */
 function noteMirrorLangs() {
   snapshotSetMeta([])
     .catch(() => null)
     .then(meta => {
-      for (const pl of shownLangs(TILE_LANGS.placeholder)) {
+      for (const pl of shownLangs(ownSetLangs())) {
         recordNotice(mirrorNotice(pl, meta && cardListShare(meta, pl.code)), 'banner-amber', { once: `plang-${pl.badge}` });
       }
     });
@@ -555,6 +555,7 @@ function buildSetsMap(enCards, setNamesAll, setMeta = { dates: {}, symbols: {} }
         releaseDate: setMeta.dates[setId] || '1999/01/01',
         namesByBadge,
         symSrc: setMeta.symbols[setId] || tcgdexSymbolUrl(series, setId),
+        langsOf: localId => LANGUAGES.filter(l => hasTile(l, setId, localId, setNamesAll, state.checked)),
         cards: [],
       });
     }
@@ -628,7 +629,7 @@ function addTiles(grid, c, art, { variants = null, list = [] } = {}) {
   return tiles.length;
 }
 
-/** The tiles of one English-numbered card: one for each shown language that shares its number. */
+/** The tiles of one English-numbered card: one for each shown language it was printed in. */
 function addMirrorTiles(grid, card, si) {
   // Names in other languages go by species, not by the printed name ("Seedot & Nuzleaf-GX").
   const species = card.species || card.name;
@@ -645,10 +646,11 @@ function addMirrorTiles(grid, card, si) {
     color: lang.color,
     symSrc: si.symSrc,
   });
+  const langs = shownLangs(si.langsOf(card.localId));
   let n = 0;
-  for (const lang of shownLangs(TILE_LANGS.art)) n += addTiles(grid, tileOf(lang), mirrorArt(lang, card), prints);
+  for (const lang of langs.filter(l => TILE_LANGS.art.includes(l))) n += addTiles(grid, tileOf(lang), mirrorArt(lang, card), prints);
   // KR and SC: no scans to ask for, and no print data (mirror-model.js)
-  for (const lang of shownLangs(TILE_LANGS.placeholder)) n += addTiles(grid, tileOf(lang), { lo: [], hi: [] });
+  for (const lang of langs.filter(l => TILE_LANGS.placeholder.includes(l))) n += addTiles(grid, tileOf(lang), { lo: [], hi: [] });
   return n;
 }
 
@@ -684,13 +686,13 @@ function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, sym
     bySeries.get(key).push(si);
   });
 
-  // Placeholder-language notices go to the BELL ONLY — recordNotice, not mkBanner.
+  // Notices on the languages without cards here go to the BELL ONLY — recordNotice, not mkBanner.
   //
-  // "The KR tiles here are placeholders" is a standing fact about the data, not an
+  // "Master sets has no KR cards" is a standing fact about the data, not an
   // event: it was true before you opened the page and will be true after. As an in-flow
   // banner it would be a permanent strip above the sets on every render, saying the same
   // thing every time. The notification log is the right home for a message you read
-  // once and go back to when you wonder why KR tiles are blank.
+  // once and go back to when you wonder where the KR cards are.
   noteMirrorLangs();
 
   // Sort eras and sets by release date (data/sets.json, or TCGdex live)

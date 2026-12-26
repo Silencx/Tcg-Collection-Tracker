@@ -117,7 +117,7 @@ test('Master sets and My binder: the English card stands for every language', ()
   const list = mirrorList(english, [lang('en'), lang('de'), lang('ko')], new Map([['de', german]]), meta);
   const [card] = searchCards(list, 'glurak').cards;
   assert.equal(card.id, 'sv03.5-199');
-  assert.deepEqual(card.langs, ['EN', 'DE', 'KR']);
+  assert.deepEqual(card.langs, ['EN', 'DE'], 'no Korean set is an English one');
   assert.deepEqual(card.names, { DE: 'Glurak-ex' });
   assert.deepEqual(ids('purpur 199', list), ['sv01-199'], "the set's German name");
 });

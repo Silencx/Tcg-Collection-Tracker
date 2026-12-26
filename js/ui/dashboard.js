@@ -113,12 +113,18 @@ function standing({ owned, total }) {
 
 // ── THE PLACES ────────────────────────────────────────────────────────────────
 
+/** Master sets' goal per set, from the card list it stored. */
+function masterGoals() {
+  const list = loadCache();
+  return setGoals(list?.cards, state.activeLangs, state.checked, list?.setNamesAll);
+}
+
 /**
  * How far Master sets is. The goal is known once its card list is stored, and not with
  * Japanese on: those sets are not in that list.
  */
 function masterPlace(sum) {
-  const goals = state.activeLangs.has('JP') ? new Map() : setGoals(loadCache()?.cards, state.activeLangs, state.checked);
+  const goals = state.activeLangs.has('JP') ? new Map() : masterGoals();
   const total = [...goals.values()].reduce((n, g) => n + g.total, 0);
   const owned = total ? [...goals.values()].reduce((n, g) => n + g.owned, 0) : sum.cards;
   return {
@@ -375,7 +381,7 @@ function expansionsSection(sum) {
     return wrap;
   }
   const grid = el('div', 'dash-exp-grid');
-  const goals = setGoals(loadCache()?.cards, state.activeLangs, state.checked);
+  const goals = masterGoals();
   const cards = limit => expansionRows(sum.setsByDate, known.meta || undefined, limit, goals);
   const show = limit => grid.replaceChildren(...cards(limit).map(r => expansionCard(r, { onPick: id => openSet(id) })));
   show(FIRST_SETS);

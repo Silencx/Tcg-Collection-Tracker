@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { LANGUAGES, BADGE_ORDER } from '../js/config.js';
-import { mirrorTileId, mirrorLangs, cardListShare, mirrorNotice, setGoals } from '../js/ui/mirror-model.js';
+import { hasTile, mirrorTileId, mirrorLangs, cardListShare, mirrorNotice, ownSetLangs, setGoals } from '../js/ui/mirror-model.js';
 import { pickerLanguages, buildSetList } from '../js/ui/setmode-model.js';
 
 test('Korean and Simplified Chinese are TCGdex languages, after Indonesian', () => {
@@ -22,7 +22,7 @@ test('Korean and Simplified Chinese are TCGdex languages, after Indonesian', () 
   for (const l of LANGUAGES) assert.ok(BADGE_ORDER.includes(l.badge), l.badge);
 });
 
-test('on an English card, KR and SC tiles are placeholders and the rest get art', () => {
+test('a tile on an English card: a placeholder in KR and SC, art in the rest', () => {
   const { art, placeholder } = mirrorLangs();
   assert.deepEqual(
     placeholder.map(l => l.badge),
@@ -75,7 +75,7 @@ test('the bell note says what TCGdex has, and works without data/sets.json', () 
   const note = mirrorNotice(kr, cardListShare(META, 'ko'));
   assert.match(note, /^<strong>Korean \(KR\)<\/strong>: /);
   assert.match(note, /TCGdex has card lists for 1 of 3 Korean sets so far; Sets shows them\./);
-  assert.match(note, /The KR tiles here stay placeholders/);
+  assert.match(note, /Master sets and My binder have no KR cards/);
   assert.match(note, /href="https:\/\/krystalkollectz\.com\/pages\/card-lists" target="_blank" rel="noopener"/);
   const bare = mirrorNotice(kr, null);
   assert.match(bare, /Sets shows the Korean sets TCGdex lists\./);
@@ -86,7 +86,7 @@ test('the bell note says what TCGdex has, and works without data/sets.json', () 
     { sets: 41, withCards: 1 },
   );
   assert.match(sc, /^<strong>Simplified Chinese \(CN\) \(SC\)<\/strong>: TCGdex has card lists for 1 of 41 Simplified Chinese sets/);
-  assert.match(sc, /no Simplified Chinese card is also/);
+  assert.match(sc, /no Simplified Chinese set is one of those/);
 });
 
 test('Set mode offers Korean and Simplified Chinese with their own sets', () => {
@@ -107,9 +107,27 @@ test("Home's goal for a set is the tracked cards in the languages shown", () => 
   const card = (setId, n) => ({ image: `https://assets.tcgdex.net/en/sv/${setId}/${n}` });
   const cards = [card('sv05', '001'), card('sv05', '002'), card('sv04', '010'), { id: 'x-1' }];
   const ids = new Set(['EN_sv05-001', 'DE_sv05-001', 'EN_sv05-099', 'FR_sv05-002']);
-  const goals = langs => Object.fromEntries(setGoals(cards, new Set(langs), ids));
+  const names = { de: { sv05: 'Gewalten der Zeit' }, fr: { sv04: 'Faille Paradoxe' }, ko: { SV5K: '와일드 포스' } };
+  const goals = langs => Object.fromEntries(setGoals(cards, new Set(langs), ids, names));
   assert.deepEqual(goals(['EN']), { sv05: { owned: 1, total: 2 }, sv04: { owned: 0, total: 1 } });
-  assert.deepEqual(goals(['EN', 'DE', 'JP']), { sv05: { owned: 2, total: 4 }, sv04: { owned: 0, total: 2 } });
+  assert.deepEqual(goals(['EN', 'DE', 'JP']), { sv05: { owned: 2, total: 4 }, sv04: { owned: 0, total: 1 } }, 'sv04 has no German cards');
+  assert.deepEqual(goals(['FR']), { sv05: { owned: 1, total: 1 }, sv04: { owned: 0, total: 1 } }, 'a ticked card counts, printed or not');
+  assert.deepEqual(goals(['KR']), {});
   assert.deepEqual(goals([]), {});
   assert.equal(setGoals(undefined, new Set(['EN']), ids).size, 0);
+});
+
+test('a card not printed in a language has a tile there only when it is ticked', () => {
+  const kr = LANGUAGES.find(l => l.badge === 'KR');
+  const names = { ko: { SV5K: '와일드 포스' } };
+  assert.equal(hasTile(kr, 'ex2', '48', names, new Set()), false);
+  assert.equal(hasTile(kr, 'ex2', '48', names, new Set(['KR_ex2-48'])), true);
+  assert.equal(hasTile(kr, 'ex2', '48', names, new Set(['EN_ex2-48', 'KR_ex2-49'])), false);
+});
+
+test('the languages with sets of their own', () => {
+  assert.deepEqual(
+    ownSetLangs().map(l => l.badge),
+    ['TW', 'TH', 'ID', 'KR', 'SC'],
+  );
 });
