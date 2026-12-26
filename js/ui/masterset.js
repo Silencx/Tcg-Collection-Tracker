@@ -409,17 +409,16 @@ export function openMsetPicker() {
   });
 }
 
-/** Inline-onclick target (Settings): the open set with or without its cameos. */
+/** Inline-onchange target (More): the open set with or without its cameos. */
 export function setCameos(on) {
   if (on !== state.msCameos) changeMset(state.msId, { cameos: on });
 }
 
 function syncCameosUI() {
-  document.querySelectorAll('.cameo-opt').forEach(b => {
-    const on = (b.dataset.cameo === 'on') === state.msCameos;
-    b.classList.toggle('active', on);
-    b.setAttribute('aria-pressed', String(on));
-  });
+  const row = document.getElementById('more-cameos');
+  if (!row) return;
+  row.hidden = !state.pokemonList.length; // an illustrator is in no picture
+  row.querySelector('input').checked = state.msCameos;
 }
 
 // ── DOM HELPERS ───────────────────────────────────────────────────────────────

@@ -34,6 +34,21 @@ export function csvRows(text) {
 }
 
 /**
+ * The cards' print variants, one entry for all cards that have the same ones.
+ * @param {Map<string, object>} variantsOf card id → api/variants.js' shape
+ * @returns {Array<[object, object]>} [variants, { set id → 'n n n' }], in a fixed order
+ */
+export function packedPrints(variantsOf) {
+  const byKey = new Map();
+  for (const [id, v] of variantsOf) {
+    const key = JSON.stringify(v);
+    (byKey.get(key) || byKey.set(key, []).get(key)).push(id);
+  }
+  const packed = packedIds(byKey);
+  return Object.keys(packed).map(key => [JSON.parse(key), packed[key]]);
+}
+
+/**
  * One tab of the sheet. A Pokémon and a card with several rows are merged cells there, and a
  * merged cell is only in its first row here.
  * @returns {Array<{dex:number, card:string, set:string, num:string}>}

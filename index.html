@@ -86,6 +86,8 @@
       </div>
       <div id="print-slot"></div>
       <div id="more-master" class="menu-group">
+        <!-- Hidden for a set without Pokémon (js/ui/masterset.js, syncCameosUI). -->
+        <label class="menu-item menu-toggle" id="more-cameos" title="Also cards of others that have a Pokémon of this set in the picture">Include cameo cards<input type="checkbox" role="switch" class="toggle" onchange="setCameos(this.checked)"></label>
         <button class="menu-item" id="btn-sort" data-stay onclick="toggleSort()">Newest sets first</button>
         <button class="menu-item" id="more-collapse-all" onclick="toggleCollapseAll()" title="Hide every set&#8217;s cards. Collapsed sets are not reachable with Ctrl+F.">Collapse all sets</button>
         <button class="menu-item" id="btn-select-all" onclick="selectAll()">Select all</button>
@@ -170,10 +172,6 @@
             <!-- Mode-specific: they act on different data. applyModeUI shows at most one. -->
             <div id="settings-master-only">
               <span class="settings-label">This master set</span>
-              <div class="theme-grid pv-grid sia-grid" role="group" aria-label="Cameo cards in this master set">
-                <button class="theme-opt cameo-opt" data-cameo="on" aria-pressed="false" onclick="setCameos(true)" title="Also cards that have one of its Pokémon in the picture">With cameos</button>
-                <button class="theme-opt cameo-opt" data-cameo="off" aria-pressed="true" onclick="setCameos(false)" title="Only the cards of its Pokémon">No cameos</button>
-              </div>
               <button class="menu-item" onclick="clearCache()" title="Clear cached card data and reload">Clear cache</button>
               <button class="menu-item btn-danger" onclick="resetAll()">Clear all ticks</button>
             </div>

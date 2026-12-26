@@ -63,8 +63,17 @@ const readIds = lists =>
     ]),
   );
 
-/** data/cameos.json, read: {cameo: Map(Pokémon → ids)}, or null when it is not a built file. */
-export const readCameos = json => (json?.builtAt && json.pokemon ? { cameo: readIds(json.pokemon) } : null);
+/**
+ * data/cameos.json, read, or null when it is not a built file.
+ * @returns {{cameo:Map<string, Set<string>>, cameoPrints:Map<string, object>}|null} Pokémon → card
+ *   ids, and card id → its print variants (api/variants.js), so that showing them asks no one
+ */
+export function readCameos(json) {
+  if (!json?.builtAt || !json.pokemon) return null;
+  const cameoPrints = new Map();
+  for (const [variants, sets] of json.prints || []) for (const id of readIds({ all: sets }).get('all')) cameoPrints.set(id, variants);
+  return { cameo: readIds(json.pokemon), cameoPrints };
+}
 
 /** data/themes.json, read, or null when it is not a built file. */
 export function readThemes(json) {

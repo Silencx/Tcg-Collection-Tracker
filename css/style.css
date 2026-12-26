@@ -708,9 +708,19 @@ body.on-shelf .header{border-radius:12px;}
 .picker-tile.picker-tall{flex-direction:column;align-items:flex-start;gap:2px;}
 .picker-tall .picker-tile-name{flex:none;max-width:100%;}
 .picker-tall .picker-tile-meta{flex-shrink:1;text-align:left;}
-.picker-cameo{display:flex;align-items:flex-start;gap:10px;margin-top:12px;padding:10px 12px;border:1px solid var(--c-border-strong);border-radius:8px;font-size:var(--fs-base);line-height:1.45;color:var(--c-text-dim);cursor:pointer;}
-.picker-cameo input{flex-shrink:0;width:20px;height:20px;margin:0;accent-color:var(--c-accent-ink);}
+.picker-cameo{display:flex;align-items:center;gap:14px;flex-shrink:0;padding:12px 18px;border-top:1px solid var(--c-border-soft,#eee);font-size:var(--fs-base);line-height:1.45;color:var(--c-text-dim);cursor:pointer;}
+.picker-cameo-text{flex:1;min-width:0;}
 .picker-cameo strong{display:block;color:var(--c-text);font-size:var(--fs-md);}
+.picker-cameo:has(:disabled){cursor:default;}
+/* An on/off switch: a checkbox drawn as a track and a knob. */
+.toggle{appearance:none;flex-shrink:0;position:relative;width:42px;height:24px;margin:0;border:1px solid var(--c-text-dim);border-radius:12px;background:var(--c-surface-3);cursor:inherit;}
+.toggle::before{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--c-text-dim);transition:transform .15s;}
+.toggle:checked{background:var(--c-accent-ink);border-color:var(--c-accent-ink);}
+.toggle:checked::before{background:var(--c-surface);transform:translateX(18px);}
+.toggle:disabled{opacity:.5;}
+@media (prefers-reduced-motion:reduce){.toggle::before{transition:none;}}
+@media (forced-colors:active){.toggle{appearance:auto;}}
+.menu-toggle{justify-content:space-between;}
 .picker-note{margin-top:10px;font-size:var(--fs-sm);line-height:1.5;color:var(--c-text-muted);}
 .picker-foot .picker-name{flex:1;min-width:0;margin:0;}
 .picker-foot .btn-main:disabled{opacity:.5;cursor:default;filter:none;}

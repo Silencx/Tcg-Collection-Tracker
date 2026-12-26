@@ -68,6 +68,8 @@ export async function getPartCards(parts, { setSeries, dexByName }) {
       cameo = asked ? [] : cameoParts.filter(p => inParts([p], c, file)).map(p => p[1]);
     if (!asked && !cameo.length) return [];
     const card = catalogCard(c.row, { species: nameOf.get(rowDexIds(c.row)[0]), setSeries });
-    return [cameo.length ? { ...card, cameo } : card];
+    if (!cameo.length) return [card];
+    const variants = file.cameoPrints.get(c.id);
+    return [{ ...card, cameo, ...(variants && { variants: structuredClone(variants) }) }];
   });
 }
