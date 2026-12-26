@@ -671,15 +671,15 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
 @media (prefers-reduced-motion:reduce){
   .dash-card{transition:none;}
 }
-@media print{#dash,#ms-shelf{display:none!important;}}
+@media print{#dash,#ms-shelf,#bd-shelf{display:none!important;}}
 
-/* ── ALL MASTER SETS (js/ui/mset-shelf.js) ── */
-#ms-shelf{display:none;}
+/* ── ALL MASTER SETS, ALL BINDERS (js/ui/shelf.js) ── */
+#ms-shelf,#bd-shelf{display:none;}
 /* That page has no controls of its own. */
-body[data-mode=master]:not(.ms-open) .page-bar{display:none;}
-body[data-mode=master]:not(.ms-open) .header{border-radius:12px;}
+body.on-shelf .page-bar{display:none;}
+body.on-shelf .header{border-radius:12px;}
 #ms-back{flex-shrink:0;max-width:45%;}
-#ms-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-md);}
+#ms-name,#tms-filter-bar>strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-md);}
 .mset-intro p{max-width:46em;margin-top:6px;font-size:var(--fs-md);line-height:1.5;color:var(--c-text-dim);}
 .mset-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:12px;}
 .mset-tile{position:relative;display:flex;min-height:128px;background:var(--c-surface);border:1px solid var(--c-border-tint);border-radius:12px;}
@@ -704,7 +704,7 @@ body[data-mode=master]:not(.ms-open) .header{border-radius:12px;}
 .mset-menu-items{position:absolute;z-index:6;top:100%;right:0;min-width:160px;padding:6px;border:1px solid var(--c-border-strong);border-radius:10px;background:var(--c-surface);box-shadow:0 10px 30px rgba(0,0,0,.25);}
 .mset-new{min-height:128px;border:2px dashed var(--c-border-strong);border-radius:12px;background:none;color:var(--c-accent-ink);font:inherit;font-size:var(--fs-md);font-weight:bold;cursor:pointer;}
 .mset-new:hover{border-color:var(--c-accent-ink);background:var(--c-surface);}
-#ms-shelf :focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
+#ms-shelf :focus-visible,#bd-shelf :focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
 .picker-tile.picker-tall{flex-direction:column;align-items:flex-start;gap:2px;}
 .picker-tall .picker-tile-name{flex:none;max-width:100%;}
 .picker-tall .picker-tile-meta{flex-shrink:1;text-align:left;}
@@ -1498,7 +1498,9 @@ body[data-mode=master]:not(.ms-open) .header{border-radius:12px;}
     order:4;flex:0 0 calc(100% + 20px);margin:0 -10px -8px;padding:6px 10px;
     background:var(--c-surface);color:var(--c-text);border-bottom:1px solid var(--c-border-tint);
   }
-  #tms-filter-bar:empty{display:none!important;}
+  #tms-filter-bar:empty,#tms-filter-bar.only-back{display:none!important;}
+  /* On a phone these stand above the cards (.phone-title). */
+  #tms-filter-bar:has(#binder-add)>:is(.bar-btn:first-child,strong){display:none;}
   .sort-switch{flex:1;width:auto;border:1px solid var(--c-border-strong);}
   .binder-track{display:none;}
   .binder-notice{flex-direction:column;align-items:stretch;}

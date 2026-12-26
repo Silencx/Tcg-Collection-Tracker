@@ -2,8 +2,8 @@
 // ui/home-model.js — what Home continues with, and how old the backup is. DOM-free.
 // =============================================================================
 
-/** @typedef {{mode:'set', set:string, lang:string}|{mode:'master', set?:string}|{mode:'tms'}} Place a
- *   checklist, or one set in one language. A Master set's `set` is its id; without one it is the first */
+/** @typedef {{mode:'set', set:string, lang:string}|{mode:'master'|'tms', set?:string}} Place one set
+ *   in one language, a Master set or a binder ('tms'). Of those `set` is the id; without one it is the first */
 
 const KEEP_PLACES = 10;
 const samePlace = (a, b) => a.mode === b.mode && a.set === b.set && a.lang === b.lang;
@@ -30,21 +30,26 @@ export const lastResort = (places, place) => (places.some(p => samePlace(p, plac
  * @param {string|null} have.target the set chosen last (state.ssTarget)
  * @param {Array<{id:string, lang:string}>} have.sets setmode-model.startedSets
  * @param {Map<string, number>} have.masters Master set id → its ticks
- * @param {number} have.binder cards in My binder
+ * @param {Map<string, number>} have.binders binder id → the cards chosen for it
  * @returns {Place}
  */
-export function continuePlace(places, { target = null, sets = [], masters = new Map(), binder = 0 }) {
+export function continuePlace(places, { target = null, sets = [], masters = new Map(), binders = new Map() }) {
   const hasTicks = p => {
     if (p.mode === 'set') return sets.some(s => s.id === p.set && s.lang === p.lang);
-    return (p.mode === 'tms' ? binder : masters.get(p.set || 'main')) > 0;
+    return (p.mode === 'tms' ? binders : masters).get(p.set || 'main') > 0;
   };
   const last = places.find(hasTicks);
   if (last) return last;
   const row = sets.find(s => s.id === target) || sets[0];
   if (row) return { mode: 'set', set: row.id, lang: row.lang };
-  const [id] = [...masters].find(([, ticks]) => ticks > 0) || [];
-  if (!id) return binder ? { mode: 'tms' } : { mode: 'master' };
-  return id === 'main' ? { mode: 'master' } : { mode: 'master', set: id };
+  for (const [mode, lists] of [
+    ['master', masters],
+    ['tms', binders],
+  ]) {
+    const [id] = [...lists].find(([, cards]) => cards > 0) || [];
+    if (id) return id === 'main' ? { mode } : { mode, set: id };
+  }
+  return { mode: 'master' };
 }
 
 const DAY = 24 * 60 * 60 * 1000;

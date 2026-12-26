@@ -5,7 +5,8 @@
 // asked once, on Home; closing the question is a no. The rules are in also-in-model.js.
 // =============================================================================
 
-import { state, msetOf, msetTicks, saveAlsoIn } from '../state.js';
+import { state, binderTicks, msetOf, msetTicks, saveAlsoIn } from '../state.js';
+import { binderIds, binderName } from '../binders.js';
 import { msetIds } from '../msets.js';
 import { LANGUAGES } from '../config.js';
 import { getSetMeta } from '../api/providers/snapshot.js';
@@ -13,7 +14,6 @@ import { alsoIn } from './also-in-model.js';
 import { el } from './dom.js';
 import { msetName } from './mset-model.js';
 import { setDisplayName } from './setmode-model.js';
-import { chosenBook } from './tms.js';
 
 let names = null; // data/sets.json; a set shows its id while that is not there
 
@@ -27,7 +27,7 @@ const setName = (setId, badge) => (names && setDisplayName(names, setId, LANGUAG
 /**
  * Which other collections have this card.
  * @param {string} cardId
- * @param {string} here 'set', 'tms', 'master' (the open one) or 'master:<id>'
+ * @param {string} here 'set', 'master' or 'tms' (the open one), or 'master:<id>' or 'tms:<id>'
  * @returns {string|null} null while the setting is not on, '' when nowhere
  */
 export function alsoInOf(cardId, here) {
@@ -35,9 +35,10 @@ export function alsoInOf(cardId, here) {
   const lists = {
     masters: msetIds().map(id => ({ id, name: msetName(msetOf(id)), ...msetTicks(id) })),
     set: { cards: state.ssChecked, prints: state.ssPrints },
-    tms: chosenBook,
+    binders: binderIds().map(id => ({ id, name: binderName(id), ...binderTicks(id) })),
   };
-  const places = alsoIn(cardId, here === 'master' ? `master:${state.msId}` : here, lists, { setName, byPrint: state.printView !== 'off' });
+  const open = { master: `master:${state.msId}`, tms: `tms:${state.bdId}` };
+  const places = alsoIn(cardId, open[here] || here, lists, { setName, byPrint: state.printView !== 'off' });
   return places.length ? `Also in: ${places.join(' · ')}` : '';
 }
 

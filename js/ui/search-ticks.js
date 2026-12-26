@@ -8,7 +8,20 @@
 // that the card is still in the list its page shows.
 // =============================================================================
 
-import { state, addMset, changeMset, msetOf, msetTicks, rememberPlace, saveSetChk, saveSsPrints, tmsOwnedKnown } from '../state.js';
+import {
+  state,
+  addBinder,
+  addMset,
+  binderTicks,
+  changeMset,
+  msetOf,
+  msetTicks,
+  rememberPlace,
+  saveSetChk,
+  saveSsPrints,
+  tmsOwnedKnown,
+} from '../state.js';
+import { binderExists, binderIds, binderName } from '../binders.js';
 import { MAIN, msetExists, msetIds } from '../msets.js';
 import { LANGUAGES } from '../config.js';
 import { cardIsSpecies, dexByNameFrom } from '../api/match-model.js';
@@ -56,7 +69,7 @@ const tick = (on, where, run, listed) => ({
   run,
   ...(!on && listed && { listed }),
 });
-const goTo = mode => document.dispatchEvent(new CustomEvent('tcg:set-mode', { detail: { mode } }));
+const openBinderPage = id => document.dispatchEvent(new CustomEvent('tcg:open-binder', { detail: { id } }));
 
 /** Trainers and Energy: only Sets has them, and that has no Japanese cards. */
 const noPokemon = (where, badge) => ({
@@ -129,34 +142,41 @@ function inSets({ id, badge, card }) {
   );
 }
 
-// ── MY BINDER ─────────────────────────────────────────────────────────────────
+// ── BINDERS ─────────────────────────────────────────────────────────────────
 
-function inBinder(result) {
+/** @param {string} [binder] which one; without one the first */
+function inBinder(result, binder = MAIN) {
   const { id } = result,
-    has = binderCard(id);
+    where = binderIds().length > 1 ? 'this binder' : binderName(binder), // as for Master sets
+    has = binderCard(id, binder);
   if (!has) {
     const name = pokemonOf(result);
-    if (!name) return noPokemon('My binder', result.badge);
+    if (!name) return noPokemon('A binder', result.badge);
     const add = () => {
-      chooseWithUndo(() => state.tmsIncluded.add(id));
+      if (!binderExists(binder)) addBinder({});
+      chooseWithUndo(() => binderTicks(binder).cards.add(id), binder);
       state._tmsCardPokemon.set(id, name); // the binder loads this Pokémon's cards for it
     };
-    return { label: 'Add to binder', run: add, listed: () => inPokemonList(result.card.id, result.badge, [name]) };
+    return {
+      label: binderIds().length > 1 ? 'Add to this binder' : 'Add to binder',
+      run: add,
+      listed: () => inPokemonList(result.card.id, result.badge, [name]),
+    };
   }
   // Its page first explains what a tick means now, and a tick from here would hide that.
-  if (!tmsOwnedKnown()) return { label: 'Open My binder to tick', run: () => goTo('tms'), leaves: true };
-  return tick(has === 'owned', 'My binder', () => tickInBinder(id));
+  if (!tmsOwnedKnown(binder)) return { label: 'Open the binder to tick', run: () => openBinderPage(binder), leaves: true };
+  return tick(has === 'owned', where, () => tickInBinder(id, binder));
 }
 
 /**
  * What the button of a result does now.
- * @param {string} where 'set', 'tms' or 'master:<id>'
+ * @param {string} where 'set', 'master:<id>' or 'tms:<id>'
  * @param {{id:string, badge:string, card:object}} result
  * @returns {{label:string, on?:boolean, run:()=>void, listed?:()=>Promise<boolean|null>, leaves?:boolean} | {why:string}}
  *   `on`: it is a tick, and this is its state. `listed`: to be asked before `run`; only a
  *   true answer lets it go on. `leaves`: it opens a page. `why`: there is no button
  */
 export function actionFor(where, result) {
-  const [collection, mset] = where.split(':');
-  return { master: inMaster, set: inSets, tms: inBinder }[collection](result, mset);
+  const [collection, id] = where.split(':');
+  return { master: inMaster, set: inSets, tms: inBinder }[collection](result, id);
 }

@@ -17,7 +17,6 @@ import {
   MODESTORE,
   TMSSTORE,
   TMSOWNEDSTORE,
-  TMSOWNEDPRINTSTORE,
   BINDERSORTSTORE,
   TMSFILTERSTORE,
   TMSCACHESTORE,
@@ -25,7 +24,6 @@ import {
   SETCHKSTORE,
   SETPICKERSTORE,
   SETCHKPRINTSTORE,
-  TMSPRINTSTORE,
   PRINTVIEWSTORE,
   STANDINSTORE,
   PRICECURSTORE,
@@ -46,6 +44,17 @@ import { prunePrints } from './ui/prints-model.js';
 import { lastResort, readPlaces, tickedIn } from './ui/home-model.js';
 import { listKey, readMset } from './ui/mset-model.js';
 import { MAIN, freeId, idOfDefinition, keysOfMset, msetExists, msetIds, readStored, tickKeys, writeStored } from './msets.js';
+import {
+  binderExists,
+  binderIds,
+  binderListKeys,
+  freeBinderId,
+  idOfBinder,
+  keysOfBinder,
+  readBinder,
+  storedBinder,
+  writeBinder,
+} from './binders.js';
 import { mergeTicks } from './ticks-model.js';
 
 // Persisted blobs are read back defensively. `new Set(nonIterable)` throws, and
@@ -103,9 +112,13 @@ export const state = {
   // module is initialised and before the first render.
   appMode: DEFAULT_MODE,
 
-  // — True Master Set, persisted —
-  tmsIncluded: new Set(storedTicks(TMSSTORE)), // Set<cardId>, the cards CHOSEN for My binder
-  tmsOwned: new Set(storedTicks(TMSOWNEDSTORE)), // Set<cardId>, those you have (ui/binder-model.js)
+  // — My binders, persisted —
+  // As with Master sets, what stands here is ONE of them, the current one: `bdId`. The four
+  // lists are the very Sets of binderTicks(bdId), never replaced. The binders: binders.js.
+  bdId: MAIN,
+  bdOpen: false, // the page shows this binder; false = the page with all of them (runtime)
+  tmsIncluded: new Set(), // Set<cardId>, the cards CHOSEN for it
+  tmsOwned: new Set(), // Set<cardId>, those you have (ui/binder-model.js)
   tmsBySet: storage.get(BINDERSORTSTORE) === 'set', // My binder's order: by set, or by Pokémon
   tmsActiveLangs: new Set(tmsFilter), // TMS sticky lang filter
   tmsPokeCache: new Map(), // pokeName → card[] (restored below)
@@ -132,8 +145,8 @@ export const state = {
   // card sets exist, because a print whose card is not ticked is dropped on the way in.
   msPrints: new Set(), // Set<printId>, Master set     (beside `checked`, and like it)
   ssPrints: new Set(), // Set<printId>, Single set     (beside `ssChecked`)
-  tmsPrints: new Set(), // Set<printId>, My binder, chosen (beside `tmsIncluded`)
-  tmsOwnedPrints: new Set(), // Set<printId>, My binder, owned (beside `tmsOwned`)
+  tmsPrints: new Set(), // Set<printId>, binder, chosen (beside `tmsIncluded`)
+  tmsOwnedPrints: new Set(), // Set<printId>, binder, owned (beside `tmsOwned`)
   // 'off' | 'chips' | 'tiles'. A shareable setting, like the language filters.
   standInArt: storage.get(STANDINSTORE) !== 'off', // show another language's scan when there is none
   priceCur: (v => (isValidPriceCur(v) ? v : DEFAULT_PRICE_CUR))(storage.get(PRICECURSTORE)), // 'eur' | 'usd' | 'off'
@@ -163,8 +176,6 @@ export const state = {
 // whose card is not ticked (a hand edit, a partial import) would otherwise show as owned
 // on a card that is not.
 state.ssPrints = new Set(prunePrints(storedTicks(SETCHKPRINTSTORE) || [], state.ssChecked));
-state.tmsPrints = new Set(prunePrints(storedTicks(TMSPRINTSTORE) || [], state.tmsIncluded));
-state.tmsOwnedPrints = new Set(prunePrints(storedTicks(TMSOWNEDPRINTSTORE) || [], state.tmsOwned));
 
 // Restore the persisted TMS per-Pokémon card cache (array of [pokeName, card[], readAt]),
 // rebuilding the reverse cardId → pokeName index as we go.
@@ -272,27 +283,18 @@ function tickList(key, listOf, exists = () => true) {
   });
 }
 
-// ── THE MASTER SETS ───────────────────────────────────────────────────────────
-
-const msetLists = new Map(); // id → its ticks, for the sets that were looked at
-
 /**
- * One Master set's own ticks. Always the same two Sets, whichever set is open, so an undo or
- * a tick from search lands in the set it was meant for.
- * @returns {{cards:Set<string>, prints:Set<string>, save:()=>void, flush:()=>void, cancel:()=>void}}
+ * A card list with its prints, read from storage and written back on its own.
+ * @param {{cards:string, prints:string}} keys
+ * @param {() => boolean} exists as in tickList
  */
-export function msetTicks(id) {
-  const had = msetLists.get(id);
-  if (had) return had;
-  const keys = tickKeys(id);
+function tickPair(keys, exists) {
   const cards = new Set(storedTicks(keys.cards));
   // prunePrints: a print whose card is not ticked would show as owned on a card that is not.
   const prints = new Set(prunePrints(storedTicks(keys.prints) || [], cards));
-  // The first set has no record to be deleted from under it: its ticks are what makes it exist.
-  const exists = () => id === MAIN || msetExists(id);
   const [saveCards, flushCards, cancelCards] = tickList(keys.cards, () => cards, exists);
   const [savePrints, flushPrints, cancelPrints] = tickList(keys.prints, () => prints, exists);
-  const ticks = {
+  return {
     cards,
     prints,
     saveCards,
@@ -305,11 +307,34 @@ export function msetTicks(id) {
       flushCards();
       flushPrints();
     },
-    cancel() {
+    /** Its keys are gone: write nothing any more, and take nothing over. */
+    drop() {
       cancelCards();
       cancelPrints();
+      tickLists.delete(keys.cards);
+      tickLists.delete(keys.prints);
     },
   };
+}
+
+function addAll(set, ids) {
+  for (const id of ids) set.add(id);
+}
+
+// ── THE MASTER SETS ───────────────────────────────────────────────────────────
+
+const msetLists = new Map(); // id → its ticks, for the sets that were looked at
+
+/**
+ * One Master set's own ticks. Always the same two Sets, whichever set is open, so an undo or
+ * a tick from search lands in the set it was meant for.
+ * @returns {{cards:Set<string>, prints:Set<string>, save:()=>void, flush:()=>void, drop:()=>void}}
+ */
+export function msetTicks(id) {
+  const had = msetLists.get(id);
+  if (had) return had;
+  // The first set has no record to be deleted from under it: its ticks are what makes it exist.
+  const ticks = tickPair(tickKeys(id), () => id === MAIN || msetExists(id));
   msetLists.set(id, ticks);
   return ticks;
 }
@@ -374,11 +399,8 @@ export function deleteMset(id) {
 }
 
 function forgetMset(id) {
-  const { cards, prints } = tickKeys(id);
-  msetLists.get(id)?.cancel(); // or a write still waiting would bring its ticks back
+  msetLists.get(id)?.drop(); // or a write still waiting would bring its ticks back
   msetLists.delete(id);
-  tickLists.delete(cards);
-  tickLists.delete(prints);
   if (id !== state.msId) return;
   state.msOpen = false;
   showMset(msetIds()[0] || MAIN);
@@ -389,8 +411,8 @@ export function restoreMset({ set, cards, prints }) {
   const id = addMset(set);
   if (!id) return null;
   const ticks = msetTicks(id);
-  cards.forEach(c => ticks.cards.add(c));
-  prints.forEach(p => ticks.prints.add(p));
+  addAll(ticks.cards, cards);
+  addAll(ticks.prints, prints);
   ticks.save();
   ticks.flush();
   msetsChanged(id, 'added');
@@ -412,10 +434,121 @@ showMset([...state.lastPlaces.filter(p => p.mode === 'master').map(p => p.set ||
 /** For state.lastPlaces: the first set's place has no id, as when it was the only one. */
 export const msetPlace = id => (id === MAIN ? { mode: 'master' } : { mode: 'master', set: id });
 
-// Same treatment, same reason: saveTms fired on every single card click in the TMS
-// popup, and saveTmsCache re-stringified the entire multi-Pokémon card cache — the
+// ── THE BINDERS ───────────────────────────────────────────────────────────────
+
+const binderLists = new Map(); // id → its lists, for the binders that were looked at
+
+/**
+ * One binder's own lists: the cards you chose, and in `owned` those you have. Always the same
+ * Sets, whichever binder is open, as msetTicks.
+ */
+export function binderTicks(id) {
+  const had = binderLists.get(id);
+  if (had) return had;
+  const keys = binderListKeys(id),
+    exists = () => id === MAIN || binderExists(id);
+  const lists = { ...tickPair(keys.ticks, exists), owned: tickPair(keys.owned, exists) };
+  binderLists.set(id, lists);
+  return lists;
+}
+
+const bindersChanged = (id, what) => document.dispatchEvent(new CustomEvent('tcg:binders-changed', { detail: { id, what } }));
+
+/** Put a binder's lists on `state`. */
+function showBinder(id) {
+  const { cards, prints, owned } = binderTicks(id);
+  state.bdId = id;
+  state.tmsIncluded = cards;
+  state.tmsPrints = prints;
+  state.tmsOwned = owned.cards;
+  state.tmsOwnedPrints = owned.prints;
+}
+
+/** Make another binder the current one. It draws nothing: main.js does, on entry. */
+export function openBinder(id) {
+  if (id === state.bdId) return;
+  flushAll();
+  showBinder(id);
+  settingsChanged();
+}
+
+/** @returns {string|null} the new binder's id; null when there was no room for it */
+export function addBinder({ name, made }) {
+  const id = freeBinderId();
+  if (!writeBinder(id, readBinder({ name, made: made || Date.now() }))) return null;
+  bindersChanged(id, 'added');
+  return id;
+}
+
+export function nameBinder(id, name) {
+  writeBinder(id, readBinder({ ...storedBinder(id), name }));
+  settingsChanged();
+  bindersChanged(id, 'name');
+}
+
+/** Delete a binder with its lists. @returns {object} for restoreBinder */
+export function deleteBinder(id) {
+  const { cards, prints, owned } = binderTicks(id);
+  const was = {
+    binder: storedBinder(id),
+    known: tmsOwnedKnown(id),
+    cards: [...cards],
+    prints: [...prints],
+    owned: { cards: [...owned.cards], prints: [...owned.prints] },
+  };
+  for (const key of keysOfBinder(id)) storage.remove(key);
+  forgetBinder(id);
+  bindersChanged(id, 'gone');
+  return was;
+}
+
+function forgetBinder(id) {
+  const lists = binderLists.get(id);
+  lists?.drop();
+  lists?.owned.drop();
+  binderLists.delete(id);
+  if (id !== state.bdId) return;
+  state.bdOpen = false;
+  showBinder(binderIds()[0] || MAIN);
+}
+
+/** Undo of deleteBinder. @returns {string|null} its id, another one than before */
+export function restoreBinder({ binder, known, cards, prints, owned }) {
+  const id = addBinder(binder);
+  if (!id) return null;
+  const lists = binderTicks(id);
+  addAll(lists.cards, cards);
+  addAll(lists.prints, prints);
+  addAll(lists.owned.cards, owned.cards);
+  addAll(lists.owned.prints, owned.prints);
+  lists.save();
+  lists.flush();
+  if (known) {
+    lists.owned.save();
+    lists.owned.flush();
+  }
+  bindersChanged(id, 'added');
+  return id;
+}
+
+/** Another tab named, made or deleted a binder. */
+function binderFromElsewhere(id) {
+  if (!binderExists(id)) forgetBinder(id);
+  settingsChanged();
+  bindersChanged(id, binderExists(id) ? 'name' : 'gone');
+}
+
+binderIds().forEach(binderTicks);
+showBinder([...state.lastPlaces.filter(p => p.mode === 'tms').map(p => p.set || MAIN), ...binderIds()].find(binderExists) || MAIN);
+
+/** For state.lastPlaces, as msetPlace. */
+export const binderPlace = id => (id === MAIN ? { mode: 'tms' } : { mode: 'tms', set: id });
+
+/** Is a card chosen for any binder? For what must not lose a card: the shared card lists. */
+export const chosenAnywhere = { has: id => [...binderLists.values()].some(b => b.cards.has(id)) };
+
+// Same treatment, same reason: saveTmsCache re-stringified the entire multi-Pokémon card cache — the
 // biggest blob the app writes — on every popup fetch.
-const [saveTmsInner, flushTms] = tickList(TMSSTORE, () => state.tmsIncluded);
 const [saveTmsCacheInner, flushTmsCache, cancelTmsCache] = debouncedWrite(TMSCACHESTORE, () =>
   [...state.tmsPokeCache].map(([k, v]) => [k, v, state.tmsCacheTimes.get(k) || 0]),
 );
@@ -424,11 +557,8 @@ const [saveSetChkInner, flushSetChk] = tickList(SETCHKSTORE, () => state.ssCheck
 // The print sets change on the same clicks as their card sets, so they are debounced the
 // same way and flushed alongside them.
 const [saveSsPrintsInner, flushSsPrints] = tickList(SETCHKPRINTSTORE, () => state.ssPrints);
-const [saveTmsPrintsInner, flushTmsPrints] = tickList(TMSPRINTSTORE, () => state.tmsPrints);
-const [saveTmsOwnedInner, flushTmsOwned] = tickList(TMSOWNEDSTORE, () => state.tmsOwned);
-const [saveTmsOwnedPrintsInner, flushTmsOwnedPrints] = tickList(TMSOWNEDPRINTSTORE, () => state.tmsOwnedPrints);
 
-export { flushTms, flushTmsCache, flushSetChk };
+export { flushTmsCache, flushSetChk };
 /** The current Master set's ticks. */
 export function saveChk() {
   msetTicks(state.msId).saveCards();
@@ -441,20 +571,17 @@ export function saveMsPrints() {
 export function saveSsPrints() {
   saveSsPrintsInner();
 }
-export function saveTmsPrints() {
-  saveTmsPrintsInner();
-}
 
 /** Write every pending debounced blob out. */
 export function flushAll() {
   for (const ticks of msetLists.values()) ticks.flush();
-  flushTms();
+  for (const { flush, owned } of binderLists.values()) {
+    flush();
+    owned.flush();
+  }
   flushTmsCache();
   flushSetChk();
   flushSsPrints();
-  flushTmsPrints();
-  flushTmsOwned();
-  flushTmsOwnedPrints();
 }
 
 if (typeof window !== 'undefined') {
@@ -466,6 +593,9 @@ if (typeof window !== 'undefined') {
     if (tickLists.get(e.key)?.(e.newValue)) ticksSynced();
     const id = idOfDefinition(e.key);
     if (id) msetFromElsewhere(id);
+    // The first binder may have no record: its list going is what says it was deleted.
+    const binder = idOfBinder(e.key) || (e.key === TMSSTORE && !binderExists(MAIN) && MAIN);
+    if (binder) binderFromElsewhere(binder);
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushAll();
@@ -544,28 +674,26 @@ export function removeTmsCache() {
 }
 
 /**
- * Save TMS includes. Fires 'tcg:tms-changed' rather than touching the UI, so state.js
- * stays free of rendering; tms.js listens and updates the "Print Selected (n)" button.
+ * Save the cards and prints chosen for a binder. Fires 'tcg:tms-changed' rather than touching
+ * the UI, so state.js stays free of rendering. The WRITE is debounced; the EVENT is not:
+ * deferring it would leave the Print menu's numbers behind the click that caused it.
  */
-export function saveTms() {
-  // The WRITE is debounced; the EVENT is not: deferring it would leave the button a
-  // quarter-second behind the click that caused it.
-  saveTmsInner();
+export function saveTms(id = state.bdId) {
+  binderTicks(id).save();
   document.dispatchEvent(new CustomEvent('tcg:tms-changed'));
 }
 
-/** Save what you have in My binder: cards and prints. */
-export function saveTmsOwned() {
-  saveTmsOwnedPrintsInner();
-  saveTmsOwnedInner();
+/** Save what you have in a binder: cards and prints. */
+export function saveTmsOwned(id = state.bdId) {
+  binderTicks(id).owned.save();
   document.dispatchEvent(new CustomEvent('tcg:tms-changed'));
 }
-/** Has My binder ever been told what is owned? Not after an update, or an older backup. */
-export const tmsOwnedKnown = () => storage.has(TMSOWNEDSTORE);
+/** Has this binder ever been told what is owned? Not after an update, or an older backup. */
+export const tmsOwnedKnown = (id = state.bdId) => id !== MAIN || storage.has(TMSOWNEDSTORE);
 /** Say so now, whatever is owned. */
-export function settleTmsOwned() {
-  saveTmsOwned();
-  flushTmsOwned();
+export function settleTmsOwned(id = state.bdId) {
+  saveTmsOwned(id);
+  binderTicks(id).owned.flush();
 }
 export function saveBinderSort() {
   storage.set(BINDERSORTSTORE, state.tmsBySet ? 'set' : 'poke');

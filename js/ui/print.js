@@ -26,6 +26,7 @@
 // =============================================================================
 
 import { state, msetOf } from '../state.js';
+import { binderName } from '../binders.js';
 import { msetName } from './mset-model.js';
 import { buildPlaceholderHTML } from './tile.js';
 import { metaSources } from '../api/img-cache.js';
@@ -299,12 +300,12 @@ function openChecklist(rows, name, missing) {
 }
 
 const BINDER_PARTS = {
-  all: { keep: () => true, none: 'No cards in My binder yet.' },
-  owned: { keep: m => m.owned, none: 'You have not ticked a card in My binder yet.' },
+  all: { keep: () => true, none: 'No cards in this binder yet.' },
+  owned: { keep: m => m.owned, none: 'You have not ticked a card in this binder yet.' },
   missing: { keep: m => !m.owned, none: 'Nothing is missing.' },
 };
 
-/** May My binder be printed now? Says why not, or asks when some cards have no data. */
+/** May the open binder be printed now? Says why not, or asks when some cards have no data. */
 function binderReady() {
   if (!state.tmsIncluded.size) {
     alert(BINDER_PARTS.all.none);
@@ -333,7 +334,7 @@ function printChecklist(missing = false) {
   openChecklist(masterChecklist(), msetName(msetOf(state.msId)), missing);
 }
 
-/** Card sheets of My binder, in the page's order. @param {'all'|'owned'|'missing'} which */
+/** Card sheets of the open binder, in the page's order. @param {'all'|'owned'|'missing'} which */
 async function printTmsSelected(which = 'all') {
   const { keep, none } = BINDER_PARTS[which];
   const metas = () => binderMetas().filter(keep);
@@ -352,7 +353,7 @@ async function printTmsSelected(which = 'all') {
 
 /** By set, whatever the page's order: the checklist has a heading for each set. */
 function printTmsChecklist(missing = false) {
-  if (binderReady()) openChecklist(binderMetas('set'), 'My binder', missing);
+  if (binderReady()) openChecklist(binderMetas('set'), binderName(state.bdId), missing);
 }
 
 // Single set. `setModeMetas` lives in setmode.js because the card data it synthesises

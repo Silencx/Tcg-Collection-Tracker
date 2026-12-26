@@ -8,11 +8,14 @@
 // Each Pokémon's built card list is cached in state.tmsPokeCache (persisted).
 // =============================================================================
 
+import { binderIds, binderName } from '../binders.js';
 import {
   state,
+  binderPlace,
+  binderTicks,
+  chosenAnywhere,
   rememberPlace,
   saveTms,
-  saveTmsPrints,
   saveTmsOwned,
   saveTmsFilter,
   saveTmsCache,
@@ -68,23 +71,37 @@ export const chosenBook = {
   owned: ownedLists,
   keysOf: popupKeys,
   on: 'tms-in',
-  words: ['added', 'removed'],
 };
 const book = chosenBook;
-const WHERE = 'My binder';
+
+/** One binder's lists for undo.js: still this one's when another binder is open by then. */
+export function binderBook(id = state.bdId) {
+  const { cards, prints, owned } = binderTicks(id);
+  return { binder: id, cards, prints, owned: { cards: owned.cards, prints: owned.prints }, words: ['added', 'removed'] };
+}
+
+/** Its name in a sentence. */
+export const binderLabel = (id = state.bdId) => (binderIds().length > 1 ? `“${binderName(id)}”` : binderName(id));
 
 /**
  * Change what is chosen. A first card in an empty binder settles that nothing is owned yet:
  * the notice about ticks from before that (binder.js) is not for a new binder.
  */
-function choose(mutate) {
-  const wasEmpty = !state.tmsIncluded.size;
-  changeChosen(chosenBook, mutate);
-  if (wasEmpty && state.tmsIncluded.size && !tmsOwnedKnown()) settleTmsOwned();
+function choose(mutate, id = state.bdId) {
+  const lists = binderBook(id),
+    wasEmpty = !lists.cards.size;
+  changeChosen(lists, mutate);
+  if (wasEmpty && lists.cards.size && !tmsOwnedKnown(id)) settleTmsOwned(id);
 }
 
 /** The same with an undo, for many cards or for one you had. @returns {object|null} for takeBack */
-export const chooseWithUndo = mutate => bulkTicks(chosenBook, WHERE, saveChosen, () => choose(mutate));
+export const chooseWithUndo = (mutate, id = state.bdId) =>
+  bulkTicks(
+    binderBook(id),
+    binderLabel(id),
+    () => saveChosen(id),
+    () => choose(mutate, id),
+  );
 
 /** A chosen card's data and its Pokémon; `c` is undefined while that Pokémon's list is not loaded. */
 export function tmsCard(id) {
@@ -133,6 +150,7 @@ function renderTMS(back = goBack) {
   // Generation filter and search, in this mode's bar so they stay in view.
   const bar = document.getElementById('tms-filter-bar');
   bar.textContent = '';
+  bar.classList.remove('only-back');
   const genDiv = document.createElement('div');
   genDiv.className = 'tms-gen-filter';
   // One button per generation the catalogue holds, so a new generation in data/species.json
@@ -173,7 +191,7 @@ function renderTMS(back = goBack) {
   backBtn.type = 'button';
   backBtn.className = 'bar-btn';
   backBtn.id = 'binder-back';
-  backBtn.textContent = '‹ My binder';
+  backBtn.textContent = `‹ ${binderName(state.bdId)}`;
   backBtn.onclick = () => goBack();
   bar.append(backBtn, srch, genDiv);
 
@@ -303,7 +321,7 @@ async function mirrorCards(rows, pokeName) {
       serie,
       rules: LIST_RULES,
     };
-    const has = lang => hasTile(lang, setId, localId, meta.names, state.tmsIncluded);
+    const has = lang => hasTile(lang, setId, localId, meta.names, chosenAnywhere);
     const tile = lang => ({ id: mirrorTileId(lang, c.id), ...shared, lang: lang.badge, langColor: lang.color });
     return [
       ...TILE_LANGS.art.filter(has).map(lang => {
@@ -386,7 +404,7 @@ export async function fetchTmsCardsForPoke(pokeName) {
   // api/jp-source.js (catalogue → Bulbapedia), exactly like the Master-Set JP injection.
   const [cardRes, jp, asian] = await Promise.all([
     router.getCards([pokeName]).catch(e => ({ error: e })),
-    getJpCards([pokeName], { keep: state.tmsIncluded }).catch(e => ({ rows: [], sets: new Map(), error: e })),
+    getJpCards([pokeName], { keep: chosenAnywhere }).catch(e => ({ rows: [], sets: new Map(), error: e })),
     getAsianCards([pokeName]).catch(() => ({ cards: [], failed: ['all'] })),
   ]);
   // The router answers from the overrides alone when everything else is down.
@@ -402,7 +420,7 @@ export async function fetchTmsCardsForPoke(pokeName) {
 
   // A list never gets shorter under your ticks: a card you included stays.
   const listed = new Set(cards.map(c => c.id));
-  for (const c of cached || []) if (state.tmsIncluded.has(c.id) && !listed.has(c.id)) cards.push({ ...c, rules: LIST_RULES });
+  for (const c of cached || []) if (chosenAnywhere.has(c.id) && !listed.has(c.id)) cards.push({ ...c, rules: LIST_RULES });
 
   state.tmsPokeCache.set(pokeName, cards);
   // Without the Japanese or an Asian list this one is short, so it is read again next time.
@@ -457,7 +475,8 @@ function renderTmsPopup(pokeName) {
   renderTmsPopupCards(pokeName);
 }
 
-const popupLine = (pokeName, shown) => `${tmsCountForPoke(pokeName)} in My binder · ${shown} shown. Click a card to add it or take it out.`;
+const popupLine = (pokeName, shown) =>
+  `${tmsCountForPoke(pokeName)} in ${binderLabel()} · ${shown} shown. Click a card to add it or take it out.`;
 
 function renderTmsPopupCards(pokeName) {
   const subEl = document.getElementById('tms-popup-sub');
@@ -630,11 +649,10 @@ export function syncTmsTicks() {
 }
 
 /** Choosing counts as "where you left off" on Home, as ticking does: a new binder starts with it. */
-function saveChosen() {
-  saveTmsPrints();
-  saveTms();
-  if (tmsOwnedKnown()) saveTmsOwned(); // or the notice in binder.js would never show
-  rememberPlace({ mode: 'tms' });
+function saveChosen(id = state.bdId) {
+  saveTms(id);
+  if (tmsOwnedKnown(id)) saveTmsOwned(id); // or the notice in binder.js would never show
+  rememberPlace(binderPlace(id));
 }
 
 function showCounts() {
@@ -652,7 +670,7 @@ function showCounts() {
 function tmsPopupBulk(include) {
   const visible = state._tmsPopupAllCards.filter(c => state.tmsActiveLangs.has(c.lang));
   const chosen = visible.filter(c => state.tmsIncluded.has(c.id)).length;
-  if (!include && !confirmUntick(chosen, `Take ${chosen} cards out of My binder?`)) return;
+  if (!include && !confirmUntick(chosen, `Take ${chosen} cards out of ${binderLabel()}?`)) return;
   // In the tiles view a print tile is what you see, so "add all" chooses every print.
   const everyPrint = include && state.printView === 'tiles';
   chooseWithUndo(() => {
@@ -697,13 +715,13 @@ function _updateTmsTile(pokeName) {
 
 const byPrint = () => state.printView !== 'off';
 /** "12 of 40" as numbers, counted the way the prints are shown now. */
-export const countBinder = () => binderCount(chosenBook, byPrint());
+export const countBinder = (id = state.bdId) => binderCount(binderBook(id), byPrint());
 
 function _updateTmsStats() {
   const el = document.getElementById('stats');
   // Not while the binder itself is on the page: it shows how many of them you have.
   if (!el || state.appMode !== 'tms' || !document.getElementById('tms-poke-grid')) return;
-  el.textContent = `${countBinder().total} in My binder`;
+  el.textContent = `${countBinder().total} in ${binderLabel()}`;
 }
 
 // ── TMS: Close popup ──────────────────────────────────────────────────────────

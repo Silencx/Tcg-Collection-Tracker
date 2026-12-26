@@ -19,11 +19,11 @@ Your collections are saved in your own browser, so make a backup now and then: *
 - **Master sets** — every card of what you choose, in every set, once per language: a
   Pokémon, an illustrator, or a theme such as Rocket or Radiant. Make as many as you like.
 - **Sets** — pick one expansion (and one language) and complete it card by card.
-- **My binder** — a binder you curate. Choose the cards you want once, under **Add cards**:
+- **My binders** — binders you curate, as many as you like. Choose the cards you want once, under **Add cards**:
   open a Pokémon and pick exactly which of its cards, in which languages, belong in it.
   After that the page shows only those, and a click means "I have it": 12 of 40.
 
-Every checklist is kept separately, each master set too, so ticking a card in one never
+Every checklist is kept separately, each master set and each binder too, so ticking a card in one never
 changes another. Each page opens where you left it. The pages are tabs at the top, or at the bottom on a
 phone. **Print** has the checklists; **More** has everything used less often: sort,
 refresh, messages, backup and settings. On a phone Print is in More too.
@@ -37,37 +37,43 @@ set, in any order: `charizard 199`, `pikachu 25 151` or `199/165`. Zeros in fron
 accents do not matter. On a phone it is above the page's title, and under **More**.
 
 - It searches the languages you track; the list beside the choices has the others.
-- You see one collection at a time: choose **Master sets**, **Sets** or **My binder** above
-  the results, and with more than one master set also which. It starts with the page you
+- You see one collection at a time: choose **Master sets**, **Sets** or **My binders** above
+  the results, and with more than one master set or binder also which. It starts with the page you
   came from, and a tick goes only into the one chosen.
-- **In My binder** a card you have not chosen yet says **Add to binder**. After that you can
+- **In a binder** a card you have not chosen yet says **Add to binder**. After that you can
   tick it.
 - A brand-new card can take up to a week to show in search. It is on its page as usual.
 - **In Master sets** a card of a Pokémon or language that is not in the set offers to add
   that first, so that you can always find your tick again. Trainer and Energy cards can
   be ticked in Sets, and in a master set whose illustrator or theme has them.
-- **Japanese cards** are in Master sets and My binder. Sets does not have them.
+- **Japanese cards** are in Master sets and binders. Sets does not have them.
 - A tick here is for the card. Name its print on the card's own page.
 
 **Also in.** A card's preview and the search results can say where else you have it, for
 example "Also in: 151 (Reverse holo) · My binder". Home asks once whether you want this;
 **More** → **Settings** → **Cards in other collections** changes it. It never changes a tick.
-From My binder only cards you have count.
+From a binder only cards you have count.
 
-### My binder
+### My binders
+- **+ New binder** makes another one, for example a trade binder or a wish list. Each has its
+  own cards and its own ticks, so one card can be in two binders and ticked in only one.
+- The binder you had before there could be several is your first one, called My binder, with
+  every card and tick as it was.
+- Renaming and deleting are under **⋯** on the binder, and under **More** when it is open.
+  Deleting asks first, and can be undone until you reload the page.
 - **By Pokémon / By set** changes the order, and is remembered on your device.
-- To take a card out, open its preview and choose **Remove from My binder**, or click it
+- To take a card out, open its preview and choose **Remove from** (its name), or click it
   again under **Add cards**. The binder then also forgets that you have it. **Undo** brings
   back both.
 - With **Print variants** on, every print you chose counts on its own. A card you ticked
   without naming its print stays under Missing, outlined in dashed gold, until you do.
 - Cards you ticked before the binder asked what you have are the cards you chose. None is
   marked as owned: tick them yourself, or choose **I have all of them** once.
-- **More** → **Untick all** keeps the cards in the binder. **Settings** → **Empty my binder**
+- **More** → **Untick all** keeps the cards in the binder. **Settings** → **Empty this binder**
   takes them out.
 
 ### Ticking and progress
-- **All / Missing / Owned**, in Master sets, an open set and My binder, shows only the cards
+- **All / Missing / Owned**, in Master sets, an open set and a binder, shows only the cards
   you still need or have. A card you tick under Missing stays in place, so you can correct
   a wrong click; press **Missing ↻** to update the list. Select all then ticks what is shown.
 - **Undo** appears after every button that changes many ticks at once: Select all, a set's
@@ -84,7 +90,7 @@ From My binder only cards you have count.
 set, and a card that fits two of them is in it once.
 
 - **Pokémon**: all 1,025 species, by English name, the name in another language ("Glurak",
-  "ピカチュウ") or dex number ("25"). My binder uses the same catalogue.
+  "ピカチュウ") or dex number ("25"). Binders use the same catalogue.
 - **Illustrators**: every card someone drew, Trainer and Energy cards included. "clay" finds
   Yuka Morii and "crochet" Asako Ito. Which illustrator works in what is a short list made
   by hand, as the card data does not say it.
@@ -98,7 +104,7 @@ and Portuguese printings. The Japanese and other Asian cards come with Pokémon 
 **+ Add** in an open set changes what is in it. Renaming and deleting are under **⋯** on the
 set, and under **More** when it is open. Deleting takes its ticks along, asks first, and can
 be undone until you reload the page. The list you had before there could be several is your
-first set, with every tick as it was. For cards you pick one by one there is My binder.
+first set, with every tick as it was. For cards you pick one by one there are binders.
 
 ### Languages, and cameo appearances
 - **English, German, French, Spanish, Italian, Portuguese** show real card images from
@@ -212,9 +218,9 @@ for a whole collection.
 - **Print selected**: a photo-accurate 9-up sheet of the cards you ticked, in the
   languages shown.
 - **Print checklist**: every card on the page as compact text, with your ticks filled in.
-  In My binder it lists the cards you chose.
+  In a binder it lists the cards you chose.
 - **Print missing**: only the cards you still need, for a want list or trades.
-- My binder prints sheets of all your cards, of the ones you have, or of the ones you miss:
+- A binder prints sheets of all your cards, of the ones you have, or of the ones you miss:
   stand-ins for the empty slots.
 
 ### Backup, transfer, sharing and themes
@@ -917,7 +923,7 @@ remove `initSearch()` from `js/main.js` with the search markup in `index.html`.
 (`tcgPokemon_v1`, `tcgFilter_v1`, `tcgChk_v1`, `tcgChkPrints_v1`), so the update moved no tick;
 `tcgMset_main` holds its name, illustrators and themes. Every other set has `tcgMset_<id>`,
 `tcgMsetChk_<id>` and `tcgMsetPrints_<id>`. `msetTicks(id)` in `js/state.js` is the one way to
-a set's ticks, open or not. A backup holds all sets (version 3). Restoring an older backup
+a set's ticks, open or not. A backup holds all sets. Restoring an older backup
 removes the sets it does not have, and says so first. A shared link adds a new set to yours.
 
 `data/themes.json` has the English card ids per illustrator and per rarity, built from TCGdex
@@ -925,6 +931,14 @@ by `tools/build-themes.mjs` every Monday (190 KB, 60 KB gzipped). It is loaded o
 or the search needs it. Spellings of one name are joined; Common, Uncommon and TCG Pocket
 cards are left out. Words in a name need no file. Who works in clay or crochet is `STYLES`
 in `js/api/themes-model.js`.
+
+### Several binders
+
+The same idea, in `js/binders.js`. The first binder keeps `tcgTMS_v1`, `tcgTMSPrints_v1`,
+`tcgTMSOwned_v1` and `tcgTMSOwnedPrints_v1`; `tcgBinder_main` holds its name, once it has one.
+Every other binder has `tcgBinder_<id>`, `tcgBinderPick_<id>` and `tcgBinderPickPrints_<id>`
+(chosen), `tcgBinderChk_<id>` and `tcgBinderPrints_<id>` (owned). `binderTicks(id)` in
+`js/state.js` is the one way to them. A backup with binders is version 4.
 
 ### Prices
 

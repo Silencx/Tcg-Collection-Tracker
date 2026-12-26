@@ -21,7 +21,7 @@
     <button id="btn-mode-dash" class="mode-btn active" onclick="setMode('dash')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6"/></svg>Home</button>
     <button id="btn-mode-master" class="mode-btn" onclick="setMode('master')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h6M15 12h6"/><circle cx="12" cy="12" r="3"/></svg>Master sets</button>
     <button id="btn-mode-set" class="mode-btn" onclick="setMode('set')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="12" height="14" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12"/></svg>Sets</button>
-    <button id="btn-mode-tms" class="mode-btn" onclick="setMode('tms')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM9 3v18M3 8h4M3 16h4"/></svg>My binder</button>
+    <button id="btn-mode-tms" class="mode-btn" onclick="setMode('tms')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM9 3v18M3 8h4M3 16h4"/></svg>My binders</button>
   </nav>
   <!-- Read aloud everywhere, seen only on a phone's pages without cards: elsewhere the
        active tab, the chips or the set's name already say it. -->
@@ -100,6 +100,8 @@
       </div>
       <div id="more-tms" class="menu-group">
         <button class="menu-item" onclick="untickBinder()" title="Your cards stay in the binder, as missing">Untick all</button>
+        <button class="menu-item" onclick="renameBinder()">Rename this binder</button>
+        <button class="menu-item btn-danger" onclick="removeBinder()">Delete this binder</button>
       </div>
       <div class="menu-group">
         <!-- Chips ⇄ tiles, while per-print tracking is on; label from js/ui/printview.js. -->
@@ -172,9 +174,9 @@
               <button class="menu-item btn-danger" onclick="resetAll()">Clear all ticks</button>
             </div>
             <div id="settings-tms-only">
-              <span class="settings-label">My binder data</span>
+              <span class="settings-label">This binder</span>
               <button class="menu-item" onclick="clearTmsCache()" title="Clear cached card data">Clear cache</button>
-              <button class="menu-item btn-danger" onclick="resetTms()">Empty my binder</button>
+              <button class="menu-item btn-danger" onclick="resetTms()">Empty this binder</button>
             </div>
           </div>
         </details>
@@ -204,7 +206,7 @@
     <div class="poke-chips" id="poke-chips"></div>
     <button class="poke-add-btn" onclick="openMsetPicker()" title="Add or remove Pokémon, illustrators and themes">+ Add</button>
   </div>
-  <!-- My binder: Add cards and the order (js/ui/binder.js), or while adding the search and
+  <!-- A binder: the way back to all of them, Add cards and the order (js/ui/binder.js), or while adding the search and
        generation (js/ui/tms.js). The languages are chosen in a Pokémon's own popup. -->
   <div class="bar-part" id="tms-filter-bar"></div>
   <!-- Sets: the list's search, language and sort, or the open set's name. Filled by
@@ -238,6 +240,7 @@
      nothing is ever removed, so each mode's DOM survives a switch away and back. -->
 <div id="dash"></div>
 <div id="ms-shelf"></div>
+<div id="bd-shelf"></div>
 <div class="phone-title" id="ms-title"></div>
 <div id="dyn"></div>
 <div id="tms-app"></div>
@@ -282,7 +285,7 @@
       </div>
       <div class="price-rows" id="preview-price-rows" aria-live="polite"></div>
     </div>
-    <!-- My binder's "Remove from My binder" (js/ui/preview.js). -->
+    <!-- A binder's "Remove from …" (js/ui/preview.js). -->
     <button type="button" class="btn-plain" id="preview-action" hidden></button>
   </div>
 </div>

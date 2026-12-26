@@ -1,5 +1,5 @@
 // =============================================================================
-// ui/binder.js — My binder: the cards you chose, and a tick for each one you have.
+// ui/binder.js — one binder: the cards you chose, and a tick for each one you have.
 //
 // Two pages in #tms-app. The binder shows only chosen cards, and a click means "I have it".
 // "+ Add cards" opens the Pokémon browser (tms.js), where a click chooses. What counts as
@@ -9,7 +9,18 @@
 // id at once, and its name and scan when the list has been found again (findLost).
 // =============================================================================
 
-import { state, rememberPlace, removeTmsCache, saveBinderSort, saveTmsOwned, settleTmsOwned, tmsOwnedKnown } from '../state.js';
+import {
+  state,
+  binderPlace,
+  binderTicks,
+  rememberPlace,
+  removeTmsCache,
+  saveBinderSort,
+  saveTmsOwned,
+  settleTmsOwned,
+  tmsOwnedKnown,
+} from '../state.js';
+import { binderName } from '../binders.js';
 import { BADGE_ORDER } from '../config.js';
 import { pokemonOfCards } from '../api/card-pokemon.js';
 import { imgMeta } from '../api/img-cache.js';
@@ -21,6 +32,8 @@ import { applyCard, applyPrint, printOfKey, printsOf, writeTicks } from './print
 import { createTickView } from './tick-view.js';
 import { cardIdOf, langColor, mkArt, mkTile, onTiles, tilesOfCard } from './tile.js';
 import {
+  binderBook,
+  binderLabel,
   chooseWithUndo,
   chosenBook,
   countBinder,
@@ -35,7 +48,6 @@ import {
 } from './tms.js';
 import { bulkTicks } from './undo.js';
 
-const WHERE = 'My binder';
 const app = () => document.getElementById('tms-app');
 const byPrint = () => state.printView !== 'off';
 
@@ -49,6 +61,7 @@ function readLists() {
   keysOf = byPrint() ? chosenKeys(chosenBook) : new Map();
   stateOf = placeStates(chosenBook, byPrint());
 }
+const onPage = () => state.appMode === 'tms' && state.bdOpen && !adding;
 const placesOf = cardId => keysOf.get(cardId) || [null];
 const statesOf = (cardId, key) => (key ? [key] : placesOf(cardId)).map(k => stateOf(cardId, k));
 
@@ -64,9 +77,15 @@ const book = {
   inView: (view, cardId, key) => statesOf(cardId, key).some(s => inBinderView(view, s)),
 };
 
-function saveOwned() {
-  saveTmsOwned();
-  rememberPlace({ mode: 'tms' });
+function saveOwned(id = state.bdId) {
+  saveTmsOwned(id);
+  rememberPlace(binderPlace(id));
+}
+
+/** Many ticks at once, in one binder; the undo is for that one too. */
+function bulkOwned(mutate, id = state.bdId) {
+  const { cards, prints } = binderTicks(id).owned;
+  bulkTicks({ binder: id, cards, prints }, binderLabel(id), () => saveOwned(id), mutate);
 }
 
 const tickView = createTickView(book, () => {
@@ -86,8 +105,8 @@ function plainCard(id) {
 }
 
 /** Every chosen card, with its data or as a plain card. */
-function binderCards() {
-  return [...state.tmsIncluded].map(id => {
+function binderCards(chosen = state.tmsIncluded) {
+  return [...chosen].map(id => {
     const { c, poke } = tmsCard(id);
     return c ? { ...c, pokeName: poke } : plainCard(id);
   });
@@ -109,9 +128,9 @@ function metaOf(c) {
 }
 
 /** @param {'poke'|'set'} [sort] the page's own order, unless told */
-function groups(sort = state.tmsBySet ? 'set' : 'poke') {
+function groups(sort = state.tmsBySet ? 'set' : 'poke', chosen = state.tmsIncluded) {
   const dex = new Map(state.speciesCatalog.map(p => [p.name, p.dex]));
-  return groupCards(binderCards(), { sort, newestFirst: state.sortDesc, dexOf: n => dex.get(n) ?? Infinity, langs: BADGE_ORDER });
+  return groupCards(binderCards(chosen), { sort, newestFirst: state.sortDesc, dexOf: n => dex.get(n) ?? Infinity, langs: BADGE_ORDER });
 }
 
 const printOf = (c, key) => printsOf(c.variants).find(p => p.key === key) || printOfKey(key);
@@ -134,14 +153,28 @@ export function binderMetas(sort) {
 export const cardsWithoutData = () => [...state.tmsIncluded].filter(id => !tmsCard(id).c).length;
 
 /** The first cards you still miss, of those with data: [{name, num, src}], for Home. */
-export async function nextInBinder(n) {
+export async function nextInBinder(n, id) {
   await loadImageIndex();
-  readLists();
-  return groups()
+  const statesIn = statesOfBinder(id);
+  return groups(undefined, binderTicks(id).cards)
     .flatMap(g => g.cards)
-    .filter(c => c.pokeName && book.inView('missing', c.id))
+    .filter(c => c.pokeName && statesIn(c.id).some(s => s !== 'owned'))
     .slice(0, n)
     .map(c => ({ name: c.pokeName, num: c.localId, src: metaOf(c).imgSources[0] || null }));
+}
+
+/** Pictures for a binder's tile, of cards you have first. @returns {Promise<string[]>} */
+export async function binderFaces(id, n) {
+  await loadImageIndex();
+  const { cards, owned } = binderTicks(id);
+  const out = [];
+  for (const cardId of [...owned.cards, ...[...cards].filter(c => !owned.cards.has(c))]) {
+    const { c, poke } = tmsCard(cardId),
+      src = c && tmsMeta(c, poke).imgSources[0];
+    if (src) out.push(src);
+    if (out.length === n) break;
+  }
+  return out;
 }
 
 // ── TILES ─────────────────────────────────────────────────────────────────────
@@ -198,24 +231,37 @@ function toggle(tile, cardId, key) {
   changeCard(tile, () => tickPlaces(chosenBook, cardId, keys, on));
 }
 
+/** cardId → the state of each of its places in a binder that need not be the open one. */
+function statesOfBinder(id) {
+  const lists = binderBook(id),
+    keys = byPrint() ? chosenKeys(lists) : new Map(),
+    at = placeStates(lists, byPrint());
+  return cardId => (keys.get(cardId) || [null]).map(k => at(cardId, k));
+}
+
 /** For search: what you have of a card. @returns {'owned'|'some'|'missing'|null} null: not chosen */
-export function binderCard(cardId) {
-  if (!state.tmsIncluded.has(cardId)) return null;
-  readLists();
-  const states = statesOf(cardId);
+export function binderCard(cardId, id) {
+  if (!binderTicks(id).cards.has(cardId)) return null;
+  const states = statesOfBinder(id)(cardId);
   return states.every(s => s === 'owned') ? 'owned' : states.every(s => s === 'missing') ? 'missing' : 'some';
 }
 
 /** The same tick as a click on its tile, from search. */
-export function tickInBinder(cardId) {
-  const on = binderCard(cardId) !== 'owned';
-  bulkTicks(book, WHERE, saveOwned, () => tickPlaces(chosenBook, cardId, placesOf(cardId), on));
+export function tickInBinder(cardId, id) {
+  const on = binderCard(cardId, id) !== 'owned',
+    lists = binderBook(id);
+  const keys = (byPrint() && chosenKeys(lists).get(cardId)) || [null];
+  bulkOwned(() => tickPlaces(lists, cardId, keys, on), id);
 }
 
 function preview(cardId, print) {
   const card = binderCards().find(c => c.id === cardId);
   if (card)
-    openPreview(metaOf(card), { cardId, print, here: 'tms' }, { label: 'Remove from My binder', run: () => takeOut(cardId, print) });
+    openPreview(
+      metaOf(card),
+      { cardId, print, here: 'tms' },
+      { label: `Remove from ${binderName(state.bdId)}`, run: () => takeOut(cardId, print) },
+    );
 }
 
 function takeOut(cardId, key) {
@@ -242,6 +288,19 @@ function button(cls, text, onClick) {
   b.type = 'button';
   b.addEventListener('click', onClick);
   return b;
+}
+
+const backButton = text => {
+  const b = button('bar-btn', text, () => document.dispatchEvent(new CustomEvent('tcg:close-binder')));
+  b.setAttribute('aria-label', 'All binders');
+  return b;
+};
+
+/** On a phone, above the cards. */
+function phoneTitle(...more) {
+  const title = el('div', 'phone-title');
+  title.append(backButton('‹ All'), ...more);
+  return title;
 }
 
 function addButton(cls) {
@@ -286,7 +345,7 @@ function emptyPanel() {
     steps.append(li);
   }
   p.append(el('h2', 'dash-continue-name', 'Choose the cards you want in your binder'), steps, addButton('btn-main'));
-  p.append(el('p', 'dash-note', 'My binder keeps its own ticks. Your sets and Master sets do not change.'));
+  p.append(el('p', 'dash-note', 'Each binder keeps its own ticks. Your other binders, Sets and Master sets do not change.'));
   return p;
 }
 
@@ -294,14 +353,14 @@ function emptyPanel() {
 function notice() {
   const n = state.tmsIncluded.size,
     box = el('section', 'dash-panel binder-notice');
-  box.setAttribute('aria-label', 'What changed in My binder');
+  box.setAttribute('aria-label', 'What changed in this binder');
   const close = () => {
     settleTmsOwned();
     box.remove();
     focusOn('binder-add');
   };
   const all = () => {
-    bulkTicks(book, WHERE, saveOwned, () => ownAll(chosenBook));
+    bulkOwned(() => ownAll(binderBook()));
     close();
     syncBinder();
   };
@@ -330,7 +389,8 @@ const placeList = () => JSON.stringify(binderPlaces(chosenBook, byPrint()).map(p
 
 function drawBar(any) {
   const bar = document.getElementById('tms-filter-bar');
-  bar.replaceChildren();
+  bar.replaceChildren(backButton('‹ All binders'), el('strong', '', binderName(state.bdId)));
+  bar.classList.toggle('only-back', !any);
   if (!any) return;
   const track = el('div', 'dash-exp-track binder-track'),
     fill = el('div', 'dash-exp-fill');
@@ -349,15 +409,14 @@ function draw() {
   drawBar(any);
   installTiles(root);
   if (!any) {
-    root.replaceChildren(emptyPanel());
+    root.replaceChildren(phoneTitle(), emptyPanel());
     document.getElementById('stats').textContent = '';
     updateTmsPrintSelBtn();
     return;
   }
-  const title = el('div', 'phone-title'),
-    count = el('span', 'phone-title-count');
+  const count = el('span', 'phone-title-count');
   count.id = 'binder-count';
-  title.append(el('h2', '', WHERE), count);
+  const title = phoneTitle(el('h2', '', binderName(state.bdId)), count);
   const line = el('p', 'binder-line');
   line.id = 'binder-line';
   const list = el('div', 'binder-groups');
@@ -463,7 +522,7 @@ async function findLost() {
   });
   if (ok) ids.forEach(id => looked.add(id));
   lost = ok ? null : 'failed';
-  if (state.appMode === 'tms' && !adding) draw();
+  if (onPage()) draw();
 }
 
 // ── ENTRY POINTS ──────────────────────────────────────────────────────────────
@@ -481,7 +540,7 @@ export function renderBinder() {
   }
   indexAsked = true;
   return Promise.race([loadImageIndex(), new Promise(r => setTimeout(r, INDEX_WAIT_MS))]).then(() => {
-    if (state.appMode === 'tms' && !adding) draw();
+    if (onPage()) draw();
   });
 }
 
@@ -517,7 +576,7 @@ export function syncBinder() {
 
 /** Repaint in the current print view (js/ui/printview.js). Entering the page draws it anyway. */
 export function rerenderBinder() {
-  if (state.appMode !== 'tms') return;
+  if (state.appMode !== 'tms' || !state.bdOpen) return;
   if (adding) rerenderTmsPopup();
   else draw();
 }
@@ -526,11 +585,11 @@ export function rerenderBinder() {
 export function untickBinder() {
   const { owned } = countBinder();
   if (!state.tmsOwned.size) {
-    alert('Nothing is ticked in My binder.');
+    alert(`Nothing is ticked in ${binderLabel()}.`);
     return;
   }
-  if (!confirmUntick(owned, `Untick all ${owned} cards in My binder? They stay in it as missing.`)) return;
-  bulkTicks(book, WHERE, saveOwned, () => {
+  if (!confirmUntick(owned, `Untick all ${owned} cards in ${binderLabel()}? They stay in it as missing.`)) return;
+  bulkOwned(() => {
     state.tmsOwned.clear();
     state.tmsOwnedPrints.clear();
   });
@@ -540,10 +599,11 @@ export function untickBinder() {
 /** Inline-onclick target (Settings): no chosen cards, and so none owned. */
 export function resetTms() {
   if (!state.tmsIncluded.size) {
-    alert('My binder is empty.');
+    alert(`${binderLabel()} is empty.`);
     return;
   }
-  if (!confirm('Take every card out of My binder, and forget which ones you have? You can undo this until you reload the page.')) return;
+  const text = `Take every card out of ${binderLabel()}, and forget which ones you have? You can undo this until you reload the page.`;
+  if (!confirm(text)) return;
   chooseWithUndo(() => {
     for (const list of [state.tmsIncluded, state.tmsPrints, state.tmsOwned, state.tmsOwnedPrints]) list.clear();
   });
@@ -552,7 +612,7 @@ export function resetTms() {
 
 /** Inline-onclick target (Settings): the downloaded card lists only. */
 export function clearTmsCache() {
-  if (!confirm('Clear the downloaded card lists of My binder? Your cards and ticks stay, and the lists are loaded again.')) return;
+  if (!confirm('Clear the downloaded card lists of your binders? Your cards and ticks stay, and the lists are loaded again.')) return;
   state.tmsPokeCache.clear();
   state.tmsCacheTimes.clear();
   removeTmsCache();

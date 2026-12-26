@@ -32,6 +32,7 @@ import {
   isValidPrintView,
 } from '../config.js';
 import { LIST_PAIRS, collectionsWith } from '../collections.js';
+import { binderKey, binderListKeys, extraBinders, readBinder } from '../binders.js';
 import { MAIN, extraIds, recordKey, tickKeys } from '../msets.js';
 import { migrateIdToken } from '../api/id-migration.js';
 import { binderCount } from './binder-model.js';
@@ -45,6 +46,7 @@ export const TICK_STORES = LIST_PAIRS.flatMap(({ cards, prints }) => [cards, pri
 
 /** The version a backup needs: the oldest app that can read all of it (config.BACKUP_VERSION). */
 export function backupVersion(keys) {
+  if (extraBinders(Object.keys(keys)).length || Object.hasOwn(keys, binderKey(MAIN))) return 4;
   // An older app would drop the other sets, and what the first one has besides Pokémon.
   if (extraIds(Object.keys(keys)).length || Object.hasOwn(keys, recordKey(MAIN))) return 3;
   return Object.hasOwn(keys, TMSOWNEDSTORE) ? 2 : 1;
@@ -56,10 +58,11 @@ export function backupVersion(keys) {
  * @param {(key:string)=>Iterable<string>} listOf the list under a storage key
  * @param {boolean} byPrint whether the binder counts chosen prints, as its page does
  * @param {Array<{id:string, name:string}>} [msets] with more than one Master set each is named
+ * @param {Array<{id:string, name:string}>} [binders] and so with binders
  */
-export function describeLists(listOf, byPrint, msets = []) {
+export function describeLists(listOf, byPrint, msets = [], binders = []) {
   const read = ({ cards, prints }) => ({ cards: new Set(listOf(cards)), prints: new Set(listOf(prints)) });
-  return collectionsWith(msets)
+  return collectionsWith(msets, binders)
     .map(({ name, ticks, owned }) => {
       if (!owned) return `${name} ${new Set(listOf(ticks.cards)).size}`;
       const n = binderCount({ ...read(ticks), owned: read(owned) }, byPrint);
@@ -109,11 +112,12 @@ function readCardCache(raw) {
 
 /**
  * @param {string} text the chosen file
- * @returns {{error:string} | {writes:[string,string][], clear:string[], holds:string, extra:string[]}}
+ * @returns {{error:string} | {writes:[string,string][], clear:string[], holds:string,
+ *   extra:{msets:string[], binders:string[]}}}
  *   `writes` has the ticks first and the card cache last, so if space runs out it is not
  *   the ticks that go missing. `clear` = tick stores this backup does not have.
- *   `holds` says what is in it (describeLists), `extra` are the ids of the Master sets in it
- *   besides the first: whoever writes it also removes the ones it does not have.
+ *   `holds` says what is in it (describeLists), `extra` are the ids of the Master sets and
+ *   binders in it besides the first: whoever writes it also removes the ones it does not have.
  */
 export function readBackup(text) {
   let payload;
@@ -133,7 +137,8 @@ export function readBackup(text) {
   const raw = key => payload.keys[key];
 
   const extra = extraIds(Object.keys(payload.keys));
-  const pairs = [...LIST_PAIRS, ...extra.map(tickKeys)];
+  const extraB = extraBinders(Object.keys(payload.keys));
+  const pairs = [...LIST_PAIRS, ...extra.map(tickKeys), ...extraB.map(binderListKeys).flatMap(k => [k.ticks, k.owned])];
   const lists = new Map();
   for (const key of pairs.flatMap(p => [p.cards, p.prints])) {
     if (!has(key)) continue;
@@ -161,7 +166,10 @@ export function readBackup(text) {
   const first = msetName(readMset({ ...records.get(MAIN), pokes }));
   const hasFirst = has(POKESTORE) || kept.get(tickKeys(MAIN).cards)?.length;
   const msets = [...(hasFirst ? [{ id: MAIN, name: first }] : []), ...extra.map(id => ({ id, name: msetName(records.get(id)) }))];
-  const holds = describeLists(key => kept.get(key) || [], isValidPrintView(view) && view !== 'off', msets);
+  const hasFirstBinder = has(binderListKeys(MAIN).ticks.cards) || has(binderKey(MAIN));
+  const binders = [...(hasFirstBinder ? [MAIN] : []), ...extraB].map(id => ({ id, ...readBinder(parsedObject(raw(binderKey(id)))) }));
+  for (const { id, name, made } of binders) if (has(binderKey(id))) writes.push([binderKey(id), JSON.stringify({ name, made })]);
+  const holds = describeLists(key => kept.get(key) || [], isValidPrintView(view) && view !== 'off', msets, binders);
   for (const key of NAME_LISTS) {
     const list = has(key) && parseArray(raw(key));
     if (list) writes.push([key, JSON.stringify(strings(list))]);
@@ -172,6 +180,6 @@ export function readBackup(text) {
   if (has(LASTPLACESTORE) && parseArray(raw(LASTPLACESTORE))) writes.push([LASTPLACESTORE, raw(LASTPLACESTORE)]);
   if (has(TMSCACHESTORE)) writes.push([TMSCACHESTORE, JSON.stringify(readCardCache(raw(TMSCACHESTORE)))]);
 
-  const clear = [...pairs.flatMap(p => [p.cards, p.prints]), recordKey(MAIN)].filter(key => !has(key));
-  return { writes, clear, holds, extra };
+  const clear = [...pairs.flatMap(p => [p.cards, p.prints]), recordKey(MAIN), binderKey(MAIN)].filter(key => !has(key));
+  return { writes, clear, holds, extra: { msets: extra, binders: extraB } };
 }

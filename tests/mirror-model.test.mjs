@@ -75,7 +75,7 @@ test('the bell note says what TCGdex has, and works without data/sets.json', () 
   const note = mirrorNotice(kr, cardListShare(META, 'ko'));
   assert.match(note, /^<strong>Korean \(KR\)<\/strong>: /);
   assert.match(note, /TCGdex has card lists for 1 of 3 Korean sets so far\./);
-  assert.match(note, /Master sets and My binder show the cards on those lists, so some can be missing/);
+  assert.match(note, /Master sets and binders show the cards on those lists, so some can be missing/);
   assert.match(note, /href="https:\/\/krystalkollectz\.com\/pages\/card-lists" target="_blank" rel="noopener"/);
   const bare = mirrorNotice(kr, null);
   assert.match(bare, /card lists for only a part of the Korean sets\./);

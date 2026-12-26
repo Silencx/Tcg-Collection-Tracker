@@ -8,10 +8,10 @@ const pair = (cards = [], prints = []) => ({ cards: new Set(cards), prints: new 
 const lists = ({ master = pair(), set = pair(), tms = pair(), owned = pair() } = {}) => ({
   masters: [{ id: 'main', name: 'Mew', ...master }],
   set,
-  tms: { ...tms, owned },
+  binders: [{ id: 'main', name: 'My binder', ...tms, owned }],
 });
 const by = { setName: (id, badge) => (id === 'sv03.5' ? (badge === 'DE' ? '151 (deutsch)' : '151') : id), byPrint: true };
-const places = (id, here, l, opts = by) => alsoIn(id, here === 'master' ? 'master:main' : here, l, opts);
+const places = (id, here, l, opts = by) => alsoIn(id, here === 'set' ? here : `${here}:main`, l, opts);
 
 test('names the set, the print and the binder', () => {
   const have = lists({
@@ -76,5 +76,17 @@ test('with more than one Master set each is named, and only the one you are in i
   const l = lists({ master: have });
   l.masters.push({ id: 'b', name: 'Clay', ...have }, { id: 'c', name: 'Empty', ...pair() });
   assert.deepEqual(alsoIn('EN_sv05-010', 'master:b', l, by), ['Master set “Mew” (Holo)']);
-  assert.deepEqual(alsoIn('EN_sv05-010', 'tms', l, by), ['Master set “Mew” (Holo)', 'Master set “Clay” (Holo)']);
+  assert.deepEqual(alsoIn('EN_sv05-010', 'tms:main', l, by), ['Master set “Mew” (Holo)', 'Master set “Clay” (Holo)']);
+});
+
+test('and so are binders', () => {
+  const have = { ...pair(['EN_sv05-010']), owned: pair(['EN_sv05-010']) };
+  const l = lists({});
+  l.binders = [
+    { id: 'main', name: 'My binder', ...have },
+    { id: 'b', name: 'Trade', ...have },
+    { id: 'c', name: 'Wishes', ...pair(['EN_sv05-010']), owned: pair() },
+  ];
+  assert.deepEqual(alsoIn('EN_sv05-010', 'tms:b', l, by), ['Binder “My binder”']);
+  assert.deepEqual(alsoIn('EN_sv05-010', 'set', l, by), ['Binder “My binder”', 'Binder “Trade”']);
 });

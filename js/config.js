@@ -12,7 +12,8 @@ export const SCHEMA_VERSION = 1;
 // Raise it when a backup holds something an older version would drop.
 //   2: My binder's owned cards
 //   3: more than one Master set
-export const BACKUP_VERSION = 3;
+//   4: more than one binder, or one with a name of its own
+export const BACKUP_VERSION = 4;
 
 // ── APP MODES ─────────────────────────────────────────────────────────────────
 // The single source of truth for "how many modes are there".

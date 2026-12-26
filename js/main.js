@@ -11,7 +11,8 @@
 // function the markup expects to exist — treat it as the wiring manifest.
 // =============================================================================
 
-import { state, saveMode, damagedLists, msetOf, openMset } from './state.js';
+import { state, saveMode, damagedLists, msetOf, openBinder, openMset } from './state.js';
+import { binderName } from './binders.js';
 import * as storage from './storage.js';
 import { PALETTE_KEY, DEFAULT_MODE, isValidMode } from './config.js';
 import {
@@ -31,7 +32,7 @@ import {
 } from './ui/masterset.js';
 import { closePreview } from './ui/preview.js';
 import { closeTmsPopup } from './ui/tms.js';
-import { renderBinder, syncBinder, showBinderView, untickBinder, resetTms, clearTmsCache } from './ui/binder.js';
+import { rerenderBinder, renderBinder, syncBinder, showBinderView, untickBinder, resetTms, clearTmsCache } from './ui/binder.js';
 import { printSelected, printChecklist, printTmsSelected, printTmsChecklist, printSetSelected, printSetChecklist } from './ui/print.js';
 import { installStorageQuotaHandler } from './ui/banners.js';
 import { installSymbolFallback } from './ui/symbol-fallback.js';
@@ -46,6 +47,7 @@ import {
   migrateCheckedOnBoot,
 } from './ui/io.js';
 import { listKey, madeOf, msetName } from './ui/mset-model.js';
+import { removeBinder, renameBinder, renderBinderShelf } from './ui/binder-shelf.js';
 import { removeMset, renameMset, renderShelf } from './ui/mset-shelf.js';
 import { initSetNav, toggleSetNav, setNavApplyMode } from './ui/setnav.js';
 import { toggleCollapseAll } from './ui/collapse.js';
@@ -154,6 +156,7 @@ const MODE_PANELS = {
   'tms-app': 'block',
   'set-app': 'block',
   'ms-shelf': 'block',
+  'bd-shelf': 'block',
   dyn: '',
   'ms-title': '',
   // The row under the tabs.
@@ -187,8 +190,9 @@ const MODE_PANELS = {
 /** Which of the above each mode shows. Anything not listed is hidden. */
 const MODE_VISIBLE = {
   dash: ['dash', 'dash-bar', 'home-switch'],
-  // Master sets with all of them on the page, and with one open.
+  // Master sets and binders with all of them on the page, and with one open.
   shelf: ['ms-shelf'],
+  binders: ['bd-shelf'],
   master: [
     ...['ms-back', 'poke-bar', 'stats', 'ms-view', 'lang-bar', 'ms-title', 'dyn'],
     ...['filter-menu', 'print-menu', 'print-items', 'print-master', 'more-master', 'settings-master-only'],
@@ -214,7 +218,10 @@ const MODE_TITLE = {
     h1: () => (state.msOpen ? `Master set: ${openMsetName()}` : 'Master sets'),
     doc: () => (state.msOpen ? `${openMsetName()} — Master set` : 'Master sets — Pokémon TCG'),
   },
-  tms: { h1: () => 'My binder', doc: () => 'My Binder — Pokémon TCG' },
+  tms: {
+    h1: () => (state.bdOpen ? binderName(state.bdId) : 'My binders'),
+    doc: () => (state.bdOpen ? `${binderName(state.bdId)} — Binder` : 'My binders — Pokémon TCG'),
+  },
   set: { h1: () => openSetName() || 'Sets', doc: () => (openSetName() ? `${openSetName()} — Set Checklist` : 'Sets — Pokémon TCG') },
 };
 
@@ -225,8 +232,8 @@ function openMsetName() {
 
 /** Cosmetic half of mode switching: which chrome and which render container are shown. */
 function applyModeUI(mode) {
-  const shelf = mode === 'master' && !state.msOpen;
-  const visible = MODE_VISIBLE[shelf ? 'shelf' : mode] || MODE_VISIBLE[DEFAULT_MODE];
+  const page = mode === 'master' && !state.msOpen ? 'shelf' : mode === 'tms' && !state.bdOpen ? 'binders' : mode;
+  const visible = MODE_VISIBLE[page] || MODE_VISIBLE[DEFAULT_MODE];
   for (const [id, shown] of Object.entries(MODE_PANELS)) {
     // Guarded: #tms-app and #dash exist in the markup, but a partial page (tests, a
     // future trimmed build) should skip rather than throw.
@@ -240,8 +247,10 @@ function applyModeUI(mode) {
     else btn.removeAttribute('aria-current');
   }
   document.body.dataset.mode = mode; // for the stylesheet: a phone's bar differs per mode
-  document.body.classList.toggle('ms-open', mode === 'master' && !shelf);
-  setNavApplyMode(shelf ? 'shelf' : mode);
+  document.body.classList.toggle('ms-open', page === 'master');
+  document.body.classList.toggle('on-shelf', page !== mode); // it has no controls of its own
+  if (page !== 'tms') document.body.classList.remove('binder-open');
+  setNavApplyMode(page);
   syncPrintViewUI(); // the chips/tiles switch belongs to the three checklist modes only
   syncPriceUI(); // and so does the € / $ one
 }
@@ -268,7 +277,7 @@ const MODE_ENTER = {
   // So it re-renders on every entry rather than caching like the two below.
   dash: () => renderDashboard(),
   master: () => enterMaster(),
-  tms: () => renderBinder(),
+  tms: () => (state.bdOpen ? renderBinder() : renderBinderShelf()),
   // Async and NOT awaited: it fetches, and setMode is called from an inline onclick.
   // It paints its own loading state and its own failure state, so there is nothing
   // useful for a caller to wait on. Idempotent, so a re-entry is safe.
@@ -321,7 +330,7 @@ function onMsetsChanged({ id, what }) {
   if (what === 'langs' && id === state.msId && state.appMode !== 'master') drawn = null;
   if (state.appMode === 'dash') renderDashboard();
   if (state.appMode !== 'master') return;
-  const showsOpen = document.body.classList.contains('ms-open');
+  const showsOpen = !document.body.classList.contains('on-shelf');
   if (showsOpen !== state.msOpen)
     turnMaster(); // the open one was deleted
   else if (!state.msOpen) renderShelf();
@@ -333,10 +342,46 @@ function onMsetsChanged({ id, what }) {
   }
 }
 
+// The same three for binders.
+function turnBinders() {
+  applyModeUI('tms');
+  applyModeTitle('tms');
+  MODE_ENTER.tms();
+  window.scrollTo(0, 0);
+}
+
+/** @param {string} id @param {string} [view] as openMsetPage */
+function openBinderPage(id, view) {
+  const other = id !== state.bdId;
+  openBinder(id);
+  state.bdOpen = true;
+  if (other || view) showBinderView(view || 'all');
+  if (state.appMode === 'tms') turnBinders();
+  else setMode('tms');
+}
+
+function closeBinder() {
+  state.bdOpen = false;
+  turnBinders();
+  document.querySelector('#bd-shelf button')?.focus({ preventScroll: true });
+}
+
+function onBindersChanged({ id }) {
+  if (state.appMode === 'dash') renderDashboard();
+  if (state.appMode !== 'tms') return;
+  const showsOpen = !document.body.classList.contains('on-shelf');
+  if (showsOpen !== state.bdOpen) {
+    closeTmsPopup(); // the open one was deleted
+    turnBinders();
+  } else if (!state.bdOpen) renderBinderShelf();
+  else if (id === state.bdId) rerenderBinder(); // its name
+}
+
 // Where each mode was scrolled to. The page is one scroller, so without this Home opened
 // halfway down after a look at Master set, and Master set lost its place.
 const scrolled = {}; // mode → {y, set}
-const openedSet = mode => (mode === 'set' ? state.ssTarget : mode === 'master' && state.msOpen ? state.msId : null);
+const openedSet = mode =>
+  (mode === 'set' && state.ssTarget) || (mode === 'master' && state.msOpen && state.msId) || (mode === 'tms' && state.bdOpen && state.bdId);
 
 function restoreScroll(mode, rendered) {
   const was = scrolled[mode];
@@ -380,6 +425,8 @@ function setMode(mode, view) {
 document.addEventListener('tcg:set-mode', e => setMode(e.detail?.mode, e.detail?.view));
 document.addEventListener('tcg:open-mset', e => openMsetPage(e.detail.id, e.detail.view));
 document.addEventListener('tcg:close-mset', closeMset);
+document.addEventListener('tcg:open-binder', e => openBinderPage(e.detail.id, e.detail.view));
+document.addEventListener('tcg:close-binder', closeBinder);
 
 // ── BOOT ──────────────────────────────────────────────────────────────────────
 // `<script type="module">` is deferred, so the DOM is parsed by the time this runs.
@@ -435,9 +482,11 @@ function finishBoot() {
   // Another open tab changed the ticks. The mode on screen repaints; the others do on entry.
   document.addEventListener('tcg:ticks-synced', () => {
     const master = state.msOpen ? syncMasterTicks : renderShelf;
-    ({ dash: renderDashboard, master, tms: syncBinder, set: syncSetTicks })[state.appMode]();
+    const tms = state.bdOpen ? syncBinder : renderBinderShelf;
+    ({ dash: renderDashboard, master, tms, set: syncSetTicks })[state.appMode]();
   });
   document.addEventListener('tcg:msets-changed', e => onMsetsChanged(e.detail));
+  document.addEventListener('tcg:binders-changed', e => onBindersChanged(e.detail));
   // Home says when the last backup was.
   document.addEventListener('tcg:backed-up', () => {
     if (state.appMode === 'dash') renderDashboard();
@@ -504,6 +553,8 @@ Object.assign(window, {
   toggleSort,
   // My binder + print
   untickBinder,
+  renameBinder,
+  removeBinder,
   resetTms,
   clearTmsCache,
   closeTmsPopup,

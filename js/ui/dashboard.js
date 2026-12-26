@@ -18,7 +18,8 @@
 // =============================================================================
 
 import * as storage from '../storage.js';
-import { state, msetOf, msetTicks, saveSetTarget, saveSetPicker, settlePlace } from '../state.js';
+import { state, binderTicks, msetOf, msetTicks, saveSetTarget, saveSetPicker, settlePlace } from '../state.js';
+import { binderIds, binderName } from '../binders.js';
 import { MAIN, msetIds } from '../msets.js';
 import { LANGUAGES, HOMEVIEWSTORE, BACKUPSTORE } from '../config.js';
 import { getSetMeta } from '../api/providers/snapshot.js';
@@ -29,6 +30,7 @@ import { summarise, languageBars, plural, expansionRows, trackedOfCatalog, perce
 import { startedSets, extraCards } from './setmode-model.js';
 import { listKey, msetName } from './mset-model.js';
 import { loadProgress, msetCards, msetGoals, msetProgress } from './mset-progress.js';
+import { newBinder } from './binder-shelf.js';
 import { newMset } from './mset-shelf.js';
 import { continuePlace, backupLine } from './home-model.js';
 import { expansionCard } from './expansion-card.js';
@@ -139,11 +141,14 @@ function missingOfMset(set, cards) {
 /** What a Master set is called in a sentence: with only one, "Master sets" says it. */
 const msetLabel = place => (place.only ? 'Master sets' : `“${place.name}”`);
 
-function binderPlace() {
-  const { owned, total } = countBinder();
+function binderPlace(id) {
+  const { owned, total } = countBinder(id);
   const pct = percentComplete(owned, total);
-  return { mode: 'tms', name: 'My binder', owned, total, pct, open: view => go('tms', view), missing: () => nextInBinder(NEXT) };
+  const open = view => document.dispatchEvent(new CustomEvent('tcg:open-binder', { detail: { id, view } }));
+  return { mode: 'tms', id, name: binderName(id), owned, total, pct, open, missing: () => nextInBinder(NEXT, id) };
 }
+
+const samePlace = (a, b) => a.mode === b.mode && (a.mode === 'set' || a.id === b.id);
 
 function setPlace(row) {
   return { mode: 'set', ...row, open: view => openSet(row.id, { lang: row.lang, view }), missing: () => missingOfSet(row) };
@@ -170,6 +175,14 @@ function startMset() {
   state.msOpen = false;
   go('master');
   newMset();
+}
+
+/** Straight into the only binder there is or can be; else to the page with all of them. */
+function startBinder() {
+  const ids = binderIds();
+  if (!ids.length) newBinder();
+  else if (ids.length === 1) binderPlace(ids[0]).open();
+  else go('tms');
 }
 
 // ── CONTINUE ──────────────────────────────────────────────────────────────────
@@ -229,6 +242,12 @@ function placeCard(place, note) {
   return card;
 }
 
+function newCard(title, blurb, run) {
+  const card = button('dash-card', null, run);
+  card.append(el('span', 'dash-card-title', title), el('span', 'dash-card-blurb', blurb));
+  return card;
+}
+
 function backupPanel() {
   const p = panel(null, 'dash-backup');
   const text = el('div');
@@ -242,7 +261,7 @@ function backupPanel() {
 const allSets = () => button('dash-link', 'All sets', openSetList);
 
 function renderContinue(root, sum, now) {
-  root.append(continuePanel(now.place));
+  if (now.place) root.append(continuePanel(now.place));
   const near = section('Closest to complete', allSets());
   const open = now.sets.filter(s => s.left !== 0).slice(0, 4);
   if (open.length) {
@@ -252,18 +271,14 @@ function renderContinue(root, sum, now) {
   } else near.append(el('p', 'dash-note', sum.setCards ? 'Every set you started is complete.' : 'You have not started a set yet.'));
   root.append(near, backupPanel());
 
-  const own = section('Your master sets and binder');
+  const own = section('Your master sets and binders');
   const cards = el('div', 'dash-cards');
   cards.append(...now.masters.map(m => placeCard(m, m.ticks || m.total ? null : 'Nothing ticked yet')));
   if (!now.masters.length) {
-    const first = button('dash-card', null, startMset);
-    first.append(
-      el('span', 'dash-card-title', 'New master set'),
-      el('span', 'dash-card-blurb', 'Every card of a Pokémon, an illustrator or a theme'),
-    );
-    cards.append(first);
+    cards.append(newCard('New master set', 'Every card of a Pokémon, an illustrator or a theme', startMset));
   }
-  cards.append(placeCard(now.binder, sum.tmsCards ? null : 'Choose exactly the cards you want'));
+  cards.append(...now.binders.map(b => placeCard(b, b.total ? null : 'Choose exactly the cards you want')));
+  if (!now.binders.length) cards.append(newCard('New binder', 'Choose exactly the cards you want', newBinder));
   own.append(cards);
   root.append(own);
 }
@@ -271,6 +286,7 @@ function renderContinue(root, sum, now) {
 // ── OVERVIEW ──────────────────────────────────────────────────────────────────
 
 const ROWS = 10;
+const binderStat = b => (b?.total ? [`${b.owned} of ${b.total}`, `cards in ${b.name}`] : [0, 'cards in a binder']);
 
 function renderOverview(root, sum, now) {
   const stats = el('div', 'dash-stats');
@@ -279,7 +295,7 @@ function renderOverview(root, sum, now) {
     [now.sets.length, 'sets started'],
     [now.sets.filter(s => s.left === 0).length, 'sets complete'],
     now.masters.length > 1 ? [now.masters.length, 'master sets'] : [sum.cards, 'cards in Master sets'],
-    [sum.tmsCards ? `${now.binder.owned} of ${now.binder.total}` : 0, 'cards in My binder'],
+    now.binders.length > 1 ? [now.binders.length, 'binders'] : binderStat(now.binders[0]),
   ]) {
     const box = el('div', 'dash-stat');
     box.append(el('b', '', String(n)), el('span', '', label));
@@ -288,9 +304,9 @@ function renderOverview(root, sum, now) {
 
   const resume = panel('Continue', 'dash-list');
   const near = now.sets.find(s => s.left !== 0);
-  const places = [now.place, near && setPlace(near), ...now.masters, now.binder]
+  const places = [now.place, near && setPlace(near), ...now.masters, ...now.binders]
     .filter(Boolean)
-    .filter((p, i, all) => all.findIndex(q => q.mode === p.mode && (q.mode !== 'master' || q.id === p.id)) === i);
+    .filter((p, i, all) => all.findIndex(q => samePlace(q, p)) === i);
   for (const place of places) {
     const row = button('dash-row', null, () => place.open());
     row.append(el('span', 'dash-row-name', place.name));
@@ -432,15 +448,12 @@ function renderFirstRun(root) {
 
   const goals = section('Start with a goal');
   const cards = el('div', 'dash-cards');
-  for (const [title, blurb, open] of [
+  for (const goal of [
     ['Complete a set', 'Pick one expansion and tick it off.', openSetList],
     ['Make a master set', 'Every card of a Pokémon, an illustrator or a theme, across all sets.', startMset],
-    ['Build my binder', 'Pick exactly the cards you want.', () => go('tms')],
-  ]) {
-    const card = button('dash-card', null, open);
-    card.append(el('span', 'dash-card-title', title), el('span', 'dash-card-blurb', blurb));
-    cards.append(card);
-  }
+    ['Build my binder', 'Pick exactly the cards you want.', startBinder],
+  ])
+    cards.append(newCard(...goal));
   goals.append(cards);
 
   const restore = el('label', 'dash-link', 'Restore it');
@@ -465,7 +478,7 @@ export function setHomeView(view) {
 }
 
 /** The line of totals in the row under the tabs. */
-function renderDashBar(sum, masters) {
+function renderDashBar(sum, masters, binders) {
   const box = document.getElementById('dash-bar');
   if (!box) return;
   const line = el('div', 'dash-bar-text');
@@ -473,10 +486,11 @@ function renderDashBar(sum, masters) {
     [sum.setCards, 'in Sets'],
     [masters.length > 1 ? 0 : sum.cards, 'in Master sets'],
   ].filter(([n]) => n > 0);
-  const { owned, total } = countBinder();
-  if (total) bits.push([`${owned} of ${total}`, 'in My binder']);
+  const { owned, total } = binders.length === 1 ? countBinder(binders[0]) : {};
+  if (total) bits.push([`${owned} of ${total}`, `in ${binderName(binders[0])}`]);
   // Each is a collection of its own, so there is no total of them.
   if (masters.length > 1) bits.push([masters.length, 'master sets', true]);
+  if (binders.length > 1) bits.push([binders.length, 'binders', true]);
   if (!bits.length) line.textContent = 'Nothing ticked yet';
   bits.forEach(([n, where, noCards], i) =>
     line.append(i ? ' · ' : '', el('strong', '', String(n)), noCards ? ` ${where}` : ` ${n === 1 ? 'card' : 'cards'} ${where}`),
@@ -500,12 +514,18 @@ export function renderDashboard() {
   const all = msetIds();
   const used = state.lastPlaces.filter(p => p.mode === 'master').map(p => p.set || MAIN);
   const last = used.find(id => all.includes(id)) || all[0]; // the Overview's lists are about this one
+  const binderAll = binderIds();
   const lastIds = last ? [...msetTicks(last).cards] : [];
-  const ids = { msIds: lastIds, tmsIds: [...state.tmsIncluded], setIds: [...state.ssChecked], pokemon: last ? msetOf(last).pokes : [] };
+  const ids = {
+    msIds: lastIds,
+    tmsIds: binderAll.flatMap(id => [...binderTicks(id).cards]),
+    setIds: [...state.ssChecked],
+    pokemon: last ? msetOf(last).pokes : [],
+  };
   const sum = summarise(ids);
-  renderDashBar(sum, all);
-  // Whoever made a second set is past the first page, ticks or not.
-  if (sum.empty && all.length < 2) {
+  renderDashBar(sum, all, binderAll);
+  // Whoever made a second set or binder is past the first page, ticks or not.
+  if (sum.empty && all.length < 2 && binderAll.length < 2) {
     root.replaceChildren();
     renderFirstRun(root);
     return;
@@ -520,13 +540,18 @@ export function renderDashboard() {
   const sets = startedSets(state.ssChecked, meta || {}, extra);
   const masters = all.map(id => ({ ...masterPlace(id), only: all.length === 1 })),
     master = masters.find(m => m.id === last),
-    binder = binderPlace();
+    binders = binderAll.map(binderPlace);
   const ticks = new Map(masters.map(m => [m.id, m.ticks]));
-  const at = continuePlace(state.lastPlaces, { target: state.ssTarget, sets, masters: ticks, binder: sum.tmsCards });
+  const at = continuePlace(state.lastPlaces, {
+    target: state.ssTarget,
+    sets,
+    masters: ticks,
+    binders: new Map(binders.map(b => [b.id, b.total])),
+  });
   settlePlace(at);
   const row = at.mode === 'set' && sets.find(s => s.id === at.set && s.lang === at.lang);
-  const place = row ? setPlace(row) : (at.mode === 'master' && masters.find(m => m.id === (at.set || MAIN))) || binder;
-  const now = { sets, master, masters, binder, place, dated: summarise({ ...ids, setDates: meta?.dates || {} }) };
+  const place = row ? setPlace(row) : [...masters, ...binders].find(p => p.mode === at.mode && p.id === (at.set || MAIN));
+  const now = { sets, master, masters, binders, place, dated: summarise({ ...ids, setDates: meta?.dates || {} }) };
 
   root.replaceChildren();
   (view === 'overview' ? renderOverview : renderContinue)(root, sum, now);
