@@ -59,8 +59,9 @@ export function uniqueSetCodes(sets) {
  * Empty when none can, so nothing is requested.
  * @param {string} cardId a checklist id ('EN_sv05-163', 'JP_wild-force_12')
  * @param {{ownSet?:boolean, jpCodes?:Map<string,string>}} [o]
- *   ownSet: the card comes from its own language's set (Single set). Elsewhere a Chinese,
- *   Korean, Thai or Indonesian tile is an English card's id, which is no card there.
+ *   ownSet: the card comes from its own language's set (Sets). Elsewhere a Chinese, Korean,
+ *   Thai or Indonesian card can be an old tick on an English card, which is no card there.
+ *   Their own sets all start with a capital, and no English one does.
  */
 export function priceRefs(cardId, { ownSet = false, jpCodes = null } = {}) {
   const m = /^([A-Z]{2})_(.+)$/.exec(String(cardId));
@@ -81,7 +82,7 @@ export function priceRefs(cardId, { ownSet = false, jpCodes = null } = {}) {
       ['en', id],
       [api, id],
     ];
-  return ownSet ? [[api, id]] : [];
+  return ownSet || /^[A-Z]/.test(id) ? [[api, id]] : [];
 }
 
 // ── WHAT IT COSTS ─────────────────────────────────────────────────────────────

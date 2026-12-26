@@ -74,11 +74,11 @@ test('the bell note says what TCGdex has, and works without data/sets.json', () 
   const kr = LANGUAGES.find(l => l.badge === 'KR');
   const note = mirrorNotice(kr, cardListShare(META, 'ko'));
   assert.match(note, /^<strong>Korean \(KR\)<\/strong>: /);
-  assert.match(note, /TCGdex has card lists for 1 of 3 Korean sets so far; Sets shows them\./);
-  assert.match(note, /Master sets and My binder have no KR cards/);
+  assert.match(note, /TCGdex has card lists for 1 of 3 Korean sets so far\./);
+  assert.match(note, /Master sets and My binder show the cards on those lists, so some can be missing/);
   assert.match(note, /href="https:\/\/krystalkollectz\.com\/pages\/card-lists" target="_blank" rel="noopener"/);
   const bare = mirrorNotice(kr, null);
-  assert.match(bare, /Sets shows the Korean sets TCGdex lists\./);
+  assert.match(bare, /card lists for only a part of the Korean sets\./);
   assert.doesNotMatch(bare, /undefined|null/);
   // The label's bracket stays in the heading, not in the sentence.
   const sc = mirrorNotice(
@@ -86,7 +86,6 @@ test('the bell note says what TCGdex has, and works without data/sets.json', () 
     { sets: 41, withCards: 1 },
   );
   assert.match(sc, /^<strong>Simplified Chinese \(CN\) \(SC\)<\/strong>: TCGdex has card lists for 1 of 41 Simplified Chinese sets/);
-  assert.match(sc, /no Simplified Chinese set is one of those/);
 });
 
 test('Set mode offers Korean and Simplified Chinese with their own sets', () => {

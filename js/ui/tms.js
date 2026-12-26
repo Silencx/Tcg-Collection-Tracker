@@ -23,6 +23,7 @@ import { LANGUAGES, BADGE_ORDER, DIGITAL_SERIES, TMS_CACHE_TTL } from '../config
 import { hasTile, mirrorTileId, mirrorLangs } from './mirror-model.js';
 import { limitlessJpUrl, tcgdexSymbolUrl, tcgdexSerieSegment } from '../api/images.js';
 import { tcgdexCardBase, isMisfiledCdnUrl, standInBase, hostedEnKey, savedCardSources } from '../api/card-image-model.js';
+import { asianArt, getAsianCards } from '../api/asian-source.js';
 import { router } from '../api/router.js';
 import { imgMeta } from '../api/img-cache.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
@@ -276,6 +277,12 @@ function firstOfEach(rows) {
   return rows.filter(r => !seen.has(r.id) && seen.add(r.id));
 }
 
+/**
+ * What a saved list was made with. 1: European cards only where they were printed.
+ * 2: the Asian cards as well. An older list is read again.
+ */
+const LIST_RULES = 2;
+
 /** The English-numbered cards, once for each language they were printed in. */
 async function mirrorCards(rows, pokeName) {
   const list = firstOfEach(rows.filter(c => typeof c?.id === 'string' && c.id.includes('-')));
@@ -294,7 +301,7 @@ async function mirrorCards(rows, pokeName) {
       localId,
       symSrc: meta.symbols?.[setId] || tcgdexSymbolUrl(serie, setId),
       serie,
-      printed: true, // checked with hasTile; an older list was not
+      rules: LIST_RULES,
     };
     const has = lang => hasTile(lang, setId, localId, meta.names, state.tmsIncluded);
     const tile = lang => ({ id: mirrorTileId(lang, c.id), ...shared, lang: lang.badge, langColor: lang.color });
@@ -307,6 +314,30 @@ async function mirrorCards(rows, pokeName) {
       // KR and SC: a placeholder, no image request (mirror-model.js).
       ...TILE_LANGS.placeholder.filter(has).map(lang => ({ ...tile(lang), imgSrc: null, hiSrc: null })),
     ];
+  });
+}
+
+/** The Chinese, Korean, Thai and Indonesian cards, of those languages' own sets. */
+function asianCards(cards, pokeName) {
+  return cards.map(c => {
+    const { lo, hi } = asianArt(c, false); // the stand-in is a setting: tmsStandIn asks when it is drawn
+    return {
+      id: c.id,
+      pokeName,
+      setId: c.setId,
+      setName: c.setName,
+      releaseDate: c.date || '1999/01/01',
+      localId: c.localId,
+      lang: c.badge,
+      langColor: c.color,
+      imgSrc: lo[0] || null,
+      hiSrc: hi[0] || null,
+      symSrc: c.symbol,
+      serie: c.serie,
+      native: c.name === pokeName ? null : c.name,
+      ownSet: true,
+      rules: LIST_RULES,
+    };
   });
 }
 
@@ -336,32 +367,33 @@ function jpCards(jp, pokeName) {
 
 export async function fetchTmsCardsForPoke(pokeName) {
   // A cached list is read again after a while (new cards come out), and when a source
-  // failed the last time. It is also rebuilt, once, when it predates any of four fixes:
+  // failed the last time. It is also rebuilt, once, when it predates any of these fixes:
   //   • the stable JP ids (no `imgKey` on its JP cards) — it predates the catalogue,
   //     so refetch rather than show the old, shorter JP list;
   //   • the real CDN series (no `serie` on its other cards) — its image URLs were built
   //     from the id-slicing guess, which 404s for a large minority of sets;
   //   • the zh-tw image folder (a TW URL under /zh-Hant/, which is always a 404);
-  //   • the check that a card was printed in its language (no `printed`).
+  //   • LIST_RULES.
   const cached = state.tmsPokeCache.get(pokeName);
   if (cached && Date.now() - (state.tmsCacheTimes.get(pokeName) || 0) < TMS_CACHE_TTL) {
     const stale = c =>
-      c && (c.lang === 'JP' ? !c.imgKey : !c.printed || !c.serie || DIGITAL_SERIES.has(c.serie) || isMisfiledCdnUrl(c.imgSrc));
+      c && (c.lang === 'JP' ? !c.imgKey : c.rules !== LIST_RULES || !c.serie || DIGITAL_SERIES.has(c.serie) || isMisfiledCdnUrl(c.imgSrc));
     if (!cached.some(stale)) return cached;
   }
 
   // Intl card index through the ROUTER (snapshot → TCGdex), so TMS ids match the
   // Master Set (TCGdex format) and the popup gets the same failover path. JP through
   // api/jp-source.js (catalogue → Bulbapedia), exactly like the Master-Set JP injection.
-  const [cardRes, jp] = await Promise.all([
+  const [cardRes, jp, asian] = await Promise.all([
     router.getCards([pokeName]).catch(e => ({ error: e })),
     getJpCards([pokeName], { keep: state.tmsIncluded }).catch(e => ({ rows: [], sets: new Map(), error: e })),
+    getAsianCards([pokeName]).catch(() => ({ cards: [], failed: ['all'] })),
   ]);
   // The router answers from the overrides alone when everything else is down.
   const failed = cardRes.error || cardRes.missing?.length;
   if (failed && cached) return cached;
   if (failed) throw cardRes.error || new Error('card list unavailable');
-  const cards = [...(await mirrorCards(cardRes.cards || [], pokeName)), ...jpCards(jp, pokeName)];
+  const cards = [...(await mirrorCards(cardRes.cards || [], pokeName)), ...jpCards(jp, pokeName), ...asianCards(asian.cards, pokeName)];
   for (const c of cards) state._tmsCardPokemon.set(c.id, pokeName);
 
   // The prints are best effort (router.js), so a list without them keeps the ones it had.
@@ -370,11 +402,11 @@ export async function fetchTmsCardsForPoke(pokeName) {
 
   // A list never gets shorter under your ticks: a card you included stays.
   const listed = new Set(cards.map(c => c.id));
-  for (const c of cached || []) if (state.tmsIncluded.has(c.id) && !listed.has(c.id)) cards.push({ ...c, printed: true });
+  for (const c of cached || []) if (state.tmsIncluded.has(c.id) && !listed.has(c.id)) cards.push({ ...c, rules: LIST_RULES });
 
   state.tmsPokeCache.set(pokeName, cards);
-  // Without the Japanese catalogue the list may be short, so it is read again next time.
-  state.tmsCacheTimes.set(pokeName, jp.source === 'catalogue' ? Date.now() : 0);
+  // Without the Japanese or an Asian list this one is short, so it is read again next time.
+  state.tmsCacheTimes.set(pokeName, jp.source === 'catalogue' && !asian.failed.length ? Date.now() : 0);
   saveTmsCache();
   return cards;
 }
@@ -499,7 +531,7 @@ function renderTmsPopupCards(pokeName) {
 export function tmsStandIn(c) {
   if (!state.standInArt || c.imgKey) return null;
   const code = LANGUAGES.find(l => l.badge === c.lang)?.code;
-  return standInBase(code, c.serie, c.setId, c.localId, { enId: true });
+  return standInBase(code, c.serie, c.setId, c.localId, { enId: !c.ownSet });
 }
 
 /** The hosted English scan a saved card may show (card-image-model.hostedEnKey), or null. */
@@ -512,7 +544,7 @@ export function tmsEnKey(c) {
 export function tmsMeta(c, pokeName) {
   const { lo, hi } = savedCardSources(c, localImage, tmsStandIn(c), tmsEnKey(c));
   return {
-    name: { en: pokeName, native: state.nativeNames[c.lang]?.[pokeName] || null },
+    name: { en: pokeName, native: c.native || state.nativeNames[c.lang]?.[pokeName] || null },
     setName: c.setName,
     num: `#${c.localId}`,
     lang: c.lang,

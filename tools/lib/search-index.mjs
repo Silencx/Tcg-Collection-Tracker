@@ -23,10 +23,12 @@ const sortSets = sets =>
  * One language of TCGdex's catalogue.
  * @param {Array[]} rows its shards' rows, repeats and all
  * @param {Array[]} copies the rows of its copied.json
+ * @param {Map<string, number[]>} [dex] card id → Pokédex numbers, for a list whose rows have
+ *   none (asian-dex.mjs)
  * @param {object} meta data/sets.json. A set it does not name in this language is left out:
  *   Sets could not show a tick on it. TCG Pocket is left out as everywhere.
  */
-export function searchBody(code, rows, copies, meta) {
+export function searchBody(code, rows, copies, meta, dex = null) {
   const names = meta.names?.[code] || {};
   const sets = new Map(),
     copied = {},
@@ -35,7 +37,9 @@ export function searchBody(code, rows, copies, meta) {
     if (!names[set] || DIGITAL_SERIES.has(meta.setSeries?.[set]) || seen.has(`${set}-${number}`)) return;
     seen.add(`${set}-${number}`);
     if (via) copied[set] = via;
-    (sets.get(set) || sets.set(set, []).get(set)).push([number, name, ...more.filter(x => x === 0 || Array.isArray(x))]);
+    const found = !via && dex?.get(`${set}-${number}`);
+    const row = [number, name, ...(found?.length ? [found] : []), ...more.filter(x => x === 0 || Array.isArray(x))];
+    (sets.get(set) || sets.set(set, []).get(set)).push(row);
   };
   for (const r of rows) add(r, null);
   for (const r of copies) add(r, r.slice(4).find(v => v === 'en' || v === 'ja') || 'en');

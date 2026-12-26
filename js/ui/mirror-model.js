@@ -5,12 +5,12 @@
 // Master Set and TMS are built from the English card list: a card gets one tile per language
 // it was printed in (api/printed-model.js), `{badge}_{English card id}`. A tile ticked before
 // that was checked stays, whatever the language. No Asian set is an English one, so those
-// are all an Asian language has here; its own sets and cards are in Set mode. For the
-// `mirror:'placeholder'` ones (Korean, Simplified Chinese) TCGdex has no scans at all, so
-// such a tile requests nothing.
+// old ticks are all an Asian language has on this list; its real cards come from its own
+// sets (api/asian-source.js). For the `mirror:'placeholder'` ones (Korean, Simplified
+// Chinese) TCGdex has no scans at all, so an old tile there requests nothing.
 // =============================================================================
 
-import { printedIn, WESTERN } from '../api/printed-model.js';
+import { hasOwnSets, printedIn } from '../api/printed-model.js';
 import { LANGUAGES } from '../config.js';
 import { isDigitalOnly } from './setmode-model.js';
 
@@ -26,8 +26,8 @@ export const mirrorTileId = (lang, enCardId) => `${lang.badge}_${enCardId}`;
 export const hasTile = (lang, setId, localId, names, ticked) =>
   printedIn(lang.code, setId, localId, names) || ticked.has(mirrorTileId(lang, `${setId}-${localId}`));
 
-/** The languages that have no tiles of their own here: none of their sets is an English one. */
-export const ownSetLangs = (languages = LANGUAGES) => languages.filter(l => !WESTERN.includes(l.code));
+/** The languages whose cards come from sets of their own: none of those is an English one. */
+export const ownSetLangs = (languages = LANGUAGES) => languages.filter(l => hasOwnSets(l.code));
 
 /**
  * Where a listed card belongs, or null. Read from its image base, "https://assets.tcgdex.net/
@@ -46,7 +46,7 @@ export function cardPlace(card) {
 /**
  * What Master set asks of you in each set: the tiles of the tracked Pokémon in the languages
  * shown, and how many are ticked. The numbers of its side panel, for a page that has not
- * drawn it. Without Japanese, whose sets are not these.
+ * drawn it. Without Japanese and the other Asian languages, whose sets are not these.
  * @param {Array<{image?:string}>} cards the tracked Pokémon's cards
  * @param {Set<string>} langs the badges shown
  * @param {Set<string>} ids Master set's ticks
@@ -109,11 +109,11 @@ export function mirrorNotice(lang, share) {
   // "Simplified Chinese (CN)" is "Simplified Chinese" inside a sentence.
   const name = lang.label.replace(/\s*\([^)]*\)\s*$/, '');
   const lists = share
-    ? `TCGdex has card lists for ${share.withCards} of ${share.sets} ${name} sets so far; Sets shows them.`
-    : `Sets shows the ${name} sets TCGdex lists.`;
+    ? `TCGdex has card lists for ${share.withCards} of ${share.sets} ${name} sets so far.`
+    : `TCGdex has card lists for only a part of the ${name} sets.`;
   return (
     `<strong>${lang.label} (${lang.badge})</strong>: ${lists} ` +
-    `Master sets and My binder have no ${lang.badge} cards: they go by the English sets, and no ${name} set is one of those. Cards you ticked before stay.` +
+    `Master sets and My binder show the cards on those lists, so some can be missing. Cards you ticked before stay.` +
     (links ? ` Fuller card lists: ${links}` : '')
   );
 }

@@ -132,6 +132,12 @@ test('Pikachu is found in a Chinese list, and ピカチュウ in the Japanese on
   for (const q of ['ピカチュウ', 'pikachu sv2a', '25/165', 'pikachu 25']) assert.equal(ids(q, jp, aliases).length, 1, q);
 });
 
+test('a Thai card is found by its English name', () => {
+  const m = { names: { th: { SV8: 'x' } } };
+  const list = ownList(file({ SV8: [['033', 'พิคาชู', [25]]] }), lang('th'), m, null, new Map([['Pikachu', 25]]));
+  for (const q of ['pikachu', 'พิคาชู', 'pikachu 33']) assert.deepEqual(ids(q, list), ['SV8-033'], q);
+});
+
 test('a card from data/overrides.json is found, once', () => {
   const extra = [
     { lang: 'en', set: 'sv10', number: '300', name: 'Late Card' },

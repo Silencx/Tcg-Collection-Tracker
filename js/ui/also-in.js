@@ -26,7 +26,7 @@ const setName = (setId, badge) => (names && setDisplayName(names, setId, LANGUAG
  * Which other collections have this card.
  * @param {string} cardId
  * @param {'master'|'set'|'tms'} here
- * @returns {{text:string, note:string|null}|null} null while the setting is not on
+ * @returns {string|null} null while the setting is not on, '' when nowhere
  */
 export function alsoInOf(cardId, here) {
   if (!state.showAlsoIn) return null;
@@ -35,8 +35,8 @@ export function alsoInOf(cardId, here) {
     set: { cards: state.ssChecked, prints: state.ssPrints },
     tms: chosenBook,
   };
-  const { places, note } = alsoIn(cardId, here, lists, { setName, byPrint: state.printView !== 'off' });
-  return { text: places.length ? `Also in: ${places.join(' · ')}` : '', note };
+  const places = alsoIn(cardId, here, lists, { setName, byPrint: state.printView !== 'off' });
+  return places.length ? `Also in: ${places.join(' · ')}` : '';
 }
 
 /** Under the card in the preview. @param {{cardId:string, here?:string}|null} target */
@@ -48,8 +48,7 @@ export async function showPreviewAlsoIn(target) {
   if (!found()) return;
   await loadSetNames();
   if (box.dataset.card !== target.cardId || !found()) return; // another card by now
-  const { text, note } = found();
-  box.replaceChildren(...[text, note].filter(Boolean).map(t => el('div', '', t)));
+  box.replaceChildren(el('div', '', found()));
 }
 
 // ── THE SETTING ───────────────────────────────────────────────────────────────

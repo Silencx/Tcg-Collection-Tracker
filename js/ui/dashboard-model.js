@@ -183,16 +183,19 @@ export function formatSetDate(iso) {
  * @param {Map<string, {owned:number, total:number}>} [goals] mirror-model.setGoals
  */
 export function expansionRows(setsByDate = [], meta = {}, limit = 6, goals = new Map()) {
-  const names = meta.names?.en || {};
+  // An Asian set has no English name: then one of its own, and Sets opens in that language.
+  const langOf = id => (meta.names?.en?.[id] ? null : Object.keys(meta.names || {}).find(l => meta.names[l][id]) || null);
   const dates = meta.dates || {};
   const symbols = meta.symbols || {};
   const logos = meta.logos || {};
   return setsByDate.slice(0, limit).map(s => {
     const goal = goals.get(s.key);
     const more = goal ? (s.count ?? 0) - goal.owned : 0;
+    const lang = langOf(s.key);
     return {
       id: s.key,
-      name: names[s.key] || s.key,
+      name: meta.names?.[lang || 'en']?.[s.key] || s.key,
+      ...(lang && { lang }),
       date: dates[s.key] || null,
       symbol: symbols[s.key] || null,
       // 157 of 218 sets have a logo; the symbol is the fallback art, and some sets have

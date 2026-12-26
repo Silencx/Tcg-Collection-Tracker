@@ -6,10 +6,13 @@
 // for it would show nowhere. So a new tick from search asks here first.
 // =============================================================================
 
+import { LANGUAGES } from '../config.js';
+import { hasAsianCard } from './asian-source.js';
 import { getCatalogCards } from './catalog.js';
 import { hasJpCard } from './jp-source.js';
 import { loadOverrides } from './overrides.js';
 import { overrideCards } from './overrides-model.js';
+import { hasOwnSets } from './printed-model.js';
 import { dexByName, router } from './router.js';
 
 const setLists = new Map(); // `${lang} ${set}` → promise of its card ids, while the page is open
@@ -34,13 +37,14 @@ export function inSetList(id, set, lang) {
 
 /**
  * For Master sets and My binder: is it among the cards of one of these Pokémon?
- * @param {string} id without the language; of a Western or Asian card its English card's
+ * @param {string} id without the language; of a European card its English card's
  * @param {string} badge 'JP' for a Japanese card
  * @param {string[]} names
  * @returns {Promise<boolean|null>} null: the list could not be loaded
  */
 export async function inPokemonList(id, badge, names) {
   if (badge === 'JP') return hasJpCard(`JP_${id}`, names);
+  if (hasOwnSets(LANGUAGES.find(l => l.badge === badge)?.code)) return hasAsianCard(id, badge, names);
   const dex = await dexByName();
   if (overrideCards(await loadOverrides(), names, { dexByName: dex }).some(c => c.id === id)) return true;
   const list = await getCatalogCards(names, { dexByName: dex });

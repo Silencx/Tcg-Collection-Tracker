@@ -7,6 +7,7 @@
 // for English and 2.6 MB for Japanese, so it is only asked for cards without data.
 // =============================================================================
 
+import { asianNames } from './asian-source.js';
 import { catalogueRows } from './catalog.js';
 import { rowDexIds } from './catalog-model.js';
 import { jpNames } from './jp-source.js';
@@ -15,7 +16,7 @@ import { loadOverrides } from './overrides.js';
 import { overrideId } from './overrides-model.js';
 
 const isJp = id => id.startsWith('JP_');
-const enId = id => id.slice(id.indexOf('_') + 1); // every other tile is on an English card
+const enId = id => id.slice(id.indexOf('_') + 1); // a European tile is on an English card
 
 /**
  * @param {string[]} ids binder card ids ('DE_sv05-003', 'JP_cyber-judge_1')
@@ -35,6 +36,9 @@ export async function pokemonOfCards(ids, catalog) {
       if ((r.lang === 'ja' ? id : enId(id)) === at) cards.set(id, { name: r.name, dexIds: r.dexId });
     }
   }
+  const asian = await asianNames(other);
+  failed ||= !asian;
+  for (const [id, card] of asian || []) cards.set(id, card);
   if (other.length) {
     const rows = await catalogueRows(new Set(other.map(enId)));
     failed ||= !rows;

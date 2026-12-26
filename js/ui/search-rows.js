@@ -4,11 +4,13 @@
 
 import { state } from '../state.js';
 import { LANGUAGES } from '../config.js';
+import { asianArt } from '../api/asian-source.js';
 import { hostedEnKey, standInBase, tcgdexCardBase } from '../api/card-image-model.js';
 import { limitlessJpUrl, tcgdexSerieSegment } from '../api/images.js';
 import { imgMeta } from '../api/img-cache.js';
 import { jpImageKeyFor } from '../api/jp-model.js';
 import { localImage } from '../api/local-images.js';
+import { hasOwnSets } from '../api/printed-model.js';
 import { alsoInOf } from './also-in.js';
 import { el } from './dom.js';
 import { openPreview } from './preview.js';
@@ -26,9 +28,12 @@ function sourcesOf({ card, badge }, inSets) {
   const at = size => {
     if (badge === 'JP') return [limitlessJpUrl(card.set.limitless, card.num), localImage(jpImageKeyFor(card.set.id, card.numKey), size)];
     const lang = LANGUAGES.find(l => l.badge === badge);
-    if (!inSets && lang.mirror === 'placeholder') return [];
     const { id, serie } = card.set,
       folder = tcgdexSerieSegment(id, serie && { [id]: serie });
+    if (!inSets && hasOwnSets(lang.code))
+      return asianArt({ code: lang.code, serie: folder, setId: id, localId: card.num, scan: card.scan }, state.standInArt)[
+        size === 'low' ? 'lo' : 'hi'
+      ];
     // The scan mark is about the list's own language, and a copied list has none of its own.
     const own = inSets && (!card.scan || card.via) ? null : tcgdexCardBase(lang.code, folder, id, card.num);
     const other = state.standInArt ? standInBase(lang.code, folder, id, card.num, { enId: !inSets }) : null;
@@ -139,7 +144,7 @@ export function mkRow(result, where, onDone) {
   const press = pressing({ act, result, where, paint: () => paint(), onDone });
 
   function paint() {
-    const found = alsoInOf(id, where)?.text || '';
+    const found = alsoInOf(id, where) || '';
     also.hidden = !found;
     also.textContent = found;
     const todo = actionFor(where, result);

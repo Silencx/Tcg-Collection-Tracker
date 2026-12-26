@@ -27,9 +27,9 @@
 //    It comes after TCGdex's own, so a scan TCGdex adds later wins, and it stands in for
 //    the European languages as the English scan of rule 3 does.
 //
-// Master Set and the TMS popup know cards only by their EN id, so they still build the
+// Master sets and My binder know European cards only by their EN id, so they build the
 // URL from a template (rule 1) and leave misses to the negative cache in img-cache.js.
-// TW, TH and ID set ids share nothing with English, so those tiles mostly get no scan.
+// Asian cards have their own ids there too, and follow rule 2 (asian-source.asianArt).
 // =============================================================================
 
 import { LANGUAGES } from '../config.js';
@@ -62,8 +62,8 @@ const STAND_IN = { de: 'en', fr: 'en', es: 'en', it: 'en', pt: 'en', 'zh-Hant': 
  * Asset base of the same card's scan in the language that stands in for `code` (rule 3),
  * or null when none does. Built from the set and number, so it can be a 404.
  *
- * Only for a card known by its own language's id. The Asian tiles of Master Set and the
- * TMS popup carry EN ids, which no Japanese card has: they pass `enId`.
+ * Only for a card known by its own language's id. An Asian tile that was ticked on an
+ * English card carries its EN id, which no Japanese card has: those pass `enId`.
  * @param {string} code a LANGUAGES `code`
  * @param {{enId?:boolean}} [opts]
  */

@@ -26,14 +26,14 @@ import { loadOverrides } from '../api/overrides.js';
 import { listedImageBase } from '../api/card-image-model.js';
 import { summarise, languageBars, plural, expansionRows, trackedOfCatalog, percentComplete } from './dashboard-model.js';
 import { startedSets, extraCards } from './setmode-model.js';
-import { setGoals, cardPlace, mirrorTileId } from './mirror-model.js';
+import { setGoals, cardPlace, mirrorTileId, ownSetLangs } from './mirror-model.js';
 import { continuePlace, backupLine } from './home-model.js';
 import { expansionCard } from './expansion-card.js';
 import { exportData, importData } from './io.js';
 import { alsoInQuestion } from './also-in.js';
 import { nextInBinder } from './binder.js';
 import { countBinder } from './tms.js';
-import { langColor, mkTile, mkArt, syncTile, onTiles } from './tile.js';
+import { JP_LANG, langColor, mkTile, mkArt, syncTile, onTiles } from './tile.js';
 import { el } from './dom.js';
 
 // data/sets.json and the cards our overrides add to each set. Read once: they are build
@@ -121,10 +121,10 @@ function masterGoals() {
 
 /**
  * How far Master sets is. The goal is known once its card list is stored, and not with
- * Japanese on: those sets are not in that list.
+ * Japanese or another Asian language on: those sets are not in that list.
  */
 function masterPlace(sum) {
-  const goals = state.activeLangs.has('JP') ? new Map() : masterGoals();
+  const goals = [JP_LANG, ...ownSetLangs()].some(l => state.activeLangs.has(l.badge)) ? new Map() : masterGoals();
   const total = [...goals.values()].reduce((n, g) => n + g.total, 0);
   const owned = total ? [...goals.values()].reduce((n, g) => n + g.owned, 0) : sum.cards;
   return {
@@ -383,7 +383,7 @@ function expansionsSection(sum) {
   const grid = el('div', 'dash-exp-grid');
   const goals = masterGoals();
   const cards = limit => expansionRows(sum.setsByDate, known.meta || undefined, limit, goals);
-  const show = limit => grid.replaceChildren(...cards(limit).map(r => expansionCard(r, { onPick: id => openSet(id) })));
+  const show = limit => grid.replaceChildren(...cards(limit).map(r => expansionCard(r, { onPick: id => openSet(id, r) })));
   show(FIRST_SETS);
   wrap.appendChild(grid);
   if (sum.sets.length > FIRST_SETS) {

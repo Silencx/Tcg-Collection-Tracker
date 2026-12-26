@@ -51,8 +51,7 @@ accents do not matter. On a phone it is above the page's title, and under **More
 **Also in.** A card's preview and the search results can say where else you have it, for
 example "Also in: 151 (Reverse holo) · My binder". Home asks once whether you want this;
 **More** → **Settings** → **Cards in other collections** changes it. It never changes a tick.
-From My binder only cards you have count. Chinese, Korean, Thai and Indonesian cards
-are numbered differently in Sets, so there the line says they cannot be compared.
+From My binder only cards you have count.
 
 ### My binder
 - **By Pokémon / By set** changes the order, and is remembered on your device.
@@ -92,22 +91,27 @@ My binder uses the same catalogue.
   from Limitless TCG where it has them.
 - **Traditional Chinese, Thai and Indonesian** cards show TCGdex's scan where it has one,
   which is about a third of them. These languages have their own sets, with ids that
-  English does not share, so the scans appear when you open one of their sets in
-  Sets. Master sets and My binder have none of their cards.
+  English does not share.
 - **Korean and Simplified Chinese** sets come from TCGdex too: 95 Korean and 41
   Simplified Chinese sets with names, dates and sizes, but card lists for only a few of
   them (3 Korean sets and 1 Chinese one, November 2026) and no scans. 59 more Korean sets
   show a list copied from Japanese (see "Copied card lists"). Open one in
   Sets; a set with no card list at all is greyed out, and the Missing card form below adds
-  the cards TCGdex lacks. Master sets and My binder have none of their cards. **More** → **Messages** says how
+  the cards TCGdex lacks. **More** → **Messages** says how
   many of their sets have a card list.
 
 Master sets and My binder go by the English card list, and show a card in another language
 only when that language has its set (`js/api/printed-model.js`, from the set names in
-`data/sets.json`). No Asian set is an English one, so only Japanese, which has a list of its
-own, is there next to the European languages. A card you ticked before this was checked
-stays. Where TCGdex lists cards without naming their set in that language (German POP Series
+`data/sets.json`). A card you ticked before this was checked stays. Where TCGdex lists cards without naming their set in that language (German POP Series
 and EX trainer kits, nine French Arceus cards), the file has an exception.
+
+No Asian set is an English one, so the Japanese, Chinese, Korean, Thai and Indonesian cards
+there come from those languages' own sets. For all but Japanese that is
+`js/api/asian-source.js`, with the card ids Sets uses. It shows only cards TCGdex lists in
+the language itself, never a copied list, so some are missing: of these languages
+Traditional Chinese has the fullest lists, and Korean and Simplified Chinese have almost
+none. TCGdex gives no Pokédex numbers for these cards; `npm run build-search` works them out
+from the names (`tools/lib/asian-dex.mjs`) and logs the cards it finds no Pokémon for.
 
 A card with no scan shows the same card in another language when TCGdex has that scan,
 marked **EN art** or **JP art** on the tile, in the preview and on printed cards: the
@@ -906,8 +910,8 @@ prices a tile:
 - Japanese cards are found by set code and number (`SV5K-012`), only where one set has that
   code: about 10,300 of 31,600 cards on 2026-12-23. In a sample of 240, 169 had a Pokédex
   number to check and 168 agreed; the other is a wrong number at TCGdex.
-- A Chinese, Korean, Thai or Indonesian tile on an English card has no price. Cards of
-  those languages' own sets, in Sets, do.
+- A Chinese, Korean, Thai or Indonesian card is looked up by its own set. TCGdex has
+  prices for a part of them; an old tick on an English card has none.
 
 **Set totals** (`js/ui/set-total.js`, sums in `js/ui/set-total-model.js`) read the same
 card details live, on a click: TCGdex has no price list per set. Six at a time, stopped by

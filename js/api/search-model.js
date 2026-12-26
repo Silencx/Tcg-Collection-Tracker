@@ -7,8 +7,9 @@
 // Mew both. How well each word fits gives the order; then newest set first.
 //
 // WHICH LIST. Sets shows each language's own cards (ownList). Master sets and My binder show
-// every language on the English card list (ui/mirror-model.js), so there a German card is an
-// English card with its German name (mirrorList), if it was printed in German. Japanese cards are a list of their own.
+// the European languages on the English card list (ui/mirror-model.js), so there a German card is an
+// English card with its German name (mirrorList), if it was printed in German. Japanese, Chinese, Korean,
+// Thai and Indonesian cards are lists of their own in both.
 // =============================================================================
 
 import { naturalCompare } from './catalog-model.js';
@@ -101,9 +102,12 @@ const dexOf = row => readDexIds(row.slice(2).find(Array.isArray));
  * @param {object} file readSearchFile's
  * @param {object} lang a LANGUAGES entry
  * @param {object} [english] the English file, so that "Charizard" finds Glurak
+ * @param {Map<string, number>} [dexByName] every Pokémon's number, so that "Nuzleaf" finds a
+ *   card in a language with no list of names (Thai)
  */
-export function ownList(file, lang, meta, english = null) {
+export function ownList(file, lang, meta, english = null, dexByName = null) {
   const en = lang.code !== 'en' && WESTERN.includes(lang.code) ? namesIn(english) : new Map();
+  const pokemon = new Map([...(dexByName || [])].map(([name, dex]) => [dex, name]));
   return [...file.sets].flatMap(([id, rows]) => {
     const set = metaSet(meta, id, lang.code);
     return rows.map(r => ({
@@ -111,7 +115,7 @@ export function ownList(file, lang, meta, english = null) {
       set,
       num: r[0],
       name: r[1],
-      texts: nameTexts([r[1], en.get(`${id}-${r[0]}`)]),
+      texts: nameTexts([r[1], en.get(`${id}-${r[0]}`), ...dexOf(r).map(d => pokemon.get(d))]),
       code: plainCode(r[0]),
       langs: [lang.badge],
       dex: dexOf(r),
