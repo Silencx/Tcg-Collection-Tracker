@@ -381,9 +381,8 @@ export async function getSetMeta({ signal, setIds = [], allEnSets = false, withS
       // at a glance where the mono symbol does not.
       if (set.logo && !logos[set.id]) logos[set.id] = assetUrl(set.logo);
       // cardCount.official is the printed set size (33/33), cardCount.total includes
-      // secret rares. "Complete this expansion" means the official run, so that is the
-      // denominator; total is kept because the secrets are collectable too and the
-      // picker shows both when they differ.
+      // secret rares. A set is complete with every card, so total is what Single set
+      // measures against (setSize); official is what the cards print.
       const c = readCardCount(set.cardCount);
       if (!c) continue;
       // EN sweeps first, so the flat map holds English's count for every set English

@@ -8,7 +8,7 @@
 // rule is a second place for the JP special case to be got wrong.
 // =============================================================================
 
-import { parseCardId } from './dashboard-model.js';
+import { parseCardId, percentComplete } from './dashboard-model.js';
 import { LANGUAGES, DIGITAL_SERIES, OTHER_SERIES_ID, OTHER_SERIES_NAME } from '../config.js';
 
 /**
@@ -26,43 +26,47 @@ export function belongsToSet(id, setId, badge = null) {
 }
 
 /**
- * Progress within one set.
- *
- * TWO numbers, because they answer different questions and conflating them is how a
- * "165 / 165 complete" set ends up showing 400/165:
- *   • cards     — distinct CARDS you hold at least one printing of. This is the one
- *                 that means "how much of the expansion do I have", and it is what the
- *                 official card count is a denominator for.
- *   • printings — every ticked language printing. Twelve badges per card, so this runs
- *                 up to 12× higher and has no fixed denominator at all.
- *
- * @param {Iterable<string>} ids   state.ssChecked
- * @param {string} setId
- * @param {string|null} [badge] count only this language's printings
+ * How many cards a set has, or null when no source says. `total` counts every card, secret
+ * rares and subsets included; `official` is only the number printed on the cards ("/165").
+ * @param {{official?:number, total?:number}|null} count data/sets.json, or TCGdex's own
+ * @param {number} [extra] cards data/overrides.json adds to the set, which no count includes
  */
-export function setProgress(ids, setId, badge = null) {
-  let printings = 0;
-  const distinct = new Set();
-  if (!setId) return { printings: 0, cards: 0 };
-  for (const id of ids) {
-    if (!belongsToSet(id, setId)) continue;
-    // `badge` scopes progress to ONE language. Single-set mode picks the language
-    // before the set, so "Temporal Forces in German" and "Temporal Forces in English"
-    // are separate goals against the same 162-card denominator — without this filter a
-    // set you had only started in German would report progress in the English list too.
-    if (badge && parseCardId(id).badge !== badge) continue;
-    printings++;
-    // Everything after the badge — the TCGdex card id, which is what identifies the
-    // CARD independently of which language printing was ticked.
-    distinct.add(id.slice(id.indexOf('_') + 1));
-  }
-  return { printings, cards: distinct.size };
+export function setSize(count, extra = 0) {
+  const n = Math.max(count?.total || 0, count?.official || 0);
+  return n > 0 ? n + extra : null;
 }
 
-/** Completion as a whole percent, or null when the set size is unknown. */
-export function percentComplete(cards, official) {
-  if (!official || official <= 0) return null;
-  return Math.min(100, Math.round((cards / official) * 100));
+const localIdOf = id => id.slice(id.lastIndexOf('-') + 1);
+
+/**
+ * How far a set is, in one language: every card counts, secret cards too.
+ *
+ * Once the card list is loaded the total is never below it, so a count that is missing or
+ * out of date cannot make a set read complete. A ticked card the list does not have (the
+ * source dropped or renumbered it) adds to the total, or it would hide a missing one.
+ *
+ * @param {Iterable<string>} ids state.ssChecked
+ * @param {number|null} size setSize
+ * @param {string[]|null} [listed] the local ids of the set's card list, once it is loaded
+ * @returns {{cards:number, total:number|null, pct:number|null}} null: not known
+ */
+export function setTally(ids, setId, badge, size, listed = null) {
+  const have = new Set();
+  for (const id of ids) if (belongsToSet(id, setId, badge)) have.add(localIdOf(id));
+  const total = listed?.length ? Math.max(size || 0, new Set([...listed, ...have]).size) : size;
+  return { cards: have.size, total, pct: percentComplete(have.size, total) };
+}
+
+/** The open set's progress in words. `lang` and `prints` end the line. */
+export function progressLine({ cards, total, pct }, lang, prints = '') {
+  const parts = pct === null ? [`${cards} collected`] : [`${pct}% complete`, `${cards} of ${total}`];
+  return [...parts, lang, prints].filter(Boolean).join(' · ');
+}
+
+/** A set's name for people: in the language it is browsed in, then English, then any; or null. */
+export function setDisplayName(meta, setId, lang = 'en') {
+  const names = meta?.names || {};
+  return names[lang]?.[setId] || names.en?.[setId] || Object.values(names).find(n => n?.[setId])?.[setId] || null;
 }
 
 /**

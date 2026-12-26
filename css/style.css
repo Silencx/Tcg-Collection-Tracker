@@ -845,6 +845,9 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
    paint until they are near it. The intrinsic size stops the scrollbar jumping. */
 .set-picker-list .dash-exp{content-visibility:auto;contain-intrinsic-size:0 84px;}
 
+/* What does not count towards Home's "N of M": ticks outside Master set's list. */
+.dash-exp-more{color:var(--c-text-muted,#6b6b6b);white-space:nowrap;}
+
 /* ── OPEN SET: the sticky bar's second personality ──
    #set-bar holds the picker's controls while you are choosing and the set's identity once
    you have. Same element, same 34px, so nothing under it moves when you switch between
@@ -865,6 +868,40 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 }
 .set-back:hover{background:var(--c-surface-3,#f5f5f5);border-color:var(--c-accent-ink);color:var(--c-accent-ink);}
 .set-back:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
+
+/* ── ALL / MISSING / OWNED (js/ui/tick-view.js) ──
+   In Master set's language bar and in an open set's bar, so 22px high like the rest. */
+.view-switch{display:inline-flex;flex-shrink:0;height:22px;margin-left:auto;border:1px solid var(--c-border-strong,#ccc);border-radius:20px;overflow:hidden;}
+.view-opt{
+  padding:0 9px;border:0;cursor:pointer;white-space:nowrap;line-height:1;font:inherit;font-size:var(--fs-base);
+  background:var(--c-surface,#fff);color:var(--c-text-dim,#555);
+}
+.view-opt+.view-opt{border-left:1px solid var(--c-border-strong,#ccc);}
+.view-opt:hover{background:var(--c-surface-3,#f5f5f5);}
+.view-opt.active{background:var(--c-accent-ink);color:var(--c-surface,#fff);font-weight:bold;}
+.view-opt:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:-3px;}
+.view-opt.active:focus-visible{outline-color:var(--c-surface,#fff);}
+.tile-out,.set-block.set-out{display:none!important;}
+
+/* ── UNDO BAR (js/ui/undo.js) ──
+   Above the True master set popup (300), whose include and exclude all it can take back;
+   under the preview (350). --status-h: Single set's bottom bar, 0 while that is hidden. */
+.undo-bar{
+  position:fixed;left:50%;transform:translateX(-50%);z-index:320;
+  bottom:calc(12px + max(var(--status-h,0px),env(safe-area-inset-bottom,0px)));
+  display:flex;align-items:center;gap:10px;max-width:calc(100vw - 16px);width:max-content;
+  padding:7px 8px 7px 14px;border-radius:10px;font-size:var(--fs-md);
+  background:var(--c-surface,#fff);color:var(--c-text,#1a1a1a);
+  border:1px solid var(--c-border-strong,#ccc);box-shadow:0 4px 18px rgba(0,0,0,.35);
+}
+.undo-bar[hidden]{display:none;}
+.undo-btn,.undo-close{flex-shrink:0;min-height:28px;border-radius:8px;cursor:pointer;font:inherit;}
+.undo-btn{padding:0 12px;font-weight:bold;white-space:nowrap;border:1px solid var(--c-accent-ink);background:none;color:var(--c-accent-ink);}
+.undo-btn:hover{background:var(--c-surface-3,#f5f5f5);}
+.undo-close{min-width:28px;border:0;background:none;color:var(--c-text-muted,#6b6b6b);font-size:var(--fs-lg);line-height:1;}
+.undo-close:hover{color:var(--c-text,#1a1a1a);}
+.undo-btn:focus-visible,.undo-close:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
+@media print{.undo-bar{display:none!important;}}
 
 /* ── SINGLE-SET STATUS BAR ──
    The open set's back button, name and progress, docked to the bottom of the viewport.
@@ -910,6 +947,9 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
 /* The bar floats over the grid, so the last row of cards needs somewhere to end.
    Applied to #set-app only — the other three modes have no bottom bar. */
 #set-app{padding-bottom:52px;}
+/* One grid, always on screen: skipping it saves nothing, and until it is laid out the page
+   is too short to go back to where it was scrolled (main.js, restoreScroll). */
+#set-app .cards-grid{content-visibility:visible;}
 @media print{.set-status-bar{display:none!important;}}
 @media print{#set-app,#set-controls{display:none!important;}}
 
@@ -1326,6 +1366,10 @@ main{width:min(100%,var(--page-w));margin:0 auto;padding:12px;}
   .set-status-row .set-bar-name{display:none;}
   .set-status-row .set-bar-sub{flex:1 1 0;min-width:0;white-space:normal;line-height:1.3;}
   .pchip{min-width:26px;min-height:26px;}
+  .view-switch{height:28px;}
+  .view-opt{min-height:0;}
+  /* The set's name needs the room; its size is in the bottom bar. */
+  .set-open-bar .set-bar-date{display:none;}
   .filter-bar,#tms-filter-bar{padding-left:8px;padding-right:8px;}
 }
 

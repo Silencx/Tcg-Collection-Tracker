@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHKSTORE, CHKPRINTSTORE, TMSCACHESTORE } from '../js/config.js';
-import { mergeTicks } from '../js/ticks-model.js';
+import { copyTicks, mergeTicks, revertTicks, ticksChanged } from '../js/ticks-model.js';
 
 const store = new Map();
 let room = Infinity;
@@ -71,6 +71,29 @@ test('an untick in one tab is not undone by the other', async () => {
   two.flushAll();
   tick(one, 'c');
   assert.deepEqual(stored(), ['b', 'c']);
+});
+
+test('undoing a bulk tick keeps what another tab ticked after it', async () => {
+  store.clear();
+  store.set(CHKSTORE, '["a"]');
+  const one = await openTab(),
+    two = await openTab();
+  const book = {
+    get cards() {
+      return one.state.checked;
+    },
+    get prints() {
+      return one.state.msPrints;
+    },
+  };
+  const before = copyTicks(book);
+  tick(one, 'b', 'c');
+  const change = ticksChanged(before, book);
+  tick(two, 'other');
+  revertTicks(book, change);
+  one.saveChk();
+  one.flushAll();
+  assert.deepEqual(stored(), ['a', 'other']);
 });
 
 test("a storage event brings the other tab's list in, and keeps an unsaved tick", async () => {

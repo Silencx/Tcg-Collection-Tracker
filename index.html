@@ -240,6 +240,13 @@
   </div>
 </div>
 
+<!-- js/ui/undo.js: what a bulk tick, untick or clear did, and the way back. -->
+<div class="undo-bar" id="undo-bar" role="status" hidden>
+  <span id="undo-text"></span>
+  <button type="button" class="undo-btn" id="undo-btn">&#8630; Undo</button>
+  <button type="button" class="undo-close" id="undo-close" aria-label="Dismiss" title="Dismiss">&times;</button>
+</div>
+
 <!-- PREVIEW MODAL -->
 <div class="preview-overlay" id="preview-overlay" onclick="closePreview(event)">
   <div class="preview-box" id="preview-box" role="dialog" aria-modal="true" aria-label="Card preview">

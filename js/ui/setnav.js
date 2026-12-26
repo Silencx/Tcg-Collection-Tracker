@@ -254,7 +254,7 @@ export function setNavRebuild(container) {
     list.appendChild(wrap);
   }
 
-  applyQuery();
+  setNavFilter();
   installSpy();
   updateEmpty();
   syncToggleVisibility();
@@ -282,7 +282,8 @@ export function setNavSync(block, vis, done) {
 }
 
 function applyRowVisibility(r) {
-  const hidden = !matchesNavQuery(r.name, r.eraLabel, query);
+  // .set-out: the page's own view (All / Missing / Owned) left nothing of this set.
+  const hidden = r.block.classList.contains('set-out') || !matchesNavQuery(r.name, r.eraLabel, query);
   r.row.hidden = hidden;
   return !hidden;
 }
@@ -293,7 +294,8 @@ function updateSectionVisibility(rec) {
   rec.el.hidden = !shown;
 }
 
-function applyQuery() {
+/** Show the rows that belong: the filter box changed, or the page hid or showed sets. */
+export function setNavFilter() {
   for (const r of rows) applyRowVisibility(r);
   for (const rec of sections) updateSectionVisibility(rec);
   updateEmpty();
@@ -461,7 +463,7 @@ export function initSetNav() {
   search.setAttribute('aria-label', 'Filter sets');
   search.addEventListener('input', e => {
     query = e.target.value;
-    applyQuery();
+    setNavFilter();
   });
   const collapseBtn = el('button', 'sb-collapse', '▾ Collapse all');
   collapseBtn.type = 'button';

@@ -22,6 +22,7 @@ import { JP_LANG, langColor, mkTile, mkArt, syncTile, tilesOfCard, onTiles } fro
 import { openPreview } from './preview.js';
 import { enterDialog, leaveDialog } from './dialog.js';
 import { confirmUntick } from './dom.js';
+import { bulkTicks } from './undo.js';
 import { searchSpecies, catalogGens } from '../api/species-model.js';
 import { printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, writeTicks, slotCount } from './prints-model.js';
 
@@ -301,7 +302,7 @@ async function fetchTmsCardsForPoke(pokeName) {
   // api/jp-source.js (catalogue → Bulbapedia), exactly like the Master-Set JP injection.
   const [cardRes, jp] = await Promise.all([
     router.getCards([pokeName]).catch(e => ({ error: e })),
-    getJpCards([pokeName]).catch(e => ({ rows: [], sets: new Map(), error: e })),
+    getJpCards([pokeName], { keep: state.tmsIncluded }).catch(e => ({ rows: [], sets: new Map(), error: e })),
   ]);
   // The router answers from the overrides alone when everything else is down.
   const failed = cardRes.error || cardRes.missing?.length;
@@ -513,11 +514,20 @@ export function syncTmsTicks() {
   renderTMS();
   updateTmsPrintSelBtn();
   document.querySelectorAll('#tms-popup-body .tms-popup-card').forEach(t => syncTile(t, book));
+  showCounts();
+}
+
+function saveTicks() {
+  saveTmsPrints();
+  saveTms();
 }
 
 function afterTmsToggle() {
-  saveTmsPrints();
-  saveTms();
+  saveTicks();
+  showCounts();
+}
+
+function showCounts() {
   // Update subtitle + tile count
   const sub = document.getElementById('tms-popup-sub');
   if (sub && state._tmsOpenPoke) {
@@ -535,20 +545,20 @@ function tmsPopupBulk(include) {
   if (!include && !confirmUntick(visible.filter(c => state.tmsIncluded.has(c.id)).length)) return;
   // In the tiles view a print tile is what you see, so "include all" includes every print.
   const everyPrint = include && state.printView === 'tiles';
-  visible.forEach(c => {
-    if (include) {
-      state.tmsIncluded.add(c.id);
-      state._tmsCardPokemon.set(c.id, state._tmsOpenPoke);
-      if (everyPrint) {
-        const keys = popupKeys(c.id);
-        for (const k of keys) applyPrint(state.tmsIncluded, state.tmsPrints, c.id, k, true, keys);
-      }
-    } else state.tmsIncluded.delete(c.id);
+  bulkTicks(book, state._tmsOpenPoke, saveTicks, () => {
+    visible.forEach(c => {
+      if (include) {
+        state.tmsIncluded.add(c.id);
+        state._tmsCardPokemon.set(c.id, state._tmsOpenPoke);
+        if (everyPrint) {
+          const keys = popupKeys(c.id);
+          for (const k of keys) applyPrint(state.tmsIncluded, state.tmsPrints, c.id, k, true, keys);
+        }
+      } else state.tmsIncluded.delete(c.id);
+    });
+    // Excluded cards lose their prints — one pass, not one per card.
+    if (!include) clearPrintsOf(state.tmsPrints, new Set(visible.map(c => c.id)));
   });
-  // Excluded cards lose their prints — one pass, not one per card.
-  if (!include) clearPrintsOf(state.tmsPrints, new Set(visible.map(c => c.id)));
-  saveTmsPrints();
-  saveTms();
   renderTmsPopupCards(state._tmsOpenPoke);
   _updateTmsTile(state._tmsOpenPoke);
   _updateTmsStats();
@@ -610,11 +620,11 @@ function resetTms() {
     alert('No cards selected.');
     return;
   }
-  if (!confirm('Clear every True master set tick?')) return;
-  state.tmsIncluded.clear();
-  state.tmsPrints.clear();
-  saveTmsPrints();
-  saveTms();
+  if (!confirm('Clear every True master set tick? You can undo this until you reload the page.')) return;
+  bulkTicks(book, 'True master set', saveTicks, () => {
+    state.tmsIncluded.clear();
+    state.tmsPrints.clear();
+  });
   renderTMS();
   updateTmsPrintSelBtn();
 }

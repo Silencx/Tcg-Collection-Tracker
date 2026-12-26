@@ -31,7 +31,9 @@ export function leaveDialog(box) {
 }
 
 function focusables(box) {
-  return [...box.querySelectorAll(FOCUSABLE)].filter(e => !e.disabled && e.offsetParent);
+  // The undo bar (ui/undo.js) stands over a dialog and is about what was done in it.
+  const undo = document.getElementById?.('undo-bar');
+  return [box, undo].flatMap(b => [...(b?.querySelectorAll(FOCUSABLE) || [])]).filter(e => !e.disabled && e.offsetParent);
 }
 
 // Caught on the way down, so an Escape closes the top dialog and nothing under it.

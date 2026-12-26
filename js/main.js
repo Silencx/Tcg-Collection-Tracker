@@ -52,6 +52,7 @@ import { renderSetMode, changeSet, selectAllSet, resetSet, openSetName, syncSetT
 import { setPrintView, setStandInArt, swapPrintView, syncPrintViewUI } from './ui/printview.js';
 import { initPrices, setPriceCur, swapPriceCur, syncPriceUI } from './ui/prices.js';
 import { initSetTotal } from './ui/set-total.js';
+import { initUndo } from './ui/undo.js';
 import { migrateJpIdsOnBoot, refreshJpCacheOnBoot } from './ui/jp-migrate.js';
 import { loadSpecies } from './api/species.js';
 import { mergeNativeNames } from './api/species-model.js';
@@ -301,17 +302,36 @@ function enterMaster() {
   } else syncMasterTicks(); // another tab may have ticked while this mode was away
 }
 
+// Where each mode was scrolled to. The page is one scroller, so without this Home opened
+// halfway down after a look at Master set, and Master set lost its place.
+const scrolled = {}; // mode → {y, set}
+const openedSet = mode => (mode === 'set' ? state.ssTarget : null);
+
+function restoreScroll(mode, rendered) {
+  const was = scrolled[mode];
+  // Another set than last time, chosen on Home, starts at the top.
+  const y = was && was.set === openedSet(mode) ? was.y : 0;
+  window.scrollTo(0, y);
+  const at = window.scrollY;
+  if (at >= y - 1) return;
+  // Too short until the rest is drawn. Not when the user has scrolled or left meanwhile.
+  rendered?.then?.(() => {
+    if (state.appMode === mode && window.scrollY === at) window.scrollTo(0, y);
+  });
+}
+
 /** setMode: persist + cosmetic switch + the relevant render for the chosen mode. */
 function setMode(mode) {
   // An inline onclick in index.html is the only caller, but a stale bookmarked handler
   // or a future caller passing junk must not leave the app in a mode nothing renders.
   if (!isValidMode(mode)) return;
+  scrolled[state.appMode] = { y: window.scrollY, set: openedSet(state.appMode) };
   state.appMode = mode;
   saveMode();
   applyModeUI(mode);
   applyModeTitle(mode);
   renderPokeChips(); // no-op outside Master; see its own guard
-  MODE_ENTER[mode]();
+  restoreScroll(mode, MODE_ENTER[mode]());
 }
 
 // The dashboard's three cards ask for a mode switch through this event rather than by
@@ -330,6 +350,7 @@ if (damagedLists.size) {
   );
 }
 initSetTotal(); // Single set's "Set total"; no request until it is clicked
+initUndo(); // the bar that takes a bulk tick back
 initPrices(); // prices on hover; listeners only, no request until a card is pointed at
 installSymbolFallback(); // before the first render, so no set symbol fails unseen
 // Session restore: a #s= link overrides the per-key persisted settings. Must run

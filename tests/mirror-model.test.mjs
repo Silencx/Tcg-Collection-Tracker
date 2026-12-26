@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { LANGUAGES, BADGE_ORDER } from '../js/config.js';
-import { mirrorTileId, mirrorLangs, cardListShare, mirrorNotice } from '../js/ui/mirror-model.js';
+import { mirrorTileId, mirrorLangs, cardListShare, mirrorNotice, setGoals } from '../js/ui/mirror-model.js';
 import { pickerLanguages, buildSetList } from '../js/ui/setmode-model.js';
 
 test('Korean and Simplified Chinese are TCGdex languages, after Indonesian', () => {
@@ -101,4 +101,15 @@ test('Set mode offers Korean and Simplified Chinese with their own sets', () => 
   assert.equal(byId.SV4M.empty, false);
   assert.equal(byId.SV4K.empty, true);
   assert.deepEqual(byId.SV4M.count, { official: 66, total: 95 });
+});
+
+test("Home's goal for a set is the tracked cards in the languages shown", () => {
+  const card = (setId, n) => ({ image: `https://assets.tcgdex.net/en/sv/${setId}/${n}` });
+  const cards = [card('sv05', '001'), card('sv05', '002'), card('sv04', '010'), { id: 'x-1' }];
+  const ids = new Set(['EN_sv05-001', 'DE_sv05-001', 'EN_sv05-099', 'FR_sv05-002']);
+  const goals = langs => Object.fromEntries(setGoals(cards, new Set(langs), ids));
+  assert.deepEqual(goals(['EN']), { sv05: { owned: 1, total: 2 }, sv04: { owned: 0, total: 1 } });
+  assert.deepEqual(goals(['EN', 'DE', 'JP']), { sv05: { owned: 2, total: 4 }, sv04: { owned: 0, total: 2 } });
+  assert.deepEqual(goals([]), {});
+  assert.equal(setGoals(undefined, new Set(['EN']), ids).size, 0);
 });

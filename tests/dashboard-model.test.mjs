@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCardId, summarise, languageBars, plural, formatSetDate, expansionRows } from '../js/ui/dashboard-model.js';
+import { parseCardId, summarise, languageBars, plural, formatSetDate, expansionRows, percentComplete } from '../js/ui/dashboard-model.js';
 
 // ── id parsing ────────────────────────────────────────────────────────────────
 test('a normal id splits into badge and TCGdex set id', () => {
@@ -181,9 +181,9 @@ test('a full set collected in every language cannot exceed its own size', () => 
   const s = summarise({ msIds: ids });
   assert.equal(s.sets[0].count, 1122, 'printings');
   assert.equal(s.sets[0].cards, 102, 'distinct cards — the number with a denominator');
-  const [row] = expansionRows(s.setsByDate, { counts: { base1: { official: 102 } } });
+  const [row] = expansionRows(s.setsByDate, {});
   assert.equal(row.owned, 102);
-  assert.equal(row.pct, 100, 'never above 100');
+  assert.equal(row.printings, 1122);
 });
 
 // ── date formatting ───────────────────────────────────────────────────────────
@@ -211,22 +211,33 @@ const EXP_META = {
 
 test('an expansion row carries everything the card renders', () => {
   const s = summarise({ msIds: ['EN_sv05-3', 'DE_sv05-3', 'EN_sv05-4'] });
-  assert.deepEqual(expansionRows(s.setsByDate, EXP_META), [
+  const goals = new Map([['sv05', { owned: 1, total: 34 }]]);
+  assert.deepEqual(expansionRows(s.setsByDate, EXP_META, 6, goals), [
     {
       id: 'sv05',
       name: 'Temporal Forces',
       date: '2024-03-22',
       symbol: 'https://x/sym.webp',
       logo: 'https://x/logo.webp',
-      owned: 2,
-      printings: 3,
-      total: 162,
-      pct: 1,
+      owned: 1,
+      printings: null,
+      total: 34, // the tracked Pokémon's cards, not the 162 of the whole set
+      pct: 3,
+      more: { text: '+2 more', title: 'and 2 more in languages not shown or of Pokémon not tracked now' },
     },
   ]);
 });
 
-test('a set with no count gets pct null, NOT 0', () => {
+test('completion is 100 only when it is all there, and null when the size is unknown', () => {
+  assert.equal(percentComplete(0, 165), 0);
+  assert.equal(percentComplete(33, 165), 20);
+  assert.equal(percentComplete(299, 300), 99);
+  assert.equal(percentComplete(165, 165), 100);
+  // null and 0 are drawn differently: "of an unknown total" and "none of 165".
+  for (const size of [0, null, undefined]) assert.equal(percentComplete(5, size), null);
+});
+
+test('a set with no known goal gets pct null, NOT 0', () => {
   // 0 renders an empty progress bar, which claims "none of a known total". null means
   // the total is unknown, and the card hides the bar instead.
   const s = summarise({ msIds: ['EN_zz9-1'] });

@@ -21,14 +21,17 @@ import { LANGUAGES } from '../config.js';
 import { router } from '../api/router.js';
 import { hostedEnKey, listedImageBase, standInBase } from '../api/card-image-model.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
+import { loadOverrides } from '../api/overrides.js';
 import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles } from './tile.js';
 import { openPreview } from './preview.js';
 import { expansionCard } from './dashboard.js';
 import { imgMeta } from '../api/img-cache.js';
 import { el, confirmUntick, labelSelectAll } from './dom.js';
 import {
-  setProgress,
-  percentComplete,
+  setTally,
+  progressLine,
+  setDisplayName,
+  setSize,
   buildSetList,
   matchesSetQuery,
   groupSetsBySeries,
@@ -50,12 +53,17 @@ import {
   checklistRows,
 } from './prints-model.js';
 import { setTotalTarget, syncSetTotal } from './set-total.js';
+import { bulkTicks } from './undo.js';
+import { createTickView } from './tick-view.js';
 
 // Cards for the currently-open set, so a print-view change repaints without refetching.
 let openSet = null; // { id, name, releaseDate, symbol, serie, count, lang }
 let openCards = []; // the provider's card array
 let pickerMeta = null; // data/sets.json, loaded once
 let pickerCopied = {}; // language code → sets whose card list is a copy (router.copiedSets)
+let pickerExtra = new Map(); // listKey → how many cards data/overrides.json adds to that set
+const seenLists = new Map(); // listKey → local ids, for the sets opened since the page loaded
+const listKey = (lang, setId) => `${lang} ${setId}`;
 let pickerRows = []; // buildSetList output for rowsCacheKey
 let rowsCacheKey = null; // the language pickerRows was built for
 let pickerQuery = '';
@@ -74,7 +82,16 @@ async function loadPickerMeta() {
   if (pickerMeta) return pickerMeta;
   // Snapshot-first, like every other read — data/sets.json covers every set, so the
   // picker normally costs no network at all.
-  [pickerMeta, pickerCopied] = await Promise.all([router.getSetMeta({ setIds: [] }), router.copiedSets().catch(() => ({}))]);
+  const [meta, copied, overrides] = await Promise.all([
+    router.getSetMeta({ setIds: [] }),
+    router.copiedSets().catch(() => ({})),
+    loadOverrides(),
+  ]);
+  [pickerMeta, pickerCopied, pickerExtra] = [meta, copied, new Map()];
+  for (const o of overrides) {
+    const k = listKey(o.lang, o.set);
+    pickerExtra.set(k, (pickerExtra.get(k) || 0) + 1);
+  }
   // Cache the denominators on state so the header can show one before the set loads.
   state.ssCardCounts = pickerMeta.counts || {};
   return pickerMeta;
@@ -182,9 +199,20 @@ function renderSetBar() {
   if (openSet?.releaseDate) {
     bar.appendChild(el('span', 'set-bar-date', formatSetDate(openSet.releaseDate)));
   }
-  const total = openSet?.count?.official || state.ssCardCounts[state.ssTarget]?.official || 0;
+  const { total } = openTally();
   if (total) bar.appendChild(el('span', 'set-bar-date', `${total} cards`));
+  bar.append(tickView.el);
 }
+
+/** The open set's progress, in its own language. */
+const openTally = () =>
+  setTally(
+    state.ssChecked,
+    state.ssTarget,
+    openBadge(),
+    setSize(openSet?.count || state.ssCardCounts[state.ssTarget]),
+    openCards.map(c => String(c.localId)),
+  );
 
 /**
  * The open set's status bar, docked to the bottom of the viewport (index.html explains
@@ -242,20 +270,12 @@ function pickerCard(row) {
   // started is obvious in the list — and scoped to the language being browsed, because
   // that is the language you would be completing it in.
   const badge = (LANGUAGES.find(l => l.code === state.ssPickerLang) || {}).badge || null;
-  const prog = setProgress(state.ssChecked, row.id, badge);
-  const official = row.count?.official || 0;
+  // The list itself is only known for a set you opened; the count and the cards we add to
+  // it stand in for the rest.
+  const key = listKey(state.ssPickerLang, row.id);
+  const prog = setTally(state.ssChecked, row.id, badge, setSize(row.count, pickerExtra.get(key)), seenLists.get(key));
   const card = expansionCard(
-    {
-      id: row.id,
-      name: row.name,
-      date: row.date,
-      symbol: row.symbol,
-      logo: row.logo,
-      owned: prog.cards,
-      printings: prog.printings,
-      total: official,
-      pct: percentComplete(prog.cards, official),
-    },
+    { id: row.id, name: row.name, date: row.date, symbol: row.symbol, logo: row.logo, owned: prog.cards, total: prog.total, pct: prog.pct },
     { onPick: chooseSet, inert: row.empty },
   );
   if (row.empty) {
@@ -268,28 +288,34 @@ function pickerCard(row) {
   return card;
 }
 
+function forgetSet() {
+  openSet = null;
+  openCards = [];
+}
+
 /** Pick a set: persist the choice and render it. */
 export function chooseSet(setId) {
   // Clear the previous set BEFORE persisting, for the reason spelled out in changeSet.
-  if (setId !== state.ssTarget) {
-    openSet = null;
-    openCards = [];
-  }
+  if (setId !== state.ssTarget) forgetSet();
+  if (!state.ssTarget) listY = window.scrollY;
   state.ssTarget = setId || null;
   saveSetTarget();
   renderSetMode();
+  window.scrollTo(0, 0);
 }
+let listY = 0; // where the set list was when a set was chosen from it
 
 /** Inline-onclick target (published on window by main.js): back to the picker. */
 export function changeSet() {
   // ORDER IS LOAD-BEARING: saveSetTarget fires 'tcg:settings-changed', which main.js
   // uses to re-apply the page title — and the title for this mode is openSetName().
   // Clearing openSet after that call left the h1 reading the set you had just left.
-  openSet = null;
-  openCards = [];
+  forgetSet();
   state.ssTarget = null;
   saveSetTarget();
-  renderSetMode();
+  renderSetMode().then(() => {
+    if (state.appMode === 'set' && !state.ssTarget) window.scrollTo(0, listY);
+  });
 }
 
 // ── THE SET ITSELF ────────────────────────────────────────────────────────────
@@ -381,6 +407,7 @@ function cardTile(card, def, print = null) {
     note: card.via ? openNote?.card || 'Copied from another set' : null,
   });
   syncTile(tile, book);
+  tickView.place(tile);
   return tile;
 }
 
@@ -388,9 +415,37 @@ function cardTile(card, def, print = null) {
 function changeCard(tile, mutate) {
   mutate();
   tilesOfCard(tile).forEach(t => syncTile(t, book));
+  tickView.touched();
+  saveTicks();
+  renderSetStats();
+}
+
+function saveTicks() {
   saveSsPrints();
   saveSetChk();
+}
+
+const tiles = (only = '') => [...(app()?.querySelectorAll(`.card[data-id]${only}`) || [])];
+const shownTiles = () => tiles(':not(.tile-out)');
+
+// All / Missing / Owned. Another set starts at All again (renderSetMode).
+const tickView = createTickView(book, () => {
+  tiles().forEach(tickView.place);
+  syncEmptyView();
   renderSetStats();
+});
+
+/** Say why the grid is empty when the view leaves nothing. */
+function syncEmptyView() {
+  document.getElementById('set-empty')?.remove();
+  if (!openCards.length || shownTiles().length) return;
+  const note = el(
+    'p',
+    'empty-note',
+    tickView.view === 'owned' ? 'You have no card of this set yet.' : 'Nothing is missing: you have every card.',
+  );
+  note.id = 'set-empty';
+  app().append(note);
 }
 
 function installTiles(root) {
@@ -436,33 +491,31 @@ function setPrintStats(badge) {
 /** The one place that recomputes the header numbers, from the checklist. */
 function renderSetStats() {
   const badge = openBadge();
-  // Scoped to the set's language — see the comment on setProgress. With one language
-  // per view, cards and printings are the same number.
-  const prog = setProgress(state.ssChecked, state.ssTarget, badge);
-  const official = openSet?.count?.official || state.ssCardCounts[state.ssTarget]?.official || 0;
-  const pct = percentComplete(prog.cards, official);
+  const prog = openTally();
 
   const pr = state.printView !== 'off' && openSet?.id === state.ssTarget ? setPrintStats(badge) : null;
   const stats = document.getElementById('stats');
   if (stats) {
-    stats.textContent = official ? `${prog.cards} / ${official}` : `${prog.cards}`;
+    stats.textContent = prog.total ? `${prog.cards} / ${prog.total}` : `${prog.cards}`;
     stats.appendChild(el('span', 'stats-word', ' cards'));
     if (pr) stats.appendChild(el('span', 'stats-prints', ` · ${pr.done} / ${pr.total} prints`));
   }
 
   const bar = document.getElementById('set-progress-fill');
-  if (bar) bar.style.width = `${pct ?? 0}%`;
+  if (bar) bar.style.width = `${prog.pct ?? 0}%`;
   const label = document.getElementById('set-progress-label');
   if (label) {
     const lang = (LANGUAGES.find(l => l.badge === badge) || {}).label || badge;
-    label.textContent =
-      (pct === null ? `${prog.cards} collected · ${lang}` : `${pct}% complete · ${prog.cards} of ${official} · ${lang}`) +
-      (pr ? ` · ${pr.done} of ${pr.total} prints` : '');
+    label.textContent = progressLine(prog, lang, pr ? `${pr.done} of ${pr.total} prints` : '');
   }
   const pb = document.getElementById('btn-set-print-sel');
   if (pb) pb.textContent = `Print selected (${pr ? pr.slots : prog.cards})`;
-  const tiles = [...(app()?.querySelectorAll('.card[data-lang]') || [])];
-  labelSelectAll('btn-select-set', tiles.length > 0 && tiles.every(t => t.classList.contains('done')));
+  const shown = shownTiles();
+  labelSelectAll(
+    'btn-select-set',
+    shown.length > 0 && shown.every(t => t.classList.contains('done')),
+    tickView.view === 'all' ? 'all' : 'shown',
+  );
   syncSetTotal();
 }
 
@@ -488,28 +541,34 @@ function openLanguage() {
 }
 const openBadge = () => openLanguage().badge;
 
-/** Inline-onclick target: tick every tile (or untick them all if already done). */
+/** Inline-onclick target: tick every tile you see (or untick them all if already done). */
 export function selectAllSet() {
-  const root = app();
-  if (!root) return;
-  const tiles = [...root.querySelectorAll('.card[data-lang]')];
-  if (!tiles.length) return;
+  const shown = shownTiles();
+  if (!shown.length) return;
   // .done is the tile's own unit — its card, or in the tiles view its print.
-  const allDone = tiles.every(t => t.classList.contains('done'));
-  if (allDone && !confirmUntick(tiles.length)) return;
-  tickTiles(tiles, !allDone, book);
-  tiles.forEach(t => syncTile(t, book));
-  saveSsPrints();
-  saveSetChk();
+  const allDone = shown.every(t => t.classList.contains('done'));
+  if (allDone && !confirmUntick(shown.length)) return;
+  bulkTicks(book, openSetName(), saveTicks, () => tickTiles(shown, !allDone, book));
+  shown.forEach(t => syncTile(t, book));
+  tickView.touched();
   renderSetStats();
 }
 
-/** Repaint the open set's ticks after another tab changed them. */
+/**
+ * Repaint the ticks after an undo, a clear or another tab changed them: the open set's, or
+ * the progress on the set list.
+ */
 export function syncSetTicks() {
+  if (!state.ssTarget) {
+    const list = app()?.querySelector('.set-picker-list');
+    if (list) paintPickerList(list);
+    return;
+  }
   if (!openCards.length) return;
-  app()
-    ?.querySelectorAll('.card[data-id]')
-    .forEach(t => syncTile(t, book));
+  const all = tiles();
+  all.forEach(t => syncTile(t, book));
+  if (tickView.view !== 'all') tickView.reveal(all);
+  syncEmptyView();
   renderSetStats();
 }
 
@@ -517,16 +576,13 @@ export function syncSetTicks() {
 export function resetSet() {
   if (!state.ssTarget) return;
   const { badge, label } = openLanguage();
-  if (!confirm(`Clear every ${label} tick in ${openSet?.name || state.ssTarget}?`)) return;
+  if (!confirm(`Clear every ${label} tick in ${openSetName()}? You can undo this until you reload the page.`)) return;
   const mine = cardId => belongsToSet(cardId, state.ssTarget, badge);
-  for (const id of [...state.ssChecked]) if (mine(id)) state.ssChecked.delete(id);
-  clearPrintsOf(state.ssPrints, mine);
-  saveSsPrints();
-  saveSetChk();
-  app()
-    ?.querySelectorAll('.card[data-id]')
-    .forEach(t => syncTile(t, book));
-  renderSetStats();
+  bulkTicks(book, openSetName(), saveTicks, () => {
+    for (const id of [...state.ssChecked]) if (mine(id)) state.ssChecked.delete(id);
+    clearPrintsOf(state.ssPrints, mine);
+  });
+  syncSetTicks();
 }
 
 // ── RENDER ────────────────────────────────────────────────────────────────────
@@ -638,8 +694,8 @@ export async function renderSetMode() {
 
   root.textContent = '';
   root.appendChild(el('p', 'set-loading', 'Loading cards…'));
-  openSet = null;
-  openCards = []; // or Clear would name the last set
+  forgetSet(); // or Clear would name the last set
+  tickView.reset();
   setTotalTarget(null); // the last set's prices stop loading
 
   let res;
@@ -655,6 +711,11 @@ export async function renderSetMode() {
   if (!isCurrent()) return;
 
   openCards = res.cards || [];
+  if (openCards.length)
+    seenLists.set(
+      listKey(setLanguage(state.ssTarget), state.ssTarget),
+      openCards.map(c => String(c.localId)),
+    );
   openSet = {
     ...res.set,
     // The live response carries the authoritative count; sets.json is the fallback for
@@ -671,7 +732,7 @@ export async function renderSetMode() {
 
 /** The chosen set's display name, for main.js's per-mode title table. */
 export function openSetName() {
-  return openSet?.name || state.ssTarget || null;
+  return openSet?.name || setDisplayName(pickerMeta, state.ssTarget, state.ssPickerLang) || state.ssTarget || null;
 }
 
 /**
@@ -742,6 +803,7 @@ function paintSet(root) {
     }
   }
   root.appendChild(grid);
+  syncEmptyView();
   setTotalTarget({
     setKey: `${def.badge}_${openSet?.id}`,
     cards: openCards.map(c => ({ id: `${def.badge}_${c.id}`, keys: printsOf(c.variants).map(p => p.key) })),

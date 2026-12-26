@@ -24,11 +24,13 @@ import { escapeHtml, escapeUrl } from './html.js';
 import { confirmUntick, labelSelectAll } from './dom.js';
 import { estimateGridHeight } from './grid-height.js';
 import { seriesNames, eraKey, eraLabel } from './era-model.js';
-import { setNavReset, setNavRebuild, setNavSync } from './setnav.js';
+import { setNavReset, setNavRebuild, setNavSync, setNavFilter } from './setnav.js';
+import { bulkTicks } from './undo.js';
+import { createTickView } from './tick-view.js';
 import { toggleBlockCollapsed, applyCollapseState, resetCollapse } from './collapse.js';
 import { cacheAge } from './notify-model.js';
 import { record as recordNotice } from './notify.js';
-import { mirrorTileId, mirrorLangs, cardListShare, mirrorNotice } from './mirror-model.js';
+import { cardPlace, mirrorTileId, mirrorLangs, cardListShare, mirrorNotice } from './mirror-model.js';
 import { getSetMeta as snapshotSetMeta } from '../api/providers/snapshot.js';
 import { openPokemonPicker as openPokemonPickerModal, openLanguagePicker, renderLangSummary } from './pickers.js';
 
@@ -40,6 +42,7 @@ let statVisible = 0,
 // Only shown while per-print tracking is on (state.printView !== 'off').
 let statPrints = 0,
   statPrintsDone = 0;
+let statShown = 0; // cards the All / Missing / Owned view shows
 
 // Per-set tallies from the last countTicks: block → {vis, done}, for the side panel.
 // A WeakMap: every render throws its set blocks away, and a Map would keep them all.
@@ -89,19 +92,17 @@ function renderStats() {
   const n = state.printView !== 'off' ? slotCount(shown, state.msPrints) : shown.size;
   const b = document.getElementById('btn-print-sel');
   if (b) b.textContent = `Print selected (${n})`;
-  // What selectAll would do: in the tiles view it ticks prints, otherwise cards.
-  labelSelectAll(
-    'btn-select-all',
-    state.printView === 'tiles' ? statPrints > 0 && statPrintsDone === statPrints : statVisible > 0 && statChecked === statVisible,
-  );
+  // What selectAll would do. .done is a tile's own unit: its card, or in the tiles view its print.
+  const allDone = !!document.querySelector(SHOWN_TILES) && !document.querySelector(`${SHOWN_TILES}:not(.done)`);
+  labelSelectAll('btn-select-all', allDone, tickView.view === 'all' ? 'all' : 'shown');
 }
 
 function resetAll() {
-  if (!confirm('Clear every Master set tick?')) return;
-  state.checked.clear();
-  saveChk();
-  state.msPrints.clear();
-  saveMsPrints();
+  if (!confirm('Clear every Master set tick? You can undo this until you reload the page.')) return;
+  bulkTicks(book, 'Master set', saveTicks, () => {
+    state.checked.clear();
+    state.msPrints.clear();
+  });
   syncMasterTicks();
 }
 
@@ -201,8 +202,13 @@ function changeCard(el, cardId, mutate) {
   tiles.forEach(t => syncTile(t, book));
   const delta = (state.checked.has(cardId) ? 1 : 0) - (wasCard ? 1 : 0);
   statPrintsDone += prints() - before;
+  tickView.touched();
   bumpStats(delta);
   if (delta) bumpBlock(el.closest('.set-block'), delta);
+  saveTicks();
+}
+
+function saveTicks() {
   saveChk();
   saveMsPrints();
 }
@@ -218,6 +224,36 @@ const book = {
   keysOf: cardId => state._meta.get(cardId)?.printKeys || [],
   on: 'done',
 };
+
+// #dyn: Single set's tiles are .card too, and stay in the page (tests/pill-scope.test.mjs).
+const SHOWN_TILES = '#dyn .card[data-id]:not(.tile-out)';
+
+const tickView = createTickView(book, showTickView);
+
+/** Another view was chosen: show and hide the tiles in place, and stay at the same set. */
+function showTickView() {
+  if (!painted) return;
+  const container = document.getElementById('dyn');
+  const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sticky-h')) || 0;
+  const blocks = [...container.querySelectorAll('.set-block')];
+  // Before the first set there is nothing to hold on to.
+  const at = window.scrollY > 0 ? blocks.findIndex(b => b.getBoundingClientRect().bottom > top + 8) : -1;
+  const gm = gridMetrics(container);
+  for (const block of blocks) {
+    const tiles = [...block.querySelectorAll('.card[data-id]')];
+    tiles.forEach(tickView.place);
+    const old = block.querySelector('.cards-grid');
+    // A new element: the browser keeps the height it last saw for the old one (--cv-h).
+    const grid = old.cloneNode(false);
+    grid.append(...old.childNodes);
+    setGridHeight(grid, tiles.filter(t => !t.classList.contains('tile-out')).length, gm);
+    old.replaceWith(grid);
+  }
+  countTicks();
+  if (at < 0) return;
+  const stay = blocks.slice(at).find(b => !b.classList.contains('set-out')) || blocks.findLast(b => !b.classList.contains('set-out'));
+  stay?.scrollIntoView({ block: 'start' });
+}
 
 /** [total, done] prints for one tile — see printTotals. */
 function tilePrints(el) {
@@ -255,28 +291,29 @@ function installCardDelegation(container) {
 }
 
 // ── SELECT ALL / SET ──────────────────────────────────────────────────────────
-/** Tick all `tiles`, or untick them when all are ticked. */
-function toggleTiles(nodes) {
+/** Tick all `tiles`, or untick them when all are ticked. `where` names them for the undo bar. */
+function toggleTiles(nodes, where) {
   const tiles = [...nodes],
     on = tiles.some(t => !t.classList.contains('done'));
   if (!on && !confirmUntick(tiles.length)) return;
-  tickTiles(tiles, on, book);
+  bulkTicks(book, where, saveTicks, () => tickTiles(tiles, on, book));
   tiles.forEach(t => syncTile(t, book));
-  saveChk();
-  saveMsPrints();
+  tickView.touched();
   countTicks();
 }
+// Both act on the tiles you see, so not on the ones the view leaves out.
 function selectSet(block) {
-  toggleTiles(block.querySelectorAll('.card[data-id]'));
+  toggleTiles(block.querySelectorAll('.card[data-id]:not(.tile-out)'), block.dataset.name);
 }
-// #dyn: Single set's tiles are .card too, and stay in the page (tests/pill-scope.test.mjs).
 function selectAll() {
-  toggleTiles(document.querySelectorAll('#dyn .card[data-id]'));
+  toggleTiles(document.querySelectorAll(SHOWN_TILES), 'Master set');
 }
 
-/** Repaint every tick after another tab changed them. */
+/** Repaint every tick after an undo, a clear or another tab changed them. */
 export function syncMasterTicks() {
-  document.querySelectorAll('#dyn .card[data-id]').forEach(t => syncTile(t, book));
+  const tiles = document.querySelectorAll('#dyn .card[data-id]');
+  tiles.forEach(t => syncTile(t, book));
+  if (tickView.view !== 'all') tickView.reveal(tiles);
   countTicks();
 }
 
@@ -463,27 +500,21 @@ function mkSetBlock(name, nameText, symSrc, headClass) {
   }
   return block;
 }
-function updCount(block, n) {
+/** A set's card count, and how many of them the view shows when that is not all. */
+function updCount(block, n, shown) {
   const e = block.querySelector('.set-count');
-  if (e) e.textContent = `${n} ${n === 1 ? 'card' : 'cards'}`;
+  if (e) e.textContent = `${shown < n ? `${shown} of ` : ''}${n} ${n === 1 ? 'card' : 'cards'}`;
 }
 
 // ── BUILD SETS MAP ────────────────────────────────────────────────────────────
 // Cards are TCGdex-shaped (providers/tcgdex.js getCards): { id, name, species, image,
-// localId, variants }, where `image` is the EN asset base
-// "https://assets.tcgdex.net/en/{series}/{setId}/{localId}". Series and set id are read
-// from that URL rather than sliced from the id: it is the path TCGdex actually serves,
-// and the id-slicing guess is wrong for a large minority of sets (tcgdexSerieSegment).
+// localId, variants }; mirror-model.cardPlace says which set a card belongs to.
 function buildSetsMap(enCards, setNamesAll, setMeta = { dates: {}, symbols: {} }) {
   const map = new Map();
   for (const card of enCards) {
-    if (!card.image) continue;
-    const parts = card.image
-      .replace(/^https?:\/\/assets\.tcgdex\.net\/[^/]+\//, '')
-      .split('/')
-      .filter(Boolean);
-    if (parts.length < 2) continue;
-    const [series, setId, localId = ''] = parts;
+    const place = cardPlace(card);
+    if (!place) continue;
+    const { series, setId, localId } = place;
 
     if (!map.has(setId)) {
       const enName = (setNamesAll['en'] || {})[setId] || setId;
@@ -524,9 +555,10 @@ function buildSetsMap(enCards, setNamesAll, setMeta = { dates: {}, symbols: {} }
 function fillSet(block, cards, gm, addCard) {
   const grid = block.querySelector('.cards-grid');
   const count = cards.reduce((n, c) => n + addCard(grid, c), 0);
-  grid.style.setProperty('--cv-h', estimateGridHeight({ cards: count, ...gm }) + 'px');
+  setGridHeight(grid, count - grid.querySelectorAll('.tile-out').length, gm);
   return count;
 }
+const setGridHeight = (grid, tiles, gm) => grid.style.setProperty('--cv-h', estimateGridHeight({ cards: tiles, ...gm }) + 'px');
 
 /**
  * Add one card's tile, or in the tiles view one tile for each of its prints.
@@ -555,6 +587,7 @@ function addTiles(grid, c, art, { variants = null, list = [] } = {}) {
     });
     const tile = mkTile({ ...c, art: pic, variants, label: c.name, labelTitle: c.names, ...extra });
     syncTile(tile, book);
+    tickView.place(tile);
     grid.appendChild(tile);
     return tile;
   };
@@ -691,19 +724,24 @@ function renderLanguages() {
         },
       }),
   });
+  document.getElementById('ms-filter-bar').append(tickView.el);
 }
 
 // NEVER query the bare .filter-pill class document-wide. It is a shared STYLE class, also
 // worn by the True master set popup's languages (#tms-popup-toolbar), so an unscoped
 // repaint from Master's state makes those lie (tests/pill-scope.test.mjs).
 
-/** Recount every tile: the header totals, each set's own count and its side-panel row. */
+/**
+ * Recount every tile: the header totals, each set's own count and its side-panel row.
+ * A set or era the view leaves nothing of is hidden here; the totals still count it.
+ */
 function countTicks() {
   const container = document.getElementById('dyn');
   statVisible = 0;
   statChecked = 0;
   statPrints = 0;
   statPrintsDone = 0;
+  statShown = 0;
   let era = null,
     eraSets = 0;
   const closeEra = () => era?.classList.toggle('era-hidden', !eraSets); // a heading over nothing
@@ -715,13 +753,14 @@ function countTicks() {
       continue;
     }
     if (!node.classList.contains('set-block')) continue; // banners
-    eraSets++;
     let vis = 0,
       done = 0;
+    const shown = new Set();
     for (const tile of node.querySelectorAll('.card')) {
       const [prints, printsDone] = tilePrints(tile);
       statPrints += prints;
       statPrintsDone += printsDone;
+      if (!tile.classList.contains('tile-out')) shown.add(cardIdOf(tile));
       if (tile.dataset.print && !tile.dataset.pc) continue; // the card's other prints
       vis++;
       if (state.checked.has(cardIdOf(tile))) done++;
@@ -729,25 +768,32 @@ function countTicks() {
     statVisible += vis;
     statChecked += done;
     blockTallies.set(node, { vis, done });
-    updCount(node, vis);
+    updCount(node, vis, shown.size);
     setNavSync(node, vis, done);
+    node.classList.toggle('set-out', !shown.size);
+    if (shown.size) eraSets++;
+    statShown += shown.size;
   }
   closeEra();
+  setNavFilter();
   syncEmptyNotice(container);
   renderStats();
 }
 
-// No language chosen, or none with a card, is a blank page: say why. Inside #dyn, so it
-// goes with the grid.
+// No language chosen, none with a card, or a view with nothing in it is a blank page: say
+// why. Inside #dyn, so it goes with the grid.
 function syncEmptyNotice(container) {
   document.getElementById('ms-empty')?.remove();
-  if (!painted || jpPending || statVisible) return;
+  if (!painted || jpPending || statShown) return;
   const note = document.createElement('div');
   note.id = 'ms-empty';
   note.className = 'empty-note';
-  note.textContent = state.activeLangs.size
-    ? 'No cards in the languages you chose. Add one from the Language bar above.'
-    : 'No languages selected. Add one from the Language bar above to see your cards.';
+  if (statVisible)
+    note.textContent = tickView.view === 'owned' ? 'You have none of these cards yet.' : 'Nothing is missing: you have every card here.';
+  else
+    note.textContent = state.activeLangs.size
+      ? 'No cards in the languages you chose. Add one from the Language bar above.'
+      : 'No languages selected. Add one from the Language bar above to see your cards.';
   container.appendChild(note);
 }
 
@@ -835,7 +881,7 @@ async function fetchAndInjectJPCards(container, isCurrent) {
   // The PokéWallet catalogue, else Bulbapedia; the ids are api/jp-model.js's stable ones.
   // The list of hosted scans must be in hand before a tile picks its image. It never
   // rejects: a missing file is an empty list.
-  const [jp] = await Promise.all([getJpCards(state.pokemonList), loadImageIndex()]);
+  const [jp] = await Promise.all([getJpCards(state.pokemonList, { keep: state.checked }), loadImageIndex()]);
   if (!isCurrent()) return;
 
   const sets = jpSetsInOrder(jp);

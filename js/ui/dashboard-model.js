@@ -170,24 +170,26 @@ export function formatSetDate(iso) {
 
 /**
  * The "Expansions" cards: one row per set you hold cards from, enriched with the name,
- * date, symbol and official size from data/sets.json.
+ * date and symbol from data/sets.json, and how far Master set's own list of it is.
  *
- * `pct` is null — not 0 — when sets.json carries no count for the set. The two look the
- * same in a progress bar and mean completely different things ("none of 218" vs "of an
- * unknown total"), so the caller renders them differently.
+ * The goal is the tracked Pokémon's cards, never the whole expansion: Master set does not
+ * ask for the rest of it. `pct` is null — not 0 — when the goal is not known (the card
+ * list is not stored yet, or every tick in the set is of a Pokémon no longer tracked). The
+ * two look the same in a progress bar and mean different things, so the caller renders
+ * them differently. `more` is what you ticked in the set outside the goal.
  *
  * @param {Array} setsByDate summarise().setsByDate
  * @param {object} meta      data/sets.json
+ * @param {Map<string, {owned:number, total:number}>} [goals] mirror-model.setGoals
  */
-export function expansionRows(setsByDate = [], meta = {}, limit = 6) {
+export function expansionRows(setsByDate = [], meta = {}, limit = 6, goals = new Map()) {
   const names = meta.names?.en || {};
   const dates = meta.dates || {};
   const symbols = meta.symbols || {};
   const logos = meta.logos || {};
-  const counts = meta.counts || {};
   return setsByDate.slice(0, limit).map(s => {
-    const total = counts[s.key]?.official || 0;
-    const owned = s.cards ?? s.count ?? 0;
+    const goal = goals.get(s.key);
+    const more = goal ? (s.count ?? 0) - goal.owned : 0;
     return {
       id: s.key,
       name: names[s.key] || s.key,
@@ -196,12 +198,20 @@ export function expansionRows(setsByDate = [], meta = {}, limit = 6) {
       // 157 of 218 sets have a logo; the symbol is the fallback art, and some sets have
       // neither — hence a card that has to look right with an empty art box.
       logo: logos[s.key] || null,
-      owned,
-      printings: s.count ?? 0,
-      total,
-      pct: total ? Math.min(100, Math.round((owned / total) * 100)) : null,
+      owned: goal ? goal.owned : (s.cards ?? s.count ?? 0),
+      // Without a goal, `owned` is distinct cards; the languages of each are a footnote.
+      printings: goal ? null : (s.count ?? 0),
+      total: goal?.total || 0,
+      pct: goal ? percentComplete(goal.owned, goal.total) : null,
+      more: more > 0 ? { text: `+${more} more`, title: `and ${more} more in languages not shown or of Pokémon not tracked now` } : null,
     };
   });
+}
+
+/** Completion as a whole percent; 100 only when it is all there. null: size unknown. */
+export function percentComplete(cards, size) {
+  if (!size || size <= 0) return null;
+  return cards >= size ? 100 : Math.min(99, Math.round((cards / size) * 100));
 }
 
 /** '1 card' / '2 cards' — enough plural handling for the three places that need it. */

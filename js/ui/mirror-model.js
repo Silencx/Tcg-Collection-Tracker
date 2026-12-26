@@ -22,6 +22,45 @@ import { isDigitalOnly } from './setmode-model.js';
 export const mirrorTileId = (lang, enCardId) => `${lang.badge}_${enCardId}`;
 
 /**
+ * Where a listed card belongs, or null. Read from its image base, "https://assets.tcgdex.net/
+ * en/{series}/{setId}/{localId}", rather than sliced from the id: it is the path TCGdex
+ * serves, and the slicing guess is wrong for a large minority of sets (tcgdexSerieSegment).
+ * @param {{image?:string}} card router.getCards' shape
+ */
+export function cardPlace(card) {
+  const [series, setId, localId = ''] = String(card?.image || '')
+    .replace(/^https?:\/\/assets\.tcgdex\.net\/[^/]+\//, '')
+    .split('/')
+    .filter(Boolean);
+  return setId ? { series, setId, localId } : null;
+}
+
+/**
+ * What Master set asks of you in each set: the tiles of the tracked Pokémon in the languages
+ * shown, and how many are ticked. The numbers of its side panel, for a page that has not
+ * drawn it. Without Japanese, whose sets are not these.
+ * @param {Array<{image?:string}>} cards the tracked Pokémon's cards
+ * @param {Set<string>} langs the badges shown
+ * @param {Set<string>} ids Master set's ticks
+ * @returns {Map<string, {owned:number, total:number}>} by set id
+ */
+export function setGoals(cards, langs, ids, languages = LANGUAGES) {
+  const shown = languages.filter(l => langs.has(l.badge));
+  const goals = new Map();
+  if (!shown.length) return goals;
+  for (const card of cards || []) {
+    const place = cardPlace(card);
+    if (!place) continue;
+    const goal = goals.get(place.setId) || goals.set(place.setId, { owned: 0, total: 0 }).get(place.setId);
+    for (const lang of shown) {
+      goal.total++;
+      if (ids.has(mirrorTileId(lang, `${place.setId}-${place.localId}`))) goal.owned++;
+    }
+  }
+  return goals;
+}
+
+/**
  * LANGUAGES split by how their tile on an English card is drawn, each in LANGUAGES
  * order: `art` builds a TCGdex scan URL, `placeholder` requests no image.
  * @param {Array<{mirror?:string}>} [languages] LANGUAGES, injectable for tests

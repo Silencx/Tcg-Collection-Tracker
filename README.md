@@ -23,6 +23,20 @@ Pokémon and it builds the checklist for you.
 
 The three checklists are kept separately, so ticking a card in one never changes another.
 In Master set a **☰ Sets** sidebar jumps between sets; the 🔔 bell keeps the app's messages.
+Each mode opens where you left it.
+
+### Ticking and progress
+- **All / Missing / Owned**, in Master set and in an open Single set, shows only the cards
+  you still need or have. A card you tick under Missing stays in place, so you can correct
+  a wrong click; press **Missing ↻** to update the list. Select all then ticks what is shown.
+- **Undo** appears after every button that changes many ticks at once: Select all, a set's
+  ☑ Set, include or exclude all, and the Clear buttons. It brings back exactly the cards
+  and prints you had, one step at a time, until you reload the page.
+- **Single set counts every card**, secret cards included: 151 with only its 165 main cards
+  is at 165 of 207. It says 100% when you have all of them. On the set list, a set with no
+  known size shows a number of cards.
+- **Home's expansions** count towards the cards of your Pokémon in the languages you show,
+  as the Sets sidebar does, not towards the whole expansion.
 
 ### Pick your own Pokémon
 **+ Add Pokémon** opens a picker over the full National Dex: all 1,025 species, Gens 1–9.
@@ -664,6 +678,12 @@ Some 440 cards exist only as such a row, though: every Delta Species card of thr
 sets, the Team Plasma cards, Wormadam's three cloaks. `jpCardRows` (`js/api/jp-model.js`)
 shows those as cards, a numbered one once under its number, a numberless one per print
 with the print in its name. The image build uses the same function.
+
+**Sealed products.** PokéWallet also lists some 300 booster boxes, decks and gift sets as
+cards without a number. Most cards without a number are real (every Japanese WotC card), so
+`isSealedProduct` goes by the name, and never leaves out a card that has a number. The files
+in `data/jp-cat/` keep the rows; the app and the image build skip them. One you had already
+ticked stays on the page until you untick it.
 
 **Second list.** `tools/jp-check.mjs` compares the catalogue with TCGdex's Japanese list
 (one request): under 9,368 shared numbers both name the same Pokémon, under 7 another. With

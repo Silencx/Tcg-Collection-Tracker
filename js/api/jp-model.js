@@ -120,6 +120,29 @@ export function assignJpKeys(sets, cards, prior = []) {
   return { setKeys, numKeys };
 }
 
+// PokéWallet lists what TCGplayer sells, so booster boxes, decks and gift sets stand between
+// a set's cards, without a number (2026-12-24: some 300 of the 3,120 numberless rows).
+const SEALED = new RegExp(
+  [
+    String.raw`\bbooster (box|pack)`,
+    String.raw`\bpromo booster\b`,
+    String.raw`\b(build|collector|futuristic|golden|gym|koko|special|trainer) box\b`,
+    String.raw`\b(battle|box|build|card|deck|file|klara and avery|special|starter) set\b`,
+    String.raw`\b(master|start|starter) deck\b`,
+    String.raw`\bdeck( kit\b|: )`,
+    String.raw`\b(3-card|construction) pack\b`,
+    String.raw`\b(battle academy|briefcase|card game classic|new friends collection|premium file)\b`,
+  ].join('|'),
+  'i',
+);
+
+/**
+ * Is a catalogue row a sealed product, not a card? Only ever a row without a number:
+ * most of those are real cards (every WotC one), so the name decides, and a numbered
+ * "Bug Catching Set" is never asked. "3 Deck Battle" and "Deck Exchange" are cards too.
+ */
+export const isSealedProduct = (number, name) => blank(number) && SEALED.test(String(name || ''));
+
 /**
  * The cards among catalogue rows [setKey, number, name, print, numKey], in their order.
  * A separately-listed print ("Mirror Holofoil") is a print of its base card and is left
@@ -132,13 +155,17 @@ export function assignJpKeys(sets, cards, prior = []) {
  *                nearly all different cards ("Kadabra (Miki Tanaka)").
  * A repeated print key ("37--mirror-holofoil-2") is a card filed under another's number
  * and stays out. All prints of a card share a name, so one name shard is enough to tell.
+ * Sealed products are left out too, except an id in `keep`: one ticked before they were
+ * left out stays on the page, where its tick can be seen and removed.
+ * @param {{has:(id:string)=>boolean}} [keep] card ids
  * @returns {Array[]} rows of the same shape, print null, with the key the card goes by
  */
-export function jpCardRows(rows) {
+export function jpCardRows(rows, keep = new Set()) {
   const at = r => `${r[0]}|${r[4].split('--')[0]}`;
   const taken = new Set((rows || []).filter(r => !r[3]).map(r => `${r[0]}|${r[4]}`));
   const out = [];
   for (const r of rows || []) {
+    if (isSealedProduct(r[1], r[2]) && !keep.has(jpCardId(r[0], r[4]))) continue;
     if (!r[3]) {
       out.push(r);
       continue;
