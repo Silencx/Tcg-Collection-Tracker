@@ -205,8 +205,8 @@ prints one entry per ticked print. Turning it off hides the prints but keeps the
 they are included in a backup.
 
 ### Prices
-Point at a card to see what each of its prints costs, or open its preview (double-click,
-or 🔍), which works on a phone too. **More** → **Show prices in euros /
+Point at a card to see what each of its prints costs, or open its preview: double-click
+it or press 🔍, and on a phone hold the card. **More** → **Show prices in euros /
 dollars** switches between Cardmarket and TCGplayer; **Settings** → **Prices** can also turn
 them off.
 These are two markets, not one price converted, so they can be far apart.

@@ -15,6 +15,7 @@
 //   { cards: Set, prints: Set, keysOf(cardId) → print keys, on: class of a ticked tile }
 // =============================================================================
 
+import { onHold } from './hold.js';
 import { LANGUAGES } from '../config.js';
 import { state, restorePlaces } from '../state.js';
 import { artLabel } from '../api/card-image-model.js';
@@ -284,7 +285,7 @@ export function tickTiles(tiles, on, { cards, prints, keysOf }) {
  * What the mouse and the keyboard do to the tiles in `container`, now and later:
  *   click, Space, Enter   tick the tile's card or print
  *   a chip                tick that print, never the card under it
- *   🔍 or a double click  open the preview
+ *   🔍 or a double click  open the preview; on a touch screen, holding the tile (hold.js)
  * A double click is not told apart by delaying the first one, since ticking hundreds of
  * tiles is the core of the app. So the first click ticks, and the double click puts the
  * card back as it was.
@@ -294,14 +295,15 @@ export function tickTiles(tiles, on, { cards, prints, keysOf }) {
  * @param {object} on.book
  * @param {(tile, cardId:string, key:string|null)=>void} on.toggle a print, or the card (key null)
  * @param {(tile, cardId:string, ticks:object)=>void} on.restore
- * @param {(cardId:string, key:string|undefined)=>void} on.preview
+ * @param {(cardId:string, key:string|undefined)=>void} [on.preview] without it a tile cannot be opened
  */
-export function onTiles(container, selector, { book, toggle, restore, preview }) {
+export function onTiles(container, selector, { book, toggle, restore, preview = null }) {
   let before = null;
   const tileAt = e => {
     const tile = e.target.closest?.(selector);
     return tile && container.contains(tile) ? tile : null;
   };
+  if (preview) onHold(container, tileAt, tile => preview(cardIdOf(tile), tile.dataset.print));
   const toggleTile = tile => toggle(tile, cardIdOf(tile), tile.dataset.print || null);
 
   container.addEventListener('click', e => {
@@ -309,7 +311,7 @@ export function onTiles(container, selector, { book, toggle, restore, preview })
     if (!tile) return;
     const cardId = cardIdOf(tile);
     if (e.target.closest('.preview-btn')) {
-      preview(cardId, tile.dataset.print);
+      preview?.(cardId, tile.dataset.print);
       return;
     }
     if (e.detail > 1) return; // the second click of a double click
@@ -330,7 +332,7 @@ export function onTiles(container, selector, { book, toggle, restore, preview })
       restore(tile, cardId, before.ticks);
       restorePlaces(before.places); // a look at a card is not a tick
     }
-    preview(cardId, tile.dataset.print);
+    preview?.(cardId, tile.dataset.print);
   });
 
   container.addEventListener('keydown', e => {
