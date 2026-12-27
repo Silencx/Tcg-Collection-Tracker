@@ -45,19 +45,21 @@ accents do not matter. On a phone it is above the page's title.
 - You see one collection at a time: choose **Master sets**, **Sets** or **My binders** above
   the results, and with more than one master set or binder also which. It starts with the page you
   came from, and a tick goes only into the one chosen.
-- **In a binder** a card you have not chosen yet says **Add to binder**. After that you can
-  tick it.
+- Under each card it says whether you own it: **Owned in**, **Missing in**, or **Not in your
+  lists**. That covers all your lists; the button is for the one you chose.
+- **+ Add** puts a card in the binder you chose. After that you can tick it.
 - A brand-new card can take up to a week to show in search. It is on its page as usual.
-- **In Master sets** a card of a Pokémon or language that is not in the set offers to add
-  that first, so that you can always find your tick again. Trainer and Energy cards can
-  be ticked in Sets, and in a master set whose illustrator or theme has them.
+- **In Master sets** a card of a Pokémon or language that is not in the set has **+ Add**. It
+  adds all cards of that Pokémon or language, and can be undone. After that you can tick the
+  card. Trainer and Energy cards can be ticked in Sets, and in a master set whose illustrator
+  or theme has them.
 - **Japanese cards** are in Master sets and binders. Sets does not have them.
 - A tick here is for the card. Name its print on the card's own page.
 
-**Also in.** A card's preview and the search results can say where else you have it, for
-example "Also in: 151 (Reverse holo) · My binder". Home asks once whether you want this, when
-the first card is in two lists; **Settings** → **Say when a card is in another list** changes it. It never changes a tick.
-From a binder only cards you have count.
+**Also in.** A card's preview can say where else you have it, for example "Also in: 151
+(Reverse holo) · My binder". Home asks once whether you want this, when the first card is in
+two lists; **Settings** → **Say when a card is in another list** changes it. It never changes
+a tick. From a binder only cards you have count.
 
 ### My binders
 - **+ New binder** makes another one, for example a trade binder or a wish list. Each has its

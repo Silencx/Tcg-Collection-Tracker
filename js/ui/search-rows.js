@@ -11,11 +11,10 @@ import { imgMeta } from '../api/img-cache.js';
 import { jpImageKeyFor } from '../api/jp-model.js';
 import { localImage } from '../api/local-images.js';
 import { hasOwnSets } from '../api/printed-model.js';
-import { alsoInOf } from './also-in.js';
 import { el } from './dom.js';
 import { openPreview } from './preview.js';
 import { priceSummary } from './prices.js';
-import { actionFor, languageName } from './search-ticks.js';
+import { actionFor, languageName, statusOf } from './search-ticks.js';
 import { langColor, mkArt } from './tile.js';
 
 /** One card in one language, as the chosen collection has it. */
@@ -86,11 +85,11 @@ function pressing({ act, result, where, paint, onDone }) {
       const listed = await todo.listed().catch(() => null);
       checking = false;
       if (listed === null) {
-        refuse('Could not check this card, so nothing was saved. Try again.');
+        refuse('Could not check this card. Nothing was saved. Try again.');
         return;
       }
       if (!listed) {
-        refuse('This card is no longer in the card list. Search will drop it within a week.', true);
+        refuse('This card is no longer in the card list.', true);
         return;
       }
       // Ticked elsewhere, or its Pokémon taken off, while this was being checked.
@@ -144,9 +143,7 @@ export function mkRow(result, where, onDone) {
   const press = pressing({ act, result, where, paint: () => paint(), onDone });
 
   function paint() {
-    const found = alsoInOf(id, where) || '';
-    also.hidden = !found;
-    also.textContent = found;
+    also.replaceChildren(...statusOf(result).map(line => el('div', line.startsWith('Owned') ? 'sr-owned' : '', line)));
     const todo = actionFor(where, result);
     if (result.gone && !todo.on) return;
     if (todo.why) {
@@ -160,7 +157,8 @@ export function mkRow(result, where, onDone) {
       act.replaceChildren(b);
     }
     b.classList.toggle('on', !!todo.on);
-    b.replaceChildren(todo.label, el('span', 'sr-only', `: ${spoken}`));
+    b.title = todo.adds ? `Adds ${todo.adds}` : '';
+    b.replaceChildren(todo.label, el('span', 'sr-only', `: ${spoken}${todo.adds ? `. Adds ${todo.adds}` : ''}`));
     b.onclick = () => press(todo);
   }
 

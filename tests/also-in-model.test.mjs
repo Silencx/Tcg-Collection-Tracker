@@ -2,7 +2,7 @@
 // that a card is NOT somewhere.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alsoIn, readAlsoIn } from '../js/ui/also-in-model.js';
+import { alsoIn, readAlsoIn, statusLines } from '../js/ui/also-in-model.js';
 
 const pair = (cards = [], prints = []) => ({ cards: new Set(cards), prints: new Set(prints) });
 const lists = ({ master = pair(), set = pair(), tms = pair(), owned = pair() } = {}) => ({
@@ -89,4 +89,17 @@ test('and so are binders', () => {
   ];
   assert.deepEqual(alsoIn('EN_sv05-010', 'tms:b', l, by), ['Binder “My binder”']);
   assert.deepEqual(alsoIn('EN_sv05-010', 'set', l, by), ['Binder “My binder”', 'Binder “Trade”']);
+});
+
+test('what search says: owned, missing, or in no list', () => {
+  assert.deepEqual(statusLines({ owned: ['151'], missing: ['My binder', 'Master sets'] }), [
+    'Owned in: 151',
+    'Missing in: My binder · Master sets',
+  ]);
+  assert.deepEqual(
+    statusLines({ owned: [], missing: [], unsure: ['My binder'] }),
+    ['In: My binder'],
+    'a binder that does not know what you have',
+  );
+  assert.deepEqual(statusLines({ owned: [], missing: [] }), ['Not in your lists']);
 });

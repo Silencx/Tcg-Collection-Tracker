@@ -22,7 +22,7 @@ export async function loadSetNames() {
   names ??= await getSetMeta([]).catch(() => null);
 }
 
-const setName = (setId, badge) => (names && setDisplayName(names, setId, LANGUAGES.find(l => l.badge === badge)?.code)) || setId;
+export const setName = (setId, badge) => (names && setDisplayName(names, setId, LANGUAGES.find(l => l.badge === badge)?.code)) || setId;
 
 /**
  * Which other collections have this card.
@@ -32,14 +32,19 @@ const setName = (setId, badge) => (names && setDisplayName(names, setId, LANGUAG
  */
 export function alsoInOf(cardId, here) {
   if (!state.showAlsoIn) return null;
+  const places = ownedIn(cardId, here);
+  return places.length ? `Also in: ${places.join(' · ')}` : '';
+}
+
+/** The names of the lists you own this card in, without the one in `here`. */
+export function ownedIn(cardId, here = '') {
   const lists = {
     masters: msetIds().map(id => ({ id, name: msetName(msetOf(id)), ...msetTicks(id) })),
     set: { cards: state.ssChecked, prints: state.ssPrints },
     binders: binderIds().map(id => ({ id, name: binderName(id), ...binderTicks(id) })),
   };
   const open = { master: `master:${state.msId}`, tms: `tms:${state.bdId}` };
-  const places = alsoIn(cardId, open[here] || here, lists, { setName, byPrint: state.printView !== 'off' });
-  return places.length ? `Also in: ${places.join(' · ')}` : '';
+  return alsoIn(cardId, open[here] || here, lists, { setName, byPrint: state.printView !== 'off' });
 }
 
 /** Under the card in the preview. @param {{cardId:string, here?:string}|null} target */
@@ -62,7 +67,6 @@ export function setAlsoIn(on) {
   saveAlsoIn();
   syncAlsoInUI();
   document.querySelector('.also-ask')?.remove();
-  document.dispatchEvent(new CustomEvent('tcg:also-in'));
 }
 
 export function syncAlsoInUI() {
