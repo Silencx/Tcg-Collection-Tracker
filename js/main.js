@@ -159,6 +159,7 @@ const MODE_PANELS = {
   'ms-shelf': 'block',
   'bd-shelf': 'block',
   dyn: '',
+  'ms-order': '',
   'ms-title': '',
   // The row under the tabs.
   'ms-back': '',
@@ -195,7 +196,7 @@ const MODE_VISIBLE = {
   shelf: ['ms-shelf'],
   binders: ['bd-shelf'],
   master: [
-    ...['ms-back', 'poke-bar', 'stats', 'ms-view', 'lang-bar', 'ms-title', 'dyn'],
+    ...['ms-back', 'poke-bar', 'stats', 'ms-view', 'lang-bar', 'ms-title', 'ms-order', 'dyn'],
     ...['filter-menu', 'print-menu', 'print-items', 'print-master', 'more-master', 'settings-master-only'],
   ],
   // js/ui/binder.js hides the switch again while the binder is empty or cards are added.

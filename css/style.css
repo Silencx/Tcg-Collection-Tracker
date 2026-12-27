@@ -708,6 +708,18 @@ body.on-shelf .header{border-radius:12px;}
 .picker-tile.picker-tall{flex-direction:column;align-items:flex-start;gap:2px;}
 .picker-tall .picker-tile-name{flex:none;max-width:100%;}
 .picker-tall .picker-tile-meta{flex-shrink:1;text-align:left;}
+.picker-langs{flex-shrink:0;padding:10px 18px 12px;border-top:1px solid var(--c-border-soft,#eee);}
+.picker-langs-head{display:flex;align-items:baseline;gap:10px;margin-bottom:7px;font-size:var(--fs-base);color:var(--c-text-dim);}
+.picker-langs-head strong{color:var(--c-text);font-size:var(--fs-md);}
+.picker-langs-head span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.picker-langs-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;}
+.picker-lang{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:36px;padding:0 2px;border:1px solid var(--c-border-strong);border-radius:8px;background:var(--c-surface);color:var(--c-text-dim);font:inherit;font-size:var(--fs-sm);cursor:pointer;}
+.picker-lang:hover{background:var(--c-surface-3);}
+.picker-lang[aria-pressed=true]{border-color:var(--c-accent-ink);box-shadow:inset 0 0 0 1px var(--c-accent-ink);color:var(--c-text);font-weight:bold;}
+.picker-lang[aria-pressed=false] .picker-lang-flag{filter:grayscale(1) opacity(.6);}
+.picker-lang:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
+.picker-lang-flag{display:flex;width:18px;flex-shrink:0;}
+.picker-lang-flag svg{width:100%;height:auto;border-radius:2px;}
 .picker-cameo{display:flex;align-items:center;gap:14px;flex-shrink:0;padding:12px 18px;border-top:1px solid var(--c-border-soft,#eee);font-size:var(--fs-base);line-height:1.45;color:var(--c-text-dim);cursor:pointer;}
 .picker-cameo-text{flex:1;min-width:0;}
 .picker-cameo strong{display:block;color:var(--c-text);font-size:var(--fs-md);}
@@ -803,6 +815,15 @@ body.on-shelf .header{border-radius:12px;}
 .view-opt:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:-3px;}
 .view-opt.active:focus-visible{outline-color:var(--c-surface,#fff);}
 .tile-out,.set-block.set-out{display:none!important;}
+
+/* ── MASTER SET ORDER (js/ui/mset-order.js) ── Per set, or same picture together. */
+.mset-order{margin:0 4px 10px;}
+/* One block of every card: no heading, and the tiles are skipped one by one off screen. */
+.looks-block .set-head{display:none;}
+.looks-block .cards-grid{content-visibility:visible;}
+.looks-block .card{content-visibility:auto;contain-intrinsic-block-size:auto 300px;}
+.card-set{width:100%;font-size:clamp(11px,6cqw,13px);color:var(--c-text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+@media print{.mset-order{display:none!important;}}
 
 /* ── UNDO BAR (js/ui/undo.js) ──
    Above My binder's popup (300), whose include and exclude all it can take back;

@@ -41,6 +41,7 @@ import { seriesNames, eraKey, eraLabel } from './era-model.js';
 import { setNavReset, setNavRebuild, setNavSync, setNavFilter } from './setnav.js';
 import { bulkTicks } from './undo.js';
 import { createTickView } from './tick-view.js';
+import { gatherByPicture, loadOrder, renderOrderSwitch } from './mset-order.js';
 import { toggleBlockCollapsed, applyCollapseState, resetCollapse } from './collapse.js';
 import { cacheAge } from './notify-model.js';
 import { record as recordNotice } from './notify.js';
@@ -183,6 +184,10 @@ function paintMaster(data) {
     run = paintRun;
   // Saved languages this mode does not know would show an empty page for no reason.
   if (state.activeLangs.size && !MASTER_LANGS.some(b => state.activeLangs.has(b))) state.activeLangs = new Set(['EN']);
+  renderOrderSwitch(() => {
+    resetCollapse();
+    rerenderMaster();
+  });
   renderBySet(data.cards, data.setNamesAll || {}, container, data.setMeta || { dates: {}, symbols: {} });
   const isCurrent = () => run === paintRun;
   // These go by Pokémon only.
@@ -203,6 +208,7 @@ function paintMaster(data) {
 
 /** The blocks on the page changed: the side panel, the collapse state and the totals follow. */
 function gridChanged(container) {
+  if (state.msByLook) gatherByPicture(container, () => mkSetBlock(setName(), setName(), null, 'c-green'));
   applyCollapseState(container);
   setNavRebuild(container); // from the page: the Japanese sets land in between the others
   countTicks();
@@ -279,6 +285,7 @@ function showTickView() {
   const blocks = [...container.querySelectorAll('.set-block')];
   // Before the first set there is nothing to hold on to.
   const at = window.scrollY > 0 ? blocks.findIndex(b => b.getBoundingClientRect().bottom > top + 8) : -1;
+  const seen = state.msByLook && at >= 0 ? firstTileBelow(container, top) : null;
   const gm = gridMetrics(container);
   for (const block of blocks) {
     const tiles = [...block.querySelectorAll('.card[data-id]')];
@@ -292,9 +299,20 @@ function showTickView() {
   }
   countTicks();
   if (at < 0) return;
+  if (seen) {
+    const tiles = [...container.querySelectorAll('.card[data-id]')],
+      from = tiles.indexOf(seen);
+    const next = tiles.slice(from).find(t => !t.classList.contains('tile-out')) || tiles.findLast(t => !t.classList.contains('tile-out'));
+    next?.scrollIntoView({ block: 'center' });
+    return;
+  }
   const stay = blocks.slice(at).find(b => !b.classList.contains('set-out')) || blocks.findLast(b => !b.classList.contains('set-out'));
   stay?.scrollIntoView({ block: 'start' });
 }
+
+/** In the order by picture there is one block, so a card is what to stay at. */
+const firstTileBelow = (container, top) =>
+  [...container.querySelectorAll(SHOWN_TILES)].find(t => t.getBoundingClientRect().bottom > top + 8) || null;
 
 /** [total, done] prints for one tile — see printTotals. */
 function tilePrints(el) {
@@ -404,7 +422,7 @@ export function openMsetPicker() {
   const id = state.msId;
   openMsetPickerModal({
     title: `Change “${setName()}”`,
-    set: { pokes: state.pokemonList, parts: state.msParts, cameos: state.msCameos },
+    set: { pokes: state.pokemonList, parts: state.msParts, cameos: state.msCameos, langs: [...state.activeLangs] },
     onChange: set => changeMset(id, set),
   });
 }
@@ -945,6 +963,7 @@ async function fetchAndInjectJPCards(container, isCurrent) {
   const gm = gridMetrics(container);
   for (const si of sets) {
     const block = mkSetBlock(si.bulbaName, si.bulbaName, escapeUrl(si.sym), 'c-orange');
+    if (si.date) block.dataset.date = new Date(si.date).getTime();
     fillSet(block, si.cards, gm, (grid, c) => addJpTile(grid, c, si));
     container.insertBefore(block, placeInEra(container, si));
   }
@@ -1097,7 +1116,7 @@ async function buildAll(forceRefresh) {
     }
 
     // The hosted scans must be known before a tile picks its image. Never rejects.
-    await loadImageIndex();
+    await Promise.all([loadImageIndex(), loadOrder()]);
     if (!isCurrent()) return;
     paintMaster(data);
     updRefreshBtn(loadCache()?.ts);
