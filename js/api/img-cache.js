@@ -113,10 +113,20 @@ export function isKnownBad(url) {
   return false;
 }
 
+// Asked for without internet: that says nothing about the picture.
+const unanswered = new Set();
+
+/** `url` got no answer at all (sw.js says so, before or after the <img> gave up on it). */
+export function noAnswerFrom(url) {
+  unanswered.add(cacheKey(url));
+  markGood(url);
+}
+
 /** Record that `url` did not yield an image. */
 export function markBad(url) {
-  if (!url) return;
+  if (!url || globalThis.navigator?.onLine === false) return;
   const key = cacheKey(url);
+  if (unanswered.has(key)) return;
   failed.delete(key); // re-insert so eviction order tracks recency
   failed.set(key, Date.now());
   persist();

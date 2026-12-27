@@ -20,7 +20,8 @@ export default [
     // The longest is 82 lines. Split a function that hits this; do not raise it.
     rules: { 'max-lines-per-function': ['error', { max: 90, skipComments: true, skipBlankLines: true }] },
   },
-  { files: ['tools/**/*.mjs', '*.js'], languageOptions: { globals: globals.node } },
+  { files: ['tools/**/*.mjs', 'eslint.config.js'], languageOptions: { globals: globals.node } },
+  { files: ['sw.js'], languageOptions: { sourceType: 'script', globals: globals.serviceworker } },
   {
     // The tests give the app's modules a stand-in document, and match printed columns.
     files: ['tests/**/*.mjs'],

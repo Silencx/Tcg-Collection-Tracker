@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pokémon TCG Collection Tracker</title>
 <link rel="stylesheet" href="css/style.css">
+<!-- For the home screen, and without internet (sw.js). -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/app-192.png">
+<link rel="apple-touch-icon" href="icons/app-180.png">
 </head>
 <body>
 
@@ -169,6 +173,9 @@
               <button class="theme-opt also-opt" data-also="on" aria-pressed="false" onclick="setAlsoIn(true)" title="A card says which of your other collections it is in">Show</button>
               <button class="theme-opt also-opt" data-also="off" aria-pressed="true" onclick="setAlsoIn(false)" title="Do not mention your other collections">Hide</button>
             </div>
+            <!-- js/ui/offline.js -->
+            <span class="settings-label">Without internet</span>
+            <p class="settings-note" id="offline-state"></p>
             <!-- Mode-specific: they act on different data. applyModeUI shows at most one. -->
             <div id="settings-master-only">
               <span class="settings-label">This master set</span>

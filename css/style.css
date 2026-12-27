@@ -221,6 +221,7 @@ label.menu-item:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
 .more-sub>summary::-webkit-details-marker{display:none;}
 .more-sub>summary::after{content:'▾';margin-left:auto;color:var(--c-text-dim);}
 .more-sub[open]>summary::after{content:'▴';}
+.settings-note{margin:0;padding:0 10px 6px;font-size:var(--fs-sm);color:var(--c-text-dim);}
 .sub-body{margin:0 4px 6px;padding:4px;border-radius:8px;background:var(--c-surface-2);border:1px solid var(--c-border);}
 
 .theme-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:0 6px 6px;}

@@ -175,6 +175,10 @@ jobs:
         timeout-minutes: 20
         run: node tools/build-looks.mjs
 
+      # The list of data files a device saves for use without internet (sw.js). No requests.
+      - name: List the data files
+        run: node tools/build-offline.mjs
+
       - name: Commit and push if changed
         run: |
           git config user.name "github-actions[bot]"
