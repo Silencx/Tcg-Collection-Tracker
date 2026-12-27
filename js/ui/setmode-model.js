@@ -9,6 +9,7 @@
 // =============================================================================
 
 import { parseCardId, percentComplete } from './dashboard-model.js';
+import { addedSet } from '../api/added-sets.js';
 import { LANGUAGES, DIGITAL_SERIES, OTHER_SERIES_ID, OTHER_SERIES_NAME } from '../config.js';
 
 /**
@@ -60,10 +61,10 @@ export function setTally(ids, setId, badge, size, listed = null) {
 /** One set in one language, as a Map key. */
 export const listKey = (lang, setId) => `${lang} ${setId}`;
 
-/** listKey → how many cards data/overrides.json adds to that set. */
+/** listKey → how many cards data/overrides.json adds to that set. A set we added ourselves already counts them. */
 export function extraCards(overrides) {
   const out = new Map();
-  for (const o of overrides) out.set(listKey(o.lang, o.set), (out.get(listKey(o.lang, o.set)) || 0) + 1);
+  for (const o of overrides) if (!addedSet(o.set)) out.set(listKey(o.lang, o.set), (out.get(listKey(o.lang, o.set)) || 0) + 1);
   return out;
 }
 

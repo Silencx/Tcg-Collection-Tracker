@@ -575,6 +575,12 @@ Override tiles are placeholders: no source has a scan of the card either. A Japa
 still tries Limitless, like every card of its set. A missing or
 malformed file means no overrides.
 
+**Whole sets.** A set TCGdex does not have is an entry in `js/api/added-sets.js`, with its
+cards as rows like the ones above: McDonald's Collection 2026, the three decks of Trading Card
+Game Classic and the Alolan Sandslash and Alolan Ninetales trainer kit, from TCGplayer's list.
+They have no scans, so their cards show a placeholder. Once TCGdex names the set under the
+same id its own data is used, and pruning takes our rows out.
+
 **Reports.** Rows come from the "Missing card" issue form
 (`.github/ISSUE_TEMPLATE/missing-card.yml`). `.github/workflows/missing-card.yml` runs
 `tools/missing-card.mjs` on every opened or edited report. The script checks that the set

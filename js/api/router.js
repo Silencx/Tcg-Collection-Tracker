@@ -34,6 +34,7 @@ import { mergeCardSets, mergeSource } from './merge.js';
 import { loadSpecies } from './species.js';
 import { dexByNameFrom } from './match-model.js';
 import { loadOverrides } from './overrides.js';
+import { addedSet, withAddedSets } from './added-sets.js';
 import { overrideCards, overrideSetCards, mergeSetCards } from './overrides-model.js';
 import { loadConfirmed, loadPrintOverrides } from './print-overrides.js';
 import { hasInferred, withConfirmed, withPrintOverrides } from './print-overrides-model.js';
@@ -251,7 +252,7 @@ export async function getSetMeta({ forceRefresh = false, setIds = [] } = {}) {
   // it. A browser that has fallen through to live set meta is already paying for one
   // /sets list per language, so the series data comes from the snapshot instead.
   const meta = await withTimeout(signal => tcgdex.getSetMeta({ signal, setIds, withSeries: false }));
-  return { ...setMetaShape(await withSnapshotSeries(meta)), source: 'tcgdex' };
+  return { ...setMetaShape(withAddedSets(await withSnapshotSeries(meta))), source: 'tcgdex' };
 }
 
 /**
@@ -292,7 +293,8 @@ function setMetaShape(meta = {}) {
  * shards cannot answer "what is in this set" at all. A set with no list of its own may be a
  * copy of the English or Japanese one; its cards then carry `via`.
  * The set's overrides for that language (data/overrides.json) are added to either answer,
- * in number order; they never make a set out of nothing when both sources fail.
+ * in number order; they never make a set out of nothing when both sources fail, unless it
+ * is one we added ourselves (added-sets.js).
  * @returns {Promise<{cards:Array, set:Object, source:'tcgdex'|'catalogue'}>}
  */
 export async function getSetCards(setId, { forceRefresh = false, lang = 'en' } = {}) {
@@ -302,7 +304,7 @@ export async function getSetCards(setId, { forceRefresh = false, lang = 'en' } =
     const live = await withTimeout(signal => tcgdex.getSetCards(setId, { signal, lang }));
     res = { ...live, source: 'tcgdex' };
   } catch (err) {
-    const fromCat = await catalogueSetCards(setId, lang).catch(() => null);
+    const fromCat = (await addedSetCards(setId, lang)) || (await catalogueSetCards(setId, lang).catch(() => null));
     if (!fromCat) throw err;
     console.warn(`[router] TCGdex set ${setId} unavailable (${err.message}); using the catalogue`);
     res = fromCat;
@@ -310,6 +312,13 @@ export async function getSetCards(setId, { forceRefresh = false, lang = 'en' } =
   const code = LANGUAGES.find(l => l.code === lang)?.code || 'en';
   const extra = overrideSetCards(await loadOverrides(), setId, code);
   return withPrints(extra.length ? { ...res, cards: mergeSetCards(res.cards, extra) } : res, code);
+}
+
+/** A set only we list: no cards of its own here, as they are all overrides. */
+async function addedSetCards(setId, lang) {
+  if (lang !== 'en' || !addedSet(setId) || !(await loadOverrides()).some(r => r.set === setId)) return null;
+  const meta = await snapshot.getSetMeta().catch(() => null);
+  return meta && { cards: [], set: catalogSetInfo(setId, 'en', meta), source: 'catalogue' };
 }
 
 async function catalogueSetCards(setId, lang) {
