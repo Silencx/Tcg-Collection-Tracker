@@ -3,7 +3,7 @@
 //
 // The first one is 'main'. It keeps the storage keys from when there was only one, so nobody's
 // ticks had to move. Every other set has an id of its own and three keys: the record (name,
-// Pokémon, parts, languages), its ticks and its prints. One key per set, not one list of
+// Pokémon, parts, languages, order), its ticks and its prints. One key per set, not one list of
 // sets: two tabs that each make a set then cannot write over each other.
 // =============================================================================
 
@@ -58,11 +58,11 @@ export function readStored(id) {
 }
 
 /** @returns {boolean} false when it did not fit; storage.js has told the user then */
-export function writeStored(id, { name, pokes, parts, langs, cameos, made }) {
-  const on = cameos ? { cameos } : {}; // only what is on
+export function writeStored(id, { name, pokes, parts, langs, cameos, order, made }) {
+  const on = { ...(cameos && { cameos }), ...(order && { order }) }; // only what is on or chosen
   if (id !== MAIN) return storage.setJSON(recordKey(id), { name, pokes, parts, langs, made, ...on });
   const ok = storage.setJSON(POKESTORE, pokes) && storage.setJSON(FILTERSTORE, langs);
-  if (name || parts.length || cameos) return storage.setJSON(recordKey(MAIN), { name, parts, ...on }) && ok;
+  if (name || parts.length || cameos || order) return storage.setJSON(recordKey(MAIN), { name, parts, ...on }) && ok;
   storage.remove(recordKey(MAIN));
   return ok;
 }

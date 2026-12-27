@@ -22,7 +22,6 @@ import {
   flushAll,
   saveMode,
   saveTmsFilter,
-  saveSort,
   clearCardCache,
   saveSetTarget,
   savePrintView,
@@ -228,10 +227,10 @@ export function encodeSession() {
           parts: state.msParts,
           name: state.msName,
           ...(state.msCameos && { cam: true }),
+          ord: state.msOrder,
         }
       : {}),
     tmsf: [...state.tmsActiveLangs],
-    sort: state.sortDesc ? 'd' : 'a',
     pal: currentPalette(),
     // Single-set mode: the chosen set IS the view. Its language follows from the set
     // itself, and the picker's own language is device-local chrome (like SETNAVSTORE),
@@ -254,7 +253,14 @@ const MAX_POKES = 50;
 /** The Master set a link brings, or null. A link to another page has none, or an old one's list. */
 function sharedMset(p) {
   if (!p || (p.mode && p.mode !== 'master')) return null;
-  const set = readMset({ name: p.name, pokes: p.pokes, parts: p.parts, langs: p.msf || ['EN'], cameos: p.cam === true });
+  const set = readMset({
+    name: p.name,
+    pokes: p.pokes,
+    parts: p.parts,
+    langs: p.msf || ['EN'],
+    cameos: p.cam === true,
+    order: p.ord ?? (p.sort === 'a' ? 'old' : ''),
+  });
   set.pokes = set.pokes.slice(0, MAX_POKES);
   return set.pokes.length || set.parts.length ? set : null;
 }
@@ -267,7 +273,7 @@ function openShared(set) {
     id = mine ?? addMset(set);
   if (!id) return;
   openMset(id);
-  if (mine) changeMset(id, { langs: set.langs });
+  if (mine) changeMset(id, { langs: set.langs, ...(set.order && { order: set.order }) });
   state.msOpen = true;
 }
 const PALETTE_RE = /^palette-[\w-]{1,40}$/;
@@ -294,7 +300,6 @@ export function applySession(p) {
   if (isValidPrintView(p.pv)) state.printView = p.pv;
   const shared = sharedMset(p);
   if (shared) openShared(shared);
-  if (p.sort) state.sortDesc = p.sort === 'd';
   if (typeof p.pal === 'string') {
     document.body.className = document.body.className
       .replace(/palette-[\w-]+/g, '')
@@ -313,7 +318,6 @@ export function applySession(p) {
   // Persist to the individual keys so the restored view sticks across reloads.
   saveMode();
   saveTmsFilter();
-  saveSort();
   saveSetTarget();
   savePrintView();
   return true;

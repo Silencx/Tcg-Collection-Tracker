@@ -151,3 +151,18 @@ test('a set without a name is called after what is in it', () => {
   assert.ok(sameContents(set, { ...set, pokes: ['Mew', 'Seedot'], name: 'x' }));
   assert.ok(!sameContents(set, { ...set, parts: [] }));
 });
+
+test('each set has its own order, and one that never chose keeps the old choice for all sets', async () => {
+  store.set('tcgMsetOrder_v1', 'picture');
+  const tab = await openTab();
+  const id = tab.addMset(CLAY);
+  tab.openMset(id);
+  assert.equal(tab.state.msOrder, 'look');
+  tab.changeMset(id, { order: 'old' });
+  assert.equal(tab.state.msOrder, 'old');
+  tab.changeMset(id, { langs: ['DE'] }); // another change leaves it
+  assert.equal((await openTab()).msetOf(id).order, 'old');
+  tab.openMset(tab.addMset({ ...CLAY, name: 'Other' }));
+  assert.equal(tab.state.msOrder, 'look');
+  assert.equal(readMset({ order: 'random' }).order, '');
+});

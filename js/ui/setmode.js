@@ -26,7 +26,7 @@ import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles } from './tile
 import { openPreview } from './preview.js';
 import { expansionCard } from './expansion-card.js';
 import { imgMeta } from '../api/img-cache.js';
-import { el, confirmUntick, labelSelectAll } from './dom.js';
+import { el, confirmUntick, syncTickAll } from './dom.js';
 import {
   setTally,
   progressLine,
@@ -515,11 +515,8 @@ function renderSetStats() {
   const pb = document.getElementById('btn-set-print-sel');
   if (pb) pb.textContent = `Print selected (${pr ? pr.slots : prog.cards})`;
   const shown = shownTiles();
-  labelSelectAll(
-    'btn-select-set',
-    shown.length > 0 && shown.every(t => t.classList.contains('done')),
-    tickView.view === 'all' ? 'all' : 'shown',
-  );
+  const allTicked = shown.length > 0 && shown.every(t => t.classList.contains('done'));
+  syncTickAll('set', { allTicked, anyTicked: prog.cards > 0, view: tickView.view });
   syncSetTotal();
 }
 
@@ -541,14 +538,11 @@ function openLanguage() {
 }
 const openBadge = () => openLanguage().badge;
 
-/** Inline-onclick target: tick every tile you see (or untick them all if already done). */
+/** Inline-onclick target: tick every tile you see. */
 export function selectAllSet() {
   const shown = shownTiles();
   if (!shown.length) return;
-  // .done is the tile's own unit — its card, or in the tiles view its print.
-  const allDone = shown.every(t => t.classList.contains('done'));
-  if (allDone && !confirmUntick(shown.length)) return;
-  bulkTicks(book, openSetName(), saveTicksHere(), () => tickTiles(shown, !allDone, book));
+  bulkTicks(book, openSetName(), saveTicksHere(), () => tickTiles(shown, true, book));
   shown.forEach(t => syncTile(t, book));
   tickView.touched();
   renderSetStats();
@@ -572,12 +566,13 @@ export function syncSetTicks() {
   renderSetStats();
 }
 
-/** Inline-onclick target: clear THIS set's ticks in ITS language, nothing else. */
+/** Inline-onclick target: untick THIS set in ITS language, nothing else. */
 export function resetSet() {
   if (!state.ssTarget) return;
-  const { badge, label } = openLanguage();
-  if (!confirm(`Clear every ${label} tick in ${openSetName()}? You can undo this until you reload the page.`)) return;
+  const { badge } = openLanguage();
   const mine = cardId => belongsToSet(cardId, state.ssTarget, badge);
+  const n = [...state.ssChecked].filter(mine).length;
+  if (!confirmUntick(n, `Untick all ${n} cards in “${openSetName()}”?`)) return;
   bulkTicks(book, openSetName(), saveTicksHere(), () => {
     for (const id of [...state.ssChecked]) if (mine(id)) state.ssChecked.delete(id);
     clearPrintsOf(state.ssPrints, mine);
@@ -610,7 +605,7 @@ function setLanguage(setId) {
 
 // What only makes sense with a set open. applyModeUI (main.js) works per MODE and has shown
 // all of it; this holds until the next mode switch.
-const OPEN_SET_PARTS = ['stats', 'set-view', 'print-menu', 'print-items', 'more-set'];
+const OPEN_SET_PARTS = ['stats', 'set-view', 'print-menu', 'print-items', 'more-menu', 'more-set'];
 function showOpenSetParts(on) {
   document.body.classList.toggle('set-open', on);
   for (const id of OPEN_SET_PARTS) document.getElementById(id).style.display = on ? '' : 'none';

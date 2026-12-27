@@ -5,7 +5,7 @@ a binder of your own choice, in every language. No account, no install, no cost.
 
 **🔗 Live site:** https://silencx.github.io/Tcg-Collection-Tracker/
 
-Your collections are saved in your own browser, so make a backup now and then: **More** →
+Your collections are saved in your own browser, so make a backup now and then: the **gear** →
 **Back up, restore or share**.
 
 ---
@@ -14,7 +14,7 @@ Your collections are saved in your own browser, so make a backup now and then: *
 
 ### Four pages
 - **Home** — the checklist or set you last ticked or chose a card in, the next cards you miss, and
-  the sets closest to complete. **More** → **Home shows** switches to **Overview**, with all the numbers. When
+  the sets closest to complete. **Settings** → **Home shows** switches to **Overview**, with all the numbers. When
   nothing is ticked yet it explains how to start.
 - **Master sets** — every card of what you choose, in every set, once per language: a
   Pokémon, an illustrator, or a theme such as Rocket or Radiant. Make as many as you like.
@@ -25,8 +25,13 @@ Your collections are saved in your own browser, so make a backup now and then: *
 
 Every checklist is kept separately, each master set and each binder too, so ticking a card in one never
 changes another. Each page opens where you left it. The pages are tabs at the top, or at the bottom on a
-phone. **Print** has the checklists; **More** has everything used less often: sort,
-refresh, messages, backup and settings. On a phone Print is in More too.
+phone.
+
+An open set or binder has three menus. **Filter** says which cards of a master set you see,
+**Print** has the checklists, and **More** is about the set itself: tick or untick all, its
+order, rename, delete. On a phone Print is in More too. What is about the whole app is behind
+the **gear** beside the search field: messages, backup, settings, a form to report a missing
+card, and who the data is from. Below, **Settings** is the one behind the gear.
 
 In an open master set the list of sets stands beside the cards, with how many you have of each;
 **Hide set list** gives the cards its room. On a phone it is **Filter** → **Jump to set**.
@@ -34,7 +39,7 @@ In an open master set the list of sets stands beside the cards, with how many yo
 ### Find a card
 **Search any card, set or number**, at the top of every page, finds a card by name, number and
 set, in any order: `charizard 199`, `pikachu 25 151` or `199/165`. Zeros in front and
-accents do not matter. On a phone it is above the page's title, and under **More**.
+accents do not matter. On a phone it is above the page's title.
 
 - It searches the languages you track; the list beside the choices has the others.
 - You see one collection at a time: choose **Master sets**, **Sets** or **My binders** above
@@ -51,7 +56,7 @@ accents do not matter. On a phone it is above the page's title, and under **More
 
 **Also in.** A card's preview and the search results can say where else you have it, for
 example "Also in: 151 (Reverse holo) · My binder". Home asks once whether you want this;
-**More** → **Settings** → **Cards in other collections** changes it. It never changes a tick.
+**Settings** → **Cards in other collections** changes it. It never changes a tick.
 From a binder only cards you have count.
 
 ### My binders
@@ -69,15 +74,14 @@ From a binder only cards you have count.
   without naming its print stays under Missing, outlined in dashed gold, until you do.
 - Cards you ticked before the binder asked what you have are the cards you chose. None is
   marked as owned: tick them yourself, or choose **I have all of them** once.
-- **More** → **Untick all** keeps the cards in the binder. **Settings** → **Empty this binder**
-  takes them out.
+- **More** → **Untick all** keeps the cards in the binder. **Take out all cards** empties it.
 
 ### Ticking and progress
 - **All / Missing / Owned**, in Master sets, an open set and a binder, shows only the cards
   you still need or have. A card you tick under Missing stays in place, so you can correct
-  a wrong click; press **Missing ↻** to update the list. Select all then ticks what is shown.
-- **Undo** appears after every button that changes many ticks at once: Select all, a set's
-  Tick all, add or remove all, and the Clear buttons. It brings back exactly the cards
+  a wrong click; press **Missing ↻** to update the list. **More** → **Tick all** then ticks what is shown.
+- **Undo** appears after every button that changes many ticks at once: Tick all,
+  Untick all, and add or remove all. It brings back exactly the cards
   and prints you had, one step at a time, until you reload the page.
 - **Sets counts every card**, secret cards included: 151 with only its 165 main cards
   is at 165 of 207. It says 100% when you have all of them. On the set list, a set with no
@@ -109,7 +113,7 @@ starts in the languages of the set you were in last, or in English. Change them 
 the cards that show one of its Pokémon in the picture while the card is of another one:
 Seedot on Temporal Forces' Shiftry. They are marked **cameo**, and holding or opening the
 card says who is in it. It is off at first and set per master set: change it with **+ Add**,
-or in **More**, where it is the first line. Switching it off hides those cards and
+or in **Filter**. Switching it off hides those cards and
 keeps their ticks. The list has English cards (and so their European printings), 1,475 of
 them for 696 Pokémon in December 2026. Cards that only came out in Japanese are not in it.
 
@@ -118,11 +122,11 @@ set, and under **More** when it is open. Deleting takes its ticks along, asks fi
 be undone until you reload the page. The list you had before there could be several is your
 first set, with every tick as it was. For cards you pick one by one there are binders.
 
-**Per set** or **Same picture together**, above the cards, is the order of an open set. By
-picture there are no headings: cards that look the same stand next to each other, such as Base
+**More** → **Order** is the order of an open set: **Newest sets first**, **Oldest sets first** or
+**Same picture together**. By picture there are no headings: cards that look the same stand next to each other, such as Base
 Set's Pikachu in English and Japanese and its reprint in Evolutions, each with its set's name
-under it. The oldest card is first, and the pictures go by their first card, newest or oldest
-first as you chose under **More**. The choice is for all your master sets on this device.
+under it. The oldest card is first, and the pictures go by their first card, newest first.
+Each master set remembers its own order.
 
 ### Languages, and cameo appearances
 - **English, German, French, Spanish, Italian, Portuguese** show real card images from
@@ -137,7 +141,7 @@ first as you chose under **More**. The choice is for all your master sets on thi
   them (3 Korean sets and 1 Chinese one, November 2026) and no scans. 59 more Korean sets
   show a list copied from Japanese (see "Copied card lists"). Open one in
   Sets; a set with no card list at all is greyed out, and the Missing card form below adds
-  the cards TCGdex lacks. **More** → **Messages** says how
+  the cards TCGdex lacks. **Messages**, behind the gear, says how
   many of their sets have a card list.
 
 Master sets and My binder go by the English card list, and show a card in another language
@@ -158,7 +162,7 @@ marked **EN art** or **JP art** on the tile, in the preview and on printed cards
 English card for German, French, Spanish, Italian and Portuguese, the Japanese one for
 Korean, Thai, Indonesian and Chinese. On 2026-12-22 that covered about 22,900 cards in
 Sets. Asian promo sets are left out, because each language numbers its own promos.
-Turn it off under **More** → **Settings** → **Missing scans**; the choice stays on this device.
+Turn it off under **Settings** → **Missing scans**; the choice stays on this device.
 
 Without either scan, the tile is a placeholder with the card's name, set and number.
 
@@ -177,7 +181,7 @@ as Gyarados, and it stays Electrode's (`js/api/match-model.js`).
 ### Missing a card?
 Some cards no source lists: stamped promos, oddities. (A Jumbo card is a print of the
 normal card; see the badges below.) Report one with the
-**Missing card** form (the "report a missing card" link in the site footer, or
+**Missing card** form (**Report a missing card** behind the gear, or
 [open it here](https://github.com/Silencx/Tcg-Collection-Tracker/issues/new?template=missing-card.yml)):
 language, set, number, name and a link that shows the card. A bot checks the report
 within minutes. If it holds up, it opens a pull request that adds the card; if not, it
@@ -201,13 +205,12 @@ from TCGplayer's catalogue.
 
 ### Tracking individual prints (optional)
 Off by default — the plain checklist only asks "do I have this card?". Turn it on
-under **More** → **Settings** → **Print variants** to tick the exact prints you own, in
+under **Settings** → **Print variants** to tick the exact prints you own, in
 Master sets, Sets and My binder:
 - **Chips** keeps one tile per card and adds a toggle for each print (N, RH, H,
   1ED, SL…). Tap the art for the card, a chip for that print.
 - **Tiles** gives every print its own tile, like binder slots.
 
-**More** → **Show prints as tiles / chips** switches between the two.
 Ticking a print ticks the card; unticking its last print unticks the card. Cards you
 ticked before turning this on stay ticked, outlined in dashed gold until you pick the
 print. The bar on top adds a "P / Q prints" count, and Print selected
@@ -217,9 +220,8 @@ they are included in a backup.
 ### Prices
 Point at a card to see what each of its prints costs, or open its preview: double-click
 it or press 🔍, and on a phone hold the card. The back button closes the large card, a
-window or the phone's search before it leaves the page. **More** → **Show prices in euros /
-dollars** switches between Cardmarket and TCGplayer; **Settings** → **Prices** can also turn
-them off.
+window or the phone's search before it leaves the page. **Settings** → **Prices**
+switches between Cardmarket in euros and TCGplayer in dollars, or turns them off.
 These are two markets, not one price converted, so they can be far apart.
 
 With prints shown as tiles, each tile and its preview show that print's price only. A print
@@ -244,7 +246,7 @@ for a whole collection.
 
 ### Without internet
 Open the app once with internet, and after about a minute it also opens without: your sets,
-binders and ticks, all card lists and search. **More** → **Settings** says when it is saved.
+binders and ticks, all card lists and search. **Settings** says when it is saved.
 It takes about 3.5 MB to download, and later only what changed. With internet you always get
 the newest version.
 
@@ -256,7 +258,7 @@ browser allows one, and else how to do it from the browser's menu.
 On an iPhone that app keeps its own ticks, apart from Safari's: move them with a backup.
 
 ### Backup, transfer, sharing and themes
-These are in **More** → **Back up, restore or share**, and the themes in **Settings**. Home
+These are behind the gear, under **Back up, restore or share**, and the themes in **Settings**. Home
 says when your last backup was.
 - **Back up to a file** downloads everything you have ticked as one JSON file; **Restore a
   backup** puts it on another device and replaces the ticks there (old files are migrated
@@ -534,7 +536,7 @@ node tools/build-catalog.mjs en de    # just these
 
 **Withdrawing it.** Delete `data/cat/` and the "Build card catalogue" workflow step, then run
 `npm run build-search`, since `data/search/` holds the same names and numbers.
-TCGdex stays credited in the footer for its other data. The app needs no change: without
+TCGdex stays credited on the About page for its other data. The app needs no change: without
 `data/cat/index.json` the router goes back to the per-Pokémon shards and live TCGdex, and
 Sets simply has no fallback. To withdraw only Korean or Simplified Chinese, set
 `hasSetsApi: false` on its entry in `js/config.js` and delete its `data/cat/` folder: the
@@ -688,8 +690,8 @@ TCGdex adds Jumbo prints drops the rows it no longer needs. Jumbo cards that do 
 to exactly one card are listed in `tools/jumbo-prints-report.md` (local). The plan for
 sending the 149 to TCGdex is in `docs/card-coverage-plan.md`.
 
-**Withdrawing it.** Delete `data/print-overrides.json` and the TCGplayer credit in the
-footer. The app needs no change: without the file every card has exactly TCGdex's prints.
+**Withdrawing it.** Delete `data/print-overrides.json` and the TCGplayer credit on the
+About page. The app needs no change: without the file every card has exactly TCGdex's prints.
 A print a collector ticked stays in their saved checklist and comes back if the print
 does.
 
@@ -768,7 +770,7 @@ node tools/build-species.mjs              # fetch what the cache lacks, write da
 node tools/build-species.mjs --refresh    # fetch every species again
 ```
 
-**Withdrawing it.** Delete `data/species.json` and drop PokéAPI from the footer. The app
+**Withdrawing it.** Delete `data/species.json` and drop PokéAPI from the About page. The app
 needs no change: without the file it falls back to the hand-picked 357 species in
 `POKEMON_CATALOG` and the demo Pokémon's names in `NATIVE_NAMES` (`js/config.js`). A
 Pokémon someone already tracks stays on their list either way.
@@ -786,7 +788,7 @@ data/jp-cat/cards-{a-z,0}.json   # ~30,000 cards, split by name letter
 `js/api/jp-source.js` reads it for **any** Pokémon, and still adds what Bulbapedia's
 snapshot has that it lacks (World Champions Pack). Only facts are published — set names,
 card numbers, card names — never PokéWallet's own ids, which stay in the gitignored
-build-side copy (`data/jp-catalog/`). The site footer credits PokéWallet as the source;
+build-side copy (`data/jp-catalog/`). The About page credits PokéWallet as the source;
 keep that line for as long as the list is published. Japanese checklist ids are
 `JP_{set}_{number}` (`js/api/jp-model.js`), the same in Master sets and My binder (`tms` in the code); older ids
 are moved over once at boot (`js/ui/jp-migrate.js`), and an id it cannot place with
@@ -901,7 +903,7 @@ Pass flags to the scripts with `node`, not through `npm run x -- …`: PowerShel
 
 **Withdrawing them.** If PokéWallet asks, delete every `img/` file whose manifest entry
 says `"source":"pokewallet"` (all of `img/jp/`, so `git rm -r img/jp`) and those entries, remove the "Fetch new Japanese card images" workflow step, and
-drop PokéWallet from the footer's scan credit. The app needs no change: a missing
+drop PokéWallet's scan credit from the About page. The app needs no change: a missing
 manifest is read as empty, and those tiles go back to placeholders. Removed files stay in
 git history unless the history is rewritten.
 
@@ -927,7 +929,7 @@ node tools/en-images.mjs                   # fetch them
 ```
 
 **Withdrawing them.** `git rm -r img/en`, delete the `en/` lines of `data/img-index.json`,
-and drop pokemon-tcg-data from the footer. The app needs no change.
+and drop pokemon-tcg-data from the About page. The app needs no change.
 
 ### Card search
 `data/search/{lang}.json` has every card's name and number, one line per set: 12 files, about 1 MB
@@ -974,7 +976,7 @@ in `js/api/themes-model.js`.
 
 `data/cameos.json` has, per Pokémon, the English cards it is in the picture of. It comes from
 [RotomAmiti's Cameo Pokémon Card Database](https://docs.google.com/spreadsheets/d/18nIkOgqQrHZTz0TrH_gL1e1nL1RcHiCmPF5finAjToY),
-a public sheet one collector keeps, credited in the site's footer. `tools/build-cameos.mjs`
+a public sheet one collector keeps, credited on the About page. `tools/build-cameos.mjs`
 reads it every Monday and matches each row by set, number and the start of the name;
 `npm run build-cameos -- --log` lists what matched no card. The sheet has no licence, so take
 the file out if its maker asks: delete `data/cameos.json` and the "Build cameos" step, and
@@ -1036,8 +1038,8 @@ it would take a weekly request for every card.
 
 **Withdrawing it.** In `js/config.js` set `DEFAULT_PRICE_CUR` to `'off'` and let
 `isValidPriceCur` accept only `'off'`, so a saved choice goes too. Then remove the "Prices" section, the
-`btn-price-cur` and `btn-set-total` buttons, `set-total` and `preview-price` from `index.html`, and its credit from the
-footer. To drop one market, do the same for its value and buttons.
+`btn-set-total` button, `set-total` and `preview-price` from `index.html`, and its credit from the
+About page. To drop one market, do the same for its value and buttons.
 
 ### Without internet
 

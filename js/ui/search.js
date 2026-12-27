@@ -416,10 +416,6 @@ export function initSearch() {
     close();
   });
   $('search-open').addEventListener('click', open);
-  $('more-search').addEventListener('click', () => {
-    $('more-summary').focus(); // where the focus goes back to
-    open();
-  });
   document.addEventListener('pointerdown', onLeave);
   document.addEventListener('focusin', onLeave);
   window.matchMedia(PHONE).addEventListener('change', close);

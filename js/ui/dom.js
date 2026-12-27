@@ -19,10 +19,16 @@ export function confirmUntick(n, question = `Untick ${n} cards?`) {
 }
 
 /**
- * A "Select all" button says what a click would do, whatever changed the ticks.
- * @param {string} [what] 'shown' when a view hides some of the cards
+ * More's "Tick all" and "Untick all": off when they would do nothing.
+ * @param {string} what 'set' or 'all', the end of the buttons' ids
+ * @param {{allTicked:boolean, anyTicked:boolean, view:string}} is `view`: some cards may be hidden
  */
-export function labelSelectAll(buttonId, allTicked, what = 'all') {
-  const btn = document.getElementById(buttonId);
-  if (btn) btn.textContent = allTicked ? `Deselect ${what}` : `Select ${what}`;
+export function syncTickAll(what, { allTicked, anyTicked, view }) {
+  const tick = document.getElementById(`btn-select-${what}`),
+    untick = document.getElementById(`btn-untick-${what}`);
+  if (tick) {
+    tick.textContent = view === 'all' ? 'Tick all' : 'Tick all shown';
+    tick.disabled = allTicked;
+  }
+  if (untick) untick.disabled = !anyTicked;
 }

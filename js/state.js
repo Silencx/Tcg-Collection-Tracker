@@ -90,6 +90,9 @@ const pickerPrefs = (() => {
   return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
 })();
 
+// The order was one choice for all Master sets once. A set without an order of its own keeps it.
+const OLD_ORDER = storage.get(MSETORDERSTORE) === 'picture' ? 'look' : storage.get(SORTSTORE) === 'asc' ? 'old' : 'new';
+
 // ── THE STATE OBJECT ──────────────────────────────────────────────────────────
 export const state = {
   // — Master sets, persisted —
@@ -106,8 +109,7 @@ export const state = {
   // eleven other printings. Extra languages are added from the language picker.
   activeLangs: new Set(['EN']), // MS language filter
   checked: new Set(), // Set<cardId>: the very list of msetTicks(msId), never replaced
-  sortDesc: storage.get(SORTSTORE) !== 'asc', // true = newest sets first (default)
-  msByLook: storage.get(MSETORDERSTORE) === 'picture', // Master sets: same picture together, or per set
+  msOrder: 'new', // 'new' | 'old' | 'look' (ui/mset-model.js ORDERS)
   // Boot ALWAYS lands on the dashboard — a product decision, not a fallback. MODESTORE
   // is still written on every switch, because the mode is part of the shareable session
   // (io.js encodeSession) and of the export envelope; it is simply not read back as a
@@ -141,7 +143,7 @@ export const state = {
   // Picker chrome. Device-local, like SETNAVSTORE and for the same reason — a link
   // shared from a desktop should not reorder the recipient's list.
   ssPickerLang: pickerPrefs.lang || 'en',
-  ssPickerAsc: !!pickerPrefs.asc, // false = newest first, matching sortDesc
+  ssPickerAsc: !!pickerPrefs.asc, // false = newest first
 
   // — Per-print tracking, persisted (see js/ui/prints-model.js) —
   // One print set per card checklist, ids `${cardId}#${printKey}`. Filled below, once the
@@ -365,6 +367,7 @@ function showMset(id) {
   state.msName = set.name;
   state.msParts = set.parts;
   state.msCameos = set.cameos;
+  state.msOrder = set.order || OLD_ORDER;
   state.pokemonList = set.pokes;
   state.activeLangs = new Set(set.langs);
   state.checked = ticks.cards;
@@ -387,7 +390,16 @@ export function changeMset(id, change) {
   writeStored(id, readMset({ ...msetOf(id), ...change }));
   if (id === state.msId) showMset(id);
   settingsChanged();
-  msetsChanged(id, 'pokes' in change || 'parts' in change || 'cameos' in change ? 'cards' : 'langs' in change ? 'langs' : 'name');
+  msetsChanged(
+    id,
+    'pokes' in change || 'parts' in change || 'cameos' in change
+      ? 'cards'
+      : 'langs' in change
+        ? 'langs'
+        : 'order' in change
+          ? 'order'
+          : 'name',
+  );
 }
 
 /** @returns {string|null} the new set's id; null when there was no room for it */
@@ -617,14 +629,6 @@ export function saveFilter() {
   const { msId: id } = state;
   if (msetExists(id)) writeStored(id, msetOf(id));
   settingsChanged();
-}
-export function saveSort() {
-  storage.set(SORTSTORE, state.sortDesc ? 'desc' : 'asc');
-  settingsChanged();
-}
-export function saveMsetOrder() {
-  if (state.msByLook) storage.set(MSETORDERSTORE, 'picture');
-  else storage.remove(MSETORDERSTORE);
 }
 export function saveMode() {
   storage.set(MODESTORE, state.appMode);

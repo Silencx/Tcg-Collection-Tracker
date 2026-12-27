@@ -1,29 +1,28 @@
 // =============================================================================
-// ui/mset-order.js — a master set's two orders: set by set, or cards with the same picture next
-// to each other. The switch above the cards, and the second order itself.
+// ui/mset-order.js — the order of a master set: newest or oldest sets first, or cards with the
+// same picture next to each other. The choice in More, and that last order itself. Each set
+// has its own.
 //
 // masterset.js draws the sets either way. For the order by picture the finished tiles are
 // taken out of their sets and into one grid, so a tile is the same in both, and the Japanese
 // and other Asian cards, which come in later, are sorted in when they arrive.
 // =============================================================================
 
-import { state, saveMsetOrder } from '../state.js';
+import { state } from '../state.js';
 import { byPicture, lookOf } from '../api/looks-model.js';
 import { loadLooks, looksNow } from '../api/looks.js';
 import { cardIdOf } from './tile.js';
 import { el } from './dom.js';
+import { ORDERS } from './mset-model.js';
 import { record as recordNotice } from './notify.js';
 
-const ORDERS = [
-  [false, 'Per set', 'Every set under its own heading'],
-  [true, 'Same picture together', 'One page, with the cards that have the same picture next to each other'],
-];
+const LABELS = { new: 'Newest sets first', old: 'Oldest sets first', look: 'Same picture together' };
 
 const dates = new WeakMap(); // tile → when its set came out
 
-/** What the order needs before anything is drawn. Never rejects. */
-export async function loadOrder() {
-  if (state.msByLook && !(await loadLooks()))
+/** What an order needs before anything is drawn. Never rejects. */
+export async function loadOrder(order) {
+  if (order === 'look' && !(await loadLooks()))
     recordNotice(
       "Couldn't load which cards have the same picture, so only languages are together. To retry: reload the page.",
       'banner-amber',
@@ -31,34 +30,20 @@ export async function loadOrder() {
     );
 }
 
-/** @param {() => void} onPick the other order was chosen, and can be drawn */
-export function renderOrderSwitch(onPick) {
-  const slot = document.getElementById('ms-order');
-  if (!slot) return;
-  const box = el('div', 'view-switch');
-  box.setAttribute('role', 'group');
-  box.setAttribute('aria-label', 'Order of the cards');
-  for (const [byLook, label, title] of ORDERS) {
-    const on = state.msByLook === byLook,
-      b = el('button', on ? 'view-opt active' : 'view-opt', label);
-    b.type = 'button';
-    b.title = title;
-    b.setAttribute('aria-pressed', String(on));
-    b.addEventListener('click', async () => {
-      if (state.msByLook === byLook) return;
-      state.msByLook = byLook;
-      saveMsetOrder();
-      renderOrderSwitch(onPick);
-      slot.querySelector('.active').focus({ preventScroll: true });
-      await loadOrder();
-      if (state.msByLook === byLook) onPick();
-    });
-    box.append(b);
-  }
-  slot.replaceChildren(box);
-  // There are no sets to collapse in the other order.
+/** @param {string} order the set's own @param {(order:string) => void} onPick */
+export function renderOrderMenu(order, onPick) {
+  document.getElementById('ms-order')?.replaceChildren(
+    ...ORDERS.map(id => {
+      const b = el('button', 'menu-item menu-choice', LABELS[id]);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(id === order));
+      b.addEventListener('click', () => id !== order && onPick(id));
+      return b;
+    }),
+  );
+  // There are no sets to collapse in the order by picture.
   const collapse = document.getElementById('more-collapse-all');
-  if (collapse) collapse.hidden = state.msByLook;
+  if (collapse) collapse.hidden = order === 'look';
 }
 
 /** The set a card is from: its heading is gone. */
@@ -93,6 +78,6 @@ export function gatherByPicture(container, mkBlock) {
     all.classList.add('looks-block');
     sets[0].before(all);
   }
-  all.querySelector('.cards-grid').append(...byPicture(cards, state.sortDesc).map(c => c.tile));
+  all.querySelector('.cards-grid').append(...byPicture(cards, true).map(c => c.tile));
   container.querySelectorAll('.era-label, .set-block:not(.looks-block)').forEach(n => n.remove());
 }

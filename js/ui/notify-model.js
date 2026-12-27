@@ -44,9 +44,9 @@ export function unreadCount(list, lastSeenTs = 0) {
 }
 
 /** Accessible name of the More button, so the count is not conveyed by the badge alone. */
-export function moreLabel(unread) {
-  if (!unread) return 'More';
-  return `More, ${unread} unread ${unread === 1 ? 'message' : 'messages'}`;
+export function gearLabel(unread) {
+  if (!unread) return 'App and settings';
+  return `App and settings, ${unread} unread ${unread === 1 ? 'message' : 'messages'}`;
 }
 
 /** Strip markup so a banner written as HTML can be logged and announced as text. */

@@ -9,17 +9,7 @@
 // id at once, and its name and scan when the list has been found again (findLost).
 // =============================================================================
 
-import {
-  state,
-  binderPlace,
-  binderTicks,
-  rememberPlace,
-  removeTmsCache,
-  saveBinderSort,
-  saveTmsOwned,
-  settleTmsOwned,
-  tmsOwnedKnown,
-} from '../state.js';
+import { state, binderPlace, binderTicks, rememberPlace, saveBinderSort, saveTmsOwned, settleTmsOwned, tmsOwnedKnown } from '../state.js';
 import { binderName } from '../binders.js';
 import { BADGE_ORDER } from '../config.js';
 import { pokemonOfCards } from '../api/card-pokemon.js';
@@ -130,7 +120,7 @@ function metaOf(c) {
 /** @param {'poke'|'set'} [sort] the page's own order, unless told */
 function groups(sort = state.tmsBySet ? 'set' : 'poke', chosen = state.tmsIncluded) {
   const dex = new Map(state.speciesCatalog.map(p => [p.name, p.dex]));
-  return groupCards(binderCards(chosen), { sort, newestFirst: state.sortDesc, dexOf: n => dex.get(n) ?? Infinity, langs: BADGE_ORDER });
+  return groupCards(binderCards(chosen), { sort, newestFirst: true, dexOf: n => dex.get(n) ?? Infinity, langs: BADGE_ORDER });
 }
 
 const printOf = (c, key) => printsOf(c.variants).find(p => p.key === key) || printOfKey(key);
@@ -596,7 +586,7 @@ export function untickBinder() {
   syncBinder();
 }
 
-/** Inline-onclick target (Settings): no chosen cards, and so none owned. */
+/** Inline-onclick target (More): no chosen cards, and so none owned. */
 export function resetTms() {
   if (!state.tmsIncluded.size) {
     alert(`${binderLabel()} is empty.`);
@@ -608,15 +598,4 @@ export function resetTms() {
     for (const list of [state.tmsIncluded, state.tmsPrints, state.tmsOwned, state.tmsOwnedPrints]) list.clear();
   });
   syncBinder();
-}
-
-/** Inline-onclick target (Settings): the downloaded card lists only. */
-export function clearTmsCache() {
-  if (!confirm('Clear the downloaded card lists of your binders? Your cards and ticks stay, and the lists are loaded again.')) return;
-  state.tmsPokeCache.clear();
-  state.tmsCacheTimes.clear();
-  removeTmsCache();
-  looked.clear();
-  if (adding) renderTMS();
-  else draw();
 }

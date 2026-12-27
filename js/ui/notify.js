@@ -1,9 +1,9 @@
 // =============================================================================
-// ui/notify.js — the messages in the More menu.
+// ui/notify.js — the messages, on the page behind the gear (app-page.js).
 //
 // Status messages ("Loaded from cache", "N new cards", partial results, the
 // placeholder-language notes) live here rather than as in-flow banners, which pushed
-// the grid around and scrolled out of sight. More shows an unread count until they are
+// the grid around and scrolled out of sight. The gear shows an unread count until they are
 // opened. Of the two remaining in-flow banners (masterset mkBanner), only the
 // failure is logged here; "Loading…" is not.
 //
@@ -13,11 +13,10 @@
 // config.js (the tcg prefix is functional — storage.keys('tcg') drives export), and
 // that is the point at which the log should move onto `state`.
 //
-// They are a <details> in that menu, so opening them needs no code here and nothing in
-// main.js's window manifest.
 // =============================================================================
 
-import { pushNotice, unreadCount, moreLabel, cacheAge, toPlainText, nextNoticeId, dropNotice } from './notify-model.js';
+import { onAppView } from './app-page.js';
+import { pushNotice, unreadCount, gearLabel, cacheAge, toPlainText, nextNoticeId, dropNotice } from './notify-model.js';
 
 const CAP = 30;
 
@@ -29,24 +28,22 @@ let lastSeenTs = 0;
 // banners: "No new cards since last check" repeating IS the information.
 const seenKeys = new Set();
 
-// #notif-list is the PANEL. renderList clears its target outright, so the rows get their
-// own inner container — a "Clear all" header placed directly in the panel would be wiped
-// on every render.
+// renderList clears its target outright, so the rows have a container of their own, beside
+// the "Clear all" header.
 function els() {
   return {
-    menu: document.getElementById('notif-menu'),
     count: document.getElementById('notif-count'),
     rows: document.getElementById('notif-rows'),
     head: document.getElementById('notif-head'),
     clear: document.getElementById('notif-clear-all'),
     live: document.getElementById('notif-live'),
     fresh: document.getElementById('notif-new'),
-    summary: document.getElementById('more-summary'),
+    gear: document.getElementById('app-open'),
   };
 }
 
 function renderBadge() {
-  const { count, fresh, summary } = els();
+  const { count, fresh, gear } = els();
   const unread = unreadCount(log, lastSeenTs);
   if (count) {
     count.textContent = String(unread);
@@ -57,7 +54,7 @@ function renderBadge() {
     fresh.hidden = unread === 0;
   }
   // The count must not be visual-only.
-  if (summary) summary.setAttribute('aria-label', moreLabel(unread));
+  if (gear) gear.setAttribute('aria-label', gearLabel(unread));
 }
 
 function renderList() {
@@ -89,19 +86,10 @@ function renderList() {
     close.textContent = '×';
     close.title = 'Dismiss';
     close.setAttribute('aria-label', `Dismiss: ${n.text}`);
-    close.addEventListener('click', e => dismissClick(e, () => dismiss(n.id)));
+    close.addEventListener('click', () => dismiss(n.id));
     row.append(text, when, close);
     rows.appendChild(row);
   }
-}
-
-// LOAD-BEARING: menus.js closes any open menu on a document click that falls OUTSIDE it. Dismissing re-renders and detaches the very
-// button that was clicked, so by the time the event reaches document the target is no
-// longer inside the panel and the whole thing would snap shut. Stop it here instead —
-// the click was inside the panel, so the document handler has nothing to do with it.
-function dismissClick(e, fn) {
-  e.stopPropagation();
-  fn();
 }
 
 /** Drop one entry. renderBadge recomputes from the log, so an unread row decrements it. */
@@ -153,17 +141,16 @@ export function record(html, cls, { once = null } = {}) {
 
 /** Wire the messages. Safe to call once at boot; no-op if the markup is absent. */
 export function initNotify() {
-  const { menu, clear } = els();
-  if (!menu) return;
+  const { rows, clear } = els();
+  if (!rows) return;
   renderBadge();
   renderList();
   // addEventListener, not an inline onclick=: the header comment's promise that this
   // module needs no entry in main.js's window manifest is worth keeping.
-  clear?.addEventListener('click', e => dismissClick(e, clearAll));
-  menu.addEventListener('toggle', () => {
-    if (!menu.open) return;
-    lastSeenTs = Date.now(); // opening the panel is what clears the count
+  clear?.addEventListener('click', clearAll);
+  onAppView('notif-menu', () => {
+    lastSeenTs = Date.now(); // opening them is what clears the count
     renderBadge();
-    renderList(); // refresh the relative times while it is open
+    renderList(); // the relative times
   });
 }

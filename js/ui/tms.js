@@ -493,7 +493,7 @@ function renderTmsPopupCards(pokeName) {
     if (!bySet.has(key)) bySet.set(key, { setName: c.setName, releaseDate: c.releaseDate, symSrc: c.symSrc, cards: [] });
     bySet.get(key).cards.push(c);
   });
-  const sorted = [...bySet.values()].sort((a, b) => (new Date(a.releaseDate) - new Date(b.releaseDate)) * (state.sortDesc ? -1 : 1));
+  const sorted = [...bySet.values()].sort((a, b) => new Date(b.releaseDate) - new Date(a.releaseDate));
 
   const grid = document.createElement('div');
   grid.className = 'tms-popup-grid';

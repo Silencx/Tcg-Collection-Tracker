@@ -1,7 +1,7 @@
 // =============================================================================
 // ui/dashboard.js — Home.
 //
-// Two versions, chosen in More and remembered on this device: "Continue" (what you were
+// Two versions, chosen in Settings and remembered on this device: "Continue" (what you were
 // doing and what is nearly done) and "Overview" (every number). With nothing ticked at all
 // it is the first-run page instead.
 //
@@ -471,10 +471,21 @@ function renderFirstRun(root) {
 
 const homeView = () => (storage.get(HOMEVIEWSTORE) === 'overview' ? 'overview' : 'continue');
 
-/** Inline-onclick target (More): which Home to show, from now on. */
+/** Inline-onclick target (Settings): which Home to show, from now on. */
 export function setHomeView(view) {
   storage.set(HOMEVIEWSTORE, view === 'overview' ? 'overview' : 'continue');
+  syncHomeView();
   renderDashboard();
+}
+
+/** Paint the choice in Settings. */
+export function syncHomeView() {
+  const view = homeView();
+  document.querySelectorAll('.home-opt').forEach(b => {
+    const on = b.dataset.home === view;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
 }
 
 /** The line of totals in the row under the tabs. */
@@ -506,11 +517,6 @@ export function renderDashboard() {
   const root = document.getElementById('dash');
   if (!root) return;
   const view = homeView();
-  document.querySelectorAll('.home-opt').forEach(b => {
-    const on = b.dataset.home === view;
-    b.classList.toggle('active', on);
-    b.setAttribute('aria-pressed', String(on));
-  });
   const all = msetIds();
   const used = state.lastPlaces.filter(p => p.mode === 'master').map(p => p.set || MAIN);
   const last = used.find(id => all.includes(id)) || all[0]; // the Overview's lists are about this one
