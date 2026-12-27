@@ -216,7 +216,8 @@ they are included in a backup.
 
 ### Prices
 Point at a card to see what each of its prints costs, or open its preview: double-click
-it or press 🔍, and on a phone hold the card. **More** → **Show prices in euros /
+it or press 🔍, and on a phone hold the card. The back button closes the large card, a
+window or the phone's search before it leaves the page. **More** → **Show prices in euros /
 dollars** switches between Cardmarket and TCGplayer; **Settings** → **Prices** can also turn
 them off.
 These are two markets, not one price converted, so they can be far apart.

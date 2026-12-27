@@ -1,14 +1,20 @@
 // =============================================================================
-// ui/dialog.js — the keyboard in a dialog: focus goes in, stays in, and comes back.
+// ui/dialog.js — the keyboard in a dialog: focus goes in, stays in, and comes back. The
+// back button closes the top one (back.js).
 //
 // Not the browser's own <dialog>: that is drawn over everything else in the page, the
 // hover price (prices.js) included.
 // =============================================================================
 
+import { mkBack } from './back.js';
+
 const FOCUSABLE = 'button, input, select, textarea, a[href], [tabindex="0"]';
 
 // The open dialogs, the one on top last: a preview opens over the True master set popup.
 const open = [];
+
+const back = globalThis.history?.pushState && mkBack({ history, count: () => open.length, closeTop: () => open.at(-1).close() });
+if (back) window.addEventListener('popstate', back.onPop);
 
 /**
  * Call when a dialog has just been shown.
@@ -18,7 +24,8 @@ const open = [];
  */
 export function enterDialog(box, close, first) {
   if (open.some(d => d.box === box)) return; // shown again while open (a retry)
-  open.push({ box, close, back: document.activeElement });
+  open.push({ box, close, from: document.activeElement });
+  back?.opened();
   (first || focusables(box)[0])?.focus({ preventScroll: true });
 }
 
@@ -26,8 +33,9 @@ export function enterDialog(box, close, first) {
 export function leaveDialog(box) {
   const i = open.findIndex(d => d.box === box);
   if (i < 0) return;
-  const [{ back }] = open.splice(i, 1);
-  if (back?.isConnected) back.focus({ preventScroll: true });
+  const [{ from }] = open.splice(i, 1);
+  back?.closed();
+  if (from?.isConnected) from.focus({ preventScroll: true });
 }
 
 function focusables(box) {
