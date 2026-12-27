@@ -27,10 +27,6 @@
 //    It comes after TCGdex's own, so a scan TCGdex adds later wins, and it stands in for
 //    the European languages as the English scan of rule 3 does.
 //
-// 5. No source has scans of the English Trading Card Game Classic. Its Pokémon have the same
-//    numbers in the Japanese one, whose scans we host, so those stand in ("JP art"). Trainers
-//    are numbered another way there.
-//
 // Master sets and My binder know European cards only by their EN id, so they build the
 // URL from a template (rule 1) and leave misses to the negative cache in img-cache.js.
 // Asian cards have their own ids there too, and follow rule 2 (asian-source.asianArt).
@@ -89,24 +85,14 @@ export function enImageKey(setId, localId) {
   return `en/${setId}/${n.replace(/[^A-Za-z0-9.-]/g, c => `_${c.codePointAt(0).toString(16)}`)}`;
 }
 
-const CLASSIC = { clv: 'venusaur', clc: 'charizard', clb: 'blastoise' };
-const CLASSIC_POKEMON = 17; // numbers 1 to 17; then Trainers, and Energy from 32
-
-/** Rule 5: the Japanese scan that stands in for an English Classic card, or null. */
-function classicKey(setId, localId) {
-  const deck = Object.hasOwn(CLASSIC, setId) && CLASSIC[setId],
-    n = Number(localId);
-  return deck && n >= 1 && n <= CLASSIC_POKEMON ? `jp/pokemon-tcg-classic-${deck}/${n}` : null;
-}
-
 /**
- * The hosted scan a card in `code` may show, as its name in the manifest, or null: an English
+ * The hosted English scan a card in `code` may show, as an enImageKey, or null: an English
  * card its own, a card of a language English stands in for that one when `standIn` is on.
  * Whether we have the scan is for the manifest to say (local-images.localImage).
  */
 export function hostedEnKey(code, setId, localId, standIn) {
   if (!setId || !localId || !(code === 'en' || (standIn && STAND_IN[code] === 'en'))) return null;
-  return (code === 'en' && standIn && classicKey(setId, localId)) || enImageKey(setId, localId);
+  return enImageKey(setId, localId);
 }
 
 /**
@@ -117,7 +103,7 @@ export function hostedEnKey(code, setId, localId, standIn) {
  */
 export function artLabel(url, badge, languages = LANGUAGES) {
   const at = typeof url === 'string' ? url : '';
-  const folder = /^https:\/\/assets\.tcgdex\.net\/([^/]+)\//.exec(at)?.[1] || { en: 'en', jp: 'ja' }[/\/img\/(en|jp)\//.exec(at)?.[1]];
+  const folder = /^https:\/\/assets\.tcgdex\.net\/([^/]+)\//.exec(at)?.[1] || /\/img\/(en)\//.exec(at)?.[1];
   const own = languages.find(l => l.badge === badge);
   if (!folder || !own || folder === tcgdexCdnLang(own.code, languages)) return null;
   const from = folder === 'ja' ? 'JP' : languages.find(l => tcgdexCdnLang(l.code, languages) === folder)?.badge;

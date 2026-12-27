@@ -924,8 +924,8 @@ Classic Collection) those of Limitless TCG, `"source":"limitless"` in the manife
 because the site that serves them (`images.pokemontcg.io`) may be retired.
 
 - A picture is used only when set, number and name all agree.
-- The Pokémon of the English Trading Card Game Classic, which no source has scans of, show the
-  Japanese card of the same number, marked "JP art".
+- The English Trading Card Game Classic has no scans in any source. Its cards stay empty: with the
+  Japanese scans it looked like a Japanese set (owner, 2026-12-27).
 - TCGdex's own scan comes first, so one it adds later wins.
 - German, French, Spanish, Italian and Portuguese cards show them too, marked "EN art",
   unless stand-in scans are switched off.

@@ -53,7 +53,7 @@ How each was built, with its measurements, is in this file's git history before 
   2026-12-27). Not added: Battle Academy and EX Battle Stadium, which are stamped reprints, and
   the Pikachu World Collection, for later.
 - [ ] Pictures no source above has (2026-12-27): about 700 English cards, nearly all in trainer kits,
-  My First Battle, McDonald's 2014 to 2026 and the Classic Trainers. TCGplayer has photos of them, but
+  My First Battle, McDonald's 2014 to 2026 and the Trading Card Game Classic. TCGplayer has photos of them, but
   they are its own.
 - [ ] World Championship Decks: 826 prints (2026-12-22) wait for TCGdex to name the players.
 - [ ] Small English holes (measured 2026-12-04) for TCGdex or the Missing card form: My First Battle 35–48

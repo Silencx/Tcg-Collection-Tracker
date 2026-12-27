@@ -1,8 +1,6 @@
 // Cards and pictures only Limitless TCG has (tools/jp-limitless.mjs, tools/en-images.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { artLabel, hostedEnKey } from '../js/api/card-image-model.js';
 import { withExtraKeys } from '../js/api/jp-model.js';
 import { planLimitlessImages } from '../tools/lib/en-images.mjs';
 import { EXTRA_SETS, limitlessPromoRows, limitlessSet, mergeExtra } from '../tools/lib/jp-check.mjs';
@@ -94,24 +92,4 @@ test('English pictures: number and name agree, and two cards with one name get n
     planLimitlessImages(cards, lists).map(p => p.id),
     ['swshp-SWSH301', '30th-c-001', '30th-c-022'],
   );
-});
-
-test('a Classic Pokémon shows the Japanese card, marked, and the names agree', () => {
-  assert.equal(hostedEnKey('en', 'clc', '003', true), 'jp/pokemon-tcg-classic-charizard/3');
-  assert.equal(hostedEnKey('en', 'clc', '003', false), 'en/clc/003');
-  assert.equal(hostedEnKey('en', 'clc', '018', true), 'en/clc/018', 'Trainers have other numbers there');
-  assert.equal(artLabel('/img/jp/x/3-low.jpg', 'EN'), 'JP art');
-  assert.equal(artLabel('/img/jp/x/3-low.jpg', 'JP'), null);
-
-  const read = f => JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url), 'utf8'));
-  const images = read('img-index.json').images,
-    names = new Map();
-  for (const l of 'abcdefghijklmnopqrstuvwxyz') for (const r of read(`jp-cat/cards-${l}.json`).rows) names.set(`jp/${r[0]}/${r[4]}`, r[2]);
-  const classic = read('overrides.json').overrides.filter(r => /^cl[vcb]$/.test(r.set) && Number(r.number) <= 17);
-  assert.equal(classic.length, 51);
-  for (const c of classic) {
-    const key = hostedEnKey('en', c.set, c.number, true);
-    assert.equal(names.get(key).toLowerCase(), c.name.toLowerCase(), key);
-    assert.ok(images[key].sizes.low, key);
-  }
 });
