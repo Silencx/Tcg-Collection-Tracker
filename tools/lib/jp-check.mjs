@@ -42,7 +42,8 @@ export const SET_KEYS = Object.freeze({
   SVLS: 'ceruledge-ex-stellar-tera-type-starter-set',
 });
 
-/** TCGdex sets PokéWallet does not list, shown from data/jp-extra.json. `name` is ours:
+/** Sets PokéWallet does not list, shown from data/jp-extra.json: from TCGdex under this id, or
+ *  from Limitless where it has no such set (tools/jp-limitless.mjs). `name` is ours:
  *  TCGdex has the Japanese one. `limitless` as in data/jp-cat/sets.json; `printed` is the number
  *  after the slash on its cards. */
 export const EXTRA_SETS = Object.freeze({
@@ -53,6 +54,39 @@ export const EXTRA_SETS = Object.freeze({
     date: '2025-12-19',
     limitless: 'MC',
     printed: 742,
+  },
+  MP1: {
+    key: 'start-deck-100-battle-collection-corociao',
+    name: 'Start Deck 100 Battle Collection CoroCiao Version',
+    code: 'MP1',
+    date: '2025-12-19',
+    limitless: 'MP1',
+    printed: 23,
+  },
+  MEE: { key: 'starter-set-ex-eevee-ex', name: 'Starter Set ex Eevee ex', code: 'MEE', date: '2026-07-31', limitless: 'MEE', printed: 19 },
+  MEM: {
+    key: 'starter-set-ex-meowscarada-ex',
+    name: 'Starter Set ex Meowscarada ex',
+    code: 'MEM',
+    date: '2026-07-31',
+    limitless: 'MEM',
+    printed: 17,
+  },
+  MEZ: {
+    key: 'starter-set-ex-zoroark-ex',
+    name: 'Starter Set ex Zoroark ex',
+    code: 'MEZ',
+    date: '2026-07-31',
+    limitless: 'MEZ',
+    printed: 19,
+  },
+  MG: {
+    key: 'special-deck-set-mega',
+    name: 'Mega Feraligatr ex, Mega Dragonite ex & Mega Gengar ex Special Deck Set',
+    code: 'MG',
+    date: '2026-11-13',
+    limitless: 'MG',
+    printed: 38,
   },
 });
 
@@ -251,6 +285,64 @@ export function extraSets(cards, english, { catalog, speciesJa }) {
     }
   }
   return { file, unnamed, other };
+}
+
+// ── what only Limitless lists (tools/jp-limitless.mjs) ────────────────────────
+const NO_POKEMON = /\b(Item|Tool|Supporter|Stadium|Energy)$/;
+/** The Pokémon cards of a Limitless list, with the species each names. */
+const pokemonOf = (cards, catalog) =>
+  cards
+    .map(c => ({ ...c, found: NO_POKEMON.test(c.kind) ? [] : catalog.filter(p => namesSpecies(c.name, p.name)) }))
+    .filter(c => c.found.length);
+
+/** A whole set, in the shapes of data/jp-cat/. `id` is its name in EXTRA_SETS. */
+export function limitlessSet(id, cards, catalog) {
+  const { printed, ...set } = EXTRA_SETS[id];
+  const row = c => {
+    const number = `${c.number.padStart(3, '0')}/${String(printed).padStart(3, '0')}`;
+    return [set.key, number, c.name, null, jpNumKey(number, c.name)];
+  };
+  return {
+    set: {
+      key: set.key,
+      name: set.name,
+      code: set.code,
+      date: set.date,
+      era: jpEra(set.code, set.date),
+      limitless: set.limitless,
+      sym: null,
+      cards: cards.length,
+    },
+    rows: pokemonOf(cards, catalog).map(row),
+  };
+}
+
+/** data/overrides.json rows for the promos of a list that are not in `have` (printed numbers). */
+export function limitlessPromoRows(cards, { code: at, set, tail, have, catalog, issue }) {
+  const known = new Set(have.map(n => parseInt(n, 10)));
+  return pokemonOf(cards, catalog)
+    .filter(c => !known.has(parseInt(c.number, 10)))
+    .map(c => ({
+      lang: 'ja',
+      set,
+      number: `${c.number.padStart(3, '0')}${tail}`,
+      name: c.name,
+      dexId: c.found.map(p => p.dex),
+      source: `https://limitlesstcg.com/cards/jp/${at}/${c.number}`,
+      issue,
+    }));
+}
+
+/**
+ * data/jp-extra.json with the sets of `made` in place of what it had of them. The other sets stay:
+ * they are from the other source. In the order of EXTRA_SETS, so a rerun changes nothing.
+ */
+export function mergeExtra(was, made) {
+  const keys = Object.values(EXTRA_SETS).map(s => s.key),
+    mine = new Set(made.sets.map(s => s.key));
+  const sets = [...(was?.sets || []).filter(s => !mine.has(s.key)), ...made.sets].sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key));
+  const rows = [...(was?.rows || []).filter(r => !mine.has(r[0])), ...made.rows];
+  return { schemaVersion: 1, source: 'tcgdex, limitless', sets, rows: sets.flatMap(s => rows.filter(r => r[0] === s.key)) };
 }
 
 /** The file's text, one row per line, so a changed card reads as one line in a diff. */

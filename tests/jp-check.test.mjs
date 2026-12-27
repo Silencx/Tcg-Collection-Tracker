@@ -179,7 +179,7 @@ test('the committed data/jp-extra.json is read whole, has stable ids and repeats
   const text = readFileSync(resolve(ROOT, 'data/jp-extra.json'), 'utf8').replace(/\r\n/g, '\n');
   const json = JSON.parse(text),
     read = readJpExtra(json);
-  assert.equal(text, formatExtra(json), 'written by tools/jp-check.mjs');
+  assert.equal(text, formatExtra(json), 'written by tools/jp-check.mjs or tools/jp-limitless.mjs');
   assert.deepEqual([read.sets.length, read.rows.length], [json.sets.length, json.rows.length]);
   const ids = read.rows.map(r => jpCardId(r[0], r[4]));
   assert.ok(ids.every(isStableJpId));

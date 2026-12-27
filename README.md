@@ -365,7 +365,7 @@ can't be reassigned across files). The markup uses inline `onclick="fn()"` handl
 | `tools/build-jp-catalog.mjs` (`npm run build-jp-catalog`) | PokéWallet | `data/jp-cat/` (committed), `data/jp-catalog/` + report (local) | `POKEWALLET_IO_PROD_KEY` |
 | `tools/build-images.mjs` (`npm run build-images`) | `data/jp-catalog/`, PokéWallet | `img/`, `data/img-index.json` (committed) | `POKEWALLET_IO_PROD_KEY` |
 | `tools/build-catalog.mjs` (`npm run build-catalog`) | TCGdex | `data/cat/` | none |
-| `tools/en-images.mjs` (by hand; after `tools/ptcg-data-probe.mjs`) | pokemon-tcg-data (cached) and its image site, `data/cat/en/`, `data/sets.json` | `img/en/`, `data/img-index.json` (committed) | none |
+| `tools/en-images.mjs` (by hand; after `tools/ptcg-data-probe.mjs`) | pokemon-tcg-data (cached) and its image site, Limitless TCG, `data/cat/en/`, `data/sets.json` | `img/en/`, `data/img-index.json` (committed) | none |
 | `tools/build-species.mjs` (`npm run build-species`; one-off, per new generation) | PokéAPI | `data/species.json` | none |
 | `tools/missing-card.mjs` (run by `missing-card.yml`) | an issue body, `data/` | `data/overrides.json` | none |
 | `tools/build-themes.mjs` (`npm run build-themes`) | TCGdex, `data/cat/` | `data/themes.json` | none |
@@ -375,6 +375,7 @@ can't be reassigned across files). The markup uses inline `onclick="fn()"` handl
 | `tools/jumbo-prints.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/` | `data/print-overrides.json`, report and `tools/conflicts.json` (local) | none |
 | `tools/reverse-check.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/`, `data/sets.json` | `data/reverse-check.json`, `data/print-overrides.json` with `--issue`, `tools/conflicts.json` (local) | none |
 | `tools/stamped-prints.mjs` (by hand; after `tools/tcgcsv-probe.mjs`) | TCGplayer via TCGCSV (cached), TCGdex GraphQL, `data/cat/en/`, `data/sets.json` | `data/print-overrides.json`, report and `tools/conflicts.json` (local) | none |
+| `tools/jp-limitless.mjs` (by hand) | Limitless TCG's Japanese set pages, `data/jp-cat/`, `data/species.json` | `data/jp-extra.json`; `data/overrides.json` with `--issue` | none |
 | `tools/jp-check.mjs` (by hand) | TCGdex's Japanese card list, `data/jp-cat/`, `data/species.json` | report (local); `data/overrides.json` with `--issue`, `data/jp-extra.json` with `--sets` | none |
 | `tools/gap-report.mjs` (`npm run gap-report`; by hand) | `data/`, TCGdex GraphQL (cached), the TCGCSV, pokemon-tcg-data and Japanese TCGdex caches if present | `tools/gap-report.md` (local): every gap in the snapshot, ranked | none |
 | `tools/check.mjs` | `js/`, `tools/` | — | none |
@@ -822,11 +823,13 @@ Energy cards, which the app shows nowhere in Japanese.
 node tools/jp-check.mjs                    # report only: tools/jp-check-report.md
 node tools/jp-check.mjs --issue N          # also (re)write issue N's rows
 node tools/jp-check.mjs --sets             # also (re)write data/jp-extra.json
+node tools/jp-limitless.mjs --issue N      # the sets and M-P promos only Limitless lists
 ```
 
 **Sets PokéWallet does not list.** An override needs a set the catalogue has, so a whole
 set goes in `data/jp-extra.json`, in the catalogue's shapes: today Start Deck 100 Battle
-Collection (code MC, 653 Pokémon cards), from TCGdex, with scans from Limitless. The set's
+Collection (code MC, 653 Pokémon cards), from TCGdex, and five products of 2025 and 2026 from
+Limitless (MP1, MEE, MEM, MEZ and MG, 69 Pokémon cards), all with scans from Limitless. The set's
 name, key and date are in `EXTRA_SETS` (`tools/lib/jp-check.mjs`). The app adds its cards
 after the catalogue's, each only if the catalogue does not have it. When PokéWallet lists
 the set, the catalogue build finds it by code and gives it the same key
@@ -912,13 +915,17 @@ git history unless the history is rewritten.
 
 ### Hosted English scans
 
-TCGdex has no scan for about 1,600 English cards. `tools/en-images.mjs` hosts 856 of them, and of the 55 hand-added Sun & Moon a/b cards, in
+TCGdex has no scan for about 1,600 English cards. `tools/en-images.mjs` hosts 1,050 of them, and of the 55 hand-added Sun & Moon a/b cards, in
 `img/en/<set id>/<number>-low.webp`, listed in the same manifest: Shiny Vaults, trainer
 galleries, Shining Legends, Dragon Majesty, McDonald's collections, promos. The pictures are
-those of [pokemon-tcg-data](https://github.com/PokemonTCG/pokemon-tcg-data). They are copied
+those of [pokemon-tcg-data](https://github.com/PokemonTCG/pokemon-tcg-data), and for 194 cards
+of the sets it lacks (`LIMITLESS_SETS`: Mega Evolution and Scarlet & Violet promos and Energy, 30th
+Classic Collection) those of Limitless TCG, `"source":"limitless"` in the manifest. They are copied
 because the site that serves them (`images.pokemontcg.io`) may be retired.
 
 - A picture is used only when set, number and name all agree.
+- The Pokémon of the English Trading Card Game Classic, which no source has scans of, show the
+  Japanese card of the same number, marked "JP art".
 - TCGdex's own scan comes first, so one it adds later wins.
 - German, French, Spanish, Italian and Portuguese cards show them too, marked "EN art",
   unless stand-in scans are switched off.
@@ -1102,7 +1109,7 @@ Card data and images come from:
 - [PokéWallet](https://pokewallet.io/) — the Japanese card list (every Japanese set; `data/jp-cat/`)
 - [Bulbapedia](https://bulbapedia.bulbagarden.net/) — Japanese card listings (fallback)
 - [Limitless TCG](https://limitlesstcg.com/) — Japanese card scans
-- [pokemon-tcg-data](https://github.com/PokemonTCG/pokemon-tcg-data) — scans of English cards TCGdex has none for (`img/en/`)
+- [pokemon-tcg-data](https://github.com/PokemonTCG/pokemon-tcg-data) — scans of English cards TCGdex has none for (`img/en/`), some of them from Limitless TCG
 - [PokéAPI](https://pokeapi.co/) — the Pokémon catalogue and its names in other languages (`data/species.json`)
 - Collectors' "Missing card" reports — cards no source lists (`data/overrides.json`)
 - [TCGplayer](https://www.tcgplayer.com/), via [TCGCSV](https://tcgcsv.com/) — Jumbo and stamped prints TCGdex does not list yet (`data/print-overrides.json`), the reverse holo check (`data/reverse-check.json`), and the weekly check of the English catalogue

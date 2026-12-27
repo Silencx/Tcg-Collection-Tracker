@@ -86,7 +86,7 @@ test('every hosted English scan in the manifest is a file, and every file is in 
   const { images } = JSON.parse(readFileSync(new URL('data/img-index.json', root), 'utf8'));
   const listed = Object.entries(images).filter(([name]) => name.startsWith('en/'));
   assert.ok(listed.length > 800);
-  assert.ok(listed.every(([, e]) => e.source === 'pokemon-tcg-data'));
+  assert.ok(listed.every(([, e]) => ['pokemon-tcg-data', 'limitless'].includes(e.source)));
   const paths = listed.flatMap(([name, e]) => Object.entries(e.sizes).map(([size, ext]) => imagePath(name, size, ext)));
   for (const p of paths) assert.ok(existsSync(new URL(p, root)), p);
   const onDisk = readdirSync(new URL('img/en/', root)).flatMap(d =>

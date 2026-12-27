@@ -209,8 +209,9 @@ export function withExtraKeys(prior, sets, extraSets) {
     known = new Set(prior.map(jpSetIdentity));
   const add = [];
   for (const x of extraSets) {
-    const hits = sets.filter(s => codeOf(x.code) && codeOf(s.code) === codeOf(x.code));
-    if (hits.length !== 1 || held.has(x.key) || known.has(jpSetIdentity(hits[0]))) continue;
+    // A published set can have the same code: "MG" was a deck kit in 2013 and is a deck set in 2026.
+    const hits = sets.filter(s => codeOf(x.code) && codeOf(s.code) === codeOf(x.code) && !known.has(jpSetIdentity(s)));
+    if (hits.length !== 1 || held.has(x.key)) continue;
     add.push({ key: x.key, name: hits[0].name, code: hits[0].code });
   }
   return [...prior, ...add];

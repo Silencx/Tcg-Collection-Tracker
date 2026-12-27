@@ -2,10 +2,11 @@
 // =============================================================================
 // tools/en-images.mjs — host scans of the English cards TCGdex has none for
 // (docs/data-source-plan.md, Phase 5). The pictures are pokemon-tcg-data's, on
-// images.pokemontcg.io, which may be retired: so copies go into img/en/ and the manifest
+// images.pokemontcg.io, which may be retired, and Limitless TCG's for the sets it lacks
+// (LIMITLESS_SETS): so copies go into img/en/ and the manifest
 // data/img-index.json, next to the Japanese ones (js/api/local-images.js).
 //
-// Each PNG (about 150 KB) is saved as WebP at the same 245×342 (about 20 KB), encoded by an
+// Each PNG (about 150 KB) is saved as WebP at the same size, 245×342 or 274×381 (about 20 KB), encoded by an
 // installed Chrome or Edge (tools/lib/webp.mjs). Which cards: tools/lib/en-images.mjs.
 // A file that exists is never fetched again; a picture the site answers 404 for is recorded
 // as `unavailable` and not asked for again.
@@ -22,8 +23,9 @@ import { DIGITAL_SERIES } from '../js/config.js';
 import { rowHasScan } from '../js/api/catalog-model.js';
 import { emptyIndex, imagePath, serializeIndex, sizesToFetch } from '../js/api/local-images.js';
 import { readOverrides } from '../js/api/overrides-model.js';
-import { planEnImages, ptcgCardsBySet } from './lib/en-images.mjs';
+import { LIMITLESS_SETS, planEnImages, planLimitlessImages, ptcgCardsBySet } from './lib/en-images.mjs';
 import { matchPtcgSets } from './lib/gaps.mjs';
+import { limitlessList } from './lib/limitless.mjs';
 import { extFor, oversizeForLow } from './lib/pokewallet.mjs';
 import { loose } from './lib/tcgcsv.mjs';
 import { toWebp } from './lib/webp.mjs';
@@ -52,7 +54,7 @@ async function download(url) {
       if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { stop: r.status === 403 || r.status === 429 });
       return Buffer.from(await r.arrayBuffer());
     } catch (e) {
-      if (e.stop || attempt === 3) throw new Error(`images.pokemontcg.io: ${e.message}`, { cause: e });
+      if (e.stop || attempt === 3) throw new Error(`${new URL(url).host}: ${e.message}`, { cause: e });
       await sleep(1000 * attempt);
     }
   }
@@ -73,6 +75,17 @@ function cardsWithoutScan(sets) {
   return [...out.values()];
 }
 
+/** What Limitless has of the cards `left` without a picture, and what is left then. */
+async function fromLimitless(cards, left) {
+  const ids = new Set(left.map(l => l.id));
+  const open = cards.filter(c => ids.has(`${c.set}-${c.number}`));
+  const wanted = Object.keys(LIMITLESS_SETS).filter(id => open.some(c => c.set === id));
+  const lists = new Map(await Promise.all(wanted.map(async id => [id, await limitlessList(LIMITLESS_SETS[id].code)])));
+  const more = planLimitlessImages(open, lists).map(p => ({ ...p, source: 'limitless' }));
+  const found = new Set(more.map(p => p.id));
+  return { more, left: left.filter(l => !found.has(l.id)) };
+}
+
 async function main() {
   if (!existsSync(resolve(CACHE, 'sets__en.json')))
     throw new Error('pokemon-tcg-data is not cached: run node tools/ptcg-data-probe.mjs first');
@@ -80,7 +93,9 @@ async function main() {
   const theirSets = readJSON(resolve(CACHE, 'sets__en.json'));
   const theirCards = new Map(theirSets.map(s => [s.id, readJSON(resolve(CACHE, `cards__en__${s.id}.json`))]));
   const cards = cardsWithoutScan(sets);
-  const { plan, left } = planEnImages(cards, ptcgCardsBySet(theirSets, theirCards, matchPtcgSets(theirSets, sets, loose)));
+  const first = planEnImages(cards, ptcgCardsBySet(theirSets, theirCards, matchPtcgSets(theirSets, sets, loose)));
+  const { more, left } = await fromLimitless(cards, first.left);
+  const plan = [...first.plan.map(p => ({ ...p, source: SOURCE })), ...more];
   if (new Set(plan.map(p => p.key.toLowerCase())).size !== plan.length) throw new Error('two cards would share one file');
 
   // Unreadable is an error, not a fresh start: the Japanese entries are in the same file.
@@ -120,7 +135,7 @@ async function main() {
       const good = [];
       batch.forEach((p, i) => {
         if (!png[i]) {
-          idx.images[p.key] = { sizes: {}, source: SOURCE, fetched: today, unavailable: ['low'] };
+          idx.images[p.key] = { sizes: {}, source: p.source, fetched: today, unavailable: ['low'] };
           missing++;
           return;
         }
@@ -142,7 +157,7 @@ async function main() {
         const file = resolve(ROOT, imagePath(p.key, 'low', 'webp'));
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, webp[i]);
-        idx.images[p.key] = { sizes: { low: 'webp' }, source: SOURCE, fetched: today };
+        idx.images[p.key] = { sizes: { low: 'webp' }, source: p.source, fetched: today };
         files++;
         bytes += webp[i].length;
       });

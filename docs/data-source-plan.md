@@ -40,6 +40,9 @@ How each was built, with its measurements, is in this file's git history before 
 - **Phase 11, Start Deck 100 Battle Collection** ✅ `data/jp-extra.json`, the one Japanese
   set PokéWallet lacks. It keeps its key, and its ticks, when PokéWallet lists it.
 
+- **Phase 12, what only Limitless has** ✅ `tools/jp-limitless.mjs`: five Japanese products and 12
+  M-P promos, each also on TCGplayer's list, and 194 English scans (`tools/en-images.mjs`).
+
 ## Still open
 
 - [ ] Owner: collection totals. They need a stored price file, so both markets' terms read
@@ -49,6 +52,9 @@ How each was built, with its measurements, is in this file's git history before 
   Sandslash & Ninetales trainer kit are added by hand (`js/api/added-sets.js`; owner,
   2026-12-27). Not added: Battle Academy and EX Battle Stadium, which are stamped reprints, and
   the Pikachu World Collection, for later.
+- [ ] Pictures no source above has (2026-12-27): about 700 English cards, nearly all in trainer kits,
+  My First Battle, McDonald's 2014 to 2026 and the Classic Trainers. TCGplayer has photos of them, but
+  they are its own.
 - [ ] World Championship Decks: 826 prints (2026-12-22) wait for TCGdex to name the players.
 - [ ] Small English holes (measured 2026-12-04) for TCGdex or the Missing card form: My First Battle 35–48
   (`mfb`), W Promotional (`wp`), Sample (`sp`), ME promos 111–117.
