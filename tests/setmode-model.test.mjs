@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import {
   setSize,
   setTally,
-  progressLine,
   setDisplayName,
   buildSetList,
   matchesSetQuery,
@@ -38,7 +37,6 @@ test('the size of a set is every card, secret cards included', () => {
 test('the 165 main cards of 151 are 165 of 207, not a complete set', () => {
   const main = setTally(new Set(ticksOf('sv03.5', 1, 165)), 'sv03.5', 'EN', 207, listOf(207));
   assert.deepEqual(main, { cards: 165, total: 207, pct: 80 });
-  assert.equal(progressLine(main, 'English', '1 of 9 prints'), '80% complete · 165 of 207 · English · 1 of 9 prints');
   assert.deepEqual(setTally(ticksOf('sv03.5', 1, 165), 'sv03.5', 'EN', 207), main, 'the set list says the same');
   assert.equal(setTally(ticksOf('sv03.5', 1, 207), 'sv03.5', 'EN', 207, listOf(207)).pct, 100);
 });
@@ -64,7 +62,6 @@ test('a ticked card the list no longer has does not stand in for a missing one',
 test('without a size or a card list there is a number of cards, no percentage', () => {
   const t = setTally(['EN_odd-1', 'EN_odd-A2'], 'odd', 'EN', null);
   assert.deepEqual(t, { cards: 2, total: null, pct: null });
-  assert.equal(progressLine(t, 'English'), '2 owned · English');
   assert.equal(setTally([], 'odd', 'EN', null, []).pct, null, 'a list still loading is no list');
 });
 

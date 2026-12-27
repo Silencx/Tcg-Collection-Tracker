@@ -77,8 +77,8 @@ const noPokemon = badge => ({ why: `Not a Pokémon card.${badge === 'JP' ? '' : 
 
 // ── MASTER SETS ───────────────────────────────────────────────────────────────
 
-/** For the undo bar; with one set there is nothing to tell apart. */
-const nameOf = id => (msetIds().length > 1 ? `“${msetName(msetOf(id))}”` : 'Master sets');
+/** For the undo bar. */
+const nameOf = id => (msetExists(id) ? `“${msetName(msetOf(id))}”` : 'Master sets');
 
 /** One press adds every card of a Pokémon, so it says so in the undo bar. */
 function addPokemon(id, name, badge) {

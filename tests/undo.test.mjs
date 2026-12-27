@@ -80,3 +80,27 @@ test("an undo written over another tab's ticks keeps them", () => {
   revertTicks(b, c);
   assert.deepEqual([...mergeTicks(stored, saved, b.cards)].sort(), ['a', 'other-tab']);
 });
+
+test('the bar goes when another page opens, and its old button then does nothing', async () => {
+  const el = () => ({
+    hidden: true,
+    textContent: '',
+    on: null,
+    addEventListener(_, run) {
+      this.on = run;
+    },
+  });
+  const parts = { '#undo-text': el(), '#undo-btn': el(), '#undo-close': el() };
+  const bar = { hidden: true, querySelector: s => parts[s] };
+  globalThis.document = { getElementById: () => bar, dispatchEvent() {} };
+  const { forgetUndo, initUndo, offerUndo } = await import('../js/ui/undo.js');
+  initUndo();
+  let back = 0;
+  offerUndo('Removed Pikachu', () => back++);
+  assert.deepEqual([bar.hidden, parts['#undo-text'].textContent], [false, 'Removed Pikachu']);
+  forgetUndo();
+  assert.equal(bar.hidden, true);
+  parts['#undo-btn'].on();
+  assert.equal(back, 0);
+  delete globalThis.document;
+});

@@ -32,6 +32,7 @@ import { buildPlaceholderHTML } from './tile.js';
 import { metaSources } from '../api/img-cache.js';
 import { loadImageIndex } from '../api/local-images.js';
 import { artLabel } from '../api/card-image-model.js';
+import { ask } from './ask.js';
 import { binderMetas, cardsWithoutData } from './binder.js';
 import { setModeMetas, setModeChecklist, openSetName } from './setmode.js';
 import { escapeHtml, escapeUrl } from './html.js';
@@ -123,7 +124,7 @@ const PRINT_IMMEDIATELY = '<script>window.print();' + CLOSE_SCRIPT;
 /** Open a tab. Call it inside the click, before any await, or the browser blocks it. */
 function openTab(url) {
   const win = window.open(url, '_blank');
-  if (!win) alert('Pop-up blocked — please allow pop-ups.');
+  if (!win) ask.tell('The print page was blocked', 'Allow pop-ups for this site, then print again.');
   return win;
 }
 
@@ -287,15 +288,15 @@ function masterChecklist() {
 /** Print a checklist: every line with its box ticked or not, or only what is `missing`. */
 function openChecklist(rows, name, missing) {
   if (!rows.length) {
-    alert('No cards loaded yet.');
+    ask.tell('No cards loaded yet');
     return;
   }
   const left = rows.filter(r => !r.owned);
   if (missing && !left.length) {
-    alert('Nothing is missing.');
+    ask.tell('Nothing is missing');
     return;
   }
-  const what = missing ? `${left.length} missing` : `${rows.length - left.length} of ${rows.length} collected`;
+  const what = missing ? `${left.length} missing` : `${rows.length - left.length} of ${rows.length} owned`;
   openPrintDoc(buildChecklistDoc(missing ? left : rows, `${name} — ${what}`, missing ? 'Missing cards' : 'Card checklist'));
 }
 
@@ -306,13 +307,18 @@ const BINDER_PARTS = {
 };
 
 /** May the open binder be printed now? Says why not, or asks when some cards have no data. */
-function binderReady() {
+async function binderReady() {
   if (!state.tmsIncluded.size) {
-    alert(BINDER_PARTS.all.none);
+    ask.tell(BINDER_PARTS.all.none);
     return false;
   }
   const without = cardsWithoutData();
-  return !without || confirm(`${without} of your cards have no name or picture yet, only a set and number. Print them like this?`);
+  if (!without) return true;
+  return ask.confirm({
+    title: `Print ${without} cards without a name or picture?`,
+    text: 'Only their set and number are known yet.',
+    act: 'Print',
+  });
 }
 
 // Print waits for the hosted-image manifest only so long: past that, a card with only a
@@ -324,7 +330,7 @@ const MANIFEST_WAIT_MS = 5000;
 function printSelected() {
   const metas = masterMetas();
   if (!metas.length) {
-    alert('No cards ticked in the languages shown.');
+    ask.tell('No cards ticked in the languages shown');
     return;
   }
   openPrintDoc(buildCardSheetDoc(metas));
@@ -338,9 +344,9 @@ function printChecklist(missing = false) {
 async function printTmsSelected(which = 'all') {
   const { keep, none } = BINDER_PARTS[which];
   const metas = () => binderMetas().filter(keep);
-  if (!binderReady()) return;
+  if (!(await binderReady())) return;
   if (!metas().length) {
-    alert(none);
+    ask.tell(none);
     return;
   }
   // The list of scans we host may not be loaded yet. The tab opens first, inside the click,
@@ -361,12 +367,12 @@ function printTmsChecklist(missing = false) {
 // other side of the import. (setmode.js does not import this file, so no cycle.)
 function printSetSelected() {
   if (!state.ssTarget) {
-    alert('Pick a set first.');
+    ask.tell('Choose a set first');
     return;
   }
   const metas = setModeMetas();
   if (!metas.length) {
-    alert('No cards ticked in this set yet.');
+    ask.tell('No cards ticked in this set yet');
     return;
   }
   openPrintDoc(buildCardSheetDoc(metas));
@@ -374,7 +380,7 @@ function printSetSelected() {
 
 function printSetChecklist(missing = false) {
   if (!state.ssTarget) {
-    alert('Pick a set first.');
+    ask.tell('Choose a set first');
     return;
   }
   openChecklist(setModeChecklist(), openSetName(), missing);

@@ -23,8 +23,6 @@ globalThis.localStorage = new Proxy(
 
 const alerts = [];
 let reloads = 0;
-globalThis.alert = m => alerts.push(m);
-globalThis.confirm = () => true;
 globalThis.location = {
   hash: '',
   reload: () => {
@@ -55,6 +53,9 @@ const ids = ['EN_swsh7-5', 'EN_sv05-001', 'EN_base1-1', 'JP_cyber-judge_1'];
 for (const key of TICK_STORES) store.set(key, JSON.stringify(/Prints/.test(key) ? ids.map(i => `${i}#holo`) : ids));
 const { state, saveChk } = await import('../js/state.js');
 const io = await import('../js/ui/io.js');
+const { ask } = await import('../js/ui/ask.js');
+ask.confirm = async () => true;
+ask.tell = async (...said) => void alerts.push(said.join(': '));
 const ticks = () => Object.fromEntries(TICK_STORES.map(k => [k, store.get(k)]));
 const pick = blob => io.importData({ files: [blob], value: 'x' });
 
@@ -77,7 +78,7 @@ test('a backup that does not fit changes nothing and says so', async () => {
   await pick(blob);
   room = Infinity;
   assert.deepEqual(ticks(), before);
-  assert.match(alerts.at(-1), /Could not restore.*unchanged/);
+  assert.match(alerts.at(-1), /Could not restore.*unchanged/s);
   assert.equal(reloads, 1);
 });
 
@@ -122,7 +123,7 @@ test('a shared link is used once, and asks before it adds a Master set to yours'
   const link = { v: 1, pokes: ['Pikachu'], msf: ['EN'] };
   const asked = [];
   let answer = false;
-  globalThis.confirm = m => {
+  ask.confirm = async m => {
     asked.push(m);
     return answer;
   };
@@ -138,20 +139,20 @@ test('a shared link is used once, and asks before it adds a Master set to yours'
   assert.equal(io.takeSessionFromUrl(), null, 'gone from the address, so a reload does not apply it again');
 
   store.clear();
-  assert.equal(io.acceptsSession(p), true); // nothing of your own to lose
+  assert.equal(await io.acceptsSession(p), true); // nothing of your own to lose
   const mine = name => {
     store.set('tcgPokemon_v1', JSON.stringify([name]));
     state.pokemonList = [name];
   };
   mine('Pikachu');
-  assert.equal(io.acceptsSession(p), true); // same list
+  assert.equal(await io.acceptsSession(p), true); // same list
   assert.equal(asked.length, 0);
   mine('Mew');
-  assert.equal(io.acceptsSession(p), false);
-  assert.match(asked[0], /adds a new master set, “Pikachu”/);
+  assert.equal(await io.acceptsSession(p), false);
+  assert.match(asked[0].text[0], /adds the master set “Pikachu”/);
   answer = true;
-  assert.equal(io.acceptsSession(p), true);
-  assert.equal(io.acceptsSession(null), false);
+  assert.equal(await io.acceptsSession(p), true);
+  assert.equal(await io.acceptsSession(null), false);
 
   document.body.className = '';
   io.applySession({ ...p, parts: [['artist', 'Yuka Morii']], name: 'Theirs' });

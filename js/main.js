@@ -62,7 +62,7 @@ import { initPrices, setPriceCur } from './ui/prices.js';
 import { setAlsoIn, syncAlsoInUI } from './ui/also-in.js';
 import { initSearch } from './ui/search.js';
 import { initSetTotal } from './ui/set-total.js';
-import { initUndo } from './ui/undo.js';
+import { forgetUndo, initUndo } from './ui/undo.js';
 import { initOffline } from './ui/offline.js';
 import { initInstall } from './ui/install.js';
 import { migrateJpIdsOnBoot, refreshJpCacheOnBoot } from './ui/jp-migrate.js';
@@ -187,7 +187,6 @@ const MODE_PANELS = {
   'more-tms-end': '',
   'btn-refresh': '',
   // The open set's bar at the bottom.
-  'set-status-bar': 'block',
 };
 
 /** Which of the above each mode shows. Anything not listed is hidden. */
@@ -215,7 +214,7 @@ const MODE_VISIBLE = {
   ],
   // renderSetMode hides what needs an open set again while the list of sets is showing
   // (OPEN_SET_PARTS in js/ui/setmode.js).
-  set: ['set-bar', 'stats', 'set-view', 'set-app', 'print-menu', 'print-items', 'print-set', 'more-menu', 'more-set', 'set-status-bar'],
+  set: ['set-bar', 'stats', 'set-view', 'set-app', 'print-menu', 'print-items', 'print-set', 'more-menu', 'more-set'],
 };
 
 /** Mode-switch button id → the mode it selects. */
@@ -241,7 +240,8 @@ const MODE_TITLE = {
 
 function openMsetName() {
   const set = msetOf(state.msId);
-  return set.name ? `${set.name} (${madeOf(set)})` : msetName(set);
+  const made = madeOf(set);
+  return set.name && made ? `${set.name} (${made})` : msetName(set);
 }
 
 /** Cosmetic half of mode switching: which chrome and which render container are shown. */
@@ -270,7 +270,18 @@ function applyModeUI(mode) {
 /** What More is about: the open set or binder. */
 const MORE_TITLE = { master: () => msetName(msetOf(state.msId)), tms: () => binderName(state.bdId), set: () => openSetName() || 'Set' };
 
+let pageNow = null;
+
+/** The undo bar belongs to the page it came up on: it goes when another page or list opens. */
+function leaveUndo(mode) {
+  const page = `${mode}:${openedSet(mode) || ''}`;
+  if (pageNow !== null && page !== pageNow) forgetUndo();
+  pageNow = page;
+}
+
+/** Runs on every change of page or open list, whichever way it came about. */
 function applyModeTitle(mode) {
+  leaveUndo(mode);
   const t = MODE_TITLE[mode] || MODE_TITLE[DEFAULT_MODE];
   const h = document.getElementById('page-title');
   if (h) h.textContent = t.h1();
@@ -465,7 +476,8 @@ installSymbolFallback(); // before the first render, so no set symbol fails unse
 // Session restore: a #s= link overrides the per-key persisted settings. Must run
 // before the first render so mode/filters/pokémon/sort/palette are already set.
 const urlSession = takeSessionFromUrl();
-if (acceptsSession(urlSession)) applySession(urlSession);
+if (urlSession) restorePalette(); // it may ask first, and that window has your colours
+if (await acceptsSession(urlSession)) applySession(urlSession);
 // A link opened in a tab that already has the app only changes the address.
 window.addEventListener('hashchange', () => {
   if (/[#&]s=/.test(location.hash)) location.reload();

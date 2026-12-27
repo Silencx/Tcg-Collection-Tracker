@@ -47,12 +47,15 @@ came from; this file is about words, and about where things go.
 ## Asking and telling
 
 1. **Can it be undone? Then do it and offer Undo.** Ask first only before a whole list goes or
-   everything is replaced.
+   everything is replaced. Undo goes when another page or list opens, so say "You can undo
+   this right after", never for how long.
 2. **A question names what goes and how much**, and its button says what it does: "Delete",
    not "OK".
-3. **Never ask about something that cannot happen yet.** The question about cards in two lists
+3. **Use the app's own windows**: `ask` in `js/ui/ask.js`, never the browser's `alert()`,
+   `confirm()` or `prompt()`. When something would be lost, Cancel has the focus.
+4. **Never ask about something that cannot happen yet.** The question about cards in two lists
    waits until there is one.
-4. **Nothing that is only an extra may push itself forward.** No reminders to turn on features.
+5. **Nothing that is only an extra may push itself forward.** No reminders to turn on features.
 
 ## The three lists stay apart
 

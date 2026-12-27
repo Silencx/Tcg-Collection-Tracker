@@ -22,6 +22,7 @@ import {
   clearCardCache,
   removeTmsCache,
 } from '../state.js';
+import { msetExists } from '../msets.js';
 import { LANGUAGES, BADGE_ORDER, CACHE_TTL } from '../config.js';
 import { limitlessJpUrl, tcgdexSymbolUrl } from '../api/images.js';
 import { tcgdexCardBase, standInBase, hostedEnKey } from '../api/card-image-model.js';
@@ -35,11 +36,12 @@ import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles, cardIdOf, JP_
 import { openPreview } from './preview.js';
 import { clearImgFailures, imgMeta } from '../api/img-cache.js';
 import { escapeHtml, escapeUrl } from './html.js';
-import { confirmUntick, syncTickAll, el as mkEl } from './dom.js';
+import { ask, confirmUntick, historySettled } from './ask.js';
+import { syncTickAll, el as mkEl } from './dom.js';
 import { estimateGridHeight } from './grid-height.js';
 import { seriesNames, eraKey, eraLabel } from './era-model.js';
 import { setNavReset, setNavRebuild, setNavSync, setNavFilter } from './setnav.js';
-import { bulkTicks } from './undo.js';
+import { bulkTicks, offerUndo } from './undo.js';
 import { createTickView } from './tick-view.js';
 import { gatherByPicture, loadOrder, renderOrderMenu } from './mset-order.js';
 import { toggleBlockCollapsed, applyCollapseState, resetCollapse } from './collapse.js';
@@ -121,9 +123,9 @@ function renderTitle() {
 const setName = () => msetName(msetOf(state.msId));
 
 /** Inline-onclick target (More): every tick of the set, also in a language that is not shown. */
-function resetAll() {
+async function resetAll() {
   const n = state.checked.size;
-  if (!confirmUntick(n, `Untick all ${n} cards in “${setName()}”?`)) return;
+  if (!(await confirmUntick(n, setName()))) return;
   bulkMaster(setName(), () => {
     state.checked.clear();
     state.msPrints.clear();
@@ -351,7 +353,6 @@ function installCardDelegation(container) {
 function toggleTiles(nodes, where) {
   const tiles = [...nodes],
     on = tiles.some(t => !t.classList.contains('done'));
-  if (!on && !confirmUntick(tiles.length)) return;
   bulkMaster(where, () => tickTiles(tiles, on, book));
   tiles.forEach(t => syncTile(t, book));
   tickView.touched();
@@ -389,8 +390,8 @@ function renderPokeChips() {
   // crafted share link run script in the victim's page — with access to their
   // whole localStorage.
   const chips = [
-    ...state.pokemonList.map(p => [p, () => removeFromSet({ pokes: state.pokemonList.filter(x => x !== p) })]),
-    ...state.msParts.map(p => [partLabel(p), () => removeFromSet({ parts: state.msParts.filter(x => !samePart(x, p)) })]),
+    ...state.pokemonList.map(p => [p, () => removeFromSet('pokes', p, p)]),
+    ...state.msParts.map(p => [partLabel(p), () => removeFromSet('parts', p, partLabel(p))]),
   ];
   chips.forEach(([name, remove]) => {
     const chip = document.createElement('span');
@@ -412,7 +413,16 @@ function renderPokeChips() {
 
 // A change here goes through changeMset, whose 'tcg:msets-changed' makes main.js draw the set
 // again, the same as after a change from search or another tab.
-const removeFromSet = change => changeMset(state.msId, change);
+function removeFromSet(kind, part, name) {
+  const id = state.msId,
+    same = x => (kind === 'pokes' ? x === part : samePart(x, part)),
+    at = msetOf(id)[kind].findIndex(same);
+  changeMset(id, { [kind]: msetOf(id)[kind].filter(x => !same(x)) });
+  offerUndo(`Removed ${name}`, () => {
+    const now = msetExists(id) ? msetOf(id)[kind] : null;
+    if (now && !now.some(same)) changeMset(id, { [kind]: [...now.slice(0, at), part, ...now.slice(at)] });
+  });
+}
 
 /** Inline-onclick target: add to the open set, or take out. */
 export function openMsetPicker() {
@@ -858,8 +868,13 @@ function syncEmptyNotice(container) {
   note.className = 'empty-note';
   if (statVisible)
     note.textContent = tickView.view === 'owned' ? 'You have none of these cards yet.' : 'Nothing is missing: you have every card here.';
-  else if (!state.pokemonList.length && !state.msParts.length) note.textContent = 'This master set is empty. Choose + Add.';
-  else if (!state.activeLangs.size) note.textContent = 'No language is shown. Choose one with the language button.';
+  else if (!state.pokemonList.length && !state.msParts.length) {
+    // On a phone the other + Add is inside Filter.
+    const add = mkEl('button', 'poke-add-btn', '+ Add');
+    add.type = 'button';
+    add.addEventListener('click', openMsetPicker);
+    note.append(mkEl('p', '', 'This master set is empty.'), add);
+  } else if (!state.activeLangs.size) note.textContent = 'No language is shown. Choose one with the language button.';
   else
     note.textContent = state.pokemonList.length
       ? 'No cards in these languages. Choose others with the language button.'
@@ -1143,8 +1158,9 @@ function doRefresh() {
   buildAll(true);
 }
 /** Inline-onclick target (Settings): the lists of your Master sets, and those of your binders. */
-function clearCache() {
-  if (!confirm('Download all card data again? Your ticks stay.')) return;
+async function clearCache() {
+  if (!(await ask.confirm({ title: 'Download all card data again?', text: 'Your ticks stay.', act: 'Download' }))) return;
+  await historySettled();
   clearCardCache(); // removes all tcgData* keys
   removeTmsCache();
   clearImgFailures(); // forget which image URLs 404'd, so all are retried

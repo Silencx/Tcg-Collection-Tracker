@@ -46,15 +46,18 @@ export function lookOf(cardId, files) {
 
 /**
  * Cards in the order of the view by picture: the same picture together, oldest card first, and
- * the pictures by when each first came out.
- * @template {{look:string, date:number}} T `date` in ms, NaN when it is not known: last
+ * the pictures by when each first came out. Cards without a picture come after all others.
+ * @template {{look:string, date:number, bare?:boolean}} T `date` in ms, NaN when it is not
+ *   known: last. `bare`: there is no picture to show
  * @param {T[]} cards in the page's order, which decides between equal dates
  * @returns {T[]}
  */
 export function byPicture(cards, newestFirst) {
   const groups = new Map();
-  for (const c of cards) (groups.get(c.look) || groups.set(c.look, []).get(c.look)).push(c);
+  for (const c of cards.filter(x => !x.bare)) (groups.get(c.look) || groups.set(c.look, []).get(c.look)).push(c);
   const byDate = (a, b, turn = 1) => (Number.isNaN(a) || Number.isNaN(b) ? Number.isNaN(a) - Number.isNaN(b) : (a - b) * turn);
   const lists = [...groups.values()].map(g => g.sort((a, b) => byDate(a.date, b.date)));
-  return lists.sort((a, b) => byDate(a[0].date, b[0].date, newestFirst ? -1 : 1)).flat();
+  const turn = newestFirst ? -1 : 1;
+  const bare = cards.filter(c => c.bare).sort((a, b) => byDate(a.date, b.date, turn));
+  return [...lists.sort((a, b) => byDate(a[0].date, b[0].date, turn)).flat(), ...bare];
 }

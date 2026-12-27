@@ -7,9 +7,10 @@
 
 import { state, addMset, changeMset, deleteMset, msetOf, msetTicks, restoreMset } from '../state.js';
 import { msetExists, msetIds } from '../msets.js';
+import { ask } from './ask.js';
 import { el } from './dom.js';
 import { plural } from './dashboard-model.js';
-import { madeOf, msetName, tidyName } from './mset-model.js';
+import { NAME_MAX, madeOf, msetName, tidyName } from './mset-model.js';
 import { openMsetPicker } from './mset-picker.js';
 import { loadProgress, msetCards, msetProgress } from './mset-progress.js';
 import { FAN, button, mkShelfTile, shelfIntro } from './shelf.js';
@@ -33,20 +34,25 @@ export function newMset() {
 }
 
 /** Inline-onclick target too (More): the open set, without an id. */
-export function renameMset(id = state.msId) {
+export async function renameMset(id = state.msId) {
   const set = msetOf(id);
-  const given = prompt('Name of the master set. Empty: named after what is in it.', set.name);
+  const given = await ask.text({
+    title: 'Name of the master set',
+    value: set.name,
+    placeholder: msetName({ ...set, name: '' }),
+    max: NAME_MAX,
+    act: 'Rename',
+  });
   if (given !== null) changeMset(id, { name: tidyName(given) });
 }
 
 /** The same. */
-export function removeMset(id = state.msId) {
+export async function removeMset(id = state.msId) {
   const name = msetName(msetOf(id)),
     n = msetTicks(id).cards.size;
   const ticks = n ? ` and its ${plural(n, 'tick')}` : '';
-  const text =
-    `Delete “${name}”${ticks}?\n\nYou can undo this until you reload the page.` + (n ? ' To keep the ticks, back up first.' : '');
-  if (!confirm(text)) return;
+  const text = `You can undo this right after.${n ? ' To keep the ticks, back up first.' : ''}`;
+  if (!(await ask.confirm({ title: `Delete “${name}”${ticks}?`, text, act: 'Delete', danger: true }))) return;
   // What was done in it cannot be undone apart from it any more.
   forgetChanges(book => book.mset === id);
   const was = deleteMset(id);

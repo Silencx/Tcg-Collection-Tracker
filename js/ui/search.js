@@ -117,7 +117,9 @@ const SEVERAL = {
 const listOf = () => (where in which ? `${where}:${which[where]}` : where);
 
 function placeName() {
-  if (SEVERAL[where]?.ids().length > 1) return `“${SEVERAL[where].name(which[where])}”`;
+  const { exists, name } = SEVERAL[where] || {};
+  if (exists?.(which[where])) return `“${name(which[where])}”`;
+  if (where === 'master') return 'a new master set';
   if (where === 'tms') return binderName(which.tms);
   return PLACES.find(p => p[0] === where)[1];
 }

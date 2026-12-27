@@ -35,7 +35,7 @@ import { jpImageKeyFor } from '../api/jp-model.js';
 import { JP_LANG, langColor, mkTile, mkArt, syncTile, tilesOfCard, onTiles } from './tile.js';
 import { openPreview } from './preview.js';
 import { enterDialog, leaveDialog } from './dialog.js';
-import { confirmUntick, tapWord } from './dom.js';
+import { tapWord } from './dom.js';
 import { bulkTicks, takeBack } from './undo.js';
 import { binderCount, changeChosen } from './binder-model.js';
 import { searchSpecies, catalogGens } from '../api/species-model.js';
@@ -669,8 +669,6 @@ function showCounts() {
 // ── TMS: Bulk include/exclude all visible popup cards ─────────────────────────
 function tmsPopupBulk(include) {
   const visible = state._tmsPopupAllCards.filter(c => state.tmsActiveLangs.has(c.lang));
-  const chosen = visible.filter(c => state.tmsIncluded.has(c.id)).length;
-  if (!include && !confirmUntick(chosen, `Take ${chosen} cards out of ${binderLabel()}?`)) return;
   // In the tiles view a print tile is what you see, so "add all" chooses every print.
   const everyPrint = include && state.printView === 'tiles';
   chooseWithUndo(() => {

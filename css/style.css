@@ -716,6 +716,7 @@ body.on-shelf .header{border-radius:12px;}
 .mset-fan-card img{display:block;width:100%;height:100%;object-fit:cover;}
 .mset-fan-card:nth-child(1){transform:rotate(-10deg) translateX(-15px);}
 .mset-fan-card:nth-child(2){transform:rotate(10deg) translateX(15px);}
+.mset-fan-card:only-child{transform:none;}
 .mset-text{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0;}
 .mset-name{font-size:var(--fs-lg);font-weight:bold;overflow-wrap:anywhere;}
 .mset-of,.mset-count{font-size:var(--fs-base);line-height:1.4;color:var(--c-text-dim);overflow-wrap:anywhere;}
@@ -809,15 +810,12 @@ body.on-shelf .header{border-radius:12px;}
 
 /* ── OPEN SET: its name in the row under the tabs ── */
 .set-bar-sym{height:22px;width:22px;object-fit:contain;flex-shrink:0;}
-/* "188 cards: 132 in the main set …" above the cards. */
-.set-size{margin:0 2px 10px;font-size:var(--fs-md);color:var(--c-text-dim);}
 /* flex:1 + min-width:0 is what makes the ellipsis reachable: without it a long set name
    takes its full intrinsic width and pushes the date and count off the end instead of
-   truncating itself. Shared with #set-status-name in the bottom bar. */
+   truncating itself. */
 .set-bar-name{flex:1;min-width:0;font-size:var(--fs-md);font-weight:bold;color:var(--c-text,#1a1a1a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .set-bar-date{font-size:var(--fs-base);color:var(--c-text-muted);white-space:nowrap;flex-shrink:0;}
 /* Progress text in the bottom bar. */
-.set-bar-sub{font-size:var(--fs-base);color:var(--c-text-dim,#555);white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums;}
 .set-back{
   flex-shrink:0;padding:4px 10px;border-radius:8px;cursor:pointer;white-space:nowrap;
   border:1px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);
@@ -850,11 +848,10 @@ body.on-shelf .header{border-radius:12px;}
 
 /* ── UNDO BAR (js/ui/undo.js) ──
    Above My binder's popup (300), whose include and exclude all it can take back;
-   under the preview (350). --status-h: an open set's bottom bar, 0 while that is hidden.
-   --tabs-h: a phone's tabs, 0 elsewhere. */
+   under the preview (350).  --tabs-h: a phone's tabs, 0 elsewhere. */
 .undo-bar{
   position:fixed;left:50%;transform:translateX(-50%);z-index:320;
-  bottom:calc(12px + var(--tabs-h) + max(var(--status-h,0px),env(safe-area-inset-bottom,0px)));
+  bottom:calc(12px + var(--tabs-h) + env(safe-area-inset-bottom,0px));
   display:flex;align-items:center;gap:10px;max-width:calc(100vw - 16px);width:max-content;
   padding:7px 8px 7px 14px;border-radius:10px;font-size:var(--fs-md);
   background:var(--c-surface,#fff);color:var(--c-text,#1a1a1a);
@@ -869,56 +866,14 @@ body.on-shelf .header{border-radius:12px;}
 .undo-btn:focus-visible,.undo-close:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
 @media print{.undo-bar{display:none!important;}}
 
-/* ── SINGLE-SET STATUS BAR ──
-   The open set's back button, name and progress, docked to the bottom of the viewport.
-   index.html explains why it is not a third sticky strip under the header.
-
-   position:fixed and width-matched to --page-w so it lines up with .sticky-top and main
-   rather than spanning a 4K monitor edge to edge. z-index sits below .set-nav's drawer
-   (which must cover everything) and above the card grid.
-
-   display is driven by applyModeUI / renderSetMode — see MODE_PANELS in main.js — so
-   there is no `display:none` default here to fight with. */
-.set-status-bar{
-  position:fixed;left:0;right:0;bottom:var(--tabs-h);z-index:19;
-  width:min(100%,var(--page-w));margin:0 auto;
-  background:var(--c-surface,#fff);
-  border-top:1px solid var(--c-border-tint,#d7e8d7);
-  border-radius:12px 12px 0 0;
-  box-shadow:0 -4px 16px rgba(0,0,0,.18);
-  /* Below the notch/home-indicator on iOS, flush to the edge everywhere else. */
-  padding:0 14px env(safe-area-inset-bottom,0) 14px;
-}
-/* Full-bleed across the top edge of the bar: the track IS the bar's top border, which is
-   why it is a sibling of the row rather than a member of it. */
-.set-status-track{
-  height:4px;margin:0 -14px;border-radius:12px 12px 0 0;overflow:hidden;
-  background:var(--c-surface-3,#f5f5f5);
-}
-.set-status-fill{
-  height:100%;width:0;
-  background:linear-gradient(90deg,var(--c-accent-ink),var(--c-accent-ink-2));
-  transition:width .25s ease;
-}
-.set-status-row{display:flex;align-items:center;gap:10px;min-height:36px;padding:5px 0;}
-@media (prefers-reduced-motion:reduce){ .set-status-fill{transition:none;} }
-/* The row under the tabs has these on a wider screen. */
-@media (min-width:761px){ .set-status-row .set-bar-name,#set-status-back{display:none;} }
-/* SET TOTAL (js/ui/set-total.js) — opens upwards out of the bar. */
-.set-total-btn{margin-left:auto;flex-shrink:0;font-variant-numeric:tabular-nums;}
-.set-total{padding:9px 0 7px;border-bottom:1px solid var(--c-border-tint,#d7e8d7);max-height:45vh;overflow-y:auto;font-size:var(--fs-md);}
-.set-total[hidden],.set-total-btn[hidden]{display:none;}
+/* ── SET TOTAL (js/ui/set-total.js) ── */
 .set-total-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;max-width:440px;line-height:1.6;}
 .set-total-amount{margin-left:auto;font-weight:bold;font-variant-numeric:tabular-nums;}
 .set-total-gap{flex-basis:100%;margin-top:-3px;text-align:right;font-size:var(--fs-sm);color:var(--c-text-dim,#555);}
 .set-total-note{margin:5px 0 0;font-size:var(--fs-sm);color:var(--c-text-dim,#555);}
-/* The bar floats over the grid, so the last row of cards needs somewhere to end.
-   Applied to #set-app only — the other three modes have no bottom bar. */
-#set-app{padding-bottom:52px;}
 /* One grid, always on screen: skipping it saves nothing, and until it is laid out the page
    is too short to go back to where it was scrolled (main.js, restoreScroll). */
 #set-app .cards-grid{content-visibility:visible;}
-@media print{.set-status-bar{display:none!important;}}
 @media print{#set-app{display:none!important;}}
 
 /* ── BANNERS ── */
@@ -1398,6 +1353,7 @@ body.on-shelf .header{border-radius:12px;}
 .picker-search:focus{border-color:var(--c-accent-ink);}
 /* #ms-empty: no language chosen, so this is the only thing on the page. */
 .empty-note{padding:28px 16px;text-align:center;color:var(--c-text-muted);font-size:var(--fs-md);}
+.empty-note .poke-add-btn{margin-top:12px;}
 
 /* ── PICKER MODALS (js/ui/pickers.js) ──
    What is in a Master set, and the language list.
@@ -1434,6 +1390,17 @@ body.on-shelf .header{border-radius:12px;}
 .picker-act:hover{background:var(--c-surface-3,#f5f5f5);border-color:var(--c-accent-ink);color:var(--c-accent-ink);}
 @media (prefers-reduced-motion:reduce){ .picker-tile{transition:none;} .picker-tile:hover{transform:none;} }
 @media print{.picker-overlay{display:none!important;}}
+/* A question of the app itself (js/ui/ask.js). */
+.ask{z-index:410;}
+.ask .picker-modal{width:min(94vw,420px);}
+.ask .picker-body{padding:20px 20px 14px;font-size:var(--fs-md);line-height:1.5;}
+.ask-title{margin:0;font-size:var(--fs-lg);line-height:1.35;overflow-wrap:anywhere;}
+.ask p{margin:8px 0 0;color:var(--c-text-dim);overflow-wrap:anywhere;}
+.ask .picker-search{margin:14px 0 0;}
+.ask .picker-foot{padding:12px 20px 16px;border-top:0;}
+.ask :is(.btn-main,.btn-plain){margin:0;}
+.ask :is(.btn-main,.btn-plain):focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
+.ask-danger{background:var(--c-danger);}
 
 .tms-toolbar-sep{width:1px;background:var(--c-border,#e0e0e0);height:18px;margin:0 2px;flex-shrink:0;}
 
@@ -1624,12 +1591,7 @@ body.on-shelf .header{border-radius:12px;}
   .dash-row{min-height:48px;}
 
   /* An open set's bar sits on the tabs. Its name is above the cards. */
-  .set-status-bar{padding-bottom:0;border-radius:0;box-shadow:0 -2px 8px var(--c-shadow);}
-  .set-status-track{border-radius:0;}
-  .set-status-row{gap:8px;}
-  .set-status-row .set-bar-name{display:none;}
-  .set-status-row .set-bar-sub{flex:1 1 0;min-width:0;white-space:normal;line-height:1.3;}
-  .undo-bar{bottom:calc(8px + var(--tabs-h) + var(--status-h,0px));}
+  .undo-bar{bottom:calc(8px + var(--tabs-h));}
 
   .dash-continue,.dash-first{flex-direction:column;align-items:stretch;}
   .dash-continue-main,.dash-first>div:first-child,.dash-demo{flex:none;}
@@ -1666,7 +1628,7 @@ body.on-shelf .header{border-radius:12px;}
   .search-close{width:48px;height:48px;font-size:var(--fs-2xl);}
   .search-panel{
     position:static;flex:1;width:auto;max-height:none;min-height:0;border:0;border-radius:0;box-shadow:none;
-    padding:10px 10px calc(72px + var(--tabs-h) + var(--status-h,0px)); /* the undo bar */
+    padding:10px 10px calc(72px + var(--tabs-h)); /* the undo bar */
   }
   .sr-head{flex-direction:column;}
   .sr-select{flex:none;height:44px;}

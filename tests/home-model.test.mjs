@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { continuePlace, backupLine, lastResort, readPlaces, tickedIn } from '../js/ui/home-model.js';
-import { startedSets, setRow, extraCards, sizeSentence } from '../js/ui/setmode-model.js';
+import { startedSets, setRow, extraCards } from '../js/ui/setmode-model.js';
 
 const SETS = [
   { id: 'me01', lang: 'en' },
@@ -85,15 +85,6 @@ test('one set in two languages is two rows, and cards we add count towards its s
   const rows = startedSets(['EN_me01-001', 'FR_me01-001'], META, extraCards([{ lang: 'fr', set: 'me01' }]));
   assert.deepEqual(rows.map(r => `${r.lang} ${r.total}`).sort(), ['en 188', 'fr 189']);
   assert.equal(setRow(META, new Map(), 'me01', 'en').left, 188);
-});
-
-test('the size of a set in a sentence', () => {
-  assert.equal(
-    sizeSentence({ official: 132, total: 188 }, { cards: 109, total: 188 }),
-    '188 cards: 132 in the main set and 56 secret or special. 79 to go.',
-  );
-  assert.equal(sizeSentence({ official: 10, total: 10 }, { cards: 10, total: 10 }), '10 cards. You have them all.');
-  assert.equal(sizeSentence(null, { cards: 3, total: null }), '');
 });
 
 test('each Master set is a place of its own', () => {

@@ -68,16 +68,6 @@ export function extraCards(overrides) {
   return out;
 }
 
-/** "188 cards: 132 in the main set and 56 secret rares. 79 to go." '' when the size is not known. */
-export function sizeSentence(count, { cards, total }) {
-  if (!total) return '';
-  const main = count?.official || 0,
-    rest = total - main;
-  const split = main && rest > 0 ? `: ${main} in the main set and ${rest} secret or special` : '';
-  const left = total - cards;
-  return `${total} cards${split}. ${left > 0 ? `${left} to go.` : 'You have them all.'}`;
-}
-
 /** One set in one language, for Home. `left` and `pct` are null when its size is not known. */
 export function setRow(meta, extra, setId, lang, owned = 0) {
   const total = setSize(countFor(meta, lang, setId), extra.get(listKey(lang, setId)));
@@ -116,12 +106,6 @@ export function startedSets(ids, meta = {}, extra = new Map()) {
   return [...have.values()]
     .map(({ badge, setId, cards }) => setRow(meta, extra, setId, LANGUAGES.find(l => l.badge === badge)?.code || 'en', cards.size))
     .sort((a, b) => rank(a) - rank(b) || a.left - b.left || b.owned - a.owned || (a.name < b.name ? -1 : 1));
-}
-
-/** The open set's progress in words. `lang` and `prints` end the line. */
-export function progressLine({ cards, total, pct }, lang, prints = '') {
-  const parts = pct === null ? [`${cards} owned`] : [`${pct}% complete`, `${cards} of ${total}`];
-  return [...parts, lang, prints].filter(Boolean).join(' · ');
 }
 
 /** A set's name for people: in the language it is browsed in, then English, then any; or null. */

@@ -16,7 +16,8 @@ import { pokemonOfCards } from '../api/card-pokemon.js';
 import { imgMeta } from '../api/img-cache.js';
 import { loadImageIndex } from '../api/local-images.js';
 import { binderPlaces, chosenKeys, groupCards, inBinderView, ownAll, placeStates, tickPlaces } from './binder-model.js';
-import { confirmUntick, el, tapWord } from './dom.js';
+import { ask, confirmUntick } from './ask.js';
+import { el, tapWord } from './dom.js';
 import { openPreview } from './preview.js';
 import { applyCard, applyPrint, printOfKey, printsOf, writeTicks } from './prints-model.js';
 import { createTickView } from './tick-view.js';
@@ -563,13 +564,13 @@ export function rerenderBinder() {
 }
 
 /** Inline-onclick target (More): nothing is owned any more; the chosen cards stay. */
-export function untickBinder() {
+export async function untickBinder() {
   const { owned } = countBinder();
   if (!state.tmsOwned.size) {
-    alert(`Nothing is ticked in ${binderLabel()}.`);
+    ask.tell(`Nothing is ticked in “${binderName(state.bdId)}”`);
     return;
   }
-  if (!confirmUntick(owned, `Untick all ${owned} cards in ${binderLabel()}? They stay in the binder.`)) return;
+  if (!(await confirmUntick(owned, binderName(state.bdId), 'They stay in the binder. '))) return;
   bulkOwned(() => {
     state.tmsOwned.clear();
     state.tmsOwnedPrints.clear();
@@ -578,13 +579,18 @@ export function untickBinder() {
 }
 
 /** Inline-onclick target (More): no chosen cards, and so none owned. */
-export function resetTms() {
+export async function resetTms() {
   if (!state.tmsIncluded.size) {
-    alert(`${binderLabel()} is empty.`);
+    ask.tell(`“${binderName(state.bdId)}” is empty`);
     return;
   }
-  const text = `Take all cards out of ${binderLabel()}? Their ticks go too. You can undo this until you reload the page.`;
-  if (!confirm(text)) return;
+  const sure = await ask.confirm({
+    title: `Take all cards out of “${binderName(state.bdId)}”?`,
+    text: 'Their ticks go too. You can undo this right after.',
+    act: 'Take out all',
+    danger: true,
+  });
+  if (!sure) return;
   chooseWithUndo(() => {
     for (const list of [state.tmsIncluded, state.tmsPrints, state.tmsOwned, state.tmsOwnedPrints]) list.clear();
   });

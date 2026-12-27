@@ -31,6 +31,7 @@ import { binderIds, binderName, extraBinders, keysOfBinder } from '../binders.js
 import { extraIds, keysOfMset, msetIds } from '../msets.js';
 import { SCHEMA_VERSION, CACHESTORE, TMSCACHESTORE, PALETTE_KEY, BACKUPSTORE, isValidMode, isValidPrintView } from '../config.js';
 import { migrateIdToken } from '../api/id-migration.js';
+import { ask, historySettled } from './ask.js';
 import { migratePrintId } from './prints-model.js';
 import { EXPORT_TOOL, backupVersion, describeLists, readBackup } from './import-model.js';
 import { madeOf, msetName, readMset, sameContents } from './mset-model.js';
@@ -170,7 +171,7 @@ export async function importData(input) {
   const file = input?.files?.[0];
   if (!file) return;
   const fail = why => {
-    alert(`Could not restore: ${why}`);
+    ask.tell('Could not restore', `${why[0].toUpperCase()}${why.slice(1)}`);
     input.value = '';
   };
 
@@ -195,7 +196,13 @@ export async function importData(input) {
   const msets = msetIds().map(id => ({ id, name: msetName(msetOf(id)) }));
   const binders = binderIds().map(id => ({ id, name: binderName(id) }));
   const now = describeLists(stored, state.printView !== 'off', msets, binders);
-  if (!confirm(`This backup will REPLACE everything you have now.\n\nIn the backup: ${backup.holds}\nYou have now: ${now}\n\nContinue?`)) {
+  const sure = await ask.confirm({
+    title: 'Replace everything with this backup?',
+    text: [`In the backup: ${backup.holds}`, `You have now: ${now}`],
+    act: 'Replace',
+    danger: true,
+  });
+  if (!sure) {
     input.value = '';
     return;
   }
@@ -203,7 +210,8 @@ export async function importData(input) {
     fail('there is not enough storage space. Your data is unchanged.');
     return;
   }
-  alert('Backup restored.\n\nThe page will now reload.');
+  await ask.tell('Backup restored', 'The page reloads now.');
+  await historySettled();
   location.reload();
 }
 
@@ -334,37 +342,35 @@ export function takeSessionFromUrl() {
 }
 
 /** A link may bring a Master set, and has filters and a theme: ask before it adds one to yours. */
-export function acceptsSession(p) {
+export async function acceptsSession(p) {
   const set = sharedMset(p);
   if (!set || !msetIds().length || mineLike(set)) return !!p;
   const name = set.name ? `“${set.name}” (${madeOf(set)})` : `“${msetName(set)}”`;
-  return confirm(
-    `Open this shared view? It adds a new master set, ${name}, and changes your filters and theme.\n\n` +
-      'Your own master sets and ticks are not changed.',
-  );
+  return ask.confirm({
+    title: 'Open this shared view?',
+    text: [`It adds the master set ${name}, and changes your filters and theme.`, 'Your own lists and ticks do not change.'],
+    act: 'Open',
+  });
 }
 
 /** Open a pasted link or code, the same way as following it. */
-export function openSharedView() {
-  const pasted = prompt('Paste a shared view link or code:', '')?.trim();
+export async function openSharedView() {
+  const given = await ask.text({ title: 'Paste the link of a shared view', value: '', act: 'Open' });
+  const pasted = given?.trim();
   if (!pasted) return;
   const code = linkCode(pasted) || pasted;
   if (!decodeSession(code)) {
-    alert('That doesn\u2019t look like a valid view link or code.');
+    ask.tell('This is not a link of a shared view');
     return;
   }
+  await historySettled();
   location.hash = `s=${code}`; // main.js reloads on it
 }
 
 /** Copy a shareable link (current view settings in #s=) to the clipboard. */
 export function shareSession() {
   const link = `${location.origin}${location.pathname}#s=${encodeSession()}`;
-  if (navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(link).then(
-      () => alert(`Shareable link copied to clipboard:\n\n${link}`),
-      () => prompt('Copy this shareable link:', link),
-    );
-  } else {
-    prompt('Copy this shareable link:', link);
-  }
+  const byHand = () => ask.text({ title: 'Copy this link', value: link, readOnly: true });
+  if (!navigator.clipboard?.writeText) return byHand();
+  return navigator.clipboard.writeText(link).then(() => ask.tell('Link copied', 'It opens this view. Your ticks are not in it.'), byHand);
 }

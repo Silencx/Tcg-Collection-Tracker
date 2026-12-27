@@ -65,6 +65,12 @@ test('the same picture is together, oldest card first, and pictures go by their 
   assert.deepEqual(order(true), ['b1', 'first', 'reprint', 'undated']);
   const same = [c('EN', 'a', 5), c('DE', 'a', 5), c('FR', 'a', 5)];
   assert.deepEqual(byPicture(same, true).map(x => x.id), ['EN', 'DE', 'FR']); // prettier-ignore
+  const bare = [{ ...c('none', 'a', 99), bare: true }, ...cards];
+  assert.deepEqual(
+    byPicture(bare, true).map(x => x.id),
+    ['b1', 'first', 'reprint', 'undated', 'none'],
+    'no picture: last',
+  );
 });
 
 test('the committed file is built, and has pictures on more than one card', () => {
