@@ -92,7 +92,7 @@ function renderStats() {
   const el = document.getElementById('stats');
   if (el) {
     el.textContent = `${statChecked}/${statVisible}`;
-    el.append(mkEl('span', 'sr-only', ' collected'));
+    el.append(mkEl('span', 'sr-only', ' owned'));
     if (state.printView !== 'off') el.append(mkEl('span', 'stats-prints', ` · ${statPrintsDone}/${statPrints} prints`));
   }
   renderTitle();
@@ -562,7 +562,7 @@ function mkSetBlock(name, nameText, symSrc, headClass) {
 function updCount(block, vis, done) {
   const e = block.querySelector('.set-count');
   e.textContent = `${done}/${vis}`;
-  e.append(mkEl('span', 'sr-only', ' collected'));
+  e.append(mkEl('span', 'sr-only', ' owned'));
   const left = block.querySelector('.card[data-id]:not(.tile-out):not(.done)');
   block.querySelector('.set-select-btn').textContent = left ? 'Tick all' : 'Untick all';
 }
@@ -858,12 +858,12 @@ function syncEmptyNotice(container) {
   note.className = 'empty-note';
   if (statVisible)
     note.textContent = tickView.view === 'owned' ? 'You have none of these cards yet.' : 'Nothing is missing: you have every card here.';
-  else if (!state.pokemonList.length && !state.msParts.length) note.textContent = 'Nothing is in this master set yet. Choose + Add.';
-  else if (!state.activeLangs.size) note.textContent = 'No languages selected. Choose one with the language button to see your cards.';
+  else if (!state.pokemonList.length && !state.msParts.length) note.textContent = 'This master set is empty. Choose + Add.';
+  else if (!state.activeLangs.size) note.textContent = 'No language is shown. Choose one with the language button.';
   else
     note.textContent = state.pokemonList.length
-      ? 'No cards in the languages you chose. Choose others with the language button.'
-      : 'No cards in the languages you chose. Illustrators and themes have English cards and their European printings only.';
+      ? 'No cards in these languages. Choose others with the language button.'
+      : 'No cards in these languages. Illustrators and themes have no Asian cards.';
   container.appendChild(note);
 }
 

@@ -39,7 +39,7 @@ import { alsoInQuestion } from './also-in.js';
 import { nextInBinder } from './binder.js';
 import { countBinder } from './tms.js';
 import { langColor, mkTile, mkArt, syncTile, onTiles } from './tile.js';
-import { el } from './dom.js';
+import { el, tapWord } from './dom.js';
 
 // data/sets.json and the cards our overrides add to each set. Read once: they are build
 // artefacts, so within one document they cannot change. meta is null when the file is not
@@ -251,7 +251,7 @@ function newCard(title, blurb, run) {
 function backupPanel() {
   const p = panel(null, 'dash-backup');
   const text = el('div');
-  text.append(el('strong', '', 'Your collections are saved only in this browser'), el('p', '', backupLine(storage.get(BACKUPSTORE))));
+  text.append(el('strong', '', 'Your ticks are saved in this browser only'), el('p', '', backupLine(storage.get(BACKUPSTORE))));
   const b = button('btn-plain', 'Back up', exportData);
   b.title = 'Download all your data as one file';
   p.append(text, b);
@@ -277,8 +277,8 @@ function renderContinue(root, sum, now) {
   if (!now.masters.length) {
     cards.append(newCard('New master set', 'Every card of a Pokémon, an illustrator or a theme', startMset));
   }
-  cards.append(...now.binders.map(b => placeCard(b, b.total ? null : 'Choose exactly the cards you want')));
-  if (!now.binders.length) cards.append(newCard('New binder', 'Choose exactly the cards you want', newBinder));
+  cards.append(...now.binders.map(b => placeCard(b, b.total ? null : 'No cards yet')));
+  if (!now.binders.length) cards.append(newCard('New binder', 'Only the cards you choose', newBinder));
   own.append(cards);
   root.append(own);
 }
@@ -440,18 +440,16 @@ function demoCards() {
 function renderFirstRun(root) {
   const intro = panel(null, 'dash-first');
   const text = el('div');
-  const how =
-    'Click or tap a card to tick it. Grey means missing, colour means you have it. Try it on these three. ' +
-    'Every set, Pokémon list and binder keeps its own ticks.';
+  const how = `${tapWord()} a card you have. It turns to colour. Each list keeps its own ticks.`;
   text.append(el('h2', 'dash-continue-name', 'Which cards do you own?'), el('p', '', how));
   intro.append(text, demoCards());
 
   const goals = section('Start with a goal');
   const cards = el('div', 'dash-cards');
   for (const goal of [
-    ['Complete a set', 'Pick one expansion and tick it off.', openSetList],
-    ['Make a master set', 'Every card of a Pokémon, an illustrator or a theme, across all sets.', startMset],
-    ['Build my binder', 'Pick exactly the cards you want.', startBinder],
+    ['Complete a set', 'Every card of one set.', openSetList],
+    ['Make a master set', 'Every card of a Pokémon, an illustrator or a theme.', startMset],
+    ['Make a binder', 'Only the cards you choose.', startBinder],
   ])
     cards.append(newCard(...goal));
   goals.append(cards);
@@ -462,9 +460,9 @@ function renderFirstRun(root) {
   file.accept = 'application/json,.json';
   file.addEventListener('change', () => importData(file));
   restore.append(file);
-  const note = el('p', 'dash-note', 'Your collections are saved in this browser only. Already have a backup? ');
+  const note = el('p', 'dash-note', 'Your ticks are saved in this browser only. Have a backup? ');
   note.append(restore);
-  root.append(intro, goals, ...[alsoInQuestion()].filter(Boolean), note);
+  root.append(intro, goals, note);
 }
 
 // ── HOME ──────────────────────────────────────────────────────────────────────

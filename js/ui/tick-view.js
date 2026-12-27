@@ -16,7 +16,7 @@ import { el } from './dom.js';
 
 const VIEWS = [
   ['all', 'All', 'Every card'],
-  ['missing', 'Missing', 'Only the cards you still need'],
+  ['missing', 'Missing', 'Only the cards you miss'],
   ['owned', 'Owned', 'Only the cards you have'],
 ];
 

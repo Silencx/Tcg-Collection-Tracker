@@ -8,9 +8,9 @@ import { noAnswerFrom } from '../api/img-cache.js';
 const SAVE_AFTER_MS = 5000; // the page's own files and pictures go first
 
 const TEXT = {
-  ready: 'Saved on this device. The app opens without internet, with the card pictures you have looked at before. Prices need internet.',
-  busy: 'Being saved on this device…',
-  not: 'Not saved yet. Open the app once with internet and leave it open for a minute.',
+  ready: 'Ready. Shows pictures you have seen before. No prices.',
+  busy: 'Saving…',
+  not: 'Not ready yet. Keep the app open for a minute, with internet.',
   never: 'This browser cannot save the app.',
 };
 

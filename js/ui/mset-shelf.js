@@ -9,7 +9,7 @@ import { state, addMset, changeMset, deleteMset, msetOf, msetTicks, restoreMset 
 import { msetExists, msetIds } from '../msets.js';
 import { el } from './dom.js';
 import { plural } from './dashboard-model.js';
-import { NAME_MAX, madeOf, msetName, tidyName } from './mset-model.js';
+import { madeOf, msetName, tidyName } from './mset-model.js';
 import { openMsetPicker } from './mset-picker.js';
 import { loadProgress, msetCards, msetProgress } from './mset-progress.js';
 import { FAN, button, mkShelfTile, shelfIntro } from './shelf.js';
@@ -35,7 +35,7 @@ export function newMset() {
 /** Inline-onclick target too (More): the open set, without an id. */
 export function renameMset(id = state.msId) {
   const set = msetOf(id);
-  const given = prompt(`Name of this master set, at most ${NAME_MAX} letters. Leave it empty to call it after what is in it.`, set.name);
+  const given = prompt('Name of the master set. Empty: named after what is in it.', set.name);
   if (given !== null) changeMset(id, { name: tidyName(given) });
 }
 
@@ -45,9 +45,7 @@ export function removeMset(id = state.msId) {
     n = msetTicks(id).cards.size;
   const ticks = n ? ` and its ${plural(n, 'tick')}` : '';
   const text =
-    `Delete the master set “${name}”${ticks}? Your other sets, Sets and your binders are not changed.\n\n` +
-    'You can undo this until you reload the page.' +
-    (n ? ' To keep the ticks for later, cancel and back up first (the gear, Back up).' : '');
+    `Delete “${name}”${ticks}?\n\nYou can undo this until you reload the page.` + (n ? ' To keep the ticks, back up first.' : '');
   if (!confirm(text)) return;
   // What was done in it cannot be undone apart from it any more.
   forgetChanges(book => book.mset === id);
@@ -70,7 +68,7 @@ function fillTile(tile, id) {
     at = msetProgress(set, cards);
   tile.fill({
     srcs: faces(set, cards),
-    of: set.name && (madeOf(set) || 'Nothing in it yet'),
+    of: set.name && (madeOf(set) || 'Empty'),
     owned: at?.owned,
     total: at?.total,
     count: at ? `${at.owned} of ${plural(at.total, 'card')}` : `${plural(cards.size, 'card')} ticked`,
@@ -96,10 +94,6 @@ export function renderShelf() {
     });
   }
   list.append(button('mset-new', '+ New master set', newMset));
-  const intro = shelfIntro(
-    'Make your first master set',
-    'A master set is every card of what you choose, in all sets: a Pokémon, an illustrator, or a theme such as Rocket or Radiant.',
-    'You can make as many as you like. Each one keeps its own ticks.',
-  );
+  const intro = shelfIntro('Make your first master set', 'Every card of a Pokémon, an illustrator or a theme, from all sets.');
   root.replaceChildren(...(ids.length ? [] : [intro]), list);
 }

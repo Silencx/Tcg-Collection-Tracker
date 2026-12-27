@@ -87,7 +87,7 @@ function totalNodes() {
   if (!t.one.priced) return [el('p', 'set-total-note', `No ${market.name} prices for this set.`), ...failedNote()];
   const out = [
     row('Your cards', t.have, perPrint ? 'print' : 'card'),
-    row('Cards you still need', t.missing, 'card'),
+    row('Missing cards', t.missing, 'card'),
     row(`One of each card (${target.cards.length})`, t.one, 'card'),
   ];
   const prints = t.every ? t.every.priced + t.every.unpriced : 0;

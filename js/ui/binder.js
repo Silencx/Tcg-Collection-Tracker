@@ -16,7 +16,7 @@ import { pokemonOfCards } from '../api/card-pokemon.js';
 import { imgMeta } from '../api/img-cache.js';
 import { loadImageIndex } from '../api/local-images.js';
 import { binderPlaces, chosenKeys, groupCards, inBinderView, ownAll, placeStates, tickPlaces } from './binder-model.js';
-import { confirmUntick, el } from './dom.js';
+import { confirmUntick, el, tapWord } from './dom.js';
 import { openPreview } from './preview.js';
 import { applyCard, applyPrint, printOfKey, printsOf, writeTicks } from './prints-model.js';
 import { createTickView } from './tick-view.js';
@@ -326,16 +326,8 @@ function sortSwitch() {
 function emptyPanel() {
   const p = el('section', 'dash-panel binder-empty');
   const steps = el('ol');
-  for (const [what, why] of [
-    ['Add cards.', 'Choose the ones you want, once. They start grey: wanted, not in your binder yet.'],
-    ['Click or tap a card when you have it.', 'It turns to colour and the count goes up.'],
-  ]) {
-    const li = el('li');
-    li.append(el('strong', '', what), ` ${why}`);
-    steps.append(li);
-  }
-  p.append(el('h2', 'dash-continue-name', 'Choose the cards you want in your binder'), steps, addButton('btn-main'));
-  p.append(el('p', 'dash-note', 'Each binder keeps its own ticks. Your other binders, Sets and Master sets do not change.'));
+  steps.append(el('li', '', 'Add the cards you want.'), el('li', '', `${tapWord()} a card when you have it.`));
+  p.append(el('h2', 'dash-continue-name', 'This binder is empty'), steps, addButton('btn-main'));
   return p;
 }
 
@@ -358,7 +350,7 @@ function notice() {
     n === 1
       ? 'Your card is still here. You can now tick it if you have it.'
       : `Your ${n} cards are still here. You can now tick the ones you have.`;
-  box.append(el('p', '', `${cards} Your earlier ticks meant “in my binder”, so nothing is marked as owned yet.`));
+  box.append(el('p', '', cards));
   const row = el('div', 'binder-notice-acts');
   row.append(button('btn-main', 'Got it', close), button('btn-plain', n === 1 ? 'I have it' : 'I have all of them', all));
   box.append(row);
@@ -428,8 +420,7 @@ function renderStats() {
   document.getElementById('binder-count').textContent = `${owned}/${total}`;
   document.getElementById('binder-fill').style.width = `${(owned / total) * 100}%`;
   const what = keysOf.size ? 'cards and prints' : total === 1 ? 'card' : 'cards';
-  document.getElementById('binder-line').textContent =
-    `You have ${owned} of the ${total} ${what} you chose. Click or tap a card when you have it.`;
+  document.getElementById('binder-line').textContent = `You have ${owned} of ${total} ${what}. ${tapWord()} a card when you have it.`;
   tickView.count({ all: total, missing: total - owned, owned });
   for (const block of app().querySelectorAll('.binder-group')) {
     const ids = new Set([...block.querySelectorAll('.card[data-id]')].map(cardIdOf));
@@ -578,7 +569,7 @@ export function untickBinder() {
     alert(`Nothing is ticked in ${binderLabel()}.`);
     return;
   }
-  if (!confirmUntick(owned, `Untick all ${owned} cards in ${binderLabel()}? They stay in it as missing.`)) return;
+  if (!confirmUntick(owned, `Untick all ${owned} cards in ${binderLabel()}? They stay in the binder.`)) return;
   bulkOwned(() => {
     state.tmsOwned.clear();
     state.tmsOwnedPrints.clear();
@@ -592,7 +583,7 @@ export function resetTms() {
     alert(`${binderLabel()} is empty.`);
     return;
   }
-  const text = `Take every card out of ${binderLabel()}, and forget which ones you have? You can undo this until you reload the page.`;
+  const text = `Take all cards out of ${binderLabel()}? Their ticks go too. You can undo this until you reload the page.`;
   if (!confirm(text)) return;
   chooseWithUndo(() => {
     for (const list of [state.tmsIncluded, state.tmsPrints, state.tmsOwned, state.tmsOwnedPrints]) list.clear();

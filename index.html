@@ -62,20 +62,20 @@
         <div id="print-master">
           <button class="menu-item" id="btn-print-sel" onclick="printSelected()">Print selected</button>
           <button class="menu-item" onclick="printChecklist()" title="Every card on this page, with your ticks">Print checklist</button>
-          <button class="menu-item" onclick="printChecklist(true)" title="Only the cards you still need">Print missing</button>
+          <button class="menu-item" onclick="printChecklist(true)" title="Only the cards you miss">Print missing checklist</button>
         </div>
         <div id="print-tms">
           <!-- The numbers: js/ui/tms.js updateTmsPrintSelBtn. -->
           <button class="menu-item" id="btn-tms-print-sel" onclick="printTmsSelected()">Print all cards</button>
           <button class="menu-item" onclick="printTmsChecklist()" title="Every card in your binder, with your ticks">Print checklist</button>
-          <button class="menu-item" onclick="printTmsChecklist(true)" title="A checklist of only the cards you still need">Print missing</button>
-          <button class="menu-item" id="btn-tms-print-owned" onclick="printTmsSelected('owned')">Print cards you have</button>
-          <button class="menu-item" id="btn-tms-print-missing" onclick="printTmsSelected('missing')">Print cards you miss</button>
+          <button class="menu-item" onclick="printTmsChecklist(true)" title="Only the cards you miss">Print missing checklist</button>
+          <button class="menu-item" id="btn-tms-print-owned" onclick="printTmsSelected('owned')">Print owned cards</button>
+          <button class="menu-item" id="btn-tms-print-missing" onclick="printTmsSelected('missing')">Print missing cards</button>
         </div>
         <div id="print-set">
           <button class="menu-item" id="btn-set-print-sel" onclick="printSetSelected()">Print selected</button>
           <button class="menu-item" onclick="printSetChecklist()" title="Every card on this page, with your ticks">Print checklist</button>
-          <button class="menu-item" onclick="printSetChecklist(true)" title="Only the cards you still need">Print missing</button>
+          <button class="menu-item" onclick="printSetChecklist(true)" title="Only the cards you miss">Print missing checklist</button>
         </div>
       </div>
     </div>
@@ -314,10 +314,10 @@
         <button class="theme-opt cur-opt" data-cur="off" aria-pressed="false" onclick="setPriceCur('off')" title="Show no prices">Off</button>
       </div>
       <!-- js/ui/also-in.js. Hide until someone says yes; Home asks once. -->
-      <span class="settings-label">Cards in other collections</span>
+      <span class="settings-label">Say when a card is in another list</span>
       <div class="theme-grid pv-grid sia-grid" role="group" aria-label="When a card is also in another collection">
-        <button class="theme-opt also-opt" data-also="on" aria-pressed="false" onclick="setAlsoIn(true)" title="A card says which of your other collections it is in">Show</button>
-        <button class="theme-opt also-opt" data-also="off" aria-pressed="true" onclick="setAlsoIn(false)" title="Do not mention your other collections">Hide</button>
+        <button class="theme-opt also-opt" data-also="on" aria-pressed="false" onclick="setAlsoIn(true)" title="Example: Also in: My binder">On</button>
+        <button class="theme-opt also-opt" data-also="off" aria-pressed="true" onclick="setAlsoIn(false)" title="Do not say it">Off</button>
       </div>
       <!-- js/ui/offline.js -->
       <span class="settings-label">Without internet</span>

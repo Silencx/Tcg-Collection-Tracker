@@ -64,7 +64,7 @@ test('a ticked card the list no longer has does not stand in for a missing one',
 test('without a size or a card list there is a number of cards, no percentage', () => {
   const t = setTally(['EN_odd-1', 'EN_odd-A2'], 'odd', 'EN', null);
   assert.deepEqual(t, { cards: 2, total: null, pct: null });
-  assert.equal(progressLine(t, 'English'), '2 collected · English');
+  assert.equal(progressLine(t, 'English'), '2 owned · English');
   assert.equal(setTally([], 'odd', 'EN', null, []).pct, null, 'a list still loading is no list');
 });
 

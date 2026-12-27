@@ -19,9 +19,8 @@ import { hint, languageLabel, sectionLabel, showModal, tileGrid } from './picker
 
 const MOST_POKES = 36;
 const MOST_ARTISTS = 12;
-const START = 'Type a Pokémon, an illustrator or a theme. For example: Pikachu, Yuka Morii, clay, Rocket or Radiant.';
-const ENGLISH_ONLY =
-  'Illustrators and themes give English cards and their European printings. Japanese and other Asian cards come with Pokémon only.';
+const START = 'For example: Pikachu, Yuka Morii, clay or Rocket.';
+const ENGLISH_ONLY = 'Illustrators and themes have no Japanese or other Asian cards.';
 
 let english = null; // every English card, for counting the names with a word
 
@@ -48,7 +47,7 @@ function nameInput() {
   field.type = 'text';
   field.maxLength = NAME_MAX;
   field.autocomplete = 'off';
-  field.setAttribute('aria-label', 'Name of the set (optional)');
+  field.setAttribute('aria-label', 'Name of the master set (optional)');
   return field;
 }
 
@@ -107,7 +106,7 @@ function langChoice(press) {
     grid = el('div', 'picker-langs-grid');
   head.append(el('strong', '', 'Languages'), names);
   grid.setAttribute('role', 'group');
-  grid.setAttribute('aria-label', 'Languages of the set');
+  grid.setAttribute('aria-label', 'Languages of the master set');
   let langs = [];
   const buttons = BADGE_ORDER.map(badge => {
     const b = el('button', 'picker-lang'),
@@ -131,7 +130,7 @@ function langChoice(press) {
       const on = langs.includes(badge),
         only = on && langs.length === 1;
       b.setAttribute('aria-pressed', String(on));
-      b.title = only ? `${languageLabel(badge)}: a set needs one language or more` : languageLabel(badge);
+      b.title = only ? `${languageLabel(badge)}: keep at least one language` : languageLabel(badge);
     }
   };
   return { row, sync };
@@ -201,17 +200,17 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
       shown.map(t => partTile(t.part, `${t.part[0] === 'word' ? 'in the name' : 'rarity'} · ${cardCount(t.count)}`)),
     );
     if (species.length || artists.length || shown.length) return;
-    list.append(hint(english || failed ? 'Nothing found. Try another name, or one word of it.' : 'Loading illustrators and themes…'));
+    list.append(hint(english || failed ? 'Nothing found. Try one word of the name.' : 'Loading illustrators and themes…'));
   }
 
   function paint(q, list) {
     list.textContent = '';
     if (q) paintFound(q, list);
     else list.append(hint(START));
-    if (failed) list.append(hint('Illustrators and themes could not be loaded, so this finds Pokémon only.'));
+    if (failed) list.append(hint('Illustrators and themes could not be loaded. This finds Pokémon only.'));
     const n = pokes.length + parts.length;
     if (!n) return;
-    list.append(sectionLabel(`In this set (${n})`), tileGrid([...pokes.map(p => pokeTile(p)), ...parts.map(p => partTile(p))]));
+    list.append(sectionLabel(`Cards of (${n})`), tileGrid([...pokes.map(p => pokeTile(p)), ...parts.map(p => partTile(p))]));
     if (parts.length) list.append(el('p', 'picker-note', ENGLISH_ONLY));
   }
 
@@ -228,7 +227,6 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
 
   const modal = showModal({
     title,
-    sub: 'Everything you pick goes in this one set, with ticks of its own.',
     search: 'Search Pokémon, illustrators, themes…',
     paint,
     foot(foot) {
@@ -239,7 +237,7 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
         return;
       }
       nameField = nameInput();
-      createBtn = footButton('btn-main', 'Create set', () => {
+      createBtn = footButton('btn-main', 'Create master set', () => {
         modal.close();
         onCreate({ pokes, parts, cameos, langs, name: tidyName(nameField.value) });
       });

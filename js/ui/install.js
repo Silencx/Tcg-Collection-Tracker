@@ -5,12 +5,10 @@
 
 const TEXT = {
   installed: 'You are using the installed app.',
-  done: 'Installed. You can open it from your home screen or your list of apps.',
-  ask: 'Puts the app on this device with its own icon. Your ticks stay the same.',
-  iphone:
-    'In Safari, tap Share, then Add to Home Screen. The app starts with an empty list there: ' +
-    'export a backup here first, and import it in the app.',
-  menu: 'Open your browser’s menu and choose Install app or Add to Home screen.',
+  done: 'Installed. Open it from your home screen or list of apps.',
+  ask: 'Your ticks stay the same.',
+  iphone: 'The iPhone app starts empty. 1. Back up here. 2. In Safari: Share, Add to Home Screen. ' + '3. In the app: Restore a backup.',
+  menu: 'In your browser’s menu: Install app or Add to Home screen.',
 };
 
 /** Which of TEXT fits this browser. */

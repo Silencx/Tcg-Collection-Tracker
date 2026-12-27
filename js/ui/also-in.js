@@ -74,19 +74,26 @@ export function syncAlsoInUI() {
   });
 }
 
-/** The question for Home, or null once it is answered. */
+/** Is any card in two of the lists? Before that the question is about nothing. */
+function someCardTwice() {
+  const lists = [state.ssChecked, ...msetIds().map(id => msetTicks(id).cards), ...binderIds().map(id => binderTicks(id).owned.cards)];
+  const seen = new Set();
+  return lists.some(cards => {
+    const twice = [...cards].some(id => seen.has(id));
+    cards.forEach(id => seen.add(id));
+    return twice;
+  });
+}
+
+/** The question for Home, or null: answered already, or no card is in two lists yet. */
 export function alsoInQuestion() {
-  if (state.showAlsoIn !== null) return null;
+  if (state.showAlsoIn !== null || !someCardTwice()) return null;
   const box = el('section', 'dash-panel binder-notice also-ask');
   box.setAttribute('aria-labelledby', 'also-ask');
   const text = el('div', 'also-ask-text'),
-    question = el('h2', 'dash-panel-title', 'Do you want to see it when a card is already in another of your collections?');
+    question = el('h2', 'dash-panel-title', 'Show when a card is also in another list?');
   question.id = 'also-ask';
-  text.append(
-    question,
-    el('p', '', 'A card then says, for example, “Also in: 151 (Reverse holo) · My binder”. Your ticks do not change.'),
-    el('p', 'also-ask-later', 'You can change this in Settings.'),
-  );
+  text.append(question, el('p', '', 'Example: Also in: My binder'));
   const answer = (cls, label, on) => {
     const b = el('button', cls, label);
     b.type = 'button';
@@ -99,7 +106,7 @@ export function alsoInQuestion() {
     return b;
   };
   const acts = el('div', 'binder-notice-acts');
-  acts.append(answer('btn-main', 'Yes, show it', true), answer('btn-plain', 'No thanks', false));
+  acts.append(answer('btn-main', 'Show', true), answer('btn-plain', 'Hide', false));
   const close = answer('also-ask-close', '×', false);
   close.setAttribute('aria-label', 'Close: do not show it');
   box.append(text, acts, close);

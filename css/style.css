@@ -1505,7 +1505,6 @@ body.on-shelf .header{border-radius:12px;}
 .preview-also:empty{display:none;}
 .also-ask{position:relative;padding-right:52px;}
 .also-ask-text{flex:1;}
-.also-ask-later{color:var(--c-text-dim);}
 .also-ask-close{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;border-radius:8px;background:none;color:var(--c-text-dim);font-size:var(--fs-xl);line-height:1;cursor:pointer;}
 .also-ask-close:hover{background:var(--c-surface-3);}
 
