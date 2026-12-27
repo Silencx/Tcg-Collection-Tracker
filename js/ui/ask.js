@@ -84,13 +84,13 @@ export const ask = {
   tell: (title, text) => show({ title, text }).then(() => {}),
 };
 
-/** Before every tick of a list goes. ui/undo.js can take it back, until a reload. */
+/** Before every tick of a list goes. ui/undo.js can take it back, until another page opens. */
 export async function confirmUntick(n, name, stays = '') {
   return (
     n < 2 ||
     ask.confirm({
       title: `Untick all ${n} cards in “${name}”?`,
-      text: `${stays}You can undo this until you reload the page.`,
+      text: `${stays}You can undo this right after.`,
       act: 'Untick all',
       danger: true,
     })

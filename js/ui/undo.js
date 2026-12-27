@@ -6,8 +6,9 @@
 // change did (ticks-model.js), newest last, so Tick all followed by Untick all can be
 // undone twice, back to the few cards ticked before.
 //
-// The bar has no timer: it goes when it is dismissed or everything is undone. The changes
-// are kept for this page only; a reload forgets them.
+// The bar has no timer: it goes when it is dismissed, when everything is undone, or when
+// another page or list opens (main.js). Undo then means what you see, never something in a
+// list you have left.
 // =============================================================================
 
 import { changeLabel, copyTicks, revertTicks, ticksChanged } from '../ticks-model.js';
@@ -52,6 +53,12 @@ function keep(entry) {
   return entry;
 }
 
+/** Another page or list opened, or the bar was dismissed: nothing is left to undo. */
+export function forgetUndo() {
+  changes = [];
+  show();
+}
+
 /** The list `isGone` says yes to was deleted: what was done in it cannot be undone any more. */
 export function forgetChanges(isGone) {
   changes = changes.filter(c => !c.book || !isGone(c.book));
@@ -87,8 +94,5 @@ export function initUndo() {
   const el = bar();
   if (!el) return;
   el.querySelector('#undo-btn').addEventListener('click', undo);
-  el.querySelector('#undo-close').addEventListener('click', () => {
-    changes = [];
-    show();
-  });
+  el.querySelector('#undo-close').addEventListener('click', forgetUndo);
 }

@@ -15,18 +15,19 @@ export function button(cls, text, run) {
   return b;
 }
 
-/** @param {(string|null)[]} srcs a place without a picture stays an empty card */
+/** Only cards with a picture, or three empty ones while there is none. */
 function fan(srcs) {
   const box = el('span', 'mset-fan');
   box.setAttribute('aria-hidden', 'true');
-  for (let i = 0; i < FAN; i++) {
+  const shown = srcs.filter(Boolean).slice(0, FAN);
+  for (const src of shown.length ? shown : Array(FAN).fill(null)) {
     const place = el('span', 'mset-fan-card');
-    if (srcs[i]) {
+    if (src) {
       const img = el('img');
       img.alt = '';
       img.loading = 'lazy';
-      img.src = srcs[i];
-      img.onerror = () => img.remove();
+      img.src = src;
+      img.onerror = () => (box.children.length > 1 ? place : img).remove();
       place.append(img);
     }
     box.append(place);

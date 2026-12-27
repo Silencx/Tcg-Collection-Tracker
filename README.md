@@ -67,7 +67,7 @@ a tick. From a binder only cards you have count.
 - The binder you had before there could be several is your first one, called My binder, with
   every card and tick as it was.
 - Renaming and deleting are under **⋯** on the binder, and under **More** when it is open.
-  Deleting asks first, and can be undone until you reload the page.
+  Deleting asks first, and can be undone right after.
 - **By Pokémon / By set** changes the order, and is remembered on your device.
 - To take a card out, open its preview and choose **Remove from** (its name), or click it
   again under **Add cards**. The binder then also forgets that you have it. **Undo** brings
@@ -84,7 +84,7 @@ a tick. From a binder only cards you have count.
   a wrong click; press **Missing ↻** to update the list. **More** → **Tick all** then ticks what is shown.
 - **Undo** appears after every button that changes many ticks at once: Tick all,
   Untick all, and add or remove all. It brings back exactly the cards
-  and prints you had, one step at a time, until you reload the page.
+  and prints you had, one step at a time, until you open another page or list.
 - **Sets counts every card**, secret cards included: 151 with only its 165 main cards
   is at 165 of 207. It says 100% when you have all of them. On the set list, a set with no
   known size shows a number of cards.
@@ -121,7 +121,7 @@ them for 696 Pokémon in December 2026. Cards that only came out in Japanese are
 
 **+ Add** in an open set changes what is in it. Renaming and deleting are under **⋯** on the
 set, and under **More** when it is open. Deleting takes its ticks along, asks first, and can
-be undone until you reload the page. The list you had before there could be several is your
+be undone right after. The list you had before there could be several is your
 first set, with every tick as it was. For cards you pick one by one there are binders.
 
 **More** → **Order** is the order of an open set: **Newest sets first**, **Oldest sets first** or

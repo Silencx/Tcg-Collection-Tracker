@@ -586,7 +586,7 @@ export async function resetTms() {
   }
   const sure = await ask.confirm({
     title: `Take all cards out of “${binderName(state.bdId)}”?`,
-    text: 'Their ticks go too. You can undo this until you reload the page.',
+    text: 'Their ticks go too. You can undo this right after.',
     act: 'Take out all',
     danger: true,
   });

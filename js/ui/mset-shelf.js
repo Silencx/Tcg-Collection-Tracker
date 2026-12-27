@@ -51,7 +51,7 @@ export async function removeMset(id = state.msId) {
   const name = msetName(msetOf(id)),
     n = msetTicks(id).cards.size;
   const ticks = n ? ` and its ${plural(n, 'tick')}` : '';
-  const text = `You can undo this until you reload the page.${n ? ' To keep the ticks, back up first.' : ''}`;
+  const text = `You can undo this right after.${n ? ' To keep the ticks, back up first.' : ''}`;
   if (!(await ask.confirm({ title: `Delete “${name}”${ticks}?`, text, act: 'Delete', danger: true }))) return;
   // What was done in it cannot be undone apart from it any more.
   forgetChanges(book => book.mset === id);

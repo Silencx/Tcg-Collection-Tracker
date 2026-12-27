@@ -48,7 +48,7 @@ export async function removeBinder(id = state.bdId) {
   const name = binderName(id),
     n = binderTicks(id).cards.size;
   const cards = n ? ` and its ${plural(n, 'card')}` : '';
-  const text = `You can undo this until you reload the page.${n ? ' To keep them, back up first.' : ''}`;
+  const text = `You can undo this right after.${n ? ' To keep them, back up first.' : ''}`;
   if (!(await ask.confirm({ title: `Delete “${name}”${cards}?`, text, act: 'Delete', danger: true }))) return;
   // What was done in it cannot be undone apart from it any more.
   forgetChanges(book => book.binder === id);

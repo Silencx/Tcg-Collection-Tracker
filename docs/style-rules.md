@@ -47,7 +47,8 @@ came from; this file is about words, and about where things go.
 ## Asking and telling
 
 1. **Can it be undone? Then do it and offer Undo.** Ask first only before a whole list goes or
-   everything is replaced.
+   everything is replaced. Undo goes when another page or list opens, so say "You can undo
+   this right after", never for how long.
 2. **A question names what goes and how much**, and its button says what it does: "Delete",
    not "OK".
 3. **Use the app's own windows**: `ask` in `js/ui/ask.js`, never the browser's `alert()`,
