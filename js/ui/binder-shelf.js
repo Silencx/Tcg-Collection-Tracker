@@ -9,10 +9,11 @@ import { state, addBinder, binderTicks, deleteBinder, nameBinder, restoreBinder 
 import { FIRST_NAME, binderExists, binderIds, binderName } from '../binders.js';
 import { plural } from './dashboard-model.js';
 import { binderFaces } from './binder.js';
-import { tidyName } from './mset-model.js';
+import { NAME_MAX, tidyName } from './mset-model.js';
 import { FAN, button, mkShelfTile, shelfIntro } from './shelf.js';
 import { countBinder } from './tms.js';
 import { forgetChanges, offerUndo } from './undo.js';
+import { ask } from './ask.js';
 import { el } from './dom.js';
 
 // main.js opens a binder: it has the page's chrome to change with it.
@@ -24,11 +25,11 @@ function nextName(names) {
 }
 
 /** The first one needs no name to tell it apart, so nothing is asked. */
-export function newBinder() {
+export async function newBinder() {
   const names = binderIds().map(binderName);
   let name = FIRST_NAME;
   if (names.length) {
-    const given = prompt('Name of the new binder:', nextName(names));
+    const given = await ask.text({ title: 'Name of the new binder', value: nextName(names), max: NAME_MAX, act: 'Create binder' });
     if (given === null) return;
     name = tidyName(given) || nextName(names);
   }
@@ -37,18 +38,18 @@ export function newBinder() {
 }
 
 /** Inline-onclick target too (More): the open binder, without an id. */
-export function renameBinder(id = state.bdId) {
-  const name = tidyName(prompt('Name of the binder:', binderName(id)));
+export async function renameBinder(id = state.bdId) {
+  const name = tidyName(await ask.text({ title: 'Name of the binder', value: binderName(id), max: NAME_MAX, act: 'Rename' }));
   if (name) nameBinder(id, name);
 }
 
 /** The same. */
-export function removeBinder(id = state.bdId) {
+export async function removeBinder(id = state.bdId) {
   const name = binderName(id),
     n = binderTicks(id).cards.size;
   const cards = n ? ` and its ${plural(n, 'card')}` : '';
-  const text = `Delete “${name}”${cards}?\n\nYou can undo this until you reload the page.` + (n ? ' To keep them, back up first.' : '');
-  if (!confirm(text)) return;
+  const text = `You can undo this until you reload the page.${n ? ' To keep them, back up first.' : ''}`;
+  if (!(await ask.confirm({ title: `Delete “${name}”${cards}?`, text, act: 'Delete', danger: true }))) return;
   // What was done in it cannot be undone apart from it any more.
   forgetChanges(book => book.binder === id);
   const was = deleteBinder(id);

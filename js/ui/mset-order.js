@@ -71,7 +71,10 @@ export function gatherByPicture(container, mkBlock) {
     }
   }
   const tiles = [...container.querySelectorAll('.card[data-id]')];
-  const cards = tiles.map(tile => ({ tile, date: dates.get(tile), look: lookOf(cardIdOf(tile), looksNow()) }));
+  const cards = tiles.map(tile => {
+    const id = cardIdOf(tile);
+    return { tile, date: dates.get(tile), look: lookOf(id, looksNow()), bare: !state._meta.get(id)?.imgSources?.length };
+  });
   let all = container.querySelector('.looks-block');
   if (!all) {
     all = mkBlock();

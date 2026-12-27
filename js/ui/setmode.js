@@ -26,10 +26,10 @@ import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles } from './tile
 import { openPreview } from './preview.js';
 import { expansionCard } from './expansion-card.js';
 import { imgMeta } from '../api/img-cache.js';
-import { el, confirmUntick, syncTickAll } from './dom.js';
+import { confirmUntick } from './ask.js';
+import { el, syncTickAll } from './dom.js';
 import {
   setTally,
-  progressLine,
   setDisplayName,
   setSize,
   buildSetList,
@@ -40,7 +40,6 @@ import {
   copiedNote,
   listKey,
   extraCards,
-  sizeSentence,
 } from './setmode-model.js';
 import { formatSetDate } from './dashboard-model.js';
 import {
@@ -195,33 +194,17 @@ const openTally = () =>
     openCards.map(c => String(c.localId)),
   );
 
-/**
- * The open set's status bar, docked to the bottom of the viewport (index.html explains
- * why it is not a third strip under the header). Static markup — only the name and the
- * one-time click wiring are set here; renderSetStats owns the numbers.
- */
-function showStatusBar() {
-  const bar = document.getElementById('set-status-bar');
-  if (!bar) return;
-  // style.display, not [hidden], because applyModeUI drives this element the same way it
-  // drives every other panel — a `hidden` attribute would be silently outranked by the
-  // inline display it sets on a mode switch.
-  bar.style.display = 'block';
-  const name = document.getElementById('set-status-name');
-  if (name) name.textContent = openSet?.name || state.ssTarget || '';
-  const back = document.getElementById('set-status-back');
-  // Once, not on every paintSet: the element is in index.html and survives every render,
-  // so re-adding would stack a listener per repaint.
-  if (back && !back.dataset.wired) {
-    back.dataset.wired = '1';
-    back.addEventListener('click', changeSet);
-  }
-}
-
-function hideStatusBar() {
-  const bar = document.getElementById('set-status-bar');
-  if (bar) bar.style.display = 'none';
-  setTotalTarget(null);
+/** On a phone, above the cards: the way back, which set it is, and how far. */
+function phoneTitle() {
+  const title = el('div', 'phone-title'),
+    back = el('button', 'set-back', '‹ All'),
+    count = el('span', 'phone-title-count');
+  back.type = 'button';
+  back.setAttribute('aria-label', 'All sets');
+  back.addEventListener('click', changeSet);
+  count.id = 'set-count'; // renderSetStats
+  title.append(back, el('h2', '', openSetName() || ''), count);
+  return title;
 }
 
 function paintPickerList(list) {
@@ -496,22 +479,13 @@ function renderSetStats() {
     stats.textContent = prog.total ? `${prog.cards}/${prog.total}` : `${prog.cards}`;
     stats.appendChild(el('span', 'sr-only', ' cards'));
     if (pr) stats.appendChild(el('span', 'stats-prints', ` · ${pr.done}/${pr.total} prints`));
+    document.getElementById('set-count')?.replaceChildren(...[...stats.childNodes].map(n => n.cloneNode(true)));
   }
   tickView.count({
     all: prog.total ?? openCards.length,
     missing: openCards.filter(c => tickView.isMissing(`${badge}_${c.id}`)).length,
     owned: prog.cards,
   });
-  const size = document.getElementById('set-size');
-  if (size) size.textContent = sizeSentence(openSet?.count, prog);
-
-  const bar = document.getElementById('set-progress-fill');
-  if (bar) bar.style.width = `${prog.pct ?? 0}%`;
-  const label = document.getElementById('set-progress-label');
-  if (label) {
-    const lang = (LANGUAGES.find(l => l.badge === badge) || {}).label || badge;
-    label.textContent = progressLine(prog, lang, pr ? `${pr.done} of ${pr.total} prints` : '');
-  }
   const pb = document.getElementById('btn-set-print-sel');
   if (pb) pb.textContent = `Print selected (${pr ? pr.slots : prog.cards})`;
   const shown = shownTiles();
@@ -567,12 +541,12 @@ export function syncSetTicks() {
 }
 
 /** Inline-onclick target: untick THIS set in ITS language, nothing else. */
-export function resetSet() {
+export async function resetSet() {
   if (!state.ssTarget) return;
   const { badge } = openLanguage();
   const mine = cardId => belongsToSet(cardId, state.ssTarget, badge);
   const n = [...state.ssChecked].filter(mine).length;
-  if (!confirmUntick(n, `Untick all ${n} cards in “${openSetName()}”?`)) return;
+  if (!(await confirmUntick(n, openSetName()))) return;
   bulkTicks(book, openSetName(), saveTicksHere(), () => {
     for (const id of [...state.ssChecked]) if (mine(id)) state.ssChecked.delete(id);
     clearPrintsOf(state.ssPrints, mine);
@@ -616,7 +590,7 @@ let openRun = 0; // counts renderSetMode calls, see isCurrent there
 /** No set chosen: the list of sets. */
 async function openPicker(root, isCurrent) {
   showOpenSetParts(false);
-  hideStatusBar();
+  setTotalTarget(null);
   root.replaceChildren(el('p', 'set-loading', 'Loading sets…'));
   try {
     await loadPickerMeta();
@@ -646,7 +620,7 @@ function showSetError(root, err) {
   const retry = el('button', 'banner-retry-btn', '↺ Retry');
   retry.addEventListener('click', () => renderSetMode());
   fail.appendChild(retry);
-  root.replaceChildren(fail);
+  root.replaceChildren(phoneTitle(), fail);
 }
 
 /** Entry point, called by main.js's MODE_ENTER. Idempotent. */
@@ -676,10 +650,8 @@ export async function renderSetMode() {
 
   renderSetBar(); // the way back, also when loading takes long or fails
   showOpenSetParts(false);
-  hideStatusBar();
-  root.textContent = '';
-  root.appendChild(el('p', 'set-loading', 'Loading cards…'));
-  forgetSet(); // or Clear would name the last set
+  forgetSet(); // or Untick all would name the last set
+  root.replaceChildren(phoneTitle(), el('p', 'set-loading', 'Loading cards…'));
   tickView.reset();
   if (askedView) tickView.set(askedView);
   askedView = null;
@@ -767,17 +739,12 @@ function paintSet(root) {
   installTiles(root);
   renderSetBar();
   showOpenSetParts(true);
-  showStatusBar();
   // ONE tile per card, in the set's own language. This used to be one tile per card per
   // language — 12× the DOM, 11 of them guaranteed 404s for any single-namespace set, and
   // a question the picker had already answered.
   const code = openSet?.lang || setLanguage(state.ssTarget);
   const def = LANGUAGES.find(l => l.code === code) || LANGUAGES[0];
-  const name = el('div', 'phone-title'); // on a wider screen the bar has it
-  name.append(el('h2', '', openSet?.name || state.ssTarget));
-  const size = el('p', 'set-size');
-  size.id = 'set-size'; // renderSetStats
-  root.append(name, size);
+  root.append(phoneTitle());
   openNote = copiedNote(openCards, def.label.replace(/\s*\([^)]*\)\s*$/, ''));
   if (openNote) root.appendChild(el('p', 'set-note', openNote.set));
   const grid = el('div', 'cards-grid');
@@ -799,6 +766,7 @@ function paintSet(root) {
   syncEmptyView();
   setTotalTarget({
     setKey: `${def.badge}_${openSet?.id}`,
+    name: openSetName(),
     cards: openCards.map(c => ({ id: `${def.badge}_${c.id}`, keys: printsOf(c.variants).map(p => p.key) })),
   });
   renderSetStats();

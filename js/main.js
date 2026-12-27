@@ -187,7 +187,6 @@ const MODE_PANELS = {
   'more-tms-end': '',
   'btn-refresh': '',
   // The open set's bar at the bottom.
-  'set-status-bar': 'block',
 };
 
 /** Which of the above each mode shows. Anything not listed is hidden. */
@@ -215,7 +214,7 @@ const MODE_VISIBLE = {
   ],
   // renderSetMode hides what needs an open set again while the list of sets is showing
   // (OPEN_SET_PARTS in js/ui/setmode.js).
-  set: ['set-bar', 'stats', 'set-view', 'set-app', 'print-menu', 'print-items', 'print-set', 'more-menu', 'more-set', 'set-status-bar'],
+  set: ['set-bar', 'stats', 'set-view', 'set-app', 'print-menu', 'print-items', 'print-set', 'more-menu', 'more-set'],
 };
 
 /** Mode-switch button id → the mode it selects. */
@@ -465,7 +464,8 @@ installSymbolFallback(); // before the first render, so no set symbol fails unse
 // Session restore: a #s= link overrides the per-key persisted settings. Must run
 // before the first render so mode/filters/pokémon/sort/palette are already set.
 const urlSession = takeSessionFromUrl();
-if (acceptsSession(urlSession)) applySession(urlSession);
+if (urlSession) restorePalette(); // it may ask first, and that window has your colours
+if (await acceptsSession(urlSession)) applySession(urlSession);
 // A link opened in a tab that already has the app only changes the address.
 window.addEventListener('hashchange', () => {
   if (/[#&]s=/.test(location.hash)) location.reload();

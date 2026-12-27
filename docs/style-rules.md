@@ -50,9 +50,11 @@ came from; this file is about words, and about where things go.
    everything is replaced.
 2. **A question names what goes and how much**, and its button says what it does: "Delete",
    not "OK".
-3. **Never ask about something that cannot happen yet.** The question about cards in two lists
+3. **Use the app's own windows**: `ask` in `js/ui/ask.js`, never the browser's `alert()`,
+   `confirm()` or `prompt()`. When something would be lost, Cancel has the focus.
+4. **Never ask about something that cannot happen yet.** The question about cards in two lists
    waits until there is one.
-4. **Nothing that is only an extra may push itself forward.** No reminders to turn on features.
+5. **Nothing that is only an extra may push itself forward.** No reminders to turn on features.
 
 ## The three lists stay apart
 

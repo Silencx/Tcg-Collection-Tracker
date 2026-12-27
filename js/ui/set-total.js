@@ -1,9 +1,9 @@
 // =============================================================================
-// ui/set-total.js — "Set total" in Single set's bottom bar.
+// ui/set-total.js — "Set total" in an open set's More menu, and its window.
 //
 // TCGdex has no price list per set, so a total reads every card once: about 200 requests
-// for a large set. That is why it waits for a click, runs a few at a time, can be stopped,
-// and shares its hour of memory with the hover note (api/prices.js). Both markets come in
+// for a large set. That is why it waits for a click, runs a few at a time, stops when the
+// window closes, and shares its hour of memory with the hover note (api/prices.js). Both markets come in
 // the same answers, so ticking a card or switching currency adds up again without asking.
 // Nothing is stored.
 // =============================================================================
@@ -14,21 +14,25 @@ import { KEEP_MS, getSetPriceDetails } from '../api/prices.js';
 import { languageNote } from './prices.js';
 import { pricesByPrint, setTotals } from './set-total-model.js';
 import { el } from './dom.js';
+import { showModal } from './pickers.js';
 
-let target = null; // {setKey, cards:[{id, keys}]} — the open set
+let target = null; // {setKey, name, cards:[{id, keys}]} — the open set
 let loaded = null; // {at, details:Map, failed} once read
 let running = null; // AbortController while reading
-let open = false;
+let reading = 0; // cards read so far
+let modal = null; // the window, while it is open
 let byCur = new Map(); // currency → Map(card id → pricesByPrint)
 
 const btn = () => document.getElementById('btn-set-total');
-const panel = () => document.getElementById('set-total');
 
-function forget() {
+function stop() {
   running?.abort();
   running = null;
+}
+
+function forget() {
+  stop();
   loaded = null;
-  open = false;
   byCur = new Map();
 }
 
@@ -41,24 +45,15 @@ export function setTotalTarget(next) {
 
 /** Ticks changed: same prices, new sums. */
 export function syncSetTotal() {
-  if (open) paint();
+  modal?.repaint();
 }
 
 const available = () => state.priceCur !== 'off' && !!target?.cards.length && priceRefs(target.cards[0].id, { ownSet: true }).length > 0;
 
 function paint() {
-  const b = btn(),
-    p = panel();
-  if (!b || !p) return;
-  const show = available();
-  b.hidden = !show;
-  b.setAttribute('aria-expanded', open ? 'true' : 'false');
-  if (!running) {
-    b.textContent = open ? 'Hide total' : 'Set total';
-    b.title = open ? '' : 'Add up the prices of this set. Reads every card once.';
-  }
-  p.hidden = !show || !open;
-  if (!p.hidden) p.replaceChildren(...totalNodes());
+  const b = btn();
+  if (b) b.hidden = !available();
+  modal?.repaint();
 }
 
 function pricesNow() {
@@ -80,7 +75,7 @@ function row(label, total, unit) {
 }
 
 function totalNodes() {
-  if (!loaded) return [el('p', 'set-total-note', 'Could not load the prices: TCGdex did not answer. Try again later.')];
+  if (!loaded) return [retry('The prices could not be loaded. ')];
   const market = MARKETS[state.priceCur];
   const perPrint = state.printView !== 'off';
   const t = setTotals(target.cards, pricesNow(), state.ssChecked, state.ssPrints, { perPrint });
@@ -96,13 +91,7 @@ function totalNodes() {
     el(
       'p',
       'set-total-note',
-      [
-        market.name,
-        'all listed cards, secret rares included',
-        'cheapest print where none is named',
-        t.one.unpriced || t.every?.unpriced ? 'cards or prints without a price are left out' : '',
-        languageNote(target.cards[0].id),
-      ]
+      [`Prices from ${market.name}`, 'the cheapest print where none is named', languageNote(target.cards[0].id)]
         .filter(Boolean)
         .join(' · '),
     ),
@@ -112,63 +101,63 @@ function totalNodes() {
 }
 
 function failedNote() {
-  if (!loaded.failed) return [];
-  const p = el('p', 'set-total-note', `${count(loaded.failed, 'card')} could not be loaded. `);
+  return loaded.failed ? [retry(`${count(loaded.failed, 'card')} could not be loaded. `)] : [];
+}
+
+function retry(text) {
+  const p = el('p', 'set-total-note', text);
   const again = el('button', 'set-back', 'Try again');
   again.type = 'button';
   again.addEventListener('click', read);
   p.append(again);
-  return [p];
+  return p;
 }
 
 async function read() {
   if (running) return;
   const mine = (running = new AbortController());
-  const ids = target.cards.map(c => c.id);
-  const b = btn();
-  const progress = n => {
+  const onProgress = n => {
     if (running !== mine) return;
-    b.textContent = `Reading ${n} / ${ids.length}`;
-    b.title = 'Click to stop';
+    reading = n;
+    modal?.repaint();
   };
-  progress(0);
+  onProgress(0);
   let res = null;
   try {
-    res = await getSetPriceDetails(ids, { ownSet: true, onProgress: progress, signal: mine.signal });
+    res = await getSetPriceDetails(
+      target.cards.map(c => c.id),
+      { ownSet: true, onProgress, signal: mine.signal },
+    );
   } catch {
-    /* TCGdex is not answering: the panel says so */
+    /* TCGdex is not answering: the window says so */
   }
-  if (running !== mine) return; // stopped, or another set is open
+  if (running !== mine) return; // closed, or another set is open
   running = null;
   loaded = res && { at: Date.now(), ...res };
   byCur = new Map();
-  open = true;
-  paint();
+  modal?.repaint();
 }
 
-function onClick() {
-  if (running) {
-    running.abort();
-    running = null;
-    paint();
-    return;
-  }
-  if (open) {
-    open = false;
-    paint();
-    return;
-  }
-  if (loaded && Date.now() - loaded.at < KEEP_MS) {
-    open = true;
-    paint();
-    return;
-  }
-  read();
+function open() {
+  if (!available()) return;
+  if (!loaded || Date.now() - loaded.at >= KEEP_MS) read();
+  modal = showModal({
+    title: `${target.name}: set total`,
+    paint(_q, list) {
+      const nodes = running ? [el('p', 'set-total-note', `Reading prices: ${reading} of ${target.cards.length} cards…`)] : totalNodes();
+      list.replaceChildren(...nodes);
+    },
+    onClose() {
+      modal = null;
+      stop();
+    },
+  });
+  modal.list.setAttribute('role', 'status');
 }
 
 /** Wire the button once, at boot. */
 export function initSetTotal() {
-  btn()?.addEventListener('click', onClick);
+  btn()?.addEventListener('click', open);
   document.addEventListener('tcg:price-cur', () => {
     if (state.priceCur === 'off') forget();
     paint();

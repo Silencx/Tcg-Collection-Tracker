@@ -16,11 +16,6 @@ export function el(tag, cls, text) {
 /** "Tap" on a touch screen, "Click" with a mouse. */
 export const tapWord = () => (window.matchMedia('(hover: none)').matches ? 'Tap' : 'Click');
 
-/** Ask before a bulk button unticks `n` cards. ui/undo.js can take it back, until a reload. */
-export function confirmUntick(n, question = `Untick ${n} cards?`) {
-  return n < 2 || confirm(`${question} You can undo this until you reload the page.`);
-}
-
 /**
  * More's "Tick all" and "Untick all": off when they would do nothing.
  * @param {string} what 'set' or 'all', the end of the buttons' ids

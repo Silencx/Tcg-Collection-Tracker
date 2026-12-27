@@ -91,9 +91,4 @@ export function initUndo() {
     changes = [];
     show();
   });
-  // It stands on top of Single set's status bar, which grows when "Set total" opens.
-  const status = document.getElementById('set-status-bar');
-  if (status && typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(() => document.documentElement.style.setProperty('--status-h', `${status.offsetHeight}px`)).observe(status);
-  }
 }

@@ -35,7 +35,8 @@ import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles, cardIdOf, JP_
 import { openPreview } from './preview.js';
 import { clearImgFailures, imgMeta } from '../api/img-cache.js';
 import { escapeHtml, escapeUrl } from './html.js';
-import { confirmUntick, syncTickAll, el as mkEl } from './dom.js';
+import { ask, confirmUntick, historySettled } from './ask.js';
+import { syncTickAll, el as mkEl } from './dom.js';
 import { estimateGridHeight } from './grid-height.js';
 import { seriesNames, eraKey, eraLabel } from './era-model.js';
 import { setNavReset, setNavRebuild, setNavSync, setNavFilter } from './setnav.js';
@@ -121,9 +122,9 @@ function renderTitle() {
 const setName = () => msetName(msetOf(state.msId));
 
 /** Inline-onclick target (More): every tick of the set, also in a language that is not shown. */
-function resetAll() {
+async function resetAll() {
   const n = state.checked.size;
-  if (!confirmUntick(n, `Untick all ${n} cards in “${setName()}”?`)) return;
+  if (!(await confirmUntick(n, setName()))) return;
   bulkMaster(setName(), () => {
     state.checked.clear();
     state.msPrints.clear();
@@ -351,7 +352,6 @@ function installCardDelegation(container) {
 function toggleTiles(nodes, where) {
   const tiles = [...nodes],
     on = tiles.some(t => !t.classList.contains('done'));
-  if (!on && !confirmUntick(tiles.length)) return;
   bulkMaster(where, () => tickTiles(tiles, on, book));
   tiles.forEach(t => syncTile(t, book));
   tickView.touched();
@@ -1143,8 +1143,9 @@ function doRefresh() {
   buildAll(true);
 }
 /** Inline-onclick target (Settings): the lists of your Master sets, and those of your binders. */
-function clearCache() {
-  if (!confirm('Download all card data again? Your ticks stay.')) return;
+async function clearCache() {
+  if (!(await ask.confirm({ title: 'Download all card data again?', text: 'Your ticks stay.', act: 'Download' }))) return;
+  await historySettled();
   clearCardCache(); // removes all tcgData* keys
   removeTmsCache();
   clearImgFailures(); // forget which image URLs 404'd, so all are retried

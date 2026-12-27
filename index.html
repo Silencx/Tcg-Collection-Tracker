@@ -99,6 +99,8 @@
       <div class="menu-group" id="more-set">
         <button class="menu-item" id="btn-select-set" onclick="selectAllSet()">Tick all</button>
         <button class="menu-item" id="btn-untick-set" onclick="resetSet()">Untick all</button>
+        <!-- js/ui/set-total.js: reads the price of every card, so only when asked. -->
+        <button class="menu-item" id="btn-set-total" hidden>Set total</button>
       </div>
       <div class="menu-group" id="more-tms">
         <button class="menu-item" onclick="untickBinder()" title="Your cards stay in the binder, as missing">Untick all</button>
@@ -184,21 +186,6 @@
 <div id="set-app"></div>
 </main>
 </div><!-- /page-cols -->
-
-<!-- OPEN SET STATUS BAR — docked to the BOTTOM of the viewport (on a phone: on top of the
-     tabs), where the progress track gets the full width.
-     Shown by js/ui/setmode.js only while a set is open. -->
-<div class="set-status-bar" id="set-status-bar">
-  <div class="set-status-track"><div class="set-status-fill" id="set-progress-fill"></div></div>
-  <!-- js/ui/set-total.js: what the set's cards add up to, read when the button is clicked. -->
-  <div class="set-total" id="set-total" role="region" aria-label="Set total" aria-live="polite" hidden></div>
-  <div class="set-status-row">
-    <button type="button" class="set-back" id="set-status-back" title="Back to the set list">&#8592; All sets</button>
-    <span class="set-bar-name" id="set-status-name"></span>
-    <span class="set-bar-sub" id="set-progress-label"></span>
-    <button type="button" class="set-back set-total-btn" id="btn-set-total" aria-controls="set-total" aria-expanded="false" hidden>Set total</button>
-  </div>
-</div>
 
 <!-- js/ui/undo.js: what a bulk tick, untick or clear did, and the way back. -->
 <div class="undo-bar" id="undo-bar" role="status" hidden>

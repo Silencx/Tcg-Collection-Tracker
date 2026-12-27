@@ -27,9 +27,10 @@ let openModal = null;
  * @param {string} [opts.search]     placeholder; omitted means no search field
  * @param {(q:string, body:HTMLElement)=>void} opts.paint  fills the body for a query
  * @param {(foot:HTMLElement)=>void} [opts.foot]           optional footer controls
+ * @param {()=>void} [opts.onClose]
  * @returns {{close:()=>void, repaint:()=>void, list:HTMLElement}} `list`: what `paint` fills
  */
-export function showModal({ title, sub, search, paint, foot }) {
+export function showModal({ title, sub, search, paint, foot, onClose }) {
   openModal?.close();
 
   const overlay = document.createElement('div');
@@ -60,6 +61,7 @@ export function showModal({ title, sub, search, paint, foot }) {
     overlay.remove();
     leaveDialog(box);
     if (openModal?.close === close) openModal = null;
+    onClose?.();
   }
 
   overlay.querySelector('.picker-close').addEventListener('click', close);

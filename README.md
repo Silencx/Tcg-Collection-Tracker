@@ -125,9 +125,10 @@ be undone until you reload the page. The list you had before there could be seve
 first set, with every tick as it was. For cards you pick one by one there are binders.
 
 **More** → **Order** is the order of an open set: **Newest sets first**, **Oldest sets first** or
-**Same picture together**. By picture there are no headings: cards that look the same stand next to each other, such as Base
-Set's Pikachu in English and Japanese and its reprint in Evolutions, each with its set's name
-under it. The oldest card is first, and the pictures go by their first card, newest first.
+**Same picture together**. By picture there are no headings: cards that look the same stand
+next to each other, such as Base Set's Pikachu in English and Japanese and its reprint in
+Evolutions, each with its set's name under it. The oldest card is first, and the pictures go by
+their first card, newest first. Cards without a picture come last.
 Each master set remembers its own order.
 
 ### Languages, and cameo appearances
@@ -231,7 +232,7 @@ with no price says so. English cards and their translations share a price, as th
 markets do not split them by language. Most Japanese cards of older sets, Pokémon TCG
 Pocket and many special prints have none, and only English cards have dollar prices.
 
-**Set total**, at the bottom of an open set, adds the set up: your cards, the
+**More** → **Set total**, in an open set, adds the set up: your cards, the
 cards you still need, one of each card, and every print if you track prints. It reads each
 card once, which takes a few seconds. A card ticked without naming its print counts as its
 cheapest one, and the total says how many cards or prints have no price. There is no total
@@ -1033,14 +1034,14 @@ prices a tile:
 
 **Set totals** (`js/ui/set-total.js`, sums in `js/ui/set-total-model.js`) read the same
 card details live, on a click: TCGdex has no price list per set. Six at a time, stopped by
-a second click, by leaving the set or after 10 failures, and kept in the same hour of
+closing the window, by leaving the set or after 10 failures, and kept in the same hour of
 memory, so a tick or a currency switch asks for nothing. Storing prices in `data/` was
 left out: neither market's terms could be read (their pages refuse automated reading), and
 it would take a weekly request for every card.
 
 **Withdrawing it.** In `js/config.js` set `DEFAULT_PRICE_CUR` to `'off'` and let
 `isValidPriceCur` accept only `'off'`, so a saved choice goes too. Then remove the "Prices" section, the
-`btn-set-total` button, `set-total` and `preview-price` from `index.html`, and its credit from the
+`btn-set-total` button and `preview-price` from `index.html`, and its credit from the
 About page. To drop one market, do the same for its value and buttons.
 
 ### Without internet
