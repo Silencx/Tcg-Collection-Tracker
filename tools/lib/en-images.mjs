@@ -1,6 +1,6 @@
 // =============================================================================
 // tools/lib/en-images.mjs — which English cards without a TCGdex scan get one from
-// pokemon-tcg-data. Pure: no fs, no fetch; tools/en-images.mjs reads and downloads.
+// pokemon-tcg-data, or else from Limitless TCG. Pure: no fs, no fetch; tools/en-images.mjs reads and downloads.
 //
 // A picture is taken only for the same card: the set, the number and the name must agree.
 // One set numbers its cards another way there (NUMBERED_APART): in it a card is matched
@@ -18,6 +18,22 @@ const HOST = 'https://images.pokemontcg.io/';
 const NUMBERED_APART = new Set(['cel25cc']);
 // TCGdex files the Unseen Forces Unown as a set of their own.
 const PART_OF = { exu: 'ex10' };
+
+/**
+ * Sets Limitless has scans of and pokemon-tcg-data has not, or not all: our set id → its code.
+ * `part` is the start of the numbers that are this set there; those are matched by name.
+ * Palkia is "LV.X" there; Darkrai & Cresselia, two halves with one name, stays without.
+ */
+export const LIMITLESS_SETS = {
+  mep: { code: 'MEP' },
+  svp: { code: 'SVP' },
+  mee: { code: 'MEE' },
+  sve: { code: 'SVE' },
+  swshp: { code: 'SP' },
+  hgssp: { code: 'HSP' },
+  '30th-c': { code: '30C', part: 'CC', names: { Palkia: 'Palkia LV.X' } },
+};
+const LIMITLESS_HOST = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/';
 
 const printed = number => {
   try {
@@ -75,4 +91,29 @@ export function planEnImages(cards, bySet) {
     plan.push({ key: enImageKey(c.set, c.number), id, url });
   }
   return { plan, left };
+}
+
+/**
+ * The same for Limitless. "SWSH301" is number 301 there.
+ * @param {Array<{set:string, number:string, name:string}>} cards  ours, still without a picture
+ * @param {Map<string, Array<{number:string, name:string, url:string}>>} lists  by our set id
+ * @returns {Array<{key:string, id:string, url:string}>}
+ */
+export function planLimitlessImages(cards, lists) {
+  const plan = [];
+  const digits = n =>
+    String(n)
+      .replace(/^[A-Z]+/, '')
+      .replace(/^0+(?=.)/, '');
+  for (const c of cards) {
+    const { part, names = {} } = LIMITLESS_SETS[c.set] || {};
+    const same = t => nameOf(t.name) === nameOf(names[c.name] || c.name);
+    const theirs = (lists.get(c.set) || []).filter(
+      t => same(t) && (part ? t.number.startsWith(part) : digits(t.number) === digits(c.number)),
+    );
+    const twice = part && cards.filter(o => o.set === c.set && o.name === c.name).length > 1;
+    if (theirs.length !== 1 || twice || !theirs[0].url.startsWith(LIMITLESS_HOST)) continue;
+    plan.push({ key: enImageKey(c.set, c.number), id: `${c.set}-${c.number}`, url: theirs[0].url });
+  }
+  return plan;
 }

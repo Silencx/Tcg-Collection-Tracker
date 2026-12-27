@@ -10,8 +10,8 @@
 // With the catalogue present, Bulbapedia's snapshot still fills in cards the catalogue
 // lacks (World Champions Pack). Either way every row gets the stable id from
 // jp-model.js, so a tick survives the source changing underneath it.
-// data/jp-extra.json adds the sets PokéWallet does not list (from TCGdex, written by
-// tools/jp-check.mjs --sets), card by card, so it only fills in once PokéWallet lists one.
+// data/jp-extra.json adds the sets PokéWallet does not list (from TCGdex and Limitless, written by
+// tools/jp-check.mjs --sets and tools/jp-limitless.mjs), card by card, so it only fills in once PokéWallet lists one.
 // Last, the Japanese overrides (data/overrides.json) add cards no source lists, for sets
 // the catalogue knows (overrides-model.js).
 //

@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readSpeciesFile } from '../js/api/species-model.js';
-import { compareJapanese, extraSets, formatExtra, jpOverrideRows } from './lib/jp-check.mjs';
+import { compareJapanese, extraSets, formatExtra, jpOverrideRows, mergeExtra } from './lib/jp-check.mjs';
 import { formatOverrides } from './lib/overrides.mjs';
 import { readOverridesFile } from './lib/override-files.mjs';
 
@@ -131,7 +131,7 @@ async function main() {
     if (unnamed.length) log(`no English name, left out: ${unnamed.map(c => `${c.set} ${c.number}`).join(', ')}`);
     log(`${other.length} Trainer and Energy cards left out`);
     const was = existsSync(EXTRA) ? readFileSync(EXTRA, 'utf8').replace(/\r\n/g, '\n') : '';
-    const text = formatExtra(file);
+    const text = formatExtra(mergeExtra(was && JSON.parse(was), file));
     if (text !== was && !dryRun) writeFileSync(EXTRA, text);
     log(`data/jp-extra.json ${text === was ? 'unchanged' : dryRun ? 'would change (dry run)' : 'written'}`);
   }
