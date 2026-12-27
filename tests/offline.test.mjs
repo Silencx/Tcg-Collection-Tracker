@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createContext, runInContext } from 'node:vm';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dataFiles } from '../tools/build-offline.mjs';
 
 const ROOT = new URL('../', import.meta.url);
@@ -167,6 +167,22 @@ test('it finds every script the real page loads', () => {
 
 test('data/offline.json names every data file (npm run build-offline)', () => {
   assert.deepEqual(Object.keys(JSON.parse(read('data/offline.json')).files), dataFiles());
+});
+
+test('a file git ignores is not in the list: the site does not have it', () => {
+  const dir = new URL('data/jp-catalog/', ROOT),
+    file = new URL('offline-test.json', dir),
+    had = existsSync(dir);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(file, '{}');
+  try {
+    assert.deepEqual(
+      dataFiles().filter(f => f.startsWith('jp-catalog/')),
+      [],
+    );
+  } finally {
+    rmSync(had ? file : dir, { recursive: true });
+  }
 });
 
 test('without an answer a picture is not remembered as missing', async () => {

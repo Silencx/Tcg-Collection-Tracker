@@ -8,17 +8,22 @@
 // The daily refresh runs it, so a hash is at most a day behind a file changed by hand.
 // =============================================================================
 
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DATA = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'data');
 
-/** The files to save, as paths inside data/. */
-export function dataFiles(dir = DATA) {
-  const all = readdirSync(dir, { recursive: true }).map(f => f.replaceAll('\\', '/'));
-  return all.filter(f => f.endsWith('.json') && f !== 'offline.json').sort();
+/**
+ * The files to save, as paths inside data/. What git ignores is only on the machine that builds
+ * (data/jp-catalog/, which the daily refresh has too), so the site does not have it.
+ */
+export function dataFiles() {
+  const listed = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: DATA, encoding: 'utf8' });
+  const all = [...new Set(listed.split('\0'))].filter(f => f.endsWith('.json') && f !== 'offline.json');
+  return all.filter(f => existsSync(join(DATA, f))).sort();
 }
 
 // Git may turn line ends around on Windows; that is no change.
