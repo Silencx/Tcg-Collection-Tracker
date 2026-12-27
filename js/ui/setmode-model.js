@@ -120,7 +120,7 @@ export function startedSets(ids, meta = {}, extra = new Map()) {
 
 /** The open set's progress in words. `lang` and `prints` end the line. */
 export function progressLine({ cards, total, pct }, lang, prints = '') {
-  const parts = pct === null ? [`${cards} collected`] : [`${pct}% complete`, `${cards} of ${total}`];
+  const parts = pct === null ? [`${cards} owned`] : [`${pct}% complete`, `${cards} of ${total}`];
   return [...parts, lang, prints].filter(Boolean).join(' · ');
 }
 

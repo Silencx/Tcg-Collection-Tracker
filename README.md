@@ -18,7 +18,7 @@ Your collections are saved in your own browser, so make a backup now and then: t
   nothing is ticked yet it explains how to start.
 - **Master sets** — every card of what you choose, in every set, once per language: a
   Pokémon, an illustrator, or a theme such as Rocket or Radiant. Make as many as you like.
-- **Sets** — pick one expansion (and one language) and complete it card by card.
+- **Sets** — pick one set (and one language) and complete it card by card.
 - **My binders** — binders you curate, as many as you like. Choose the cards you want once, under **Add cards**:
   open a Pokémon and pick exactly which of its cards, in which languages, belong in it.
   After that the page shows only those, and a click means "I have it": 12 of 40.
@@ -55,8 +55,8 @@ accents do not matter. On a phone it is above the page's title.
 - A tick here is for the card. Name its print on the card's own page.
 
 **Also in.** A card's preview and the search results can say where else you have it, for
-example "Also in: 151 (Reverse holo) · My binder". Home asks once whether you want this;
-**Settings** → **Cards in other collections** changes it. It never changes a tick.
+example "Also in: 151 (Reverse holo) · My binder". Home asks once whether you want this, when
+the first card is in two lists; **Settings** → **Say when a card is in another list** changes it. It never changes a tick.
 From a binder only cards you have count.
 
 ### My binders
@@ -87,7 +87,7 @@ From a binder only cards you have count.
   is at 165 of 207. It says 100% when you have all of them. On the set list, a set with no
   known size shows a number of cards.
 - **Sets in a master set**, on Home's Overview, count towards the cards of the master set you
-  used last, in the languages it shows, as the list of sets does, not towards the whole expansion.
+  used last, in the languages it shows, as the list of sets does, not towards the whole set.
 
 ### Make a master set
 **+ New master set** opens one search. Pick as many things as you like; together they are one
@@ -240,7 +240,7 @@ for a whole collection.
   languages shown.
 - **Print checklist**: every card on the page as compact text, with your ticks filled in.
   In a binder it lists the cards you chose.
-- **Print missing**: only the cards you still need, for a want list or trades.
+- **Print missing checklist**: only the cards you miss, for a want list or trades.
 - A binder prints sheets of all your cards, of the ones you have, or of the ones you miss:
   stand-ins for the empty slots.
 
@@ -1081,6 +1081,8 @@ print badges and Bulbapedia Japanese rows.
 
 ### Docs
 
+- [`docs/style-rules.md`](docs/style-rules.md) — how to write the app's texts and where a
+  control goes. Read it before changing anything on a page.
 - [`docs/design-language.md`](docs/design-language.md) — this app's visual language,
   compared with DexTCG's, and where the gaps are worth closing.
 - [`docs/card-coverage-plan.md`](docs/card-coverage-plan.md) — the house rules, the

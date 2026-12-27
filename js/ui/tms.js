@@ -35,7 +35,7 @@ import { jpImageKeyFor } from '../api/jp-model.js';
 import { JP_LANG, langColor, mkTile, mkArt, syncTile, tilesOfCard, onTiles } from './tile.js';
 import { openPreview } from './preview.js';
 import { enterDialog, leaveDialog } from './dialog.js';
-import { confirmUntick } from './dom.js';
+import { confirmUntick, tapWord } from './dom.js';
 import { bulkTicks, takeBack } from './undo.js';
 import { binderCount, changeChosen } from './binder-model.js';
 import { searchSpecies, catalogGens } from '../api/species-model.js';
@@ -476,7 +476,7 @@ function renderTmsPopup(pokeName) {
 }
 
 const popupLine = (pokeName, shown) =>
-  `${tmsCountForPoke(pokeName)} in ${binderLabel()} · ${shown} shown. Click a card to add it or take it out.`;
+  `${tmsCountForPoke(pokeName)} in ${binderLabel()} · ${shown} shown. ${tapWord()} a card to add it or take it out.`;
 
 function renderTmsPopupCards(pokeName) {
   const subEl = document.getElementById('tms-popup-sub');
@@ -738,8 +738,8 @@ function updateTmsPrintSelBtn() {
   const { owned, total } = countBinder();
   for (const [id, label, n] of [
     ['btn-tms-print-sel', 'Print all cards', total],
-    ['btn-tms-print-owned', 'Print cards you have', owned],
-    ['btn-tms-print-missing', 'Print cards you miss', total - owned],
+    ['btn-tms-print-owned', 'Print owned cards', owned],
+    ['btn-tms-print-missing', 'Print missing cards', total - owned],
   ]) {
     const btn = document.getElementById(id);
     if (btn) btn.textContent = `${label} (${n})`;

@@ -9,7 +9,7 @@ import { state, addBinder, binderTicks, deleteBinder, nameBinder, restoreBinder 
 import { FIRST_NAME, binderExists, binderIds, binderName } from '../binders.js';
 import { plural } from './dashboard-model.js';
 import { binderFaces } from './binder.js';
-import { NAME_MAX, tidyName } from './mset-model.js';
+import { tidyName } from './mset-model.js';
 import { FAN, button, mkShelfTile, shelfIntro } from './shelf.js';
 import { countBinder } from './tms.js';
 import { forgetChanges, offerUndo } from './undo.js';
@@ -28,7 +28,7 @@ export function newBinder() {
   const names = binderIds().map(binderName);
   let name = FIRST_NAME;
   if (names.length) {
-    const given = prompt(`Name of the new binder, at most ${NAME_MAX} letters:`, nextName(names));
+    const given = prompt('Name of the new binder:', nextName(names));
     if (given === null) return;
     name = tidyName(given) || nextName(names);
   }
@@ -38,7 +38,7 @@ export function newBinder() {
 
 /** Inline-onclick target too (More): the open binder, without an id. */
 export function renameBinder(id = state.bdId) {
-  const name = tidyName(prompt(`Name of this binder, at most ${NAME_MAX} letters:`, binderName(id)));
+  const name = tidyName(prompt('Name of the binder:', binderName(id)));
   if (name) nameBinder(id, name);
 }
 
@@ -46,11 +46,8 @@ export function renameBinder(id = state.bdId) {
 export function removeBinder(id = state.bdId) {
   const name = binderName(id),
     n = binderTicks(id).cards.size;
-  const cards = n ? ` and the ${plural(n, 'card')} you chose for it` : '';
-  const text =
-    `Delete the binder “${name}”${cards}? Your other binders, Sets and Master sets are not changed.\n\n` +
-    'You can undo this until you reload the page.' +
-    (n ? ' To keep them for later, cancel and back up first (the gear, Back up).' : '');
+  const cards = n ? ` and its ${plural(n, 'card')}` : '';
+  const text = `Delete “${name}”${cards}?\n\nYou can undo this until you reload the page.` + (n ? ' To keep them, back up first.' : '');
   if (!confirm(text)) return;
   // What was done in it cannot be undone apart from it any more.
   forgetChanges(book => book.binder === id);
@@ -70,7 +67,7 @@ export function renderBinderShelf() {
   for (const id of ids) {
     const tile = mkShelfTile(binderName(id), { open: () => open(id), rename: () => renameBinder(id), remove: () => removeBinder(id) });
     const { owned, total } = countBinder(id);
-    const is = { owned, total, count: total ? `${owned} of ${plural(total, 'card')}` : 'No cards chosen yet' };
+    const is = { owned, total, count: total ? `${owned} of ${plural(total, 'card')}` : 'No cards yet' };
     tile.fill({ ...is, srcs: [] });
     list.append(tile.box);
     binderFaces(id, FAN).then(srcs => {
@@ -78,10 +75,6 @@ export function renderBinderShelf() {
     });
   }
   list.append(button('mset-new', '+ New binder', newBinder));
-  const intro = shelfIntro(
-    'Make your first binder',
-    'A binder has only the cards you choose yourself, one by one. Then you tick the ones you have.',
-    'You can make as many as you like. Each one keeps its own cards and ticks.',
-  );
+  const intro = shelfIntro('Make your first binder', 'Only the cards you choose, one by one.');
   root.replaceChildren(...(ids.length ? [] : [intro]), list);
 }

@@ -10,6 +10,7 @@
 // =============================================================================
 
 import { LANGUAGES, BADGE_ORDER } from '../config.js';
+import { tapWord } from './dom.js';
 import { flagSvg } from './flags.js';
 import { escapeHtml } from './html.js';
 import { enterDialog, leaveDialog } from './dialog.js';
@@ -38,7 +39,7 @@ export function showModal({ title, sub, search, paint, foot }) {
       <div class="picker-head">
         <button type="button" class="picker-close" aria-label="Close">&times;</button>
         <div class="picker-title">${escapeHtml(title)}</div>
-        <div class="picker-sub">${escapeHtml(sub)}</div>
+        ${sub ? `<div class="picker-sub">${escapeHtml(sub)}</div>` : ''}
       </div>
       <div class="picker-body">
         ${search ? `<input type="text" class="picker-search" placeholder="${escapeHtml(search)}" aria-label="${escapeHtml(search)}" autocomplete="off">` : ''}
@@ -110,7 +111,6 @@ export function openLanguagePicker({ available, active, onChange }) {
   const ordered = BADGE_ORDER.filter(b => available.includes(b));
   showModal({
     title: 'Languages',
-    sub: 'Pick which printings appear in the grid. Off languages are greyed out.',
     paint(_q, list) {
       list.textContent = '';
       const grid = document.createElement('div');
@@ -132,7 +132,7 @@ export function openLanguagePicker({ available, active, onChange }) {
       const all = document.createElement('button');
       all.type = 'button';
       all.className = 'picker-act';
-      all.textContent = 'Select all';
+      all.textContent = 'Show all';
       all.addEventListener('click', () => {
         for (const b of ordered) active.add(b);
         onChange();
@@ -141,7 +141,7 @@ export function openLanguagePicker({ available, active, onChange }) {
       const none = document.createElement('button');
       none.type = 'button';
       none.className = 'picker-act';
-      none.textContent = 'Select none';
+      none.textContent = 'Hide all';
       none.addEventListener('click', () => {
         active.clear();
         onChange();
@@ -206,7 +206,7 @@ export function renderLangSummary(container, { available, active, onOpen }) {
   const SHOWN = 4;
   const text = document.createElement('span');
   text.className = 'lang-summary-text';
-  if (!on.length) text.textContent = 'None — nothing will show';
+  if (!on.length) text.textContent = 'No language';
   else if (on.length <= SHOWN) text.textContent = on.join(' · ');
   else text.textContent = `${on.slice(0, SHOWN).join(' · ')} +${on.length - SHOWN}`;
   btn.appendChild(text);
@@ -216,7 +216,7 @@ export function renderLangSummary(container, { available, active, onOpen }) {
   caret.textContent = '▾';
   btn.appendChild(caret);
 
-  btn.title = `${on.length} of ${ordered.length} languages shown — click to change`;
+  btn.title = `${on.length} of ${ordered.length} languages shown. ${tapWord()} to change`;
   btn.addEventListener('click', onOpen);
   container.appendChild(btn);
 }
