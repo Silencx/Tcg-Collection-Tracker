@@ -147,12 +147,14 @@ function whichSelect() {
 
 /** What is said once above the results, about all of them. */
 function headNotes() {
-  const byPrint = state.printView !== 'off' ? ' This ticks the card; name the print on its page.' : '';
-  const notes = [`Ticks here go into ${placeName()} only.${byPrint}`];
-  return notes.map(t => el('p', 'sr-note', t));
+  const byPrint = state.printView !== 'off' ? ' Choose the print on the card’s own page.' : '';
+  return [el('p', 'sr-note', `Adds to: ${placeName()}.${byPrint}`)];
 }
 
+let headFor = ''; // the list's name when the head was drawn
+
 function drawHead() {
+  headFor = placeName();
   const top = el('div', 'sr-head');
   top.append(...[placeSwitch(), whichSelect(), languageSelect()].filter(Boolean));
   const notes = el('div', 'sr-notes');
@@ -221,18 +223,16 @@ function sayFound(loose) {
     of = languages().map(languageName).join(', ');
   if (n) {
     const count = `${n.toLocaleString()} ${n === 1 ? 'card' : 'cards'} found.`;
-    say(loose ? `No set has ${loose.toUpperCase()} cards, so this is every card with that number. ${count}` : count);
+    say(loose ? `No set has ${loose.toUpperCase()} cards. These are all cards with that number. ${count}` : count);
     return;
   }
   const kana = /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test($('search-input').value);
   if (where === 'set' && kana) {
-    say('Sets has no Japanese cards. Choose Master sets or My binders for those.');
+    say('Sets has no Japanese cards. Choose Master sets or My binders.');
     return;
   }
   const scope = languages().length > 1 ? 'your languages' : of;
-  say(
-    `No card found in ${scope}. Check the spelling, leave out a word, or choose another language. A card added this week may not be in search yet.`,
-  );
+  say(`No card found in ${scope}. Try fewer words or another language. New cards can take a week.`);
 }
 
 async function search() {
@@ -243,7 +243,7 @@ async function search() {
   $('search-notes').replaceChildren(...headNotes());
   if (!enoughTyped(query)) {
     clearRows();
-    say('Type a name, a number or a set, in any order. For example: charizard 199, pikachu 25 151, or 199/165.');
+    say('For example: charizard 199, pikachu 151 or 199/165.');
     return;
   }
   const slow = setTimeout(() => mine === run && say('Loading the card lists…'), 250);
@@ -260,7 +260,7 @@ async function search() {
     console.warn('[search] card lists failed:', e.message);
     if (mine !== run) return;
     clearRows();
-    say('The card lists could not be loaded, so nothing was searched.', 'Try again', () => {
+    say('The card lists could not be loaded.', 'Try again', () => {
       $('search-input').focus(); // the button goes
       search();
     });
@@ -284,7 +284,11 @@ function addRows() {
   $('search-more').hidden = rows.length >= found.length;
 }
 
-const repaint = () => rows.forEach(r => r.paint());
+function repaint() {
+  // A set without a name of its own is called after its Pokémon, and one may be added here.
+  if (headFor !== placeName()) drawHead();
+  rows.forEach(r => r.paint());
+}
 
 /** A result's button was pressed. Its page follows, as after an undo. */
 function acted({ leaves }) {
@@ -421,6 +425,5 @@ export function initSearch() {
   window.matchMedia(PHONE).addEventListener('change', close);
   document.addEventListener('tcg:set-mode', close);
   document.addEventListener('tcg:ticks-synced', () => isOpen && repaint());
-  document.addEventListener('tcg:also-in', () => isOpen && repaint());
   document.addEventListener('tcg:price-cur', () => isOpen && pricesAgain());
 }
