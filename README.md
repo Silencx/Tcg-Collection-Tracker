@@ -251,7 +251,8 @@ the newest version.
 Card pictures are saved when you look at them; one you have not seen yet shows a placeholder.
 Prices, and the Japanese scans that come from Limitless, need internet.
 
-To have it on your home screen, use your browser's **Add to Home screen** or **Install app**.
+To have it on your home screen, see **Install app** in the same place: a button where the
+browser allows one, and else how to do it from the browser's menu.
 On an iPhone that app keeps its own ticks, apart from Safari's: move them with a backup.
 
 ### Backup, transfer, sharing and themes
