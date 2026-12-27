@@ -64,6 +64,7 @@ import { setAlsoIn, syncAlsoInUI } from './ui/also-in.js';
 import { initSearch } from './ui/search.js';
 import { initSetTotal } from './ui/set-total.js';
 import { initUndo } from './ui/undo.js';
+import { initOffline } from './ui/offline.js';
 import { migrateJpIdsOnBoot, refreshJpCacheOnBoot } from './ui/jp-migrate.js';
 import { loadSpecies } from './api/species.js';
 import { mergeNativeNames } from './api/species-model.js';
@@ -443,6 +444,7 @@ if (damagedLists.size) {
 }
 initSetTotal(); // an open set's "Set total"; no request until it is clicked
 initUndo(); // the bar that takes a bulk tick back
+initOffline(); // saves the app on the device once the page has loaded
 syncAlsoInUI();
 initPrices(); // prices on hover; listeners only, no request until a card is pointed at
 installSymbolFallback(); // before the first render, so no set symbol fails unseen

@@ -241,6 +241,18 @@ for a whole collection.
 - A binder prints sheets of all your cards, of the ones you have, or of the ones you miss:
   stand-ins for the empty slots.
 
+### Without internet
+Open the app once with internet, and after about a minute it also opens without: your sets,
+binders and ticks, all card lists and search. **More** → **Settings** says when it is saved.
+It takes about 3.5 MB to download, and later only what changed. With internet you always get
+the newest version.
+
+Card pictures are saved when you look at them; one you have not seen yet shows a placeholder.
+Prices, and the Japanese scans that come from Limitless, need internet.
+
+To have it on your home screen, use your browser's **Add to Home screen** or **Install app**.
+On an iPhone that app keeps its own ticks, apart from Safari's: move them with a backup.
+
 ### Backup, transfer, sharing and themes
 These are in **More** → **Back up, restore or share**, and the themes in **Settings**. Home
 says when your last backup was.
@@ -1018,6 +1030,23 @@ it would take a weekly request for every card.
 `isValidPriceCur` accept only `'off'`, so a saved choice goes too. Then remove the "Prices" section, the
 `btn-price-cur` and `btn-set-total` buttons, `set-total` and `preview-price` from `index.html`, and its credit from the
 footer. To drop one market, do the same for its value and buttons.
+
+### Without internet
+
+`sw.js` is a service worker. With internet it hands on what the site answers; without, or when
+an answer takes too long, it uses what it saved:
+
+- **The app**: `index.html` and every script and style it leads to, found by reading their
+  imports. Saved again when `index.html` has a new version, all of it or nothing, so old and
+  new scripts never mix.
+- **`data/`**: by the hashes in `data/offline.json`; only changed files are fetched. The daily
+  refresh rebuilds that list. Run `npm run build-offline` after adding or removing a data file
+  (a test checks the names).
+- **Pictures** from TCGdex and `img/`: the last 4,000 looked at. TCGdex lets a page read its
+  pictures; Limitless does not, and a copy that cannot be read takes megabytes of the quota.
+
+A picture that got no answer is not remembered as missing (`noAnswerFrom` in
+`js/api/img-cache.js`). To try it, open the app, wait for the line in Settings, and stop the server.
 
 ### Build keys
 

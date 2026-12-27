@@ -14,6 +14,7 @@
     "build-themes": "node tools/build-themes.mjs",
     "build-cameos": "node tools/build-cameos.mjs",
     "build-looks": "node tools/build-looks.mjs",
+    "build-offline": "node tools/build-offline.mjs",
     "build-species": "node tools/build-species.mjs",
     "gap-report": "node tools/gap-report.mjs",
     "check": "node tools/check.mjs",
