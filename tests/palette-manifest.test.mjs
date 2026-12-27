@@ -63,15 +63,15 @@ test('there is exactly one theme picker', () => {
 
 test('the picker lives outside EVERY mode-switched container', () => {
   // If it sat inside one of these, applyModeUI would hide it in the other modes and the
-  // duplication that this file exists to prevent would be back. It is in the More menu,
-  // whose parts for one mode are siblings of it: closed before it opens, or after it.
+  // duplication that this file exists to prevent would be back. It is on the page behind the
+  // gear, after every mode's own parts have closed.
   const panel = html.indexOf('id="settings-menu"');
   assert.ok(panel > -1, 'settings panel not found');
   const depthAt = (from, to) => {
     const part = html.slice(from, to).replace(/<!--[\s\S]*?-->/g, '');
     return (part.match(/<(div|details|main)\b/g) || []).length - (part.match(/<\/(div|details|main)>/g) || []).length;
   };
-  const ids = ['print-items', 'home-switch', 'more-master', 'more-set', 'dash', 'dyn', 'tms-app', 'set-app'];
+  const ids = ['print-items', 'more-menu', 'more-master', 'more-set', 'dash', 'dyn', 'tms-app', 'set-app'];
   for (const id of ids) {
     const at = html.search(new RegExp(`<(div|details|main)[^>]*id="${id}"`));
     assert.ok(at > -1, `#${id} not found in index.html`);

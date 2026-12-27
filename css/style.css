@@ -191,7 +191,12 @@ svg.i{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-
 /* ── MENUS (Print, More; Filter on a phone) — <details>, so opening one needs no JS.
    js/ui/menus.js closes them. ── */
 .more-menu{position:relative;}
-.filter-menu,.sheet-head{display:none;}
+.filter-menu{display:none;}
+body.ms-open .filter-menu{display:block;}
+@media (min-width:761px){.filter-menu:not(:has(.menu-item:not([hidden]))){display:none!important;}} /* nothing in it */
+.sheet-head{display:none;}
+#more-menu .sheet-head{display:block;padding:6px 10px 8px;border-bottom:1px solid var(--c-border);margin-bottom:5px;font-weight:bold;overflow-wrap:anywhere;}
+#more-menu .sheet-close{display:none;}
 .more-menu>summary{list-style:none;}
 .more-menu>summary::-webkit-details-marker{display:none;}
 .more-panel{
@@ -201,7 +206,7 @@ svg.i{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-
   background:var(--c-surface);color:var(--c-text);border:1px solid var(--c-border-strong);
   box-shadow:0 10px 30px rgba(0,0,0,.4);
 }
-#print-menu .more-panel{width:220px;}
+#print-menu .more-panel,#more-menu .more-panel,#filter-menu .more-panel{width:240px;}
 .more-panel :focus-visible{outline-color:var(--c-accent-ink);outline-offset:-2px;}
 .menu-item{
   display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:7px 10px;border:0;border-radius:6px;
@@ -209,19 +214,37 @@ svg.i{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-
 }
 .menu-item:hover{background:var(--c-surface-3);}
 .menu-item:disabled{opacity:.55;cursor:default;}
+.menu-choice[aria-pressed=true]{font-weight:bold;}
+.menu-choice[aria-pressed=true]::after{content:'✓';margin-left:auto;color:var(--c-accent-ink);}
 .menu-item[hidden]{display:none;}
 label.menu-item{position:relative;}
 label.menu-item:focus-within{outline:2px solid var(--c-accent-ink);outline-offset:-2px;}
 .menu-item.btn-danger{color:var(--c-danger);}
-.menu-group+.menu-group,#print-items+.menu-group,#print-slot:not(:empty)+.menu-group{border-top:1px solid var(--c-border);margin-top:5px;padding-top:5px;}
 .menu-label,.settings-label{display:block;padding:7px 10px 4px;font-size:var(--fs-sm);font-weight:bold;color:var(--c-text-dim);}
-.print-menu .menu-label{display:none;}
-/* A row of More that opens in place: Messages, Back up, Settings. */
+/* A row of More that opens in place: Order, Print. */
 .more-sub>summary{list-style:none;}
 .more-sub>summary::-webkit-details-marker{display:none;}
 .more-sub>summary::after{content:'▾';margin-left:auto;color:var(--c-text-dim);}
 .more-sub[open]>summary::after{content:'▴';}
 .theme-opt[hidden]{display:none;}
+.app-open{position:relative;flex-shrink:0;}
+/* The page behind the gear (js/ui/app-page.js). */
+.app-view[hidden]{display:none;}
+.app-view .picker-head{display:flex;align-items:center;gap:10px;padding-right:52px;}
+.app-view .picker-title{margin:0;}
+.app-back{min-height:36px;padding:0 10px;border:1px solid rgba(255,255,255,.5);border-radius:6px;background:none;color:#fff;font:inherit;font-weight:bold;cursor:pointer;white-space:nowrap;}
+.app-back:hover{background:rgba(0,0,0,.25);}
+.app-view .picker-head :focus-visible{outline:2px solid #fff;outline-offset:-2px;}
+.app-view .picker-body{padding:8px 10px 14px;}
+.app-view .menu-item{min-height:44px;}
+a.menu-item{text-decoration:none;}
+.app-row::after{content:'›';color:var(--c-text-dim);font-size:var(--fs-xl);}
+.app-row:not(:has(.app-new:not([hidden])))::after,.app-new{margin-left:auto;}
+.credits{margin:0 10px 12px;font-size:var(--fs-md);}
+.credits div{display:flex;flex-wrap:wrap;gap:2px 12px;padding:8px 0;border-bottom:1px solid var(--c-border);}
+.credits dt{flex:0 0 170px;color:var(--c-text-dim);}
+.credits dd{flex:1 1 200px;margin:0;}
+.credits a{color:var(--c-accent-ink);text-underline-offset:2px;}
 .settings-note{margin:0;padding:0 10px 6px;font-size:var(--fs-sm);color:var(--c-text-dim);}
 .sub-body{margin:0 4px 6px;padding:4px;border-radius:8px;background:var(--c-surface-2);border:1px solid var(--c-border);}
 
@@ -818,14 +841,12 @@ body.on-shelf .header{border-radius:12px;}
 .view-opt.active:focus-visible{outline-color:var(--c-surface,#fff);}
 .tile-out,.set-block.set-out{display:none!important;}
 
-/* ── MASTER SET ORDER (js/ui/mset-order.js) ── Per set, or same picture together. */
-.mset-order{margin:0 4px 10px;}
+/* ── MASTER SET ORDER (js/ui/mset-order.js) ── The same picture together. */
 /* One block of every card: no heading, and the tiles are skipped one by one off screen. */
 .looks-block .set-head{display:none;}
 .looks-block .cards-grid{content-visibility:visible;}
 .looks-block .card{content-visibility:auto;contain-intrinsic-block-size:auto 300px;}
 .card-set{width:100%;font-size:clamp(11px,6cqw,13px);color:var(--c-text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-@media print{.mset-order{display:none!important;}}
 
 /* ── UNDO BAR (js/ui/undo.js) ──
    Above My binder's popup (300), whose include and exclude all it can take back;
@@ -915,8 +936,7 @@ body.on-shelf .header{border-radius:12px;}
 @media (prefers-reduced-motion:reduce){ .banner-load{animation:none;} }
 @media print{.banner{display:none!important;}}
 
-/* ── MESSAGES (js/ui/notify.js) — a row of the More menu, with the count on More itself ── */
-#more-summary{position:relative;}
+/* ── MESSAGES (js/ui/notify.js) — with the count on the gear ── */
 .notif-count{
   position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;
   border-radius:9px;background:#c62828;color:#fff;
@@ -924,8 +944,6 @@ body.on-shelf .header{border-radius:12px;}
 }
 .notif-count[hidden]{display:none;}
 #notif-new:not([hidden]){padding:1px 7px;border-radius:9px;background:#c62828;color:#fff;font-size:var(--fs-sm);font-weight:bold;}
-/* The ROWS scroll, not the panel: a "Clear all" in what scrolls goes out of reach. */
-.notif-rows{max-height:260px;overflow-y:auto;}
 .notif-head{display:flex;justify-content:flex-end;padding:2px 4px 4px;}
 /* .notif-head sets display:flex, which outranks the UA sheet's [hidden]{display:none}. */
 .notif-head[hidden]{display:none;}
@@ -1419,13 +1437,6 @@ body.on-shelf .header{border-radius:12px;}
 
 .tms-toolbar-sep{width:1px;background:var(--c-border,#e0e0e0);height:18px;margin:0 2px;flex-shrink:0;}
 
-/* Data-source credits (index.html). Muted and small: it is a footnote, not chrome.
-   Hidden in print, where the sheet is a checklist and every line costs paper. */
-.site-credits{max-width:900px;margin:28px auto 18px;padding:0 16px;font-size:var(--fs-sm);line-height:1.6;text-align:center;color:var(--c-text-muted);}
-.site-credits a{color:var(--c-text-dim,#555);text-decoration:underline;text-underline-offset:2px;}
-.site-credits a:hover{color:var(--c-accent-ink,#2e7d32);}
-@media print{.site-credits{display:none!important;}}
-
 /* ── SEARCH (js/ui/search.js) ──
    The field in the header, its panel hanging under it. The bar rises over My binder's popup
    (300) while it is open, and stays under the undo bar (320) and the preview (350). */
@@ -1487,7 +1498,7 @@ body.on-shelf .header{border-radius:12px;}
   .search-panel{right:12px;}
 }
 .sr-more[hidden]{display:none;}
-@media print{.search-open{display:none!important;}}
+@media print{.top-row{display:none!important;}}
 
 /* ── ALSO IN (js/ui/also-in.js) ── */
 .preview-also{color:var(--ph-name,#ffd54f);font-size:var(--fs-md);text-align:center;line-height:1.45;}
@@ -1568,25 +1579,25 @@ body.on-shelf .header{border-radius:12px;}
 
   /* Menus come up from the bottom, over a dimmed page. */
   .more-menu{position:static;}
-  body.ms-open .filter-menu{display:block;}
   .more-menu[open]::before{content:'';position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.55);}
   .more-panel{
     position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:82dvh;
     padding:0 10px calc(12px + env(safe-area-inset-bottom,0px));border-radius:16px 16px 0 0;border-width:1px 0 0;
   }
-  .sheet-head{
+  .sheet-head,#more-menu .sheet-head{
     position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;
     margin:0 -10px 4px;padding:4px 6px 4px 18px;background:inherit;background:var(--c-surface);border-bottom:1px solid var(--c-border);
     font-size:var(--fs-lg);font-weight:bold;
   }
+  #more-menu .sheet-close{display:block;}
+  #print-menu .more-panel,#more-menu .more-panel,#filter-menu .more-panel{width:auto;}
   .sheet-close{width:44px;height:44px;border:0;border-radius:8px;background:none;color:inherit;font-size:var(--fs-2xl);line-height:1;cursor:pointer;}
   .menu-item,.theme-opt{min-height:44px;}
   .menu-label.phone-only{display:block;}
-  .print-menu .menu-label,#print-slot .menu-label{display:block;}
-  #filter-slot{display:flex;flex-direction:column;gap:10px;padding-bottom:6px;color:var(--c-text);}
-  #filter-slot .bar-part{flex-wrap:wrap;gap:8px;}
-  #filter-slot .menu-label{flex:0 0 100%;padding-left:2px;}
-  #filter-slot .poke-chips{flex-wrap:wrap;overflow:visible;flex:0 1 auto;-webkit-mask-image:none;mask-image:none;}
+  .filter-slot{display:flex;flex-direction:column;gap:10px;padding:0 8px 6px;color:var(--c-text);}
+  .filter-slot .bar-part{flex-wrap:wrap;gap:8px;}
+  .filter-slot .menu-label{flex:0 0 100%;padding-left:2px;}
+  .filter-slot .poke-chips{flex-wrap:wrap;overflow:visible;flex:0 1 auto;-webkit-mask-image:none;mask-image:none;}
   .poke-chip{height:44px;border-radius:22px;padding-left:16px;}
   .poke-chip-remove{width:40px;height:40px;}
   .bar-btn,.poke-add-btn,.lang-summary{height:44px;}
@@ -1629,13 +1640,22 @@ body.on-shelf .header{border-radius:12px;}
   .dash-row-left{display:none;}
   .dash-row-num{min-width:0;}
 
-  /* Search: a wide button above the bar opens it over the whole page. */
+  /* Search: a wide button above the bar opens it over the whole page. The gear is beside it. */
+  .top-row{display:flex;gap:8px;margin:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;}
+  .app-open{width:44px;padding:0;justify-content:center;border-color:var(--c-border-strong);border-radius:8px;background:var(--c-surface);color:var(--c-text);}
+  .app-open:hover{background:var(--c-surface-3);border-color:var(--c-border-strong);}
+  .app-open:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
+  .app-page{padding:0;}
+  .app-page .app-view{width:100%;height:100%;max-height:none;border-radius:0;}
+  .app-view .picker-head{min-height:52px;padding:calc(4px + env(safe-area-inset-top,0px)) 52px 4px 14px;}
+  .app-view .picker-close{top:calc(4px + env(safe-area-inset-top,0px));}
+  .app-back{min-height:44px;}
   .search-open{
-    display:flex;align-items:center;gap:10px;width:calc(100% - 20px);min-height:44px;margin:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;padding:0 14px;
+    display:flex;flex:1;min-width:0;align-items:center;gap:10px;min-height:44px;padding:0 14px;
     border:1px solid var(--c-border-strong);border-radius:8px;background:var(--c-surface);color:var(--c-text);font:inherit;font-size:var(--fs-md);text-align:left;cursor:pointer;
   }
   .search-open:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
-  .menu-item.phone-only{display:flex;}
+  .more-sub.phone-only{display:block;}
   .search{display:none;}
   .search.open{
     position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;max-width:none;

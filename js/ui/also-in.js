@@ -85,7 +85,7 @@ export function alsoInQuestion() {
   text.append(
     question,
     el('p', '', 'A card then says, for example, “Also in: 151 (Reverse holo) · My binder”. Your ticks do not change.'),
-    el('p', 'also-ask-later', 'You can change this in More, under Settings.'),
+    el('p', 'also-ask-later', 'You can change this in Settings.'),
   );
   const answer = (cls, label, on) => {
     const b = el('button', cls, label);

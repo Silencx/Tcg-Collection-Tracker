@@ -28,7 +28,7 @@ export function isAllCollapsed(total, collapsedCount) {
   return total > 0 && collapsedCount === total;
 }
 
-/** Label for the "collapse all" control, in the More menu. */
+/** Label for the "collapse all" control, in the Filter menu. */
 export function collapseButtonLabel(allCollapsed) {
   return allCollapsed ? 'Expand all sets' : 'Collapse all sets';
 }

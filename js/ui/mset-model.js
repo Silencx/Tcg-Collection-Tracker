@@ -11,8 +11,11 @@ import { BADGE_ORDER } from '../config.js';
 import { PART_KINDS } from '../api/themes-model.js';
 
 /** @typedef {{name:string, pokes:string[], parts:[string,string][], langs:string[],
- *    cameos:boolean, made:number}} Mset
- *    `name` '' = called after what is in it */
+ *    cameos:boolean, order:''|'new'|'old'|'look', made:number}} Mset
+ *    `name` '' = called after what is in it; `order` '' = never chosen */
+
+/** The orders of a set's cards: newest or oldest sets first, or the same picture together. */
+export const ORDERS = ['new', 'old', 'look'];
 
 export const NAME_MAX = 40;
 const MAX_POKES = 2000;
@@ -50,6 +53,7 @@ export function readMset(raw) {
     ).slice(0, MAX_PARTS),
     langs: Array.isArray(r.langs) ? langs : ['EN'],
     cameos: r.cameos === true,
+    order: ORDERS.includes(r.order) ? r.order : '',
     made: Number(r.made) || 0,
   };
 }

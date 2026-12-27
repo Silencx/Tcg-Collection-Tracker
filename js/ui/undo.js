@@ -1,9 +1,9 @@
 // =============================================================================
 // ui/undo.js — the bar that takes a bulk tick or untick back.
 //
-// Every button that changes many ticks at once goes through bulkTicks: Select all, a set's
+// Every button that changes many ticks at once goes through bulkTicks: Tick all, a set's
 // "☑ Set", True master set's include/exclude all, and the Clear buttons. It keeps what the
-// change did (ticks-model.js), newest last, so Select all followed by Deselect all can be
+// change did (ticks-model.js), newest last, so Tick all followed by Untick all can be
 // undone twice, back to the few cards ticked before.
 //
 // The bar has no timer: it goes when it is dismissed or everything is undone. The changes

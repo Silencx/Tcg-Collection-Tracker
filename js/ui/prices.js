@@ -1,8 +1,8 @@
 // =============================================================================
 // ui/prices.js — prices on hover and in the preview, and the € / $ switch.
 //
-// One setting (state.priceCur: 'eur', 'usd' or 'off') and three places to change it: the
-// gear panel, the toolbar button and the preview. Every control is a `.cur-opt`, painted
+// One setting (state.priceCur: 'eur', 'usd' or 'off') and two places to change it: Settings
+// and the preview. Every control is a `.cur-opt`, painted
 // by syncPriceUI. Off asks TCGdex for nothing.
 //
 // The hover note is one element for the whole page, driven by listeners on the document:
@@ -222,7 +222,7 @@ function paintPreviewPrice() {
 
 // ── THE SWITCH ────────────────────────────────────────────────────────────────
 
-/** Inline-onclick target (gear panel, preview): 'eur', 'usd' or 'off'. */
+/** Inline-onclick target (Settings, preview): 'eur', 'usd' or 'off'. */
 export function setPriceCur(cur) {
   if (isValidPriceCur(cur) && cur !== state.priceCur) {
     state.priceCur = cur;
@@ -233,11 +233,6 @@ export function setPriceCur(cur) {
   syncPriceUI();
 }
 
-/** Inline-onclick target (More): the other currency. */
-export function swapPriceCur() {
-  setPriceCur(state.priceCur === 'usd' ? 'eur' : 'usd');
-}
-
 /** Paint every price control from state; the set total (ui/set-total.js) follows the event. */
 export function syncPriceUI() {
   document.dispatchEvent(new CustomEvent('tcg:price-cur'));
@@ -246,11 +241,4 @@ export function syncPriceUI() {
     b.classList.toggle('active', active);
     b.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
-  const sw = document.getElementById('btn-price-cur');
-  if (!sw) return;
-  sw.hidden = !on() || state.appMode === 'dash';
-  if (!on()) return;
-  const other = state.priceCur === 'usd' ? 'eur' : 'usd';
-  sw.textContent = `Show prices in ${MARKETS[other].label}`;
-  sw.title = `Point at a card to see its ${MARKETS[state.priceCur].name} price. Click for ${MARKETS[other].label} (${MARKETS[other].name}).`;
 }

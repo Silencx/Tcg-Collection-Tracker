@@ -17,10 +17,10 @@ import {
   msetTicks,
   rememberPlace,
   saveFilter,
-  saveSort,
   loadCache,
   saveCache,
   clearCardCache,
+  removeTmsCache,
 } from '../state.js';
 import { LANGUAGES, BADGE_ORDER, CACHE_TTL } from '../config.js';
 import { limitlessJpUrl, tcgdexSymbolUrl } from '../api/images.js';
@@ -35,13 +35,13 @@ import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles, cardIdOf, JP_
 import { openPreview } from './preview.js';
 import { clearImgFailures, imgMeta } from '../api/img-cache.js';
 import { escapeHtml, escapeUrl } from './html.js';
-import { confirmUntick, labelSelectAll, el as mkEl } from './dom.js';
+import { confirmUntick, syncTickAll, el as mkEl } from './dom.js';
 import { estimateGridHeight } from './grid-height.js';
 import { seriesNames, eraKey, eraLabel } from './era-model.js';
 import { setNavReset, setNavRebuild, setNavSync, setNavFilter } from './setnav.js';
 import { bulkTicks } from './undo.js';
 import { createTickView } from './tick-view.js';
-import { gatherByPicture, loadOrder, renderOrderSwitch } from './mset-order.js';
+import { gatherByPicture, loadOrder, renderOrderMenu } from './mset-order.js';
 import { toggleBlockCollapsed, applyCollapseState, resetCollapse } from './collapse.js';
 import { cacheAge } from './notify-model.js';
 import { record as recordNotice } from './notify.js';
@@ -102,9 +102,9 @@ function renderStats() {
   const n = state.printView !== 'off' ? slotCount(shown, state.msPrints) : shown.size;
   const b = document.getElementById('btn-print-sel');
   if (b) b.textContent = `Print selected (${n})`;
-  // What selectAll would do. .done is a tile's own unit: its card, or in the tiles view its print.
+  // .done is a tile's own unit: its card, or in the tiles view its print.
   const allDone = !!document.querySelector(SHOWN_TILES) && !document.querySelector(`${SHOWN_TILES}:not(.done)`);
-  labelSelectAll('btn-select-all', allDone, tickView.view === 'all' ? 'all' : 'shown');
+  syncTickAll('all', { allTicked: allDone, anyTicked: state.checked.size > 0, view: tickView.view });
 }
 
 /** A phone's title above the cards; on a wider screen the bar has the chips and the count. */
@@ -120,8 +120,10 @@ function renderTitle() {
 
 const setName = () => msetName(msetOf(state.msId));
 
+/** Inline-onclick target (More): every tick of the set, also in a language that is not shown. */
 function resetAll() {
-  if (!confirm(`Clear every tick in “${setName()}”? You can undo this until you reload the page.`)) return;
+  const n = state.checked.size;
+  if (!confirmUntick(n, `Untick all ${n} cards in “${setName()}”?`)) return;
   bulkMaster(setName(), () => {
     state.checked.clear();
     state.msPrints.clear();
@@ -129,22 +131,20 @@ function resetAll() {
   syncMasterTicks();
 }
 
-// ── SORT ORDER ────────────────────────────────────────────────────────────────
-function updateSortBtn() {
-  const btn = document.getElementById('btn-sort');
-  if (!btn) return;
-  btn.textContent = `Sort: ${state.sortDesc ? 'newest' : 'oldest'} sets first`;
-  btn.title = state.sortDesc ? 'Currently: newest sets first. Click to reverse.' : 'Currently: oldest sets first. Click to reverse.';
-}
-function toggleSort() {
-  state.sortDesc = !state.sortDesc;
-  saveSort();
-  updateSortBtn();
-  rerenderMaster();
+// ── ORDER ─────────────────────────────────────────────────────────────────────
+const newestFirst = () => state.msOrder !== 'old';
+const byLook = () => state.msOrder === 'look';
+
+/** Another order for the open set. main.js draws it again on 'tcg:msets-changed'. */
+async function setOrder(order) {
+  const id = state.msId;
+  await loadOrder(order);
+  if (byLook() || order === 'look') resetCollapse();
+  changeMset(id, { order });
 }
 
 /**
- * Draw the cards that are already loaded again: another sort order, print view or choice
+ * Draw the cards that are already loaded again: another order, print view or choice
  * of languages. A no-op before the first load, which draws them that way itself.
  */
 function rerenderMaster() {
@@ -184,10 +184,7 @@ function paintMaster(data) {
     run = paintRun;
   // Saved languages this mode does not know would show an empty page for no reason.
   if (state.activeLangs.size && !MASTER_LANGS.some(b => state.activeLangs.has(b))) state.activeLangs = new Set(['EN']);
-  renderOrderSwitch(() => {
-    resetCollapse();
-    rerenderMaster();
-  });
+  renderOrderMenu(state.msOrder, setOrder);
   renderBySet(data.cards, data.setNamesAll || {}, container, data.setMeta || { dates: {}, symbols: {} });
   const isCurrent = () => run === paintRun;
   // These go by Pokémon only.
@@ -208,7 +205,7 @@ function paintMaster(data) {
 
 /** The blocks on the page changed: the side panel, the collapse state and the totals follow. */
 function gridChanged(container) {
-  if (state.msByLook) gatherByPicture(container, () => mkSetBlock(setName(), setName(), null, 'c-green'));
+  if (byLook()) gatherByPicture(container, () => mkSetBlock(setName(), setName(), null, 'c-green'));
   applyCollapseState(container);
   setNavRebuild(container); // from the page: the Japanese sets land in between the others
   countTicks();
@@ -285,7 +282,7 @@ function showTickView() {
   const blocks = [...container.querySelectorAll('.set-block')];
   // Before the first set there is nothing to hold on to.
   const at = window.scrollY > 0 ? blocks.findIndex(b => b.getBoundingClientRect().bottom > top + 8) : -1;
-  const seen = state.msByLook && at >= 0 ? firstTileBelow(container, top) : null;
+  const seen = byLook() && at >= 0 ? firstTileBelow(container, top) : null;
   const gm = gridMetrics(container);
   for (const block of blocks) {
     const tiles = [...block.querySelectorAll('.card[data-id]')];
@@ -427,7 +424,7 @@ export function openMsetPicker() {
   });
 }
 
-/** Inline-onchange target (More): the open set with or without its cameos. */
+/** Inline-onchange target (Filter): the open set with or without its cameos. */
 export function setCameos(on) {
   if (on !== state.msCameos) changeMset(state.msId, { cameos: on });
 }
@@ -746,13 +743,13 @@ function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, sym
   const eraEntries = [...bySeries.entries()].sort((a, b) => {
     const aDate = Math.min(...a[1].map(relDate));
     const bDate = Math.min(...b[1].map(relDate));
-    return state.sortDesc ? bDate - aDate : aDate - bDate;
+    return newestFirst() ? bDate - aDate : aDate - bDate;
   });
 
   eraEntries.forEach(([series, sets]) => {
     const sortedSets = [...sets].sort((a, b) => {
       const diff = relDate(a) - relDate(b);
-      return state.sortDesc ? -diff : diff;
+      return newestFirst() ? -diff : diff;
     });
 
     // Build the whole era detached, then attach it in one go (flushed below).
@@ -878,7 +875,7 @@ function updRefreshBtn(ts) {
   if (!btn) return;
   btn.disabled = false;
   btn.textContent = 'Refresh card data';
-  btn.title = ts ? `Cached ${new Date(ts).toLocaleString()} — click to re-fetch` : 'Fetch data from TCGdex';
+  btn.title = ts ? `Last time: ${new Date(ts).toLocaleString()}` : '';
 }
 
 // ── FETCH ─────────────────────────────────────────────────────────────────────
@@ -921,7 +918,7 @@ function placeInEra(container, si) {
   let at = container.querySelector(`.era-label[data-series="${si.era}"]`)?.nextElementSibling || null;
   while (at && !at.classList.contains('era-label')) {
     const other = parseInt(at.dataset.releaseDate || '0', 10);
-    if (at.classList.contains('set-block') && (state.sortDesc ? other < date : other > date)) return at;
+    if (at.classList.contains('set-block') && (newestFirst() ? other < date : other > date)) return at;
     at = at.nextElementSibling;
   }
   return at;
@@ -945,7 +942,7 @@ function jpSetsInOrder(jp) {
     const x = when(a.date),
       y = when(b.date);
     if (Number.isNaN(x) || Number.isNaN(y)) return Number.isNaN(x) - Number.isNaN(y) || a.bulbaName.localeCompare(b.bulbaName);
-    return state.sortDesc ? y - x : x - y;
+    return newestFirst() ? y - x : x - y;
   });
 }
 
@@ -986,7 +983,7 @@ function asianSetsInOrder(cards) {
     set.names.add(c.setName);
     set.cards.push(c);
   }
-  return [...bySet.values()].sort((a, b) => (a.date === b.date ? 0 : a.date < b.date === state.sortDesc ? 1 : -1));
+  return [...bySet.values()].sort((a, b) => (a.date === b.date ? 0 : a.date < b.date === newestFirst() ? 1 : -1));
 }
 
 function addAsianTile(grid, c) {
@@ -1055,7 +1052,7 @@ function noteFetched({ cards, missing }, before) {
   }
   if (missing.length)
     recordNotice(
-      `Couldn't load ${escapeHtml(missing.join(', '))} (TCGdex unavailable). To retry: More, Refresh card data.`,
+      `Couldn't load ${escapeHtml(missing.join(', '))} (TCGdex unavailable). To retry: Settings, Refresh card data.`,
       'banner-amber',
       { once: 'src-partial' },
     );
@@ -1103,7 +1100,7 @@ async function buildAll(forceRefresh) {
     if (!fresh) {
       loadBanner.remove();
       // BELL, not a banner — see the note above buildAll's loadBanner.
-      recordNotice(`Loaded from cache (${cacheAge(cached.ts)}). To check for new cards: More, Refresh card data.`, 'banner-blue');
+      recordNotice(`Loaded from cache (${cacheAge(cached.ts)}). To check for new cards: Settings, Refresh card data.`, 'banner-blue');
     } else {
       loadBanner.querySelector('.banner-body').textContent = 'Fetching cards, set names and translations…';
       data = await fetchMasterData(forceRefresh, isCurrent);
@@ -1116,7 +1113,7 @@ async function buildAll(forceRefresh) {
     }
 
     // The hosted scans must be known before a tile picks its image. Never rejects.
-    await Promise.all([loadImageIndex(), loadOrder()]);
+    await Promise.all([loadImageIndex(), loadOrder(state.msOrder)]);
     if (!isCurrent()) return;
     paintMaster(data);
     updRefreshBtn(loadCache()?.ts);
@@ -1145,9 +1142,11 @@ function detectNew(oldCards, newCards) {
 function doRefresh() {
   buildAll(true);
 }
+/** Inline-onclick target (Settings): the lists of your Master sets, and those of your binders. */
 function clearCache() {
-  if (!confirm('Clear all cached card data and reload?')) return;
+  if (!confirm('Download all card data again? Your ticks stay.')) return;
   clearCardCache(); // removes all tcgData* keys
+  removeTmsCache();
   clearImgFailures(); // forget which image URLs 404'd, so all are retried
   location.reload();
 }
@@ -1155,4 +1154,4 @@ function clearCache() {
 // ── PUBLIC API ────────────────────────────────────────────────────────────────
 // main.js calls the renders directly and publishes the inline-onclick handlers on
 // window (see main.js GLOBAL HANDLERS).
-export { buildAll, renderPokeChips, updateSortBtn, renderStats, rerenderMaster, clearCache, doRefresh, resetAll, selectAll, toggleSort };
+export { buildAll, renderPokeChips, renderStats, rerenderMaster, clearCache, doRefresh, resetAll, selectAll };

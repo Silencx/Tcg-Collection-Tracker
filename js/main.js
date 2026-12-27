@@ -18,13 +18,11 @@ import { PALETTE_KEY, DEFAULT_MODE, isValidMode } from './config.js';
 import {
   buildAll,
   renderPokeChips,
-  updateSortBtn,
   clearCache,
   doRefresh,
   openMsetPicker,
   resetAll,
   selectAll,
-  toggleSort,
   syncMasterTicks,
   showMasterView,
   renderStats,
@@ -33,7 +31,7 @@ import {
 } from './ui/masterset.js';
 import { closePreview } from './ui/preview.js';
 import { closeTmsPopup } from './ui/tms.js';
-import { rerenderBinder, renderBinder, syncBinder, showBinderView, untickBinder, resetTms, clearTmsCache } from './ui/binder.js';
+import { rerenderBinder, renderBinder, syncBinder, showBinderView, untickBinder, resetTms } from './ui/binder.js';
 import { printSelected, printChecklist, printTmsSelected, printTmsChecklist, printSetSelected, printSetChecklist } from './ui/print.js';
 import { installStorageQuotaHandler } from './ui/banners.js';
 import { installSymbolFallback } from './ui/symbol-fallback.js';
@@ -55,11 +53,12 @@ import { toggleCollapseAll } from './ui/collapse.js';
 import { collapseButtonLabel } from './ui/collapse-model.js';
 import { initNotify, record as recordNotice } from './ui/notify.js';
 import { initHScroll } from './ui/hscroll.js';
-import { renderDashboard, setHomeView } from './ui/dashboard.js';
+import { renderDashboard, setHomeView, syncHomeView } from './ui/dashboard.js';
 import { initMenus } from './ui/menus.js';
+import { initAppPage } from './ui/app-page.js';
 import { renderSetMode, selectAllSet, resetSet, openSetName, syncSetTicks, showSetView } from './ui/setmode.js';
-import { setPrintView, setStandInArt, swapPrintView, syncPrintViewUI } from './ui/printview.js';
-import { initPrices, setPriceCur, swapPriceCur, syncPriceUI } from './ui/prices.js';
+import { setPrintView, setStandInArt, syncPrintViewUI } from './ui/printview.js';
+import { initPrices, setPriceCur } from './ui/prices.js';
 import { setAlsoIn, syncAlsoInUI } from './ui/also-in.js';
 import { initSearch } from './ui/search.js';
 import { initSetTotal } from './ui/set-total.js';
@@ -83,7 +82,7 @@ const PALETTES = ['palette-ocean', 'palette-dusk', 'palette-fire', 'palette-mono
  *
  * The picker used to be duplicated once per mode control row (applyModeUI hides
  * whichever row is inactive, so a single copy inside one of them would vanish in the
- * other mode); it now lives once in the header settings panel. Matching on the value
+ * other mode); it now lives once in Settings. Matching on the value
  * rather than on `this` survives either arrangement.
  */
 function markPaletteActive(cls) {
@@ -161,7 +160,6 @@ const MODE_PANELS = {
   'ms-shelf': 'block',
   'bd-shelf': 'block',
   dyn: '',
-  'ms-order': '',
   'ms-title': '',
   // The row under the tabs.
   'ms-back': '',
@@ -181,31 +179,43 @@ const MODE_PANELS = {
   'print-master': '',
   'print-tms': '',
   'print-set': '',
-  'home-switch': '',
+  'more-menu': '',
   'more-master': '',
+  'more-master-end': '',
   'more-set': '',
   'more-tms': '',
-  'settings-master-only': '',
-  'settings-tms-only': '',
+  'more-tms-end': '',
+  'btn-refresh': '',
   // The open set's bar at the bottom.
   'set-status-bar': 'block',
 };
 
 /** Which of the above each mode shows. Anything not listed is hidden. */
 const MODE_VISIBLE = {
-  dash: ['dash', 'dash-bar', 'home-switch'],
+  dash: ['dash', 'dash-bar'],
   // Master sets and binders with all of them on the page, and with one open.
   shelf: ['ms-shelf'],
   binders: ['bd-shelf'],
   master: [
-    ...['ms-back', 'poke-bar', 'stats', 'ms-view', 'lang-bar', 'ms-title', 'ms-order', 'dyn'],
-    ...['filter-menu', 'print-menu', 'print-items', 'print-master', 'more-master', 'settings-master-only'],
+    ...['ms-back', 'poke-bar', 'stats', 'ms-view', 'lang-bar', 'ms-title', 'dyn'],
+    ...['filter-menu', 'print-menu', 'print-items', 'print-master', 'more-menu', 'more-master', 'more-master-end', 'btn-refresh'],
   ],
   // js/ui/binder.js hides the switch again while the binder is empty or cards are added.
-  tms: ['tms-filter-bar', 'stats', 'tms-view', 'tms-app', 'print-menu', 'print-items', 'print-tms', 'more-tms', 'settings-tms-only'],
+  tms: [
+    'tms-filter-bar',
+    'stats',
+    'tms-view',
+    'tms-app',
+    'print-menu',
+    'print-items',
+    'print-tms',
+    'more-menu',
+    'more-tms',
+    'more-tms-end',
+  ],
   // renderSetMode hides what needs an open set again while the list of sets is showing
   // (OPEN_SET_PARTS in js/ui/setmode.js).
-  set: ['set-bar', 'stats', 'set-view', 'set-app', 'print-menu', 'print-items', 'print-set', 'more-set', 'set-status-bar'],
+  set: ['set-bar', 'stats', 'set-view', 'set-app', 'print-menu', 'print-items', 'print-set', 'more-menu', 'more-set', 'set-status-bar'],
 };
 
 /** Mode-switch button id → the mode it selects. */
@@ -255,15 +265,17 @@ function applyModeUI(mode) {
   document.body.classList.toggle('on-shelf', page !== mode); // it has no controls of its own
   if (page !== 'tms') document.body.classList.remove('binder-open');
   setNavApplyMode(page);
-  syncPrintViewUI(); // the chips/tiles switch belongs to the three checklist modes only
-  syncPriceUI(); // and so does the € / $ one
 }
+
+/** What More is about: the open set or binder. */
+const MORE_TITLE = { master: () => msetName(msetOf(state.msId)), tms: () => binderName(state.bdId), set: () => openSetName() || 'Set' };
 
 function applyModeTitle(mode) {
   const t = MODE_TITLE[mode] || MODE_TITLE[DEFAULT_MODE];
   const h = document.getElementById('page-title');
   if (h) h.textContent = t.h1();
   document.title = t.doc();
+  document.getElementById('more-title').textContent = MORE_TITLE[mode]?.() ?? 'More';
 }
 
 // The Master set whose cards are on the page, and what it was made of then. applyModeUI only
@@ -330,8 +342,8 @@ function closeMset() {
 
 /** A set was made, changed or deleted: here, from search, or in another tab. */
 function onMsetsChanged({ id, what }) {
-  // Its languages are no part of listKey: draw it again on the next visit.
-  if (what === 'langs' && id === state.msId && state.appMode !== 'master') drawn = null;
+  // Its languages and order are no part of listKey: draw it again on the next visit.
+  if ((what === 'langs' || what === 'order') && id === state.msId && state.appMode !== 'master') drawn = null;
   if (state.appMode === 'dash') renderDashboard();
   if (state.appMode !== 'master') return;
   const showsOpen = !document.body.classList.contains('on-shelf');
@@ -464,9 +476,11 @@ migrateCheckedOnBoot(); // one-time: upgrade any old pokemontcg.io checklist ids
 function finishBoot() {
   restorePalette();
   renderPokeChips();
-  updateSortBtn();
   // Build the sidebar shell BEFORE applyModeUI (which shows/hides it) and before
   // buildAll (whose renderBySet fills it via setNavRebuild).
+  syncPrintViewUI();
+  syncHomeView();
+  initAppPage();
   initMenus(); // before initHScroll, which measures the rows where they end up
   initSetNav();
   initSearch();
@@ -556,13 +570,11 @@ Object.assign(window, {
   removeMset,
   resetAll,
   selectAll,
-  toggleSort,
   // My binder + print
   untickBinder,
   renameBinder,
   removeBinder,
   resetTms,
-  clearTmsCache,
   closeTmsPopup,
   printSelected,
   printChecklist,
@@ -580,15 +592,13 @@ Object.assign(window, {
   resetSet,
   // the set list
   toggleSetNav,
-  // collapse (More menu)
+  // collapse (Filter)
   toggleCollapseAll,
-  // per-print tracking (Settings, and the chips/tiles switch in More)
+  // per-print tracking (Settings)
   setPrintView,
   setStandInArt,
-  swapPrintView,
-  // prices (Settings, the preview, and the € / $ switch in More)
+  // prices (Settings and the preview)
   setPriceCur,
-  swapPriceCur,
   // "Also in" (Settings)
   setAlsoIn,
   setCameos,

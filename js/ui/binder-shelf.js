@@ -50,7 +50,7 @@ export function removeBinder(id = state.bdId) {
   const text =
     `Delete the binder “${name}”${cards}? Your other binders, Sets and Master sets are not changed.\n\n` +
     'You can undo this until you reload the page.' +
-    (n ? ' To keep them for later, cancel and make a backup first (More, Back up).' : '');
+    (n ? ' To keep them for later, cancel and back up first (the gear, Back up).' : '');
   if (!confirm(text)) return;
   // What was done in it cannot be undone apart from it any more.
   forgetChanges(book => book.binder === id);

@@ -47,7 +47,7 @@ export function removeMset(id = state.msId) {
   const text =
     `Delete the master set “${name}”${ticks}? Your other sets, Sets and your binders are not changed.\n\n` +
     'You can undo this until you reload the page.' +
-    (n ? ' To keep the ticks for later, cancel and make a backup first (More, Back up).' : '');
+    (n ? ' To keep the ticks for later, cancel and back up first (the gear, Back up).' : '');
   if (!confirm(text)) return;
   // What was done in it cannot be undone apart from it any more.
   forgetChanges(book => book.mset === id);

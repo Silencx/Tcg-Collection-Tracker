@@ -1,5 +1,5 @@
 // =============================================================================
-// ui/menus.js — the menus of the top bar (Print, More, and Filter on a phone).
+// ui/menus.js — the menus of the top bar (Filter, Print and More).
 //
 // Each is a <details class="more-menu"> in index.html, so opening one needs no code. This
 // adds what <details> does not do: closing it again, and moving the controls that have no
@@ -12,10 +12,11 @@ const PHONE = '(max-width:760px)';
 
 /** [what moves, where it goes on a phone]. In this order inside each menu. */
 const MOVES = [
+  ['app-open', 'top-row'],
   ['print-items', 'print-slot'],
   ['poke-bar', 'filter-slot'],
-  ['lang-bar', 'filter-slot'],
-  ['set-nav-toggle', 'filter-slot'],
+  ['lang-bar', 'filter-slot-2'],
+  ['set-nav-toggle', 'filter-slot-2'],
 ];
 
 const menus = () => document.querySelectorAll('.more-menu');

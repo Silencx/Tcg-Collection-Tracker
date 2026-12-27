@@ -12,9 +12,11 @@
 </head>
 <body>
 
-<!-- PHONE ONLY: the way into search, above the bar that stays. More has one too, for
-     further down the page. Both open #search (js/ui/search.js). -->
+<!-- PHONE ONLY: the way into search (js/ui/search.js), above the bar that stays. The gear
+     moves in beside it (js/ui/menus.js). -->
+<div class="top-row" id="top-row">
 <button type="button" class="search-open" id="search-open"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>Search any card, set or number</button>
+</div>
 
 <!-- STICKY TOP: the bar with the tabs, and under it the page's own controls -->
 <div class="sticky-top">
@@ -39,11 +41,17 @@
     </div>
     <div class="search-panel" id="search-panel" hidden></div>
   </div>
-  <!-- PHONE ONLY, Master sets only: the page's controls that have no room in the bar.
-       js/ui/menus.js moves them in here and back. -->
+  <!-- An open Master set: which of its cards you see. On a phone the page's controls that
+       have no room in the bar are in here too: js/ui/menus.js moves them in and back. -->
   <details class="more-menu filter-menu" id="filter-menu">
     <summary class="btn">Filter</summary>
-    <div class="more-panel"><div class="sheet-head"><span>Filter</span><button type="button" class="sheet-close" aria-label="Close">&times;</button></div><div id="filter-slot"></div></div>
+    <div class="more-panel"><div class="sheet-head"><span>Filter</span><button type="button" class="sheet-close" aria-label="Close">&times;</button></div>
+      <div class="filter-slot" id="filter-slot"></div>
+      <!-- Hidden for a set without Pokémon (js/ui/masterset.js, syncCameosUI). -->
+      <label class="menu-item menu-toggle" id="more-cameos" title="Also cards of others that have a Pokémon of this set in the picture">Include cameo cards<input type="checkbox" role="switch" class="toggle" onchange="setCameos(this.checked)"></label>
+      <div class="filter-slot" id="filter-slot-2"></div>
+      <button class="menu-item" id="more-collapse-all" onclick="toggleCollapseAll()" title="Hide every set&#8217;s cards. Collapsed sets are not reachable with Ctrl+F.">Collapse all sets</button>
+    </div>
   </details>
   <!-- On a phone #print-items moves into More (js/ui/menus.js). Every mode's group opens
        with the card sheets, then Print checklist: tests/palette-manifest.test.mjs. -->
@@ -51,7 +59,6 @@
     <summary class="btn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>Print</summary>
     <div class="more-panel">
       <div id="print-items">
-        <span class="menu-label">Print</span>
         <div id="print-master">
           <button class="menu-item" id="btn-print-sel" onclick="printSelected()">Print selected</button>
           <button class="menu-item" onclick="printChecklist()" title="Every card on this page, with your ticks">Print checklist</button>
@@ -73,131 +80,46 @@
       </div>
     </div>
   </details>
-  <!-- Everything used less often. One copy for every mode: applyModeUI (js/main.js) shows
-       the parts that belong to the mode on screen. -->
+  <!-- What you do with the open set or binder, whose name is on top (js/main.js). One copy for
+       every mode: applyModeUI shows the parts that belong to the mode on screen. What is about
+       the whole app is behind the gear. -->
   <details class="more-menu" id="more-menu">
-    <summary class="btn" id="more-summary" aria-label="More"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.1M12 12h.1M19 12h.1" stroke-width="3.5"/></svg>More<span class="notif-count" id="notif-count" hidden>0</span></summary>
+    <summary class="btn" id="more-summary"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.1M12 12h.1M19 12h.1" stroke-width="3.5"/></svg>More</summary>
     <div class="more-panel">
-      <div class="sheet-head"><span>More</span><button type="button" class="sheet-close" aria-label="Close">&times;</button></div>
-      <button type="button" class="menu-item phone-only" id="more-search">Search cards</button>
-      <!-- js/ui/dashboard.js setHomeView; remembered on this device. -->
-      <div id="home-switch" class="menu-group">
-        <span class="menu-label">Home shows</span>
-        <div class="theme-grid pv-grid sia-grid" role="group" aria-label="What Home shows">
-          <button class="theme-opt home-opt" data-home="continue" aria-pressed="true" onclick="setHomeView('continue')">Continue</button>
-          <button class="theme-opt home-opt" data-home="overview" aria-pressed="false" onclick="setHomeView('overview')">Overview</button>
-        </div>
+      <div class="sheet-head"><span id="more-title">More</span><button type="button" class="sheet-close" aria-label="Close">&times;</button></div>
+      <div class="menu-group" id="more-master">
+        <button class="menu-item" id="btn-select-all" onclick="selectAll()">Tick all</button>
+        <button class="menu-item" id="btn-untick-all" onclick="resetAll()">Untick all</button>
+        <!-- js/ui/mset-order.js -->
+        <details class="more-sub" id="order-menu">
+          <summary class="menu-item">Order</summary>
+          <div class="sub-body" id="ms-order" role="group" aria-label="Order of the cards"></div>
+        </details>
       </div>
-      <div id="print-slot"></div>
-      <div id="more-master" class="menu-group">
-        <!-- Hidden for a set without Pokémon (js/ui/masterset.js, syncCameosUI). -->
-        <label class="menu-item menu-toggle" id="more-cameos" title="Also cards of others that have a Pokémon of this set in the picture">Include cameo cards<input type="checkbox" role="switch" class="toggle" onchange="setCameos(this.checked)"></label>
-        <button class="menu-item" id="btn-sort" data-stay onclick="toggleSort()">Newest sets first</button>
-        <button class="menu-item" id="more-collapse-all" onclick="toggleCollapseAll()" title="Hide every set&#8217;s cards. Collapsed sets are not reachable with Ctrl+F.">Collapse all sets</button>
-        <button class="menu-item" id="btn-select-all" onclick="selectAll()">Select all</button>
-        <button class="menu-item" id="btn-refresh" onclick="doRefresh()">Refresh card data</button>
-        <button class="menu-item" onclick="renameMset()">Rename this set</button>
-        <button class="menu-item btn-danger" onclick="removeMset()">Delete this set</button>
+      <div class="menu-group" id="more-set">
+        <button class="menu-item" id="btn-select-set" onclick="selectAllSet()">Tick all</button>
+        <button class="menu-item" id="btn-untick-set" onclick="resetSet()">Untick all</button>
       </div>
-      <!-- Clear acts ONLY on the open set's own checklist. -->
-      <div id="more-set" class="menu-group">
-        <button class="menu-item" id="btn-select-set" onclick="selectAllSet()">Select all</button>
-        <button class="menu-item btn-danger" onclick="resetSet()">Clear this set</button>
-      </div>
-      <div id="more-tms" class="menu-group">
+      <div class="menu-group" id="more-tms">
         <button class="menu-item" onclick="untickBinder()" title="Your cards stay in the binder, as missing">Untick all</button>
-        <button class="menu-item" onclick="renameBinder()">Rename this binder</button>
-        <button class="menu-item btn-danger" onclick="removeBinder()">Delete this binder</button>
       </div>
-      <div class="menu-group">
-        <!-- Chips ⇄ tiles, while per-print tracking is on; label from js/ui/printview.js. -->
-        <button class="menu-item" id="btn-print-view" hidden onclick="swapPrintView()">Prints as tiles</button>
-        <!-- € ⇄ $; label from js/ui/prices.js. -->
-        <button class="menu-item" id="btn-price-cur" data-stay hidden onclick="swapPriceCur()">Prices in &euro;</button>
-        <details class="more-sub" id="notif-menu">
-          <summary class="menu-item">Messages<span id="notif-new" hidden></span></summary>
-          <!-- renderList wipes its target, so the rows have their own container and the
-               "Clear all" header survives a repaint. -->
-          <div class="sub-body" id="notif-list">
-            <div class="notif-head" id="notif-head" hidden>
-              <button type="button" class="notif-clear" id="notif-clear-all">Clear all</button>
-            </div>
-            <div class="notif-rows" id="notif-rows"></div>
-          </div>
-        </details>
-        <details class="more-sub" id="backup-menu">
-          <summary class="menu-item">Back up, restore or share</summary>
-          <div class="sub-body">
-            <button class="menu-item" onclick="exportData()" title="Download all your data as one file">Back up to a file</button>
-            <label class="menu-item" title="Replace what is here with a backup file">Restore a backup<input type="file" accept="application/json,.json" class="sr-only" onchange="importData(this)"></label>
-            <button class="menu-item" onclick="shareSession()" title="Copy a link to your current view: page, the open master set, filters, sort and theme. No ticks.">Share view</button>
-            <button class="menu-item" onclick="openSharedView()" title="Open a view someone shared with you">Open shared view</button>
-          </div>
-        </details>
-        <details class="more-sub" id="settings-menu">
-          <summary class="menu-item">Settings</summary>
-          <div class="sub-body">
-            <span class="settings-label">Appearance</span>
-            <div class="theme-grid">
-              <button class="theme-opt active" data-palette="" onclick="setPalette(this,'')"><span class="theme-dot" style="background:linear-gradient(135deg,#1a3a2a,#c8a400)"></span>Forest</button>
-              <button class="theme-opt" data-palette="palette-ocean" onclick="setPalette(this,'palette-ocean')"><span class="theme-dot" style="background:linear-gradient(135deg,#0d2137,#29b6f6)"></span>Ocean</button>
-              <button class="theme-opt" data-palette="palette-dusk" onclick="setPalette(this,'palette-dusk')"><span class="theme-dot" style="background:linear-gradient(135deg,#2a1a3a,#ce93d8)"></span>Dusk</button>
-              <button class="theme-opt" data-palette="palette-fire" onclick="setPalette(this,'palette-fire')"><span class="theme-dot" style="background:linear-gradient(135deg,#3a1a0d,#ff8f00)"></span>Fire</button>
-              <button class="theme-opt" data-palette="palette-mono" onclick="setPalette(this,'palette-mono')"><span class="theme-dot" style="background:linear-gradient(135deg,#1c1c1c,#9e9e9e)"></span>Mono</button>
-              <button class="theme-opt" data-palette="palette-dark" onclick="setPalette(this,'palette-dark')"><span class="theme-dot" style="background:linear-gradient(135deg,#0f1216,#3a4552)"></span>Dark</button>
-            </div>
-            <!-- Per-print tracking (js/ui/printview.js). One choice for all three checklists;
-                 Off is the plain "have this card" checklist. -->
-            <span class="settings-label">Print variants</span>
-            <div class="theme-grid pv-grid" role="group" aria-label="How to track print variants">
-              <button class="theme-opt pv-opt" data-pv="off" aria-pressed="true" onclick="setPrintView('off')" title="Tick cards only — the plain checklist">Off</button>
-              <button class="theme-opt pv-opt" data-pv="chips" aria-pressed="false" onclick="setPrintView('chips')" title="One tile per card, with a chip to tick each print (normal, reverse holo, holo…)">Chips</button>
-              <button class="theme-opt pv-opt" data-pv="tiles" aria-pressed="false" onclick="setPrintView('tiles')" title="Every print gets its own tile">Tiles</button>
-            </div>
-            <!-- js/ui/printview.js setStandInArt; the badge on such a tile is .art-tag. -->
-            <span class="settings-label">Missing scans</span>
-            <div class="theme-grid pv-grid sia-grid" role="group" aria-label="What to show for a card with no scan">
-              <button class="theme-opt sia-opt" data-sia="on" aria-pressed="true" onclick="setStandInArt(true)" title="Show the same card in English or Japanese, marked &quot;EN art&quot; or &quot;JP art&quot;">Other language</button>
-              <button class="theme-opt sia-opt" data-sia="off" aria-pressed="false" onclick="setStandInArt(false)" title="Show a placeholder instead">Placeholder</button>
-            </div>
-            <!-- js/ui/prices.js. Two markets, not a conversion; Off asks for no prices at all. -->
-            <span class="settings-label">Prices</span>
-            <div class="theme-grid pv-grid" role="group" aria-label="Which prices to show">
-              <button class="theme-opt cur-opt" data-cur="eur" aria-pressed="true" onclick="setPriceCur('eur')" title="Cardmarket prices, in euros">&euro; Euro</button>
-              <button class="theme-opt cur-opt" data-cur="usd" aria-pressed="false" onclick="setPriceCur('usd')" title="TCGplayer prices, in dollars">$ Dollar</button>
-              <button class="theme-opt cur-opt" data-cur="off" aria-pressed="false" onclick="setPriceCur('off')" title="Show no prices">Off</button>
-            </div>
-            <!-- js/ui/also-in.js. Hide until someone says yes; Home asks once. -->
-            <span class="settings-label">Cards in other collections</span>
-            <div class="theme-grid pv-grid sia-grid" role="group" aria-label="When a card is also in another collection">
-              <button class="theme-opt also-opt" data-also="on" aria-pressed="false" onclick="setAlsoIn(true)" title="A card says which of your other collections it is in">Show</button>
-              <button class="theme-opt also-opt" data-also="off" aria-pressed="true" onclick="setAlsoIn(false)" title="Do not mention your other collections">Hide</button>
-            </div>
-            <!-- js/ui/offline.js -->
-            <span class="settings-label">Without internet</span>
-            <p class="settings-note" id="offline-state"></p>
-            <!-- js/ui/install.js -->
-            <span class="settings-label">Install app</span>
-            <p class="settings-note" id="install-state"></p>
-            <div class="theme-grid pv-grid sia-grid">
-              <button class="theme-opt" id="install-app" hidden>Install</button>
-            </div>
-            <!-- Mode-specific: they act on different data. applyModeUI shows at most one. -->
-            <div id="settings-master-only">
-              <span class="settings-label">This master set</span>
-              <button class="menu-item" onclick="clearCache()" title="Clear cached card data and reload">Clear cache</button>
-              <button class="menu-item btn-danger" onclick="resetAll()">Clear all ticks</button>
-            </div>
-            <div id="settings-tms-only">
-              <span class="settings-label">This binder</span>
-              <button class="menu-item" onclick="clearTmsCache()" title="Clear cached card data">Clear cache</button>
-              <button class="menu-item btn-danger" onclick="resetTms()">Empty this binder</button>
-            </div>
-          </div>
-        </details>
+      <!-- Phone only: the header has a button for it. -->
+      <details class="more-sub phone-only" id="more-print">
+        <summary class="menu-item">Print</summary>
+        <div class="sub-body" id="print-slot"></div>
+      </details>
+      <div class="menu-group" id="more-master-end">
+        <button class="menu-item" onclick="renameMset()">Rename</button>
+        <button class="menu-item btn-danger" onclick="removeMset()">Delete</button>
+      </div>
+      <div class="menu-group" id="more-tms-end">
+        <button class="menu-item" onclick="renameBinder()">Rename</button>
+        <button class="menu-item btn-danger" onclick="resetTms()">Take out all cards</button>
+        <button class="menu-item btn-danger" onclick="removeBinder()">Delete</button>
       </div>
     </div>
   </details>
+  <button type="button" class="btn app-open" id="app-open" aria-haspopup="dialog" aria-label="App and settings" title="App and settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.8"/><path d="M12 2v3.2M12 18.8V22M2 12h3.2M18.8 12H22M4.9 4.9l2.3 2.3M16.8 16.8l2.3 2.3M19.1 4.9l-2.3 2.3M7.2 16.8l-2.3 2.3"/></svg><span class="notif-count" id="notif-count" hidden>0</span></button>
   <!-- Banners are appended into #dyn, which nothing announces. This is the live region
        instead — never #dyn itself, which would try to announce a 776-tile render. -->
   <div id="notif-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
@@ -217,7 +139,7 @@
        row, and on a phone above the cards (#ms-title). Adding is a MODAL
        (js/ui/mset-picker.js), not a field in this row: it needs room for the results. -->
   <div class="bar-part" id="poke-bar">
-    <span class="menu-label phone-only">In this set</span>
+    <span class="menu-label phone-only">Cards of</span>
     <div class="poke-chips" id="poke-chips"></div>
     <button class="poke-add-btn" onclick="openMsetPicker()" title="Add or remove Pokémon, illustrators and themes">+ Add</button>
   </div>
@@ -257,8 +179,6 @@
 <div id="ms-shelf"></div>
 <div id="bd-shelf"></div>
 <div class="phone-title" id="ms-title"></div>
-<!-- Per set, or same picture together (js/ui/mset-order.js). -->
-<div class="mset-order" id="ms-order"></div>
 <div id="dyn"></div>
 <div id="tms-app"></div>
 <div id="set-app"></div>
@@ -321,24 +241,119 @@
 </div>
 
 
-<!-- Data sources. Keep PokéWallet's line for as long as its card list is published
-     (README, "Japanese card catalogue"); the others are credited because the app is
-     built on them. -->
-<footer class="site-credits">
-  Card data &amp; images: <a href="https://www.tcgdex.net/" target="_blank" rel="noopener">TCGdex</a>
-  · Japanese card data: <a href="https://pokewallet.io/" target="_blank" rel="noopener">PokéWallet</a>
-  and <a href="https://bulbapedia.bulbagarden.net/" target="_blank" rel="noopener">Bulbapedia</a>
-  · Japanese scans: <a href="https://limitlesstcg.com/" target="_blank" rel="noopener">Limitless TCG</a>
-  and <a href="https://pokewallet.io/" target="_blank" rel="noopener">PokéWallet</a>
-  · English scans TCGdex lacks: <a href="https://github.com/PokemonTCG/pokemon-tcg-data" target="_blank" rel="noopener">pokemon-tcg-data</a>
-  · Pokémon names: <a href="https://pokeapi.co/" target="_blank" rel="noopener">PokéAPI</a>
-  · Cameos: <a href="https://docs.google.com/spreadsheets/d/18nIkOgqQrHZTz0TrH_gL1e1nL1RcHiCmPF5finAjToY" target="_blank" rel="noopener">RotomAmiti's Cameo Pokémon Card Database</a>
-  · Cards no source lists: reported by collectors (<a href="https://github.com/Silencx/Tcg-Collection-Tracker/issues/new?template=missing-card.yml" target="_blank" rel="noopener">report a missing card</a>)
-  · Prints TCGdex lacks and the reverse holo check: <a href="https://www.tcgplayer.com/" target="_blank" rel="noopener">TCGplayer</a> via <a href="https://tcgcsv.com/" target="_blank" rel="noopener">TCGCSV</a>
-  · Prices: <a href="https://www.cardmarket.com/" target="_blank" rel="noopener">Cardmarket</a> (€)
-  and <a href="https://www.tcgplayer.com/" target="_blank" rel="noopener">TCGplayer</a> ($) via TCGdex
-  <br>Not affiliated with, endorsed or sponsored by Nintendo, The Pokémon Company or The Pokémon Company International.
-</footer>
+<!-- THE APP PAGE, behind the gear (js/ui/app-page.js): what is about the whole app, not about
+     one set. One list, and a view for each line in it. -->
+<div class="picker-overlay app-page" id="app-page">
+  <div class="picker-modal app-view" id="app-menu" role="dialog" aria-modal="true" aria-label="App" hidden>
+    <div class="picker-head"><h2 class="picker-title">App</h2><button type="button" class="picker-close" aria-label="Close">&times;</button></div>
+    <div class="picker-body">
+      <button type="button" class="menu-item app-row" data-view="notif-menu">Messages<span class="app-new" id="notif-new" hidden></span></button>
+      <button type="button" class="menu-item app-row" data-view="backup-menu">Back up, restore or share</button>
+      <button type="button" class="menu-item app-row" data-view="settings-menu">Settings</button>
+      <a class="menu-item" href="https://github.com/Silencx/Tcg-Collection-Tracker/issues/new?template=missing-card.yml" target="_blank" rel="noopener">Report a missing card</a>
+      <button type="button" class="menu-item app-row" data-view="about-menu">About and credits</button>
+    </div>
+  </div>
+  <div class="picker-modal app-view" id="notif-menu" role="dialog" aria-modal="true" aria-label="Messages" hidden>
+    <div class="picker-head"><button type="button" class="app-back">&#8249; Back</button><h2 class="picker-title">Messages</h2><button type="button" class="picker-close" aria-label="Close">&times;</button></div>
+    <div class="picker-body">
+      <!-- renderList wipes its target, so the rows have their own container and the
+           "Clear all" header survives a repaint. -->
+      <div class="notif-head" id="notif-head" hidden>
+        <button type="button" class="notif-clear" id="notif-clear-all">Clear all</button>
+      </div>
+      <div class="notif-rows" id="notif-rows"></div>
+    </div>
+  </div>
+  <div class="picker-modal app-view" id="backup-menu" role="dialog" aria-modal="true" aria-label="Back up, restore or share" hidden>
+    <div class="picker-head"><button type="button" class="app-back">&#8249; Back</button><h2 class="picker-title">Back up, restore or share</h2><button type="button" class="picker-close" aria-label="Close">&times;</button></div>
+    <div class="picker-body">
+      <button class="menu-item" onclick="exportData()" title="Download all your data as one file">Back up to a file</button>
+      <label class="menu-item" title="Replace what is here with a backup file">Restore a backup<input type="file" accept="application/json,.json" class="sr-only" onchange="importData(this)"></label>
+      <button class="menu-item" onclick="shareSession()" title="Copy a link to your current view: page, the open master set, filters, sort and theme. No ticks.">Share view</button>
+      <button class="menu-item" onclick="openSharedView()" title="Open a view someone shared with you">Open shared view</button>
+    </div>
+  </div>
+  <div class="picker-modal app-view" id="settings-menu" role="dialog" aria-modal="true" aria-label="Settings" hidden>
+    <div class="picker-head"><button type="button" class="app-back">&#8249; Back</button><h2 class="picker-title">Settings</h2><button type="button" class="picker-close" aria-label="Close">&times;</button></div>
+    <div class="picker-body">
+      <span class="settings-label">Home shows</span>
+      <!-- js/ui/dashboard.js setHomeView; remembered on this device. -->
+      <div class="theme-grid pv-grid sia-grid" role="group" aria-label="What Home shows">
+        <button class="theme-opt home-opt" data-home="continue" aria-pressed="true" onclick="setHomeView('continue')">Continue</button>
+        <button class="theme-opt home-opt" data-home="overview" aria-pressed="false" onclick="setHomeView('overview')">Overview</button>
+      </div>
+      <span class="settings-label">Appearance</span>
+      <div class="theme-grid">
+        <button class="theme-opt active" data-palette="" onclick="setPalette(this,'')"><span class="theme-dot" style="background:linear-gradient(135deg,#1a3a2a,#c8a400)"></span>Forest</button>
+        <button class="theme-opt" data-palette="palette-ocean" onclick="setPalette(this,'palette-ocean')"><span class="theme-dot" style="background:linear-gradient(135deg,#0d2137,#29b6f6)"></span>Ocean</button>
+        <button class="theme-opt" data-palette="palette-dusk" onclick="setPalette(this,'palette-dusk')"><span class="theme-dot" style="background:linear-gradient(135deg,#2a1a3a,#ce93d8)"></span>Dusk</button>
+        <button class="theme-opt" data-palette="palette-fire" onclick="setPalette(this,'palette-fire')"><span class="theme-dot" style="background:linear-gradient(135deg,#3a1a0d,#ff8f00)"></span>Fire</button>
+        <button class="theme-opt" data-palette="palette-mono" onclick="setPalette(this,'palette-mono')"><span class="theme-dot" style="background:linear-gradient(135deg,#1c1c1c,#9e9e9e)"></span>Mono</button>
+        <button class="theme-opt" data-palette="palette-dark" onclick="setPalette(this,'palette-dark')"><span class="theme-dot" style="background:linear-gradient(135deg,#0f1216,#3a4552)"></span>Dark</button>
+      </div>
+      <!-- Per-print tracking (js/ui/printview.js). One choice for all three checklists;
+           Off is the plain "have this card" checklist. -->
+      <span class="settings-label">Print variants</span>
+      <div class="theme-grid pv-grid" role="group" aria-label="How to track print variants">
+        <button class="theme-opt pv-opt" data-pv="off" aria-pressed="true" onclick="setPrintView('off')" title="Tick cards only — the plain checklist">Off</button>
+        <button class="theme-opt pv-opt" data-pv="chips" aria-pressed="false" onclick="setPrintView('chips')" title="One tile per card, with a chip to tick each print (normal, reverse holo, holo…)">Chips</button>
+        <button class="theme-opt pv-opt" data-pv="tiles" aria-pressed="false" onclick="setPrintView('tiles')" title="Every print gets its own tile">Tiles</button>
+      </div>
+      <!-- js/ui/printview.js setStandInArt; the badge on such a tile is .art-tag. -->
+      <span class="settings-label">Missing scans</span>
+      <div class="theme-grid pv-grid sia-grid" role="group" aria-label="What to show for a card with no scan">
+        <button class="theme-opt sia-opt" data-sia="on" aria-pressed="true" onclick="setStandInArt(true)" title="Show the same card in English or Japanese, marked &quot;EN art&quot; or &quot;JP art&quot;">Other language</button>
+        <button class="theme-opt sia-opt" data-sia="off" aria-pressed="false" onclick="setStandInArt(false)" title="Show a placeholder instead">Placeholder</button>
+      </div>
+      <!-- js/ui/prices.js. Two markets, not a conversion; Off asks for no prices at all. -->
+      <span class="settings-label">Prices</span>
+      <div class="theme-grid pv-grid" role="group" aria-label="Which prices to show">
+        <button class="theme-opt cur-opt" data-cur="eur" aria-pressed="true" onclick="setPriceCur('eur')" title="Cardmarket prices, in euros">&euro; Euro</button>
+        <button class="theme-opt cur-opt" data-cur="usd" aria-pressed="false" onclick="setPriceCur('usd')" title="TCGplayer prices, in dollars">$ Dollar</button>
+        <button class="theme-opt cur-opt" data-cur="off" aria-pressed="false" onclick="setPriceCur('off')" title="Show no prices">Off</button>
+      </div>
+      <!-- js/ui/also-in.js. Hide until someone says yes; Home asks once. -->
+      <span class="settings-label">Cards in other collections</span>
+      <div class="theme-grid pv-grid sia-grid" role="group" aria-label="When a card is also in another collection">
+        <button class="theme-opt also-opt" data-also="on" aria-pressed="false" onclick="setAlsoIn(true)" title="A card says which of your other collections it is in">Show</button>
+        <button class="theme-opt also-opt" data-also="off" aria-pressed="true" onclick="setAlsoIn(false)" title="Do not mention your other collections">Hide</button>
+      </div>
+      <!-- js/ui/offline.js -->
+      <span class="settings-label">Without internet</span>
+      <p class="settings-note" id="offline-state"></p>
+      <!-- js/ui/install.js -->
+      <span class="settings-label">Install app</span>
+      <p class="settings-note" id="install-state"></p>
+      <div class="theme-grid pv-grid sia-grid">
+        <button class="theme-opt" id="install-app" hidden>Install</button>
+      </div>
+      <span class="settings-label">Card data</span>
+      <!-- Only while a Master set is open (js/main.js): it is that set's list. -->
+      <button class="menu-item" id="btn-refresh" onclick="doRefresh()">Refresh card data</button>
+      <button class="menu-item" onclick="clearCache()">Download card data again</button>
+    </div>
+  </div>
+  <div class="picker-modal app-view" id="about-menu" role="dialog" aria-modal="true" aria-label="About and credits" hidden>
+    <div class="picker-head"><button type="button" class="app-back">&#8249; Back</button><h2 class="picker-title">About and credits</h2><button type="button" class="picker-close" aria-label="Close">&times;</button></div>
+    <div class="picker-body">
+      <!-- Keep PokéWallet's line for as long as its card list is published (README, "Japanese
+           card catalogue"); the others are credited because the app is built on them. -->
+      <dl class="credits">
+        <div><dt>Cards and pictures</dt><dd><a href="https://www.tcgdex.net/" target="_blank" rel="noopener">TCGdex</a></dd></div>
+        <div><dt>Japanese cards</dt><dd><a href="https://pokewallet.io/" target="_blank" rel="noopener">PokéWallet</a>, <a href="https://bulbapedia.bulbagarden.net/" target="_blank" rel="noopener">Bulbapedia</a></dd></div>
+        <div><dt>Japanese pictures</dt><dd><a href="https://limitlesstcg.com/" target="_blank" rel="noopener">Limitless TCG</a>, <a href="https://pokewallet.io/" target="_blank" rel="noopener">PokéWallet</a></dd></div>
+        <div><dt>More English pictures</dt><dd><a href="https://github.com/PokemonTCG/pokemon-tcg-data" target="_blank" rel="noopener">pokemon-tcg-data</a></dd></div>
+        <div><dt>More prints</dt><dd><a href="https://www.tcgplayer.com/" target="_blank" rel="noopener">TCGplayer</a>, via <a href="https://tcgcsv.com/" target="_blank" rel="noopener">TCGCSV</a></dd></div>
+        <div><dt>Prices</dt><dd><a href="https://www.cardmarket.com/" target="_blank" rel="noopener">Cardmarket</a> (€), <a href="https://www.tcgplayer.com/" target="_blank" rel="noopener">TCGplayer</a> ($), via TCGdex</dd></div>
+        <div><dt>Pokémon names</dt><dd><a href="https://pokeapi.co/" target="_blank" rel="noopener">PokéAPI</a></dd></div>
+        <div><dt>Cameo cards</dt><dd><a href="https://docs.google.com/spreadsheets/d/18nIkOgqQrHZTz0TrH_gL1e1nL1RcHiCmPF5finAjToY" target="_blank" rel="noopener">RotomAmiti's Cameo Pokémon Card Database</a></dd></div>
+        <div><dt>Cards in no list</dt><dd>reported by collectors</dd></div>
+      </dl>
+      <p class="settings-note">Not affiliated with, endorsed or sponsored by Nintendo, The Pokémon Company or The Pokémon Company International.</p>
+    </div>
+  </div>
+</div>
 
 <!-- App boot. ES modules require http(s):// — use `npm run dev`, dev.sh or dev.bat;
      they do NOT load from a file:// path opened directly in the browser. -->
