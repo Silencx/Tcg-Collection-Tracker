@@ -45,9 +45,10 @@ How each was built, with its measurements, is in this file's git history before 
 - [ ] Owner: collection totals. They need a stored price file, so both markets' terms read
   (their pages refuse automated reading) and TCGdex asked about a weekly sweep of every
   card: its card detail has the prices, at one request per card.
-- [ ] Sets TCGdex does not have, which an override cannot make: Trading Card Game Classic,
-  McDonald's 2026, the Pikachu World Collection, Battle Academy, EX Battle Stadium, and the
-  Alolan Sandslash & Ninetales trainer kit.
+- [ ] Sets TCGdex does not have. Trading Card Game Classic, McDonald's 2026 and the Alolan
+  Sandslash & Ninetales trainer kit are added by hand (`js/api/added-sets.js`; owner,
+  2026-12-27). Not added: Battle Academy and EX Battle Stadium, which are stamped reprints, and
+  the Pikachu World Collection, for later.
 - [ ] World Championship Decks: 826 prints (2026-12-22) wait for TCGdex to name the players.
 - [ ] Small English holes (measured 2026-12-04) for TCGdex or the Missing card form: My First Battle 35–48
   (`mfb`), W Promotional (`wp`), Sample (`sp`), ME promos 111–117.

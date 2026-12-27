@@ -155,7 +155,8 @@ test("the committed data/overrides.json is valid, sorted and in the build's form
   assert.equal(text, formatOverrides(rows), 'written by tools/lib/overrides.mjs');
   const keys = rows.map(r => cardKey(r.lang, r.set, r.number));
   assert.equal(new Set(keys).size, keys.length, 'no card twice');
-  // Imports by hand: #37, 55 Sun & Moon a/b cards; #40, Japanese cards only TCGdex lists.
-  const issues = rows.map(r => r.issue).filter(n => ![37, 40].includes(n));
+  // Imports by hand: #37, 55 Sun & Moon a/b cards; #40, Japanese cards only TCGdex lists;
+  // #80, the sets of js/api/added-sets.js.
+  const issues = rows.map(r => r.issue).filter(n => ![37, 40, 80].includes(n));
   assert.equal(new Set(issues).size, issues.length, 'one row per report');
 });

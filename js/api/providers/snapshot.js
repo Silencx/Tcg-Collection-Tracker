@@ -12,6 +12,8 @@
 // live tcgdex provider's — checklist ids line up either way.
 // =============================================================================
 
+import { withAddedSets } from '../added-sets.js';
+
 // data/ sits at the site root; this module is js/api/providers/snapshot.js.
 const DATA_BASE = new URL('../../../data/', import.meta.url);
 
@@ -57,7 +59,7 @@ async function loadJSON(file) {
  * @param {string[]} [setIds] set ids the caller needs dates for
  */
 export async function getSetMeta(setIds = []) {
-  const snap = await loadJSON('sets.json');
+  const snap = withAddedSets(await loadJSON('sets.json'));
   if (!snap || !snap.builtAt || !snap.names || !Object.keys(snap.names).length) {
     throw new Error('set-meta snapshot not built yet');
   }
@@ -98,7 +100,7 @@ export async function getSetMeta(setIds = []) {
  */
 export async function getSeries() {
   try {
-    const snap = await loadJSON('sets.json');
+    const snap = withAddedSets(await loadJSON('sets.json'));
     return { setSeries: snap?.setSeries || {}, series: snap?.series || {} };
   } catch {
     return { setSeries: {}, series: {} };
