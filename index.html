@@ -21,8 +21,16 @@
   try { c = localStorage.getItem('tcgPalette_v1'); } catch (e) {}
   if (c === null) c = matchMedia('(prefers-color-scheme: dark)').matches ? 'palette-dark' : '';
   document.body.className = 'booting' + (/^palette-[\w-]+$/.test(c) ? ' ' + c : '');
-  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--c-body-bg').trim();
 })();
+// The phone's own bars around the installed app. Chrome gives the top one the meta tag's colour
+// at once. The bottom one, and both in Firefox, have the manifest's, which the browser reads
+// again in its own time.
+window.colourBars = function () {
+  var theme = /palette-[\w-]+/.exec(document.body.className);
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--c-body-bg').trim();
+  document.querySelector('link[rel=manifest]').href = 'manifest/' + (theme ? theme[0] : 'palette-forest') + '.webmanifest';
+};
+colourBars();
 </script>
 
 <!-- PHONE ONLY: the way into search (js/ui/search.js), above the bar that stays. The gear

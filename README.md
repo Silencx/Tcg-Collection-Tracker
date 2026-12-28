@@ -267,6 +267,8 @@ Prices, and the Japanese scans that come from Limitless, need internet.
 To have it on your home screen, see **Install app** in the same place: a button where the
 browser allows one, and else how to do it from the browser's menu.
 On an iPhone that app keeps its own ticks, apart from Safari's: move them with a backup.
+The phone's own bars get the colour of your theme. The one at the bottom follows when the browser
+updates the app, which can take a day or more; installing it again does it at once.
 
 ### Backup, transfer, sharing and themes
 These are behind the gear, under **Back up, move or share**, and the themes in **Settings**. Home

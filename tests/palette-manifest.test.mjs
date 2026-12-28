@@ -5,10 +5,11 @@
 //   index.html                data-colour, data-shade     the choices in Settings
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COLOURS, PALETTES, paletteOf, readPalette } from '../js/ui/palette-model.js';
+import { manifests } from '../tools/build-manifests.mjs';
 import { APP_MODES, PALETTE_KEY } from '../js/config.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -145,4 +146,15 @@ test('every dark theme can be read: 4.5 to 1 for text on its surfaces and white 
 
 test('the first paint reads the same stored theme', () => {
   assert.ok(html.includes(`localStorage.getItem('${PALETTE_KEY}')`));
+});
+
+test('each theme has its manifest, in its own colour (node tools/build-manifests.mjs)', () => {
+  const lines = text => text.replaceAll('\r\n', '\n');
+  const files = manifests(css, read('manifest.webmanifest'));
+  assert.deepEqual(sorted(readdirSync(resolve(ROOT, 'manifest'))), sorted(Object.keys(files)));
+  for (const [name, text] of Object.entries(files)) assert.equal(lines(read(`manifest/${name}`)), text, name);
+  // The same app whichever it reads: Firefox ignores one with another start.
+  const start = (file, m) => new URL(m.start_url, `https://x.test/app/${file}`).href;
+  const [name, text] = Object.entries(files)[0];
+  assert.equal(start(`manifest/${name}`, JSON.parse(text)), start('manifest.webmanifest', JSON.parse(read('manifest.webmanifest'))));
 });

@@ -95,8 +95,7 @@ function applyPaletteClass(cls) {
   document.body.classList.remove(...PALETTES);
   if (cls) document.body.classList.add(cls);
   palette = readPalette(cls);
-  const bars = document.querySelector('meta[name=theme-color]');
-  if (bars) bars.content = getComputedStyle(document.body).getPropertyValue('--c-body-bg').trim();
+  window.colourBars(); // index.html
   const mark = (selector, isOn) =>
     document.querySelectorAll(selector).forEach(b => {
       b.classList.toggle('active', isOn(b));
