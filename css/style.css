@@ -255,8 +255,10 @@ body.palette-dark-mono{
 body{background:var(--c-body-bg);}
 /* Room for the phone's own bar at the bottom. Not in Firefox: on Android it asks for that
    room (Mozilla bug 2057232) though it never draws the page under the bar. */
-:root{--safe-bottom:env(safe-area-inset-bottom,0px);}
-@supports (-moz-appearance:none){:root{--safe-bottom:0px;}}
+/* In Chrome that room comes and goes while you scroll. What stands still on the page takes the
+   most it can be (--safe-most), and the tabs slide instead of changing height: see PHONE. */
+:root{--safe-bottom:env(safe-area-inset-bottom,0px);--safe-most:env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px));}
+@supports (-moz-appearance:none){:root{--safe-bottom:0px;--safe-most:0px;}}
 /* Until js/main.js has put everything in its place, only the tabs show. */
 .booting :is(.top-row,.sticky-top,.sticky-top *){visibility:hidden;}
 .booting :is(.mode-toggle,.mode-toggle *){visibility:visible;}
@@ -1660,7 +1662,7 @@ body.on-shelf .header{border-radius:12px;}
    The two halves of the bar melt together (display:contents) so that one flex row can hold
    parts of both. */
 @media (max-width:760px){
-  :root{--tabs-h:calc(56px + var(--safe-bottom));}
+  :root{--tabs-h:calc(56px + var(--safe-most));}
   body{padding-top:0;padding-bottom:var(--tabs-h);}
   main{padding:10px 8px;}
 
@@ -1711,7 +1713,9 @@ body.on-shelf .header{border-radius:12px;}
 
   /* The tabs. */
   .mode-toggle{
-    position:fixed;left:0;right:0;bottom:0;margin:0;padding-bottom:var(--safe-bottom);
+    position:fixed;left:0;right:0;margin:0;padding-bottom:var(--safe-most);
+    /* Written out: Chrome moves this along with its own bar only in this form. */
+    bottom:calc(env(safe-area-inset-bottom,0px) - env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px)));
     border:0;border-top:1px solid var(--c-border-strong);border-radius:0;background:var(--c-surface);
   }
   .mode-btn{flex:1;flex-direction:column;justify-content:center;gap:3px;min-width:0;height:55px;padding:0 2px;color:var(--c-text-dim);font-size:var(--fs-sm);}
