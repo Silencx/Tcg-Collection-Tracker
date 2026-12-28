@@ -177,7 +177,7 @@ function variantBadgesHtml(v) {
 export const cameoLine = names => `${names.join(' and ')} ${names.length > 1 ? 'are' : 'is'} in the picture`;
 
 let footerTemplate = null; // cloned per tile, like the placeholder
-function mkFooter({ localId, badge, color, variants, print, note, cameo }) {
+function mkFooter({ localId, badge, color, variants, note, cameo }) {
   if (!footerTemplate) {
     footerTemplate = el('div', 'card-footer');
     footerTemplate.innerHTML =
@@ -200,7 +200,6 @@ function mkFooter({ localId, badge, color, variants, print, note, cameo }) {
     c.title = cameoLine(cameo);
     lang.before(c);
   }
-  if (print) lang.before(mkPrintTag(print));
   return f;
 }
 
@@ -237,9 +236,11 @@ export function mkTile({ cardId, name, localId, badge, color, art, variants, pri
     line.title = labelTitle || label;
     tile.append(line);
   }
+  // The version stands in the same place in both views: above the number.
   if (chips) tile.append(mkPrintChips(chips));
+  else if (print) tile.append(mkPrintTag(print));
   // With prints tracked, the chips or the print tag say what the badges did.
-  tile.append(mkFooter({ localId, badge, color, print, note, cameo, variants: print || chips ? null : variants }));
+  tile.append(mkFooter({ localId, badge, color, note, cameo, variants: print || chips ? null : variants }));
   return tile;
 }
 

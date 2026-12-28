@@ -1233,12 +1233,14 @@ body.on-shelf .header{border-radius:12px;}
 .pchip:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
 @media (hover:hover){ .pchip:hover{border-color:#c8a400;color:var(--c-text,#222);} .pchip[aria-pressed="true"]:hover{color:#ffe082;} }
 /* Tiles view: the print a tile stands for, in the footer where the badges were. */
-.ptag{font-size:clamp(12px,6cqw,13px);font-weight:bold;line-height:1.4;padding:1px clamp(2px,1.8cqw,5px);border-radius:3px;background:#3a2f00;color:#ffd54f;border:1px solid rgba(255,213,79,.45);letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.ptag{font-size:clamp(12px,6cqw,13px);font-weight:bold;line-height:1.4;padding:1px clamp(2px,1.8cqw,5px);border-radius:3px;color:var(--c-text-dim);border:1px solid var(--c-border-strong);letter-spacing:.3px;overflow-wrap:anywhere;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+/* Yellow when you have it, as a pressed chip is. */
+[aria-checked="true"] .ptag{background:#3a2f00;color:#ffd54f;border-color:#c8a400;}
 .ptag-inferred{border-style:dashed;}
 /* Owned, but no print recorded yet — every checklist saved before this feature. A hint,
    not an error: dashed gold outline on the tile (chips view) or on each print tile. */
 .card.prints-unset,.tms-popup-card.prints-unset{border-style:dashed;border-color:#c8a400;}
-.card.prints-unset .pchips::before{content:'Which one?';flex:0 0 100%;text-align:center;font-size:clamp(12px,6cqw,13px);color:var(--c-text-dim);}
+.card.prints-unset .pchips:not(.ptag-row)::before{content:'Which one?';flex:0 0 100%;text-align:center;font-size:clamp(12px,6cqw,13px);color:var(--c-text-dim);}
 #btn-print-view[hidden]{display:none;}
 /* (.chk / .chk-hit removed with the per-card checkbox — the whole tile is the toggle
    now and colour is the state. The print sheet keeps its own .chk-col checkbox, which
@@ -1498,7 +1500,7 @@ body.on-shelf .header{border-radius:12px;}
 @media (prefers-reduced-motion:reduce){ .picker-tile{transition:none;} .picker-tile:hover{transform:none;} }
 @media print{.picker-overlay{display:none!important;}}
 /* The first setup (js/ui/setup.js). Its cards are the app's own tiles. */
-.setup .picker-modal{width:min(94vw,680px);height:min(86vh,760px);color:var(--c-text);}
+.setup .picker-modal{width:min(94vw,820px);height:min(95vh,690px);max-height:none;color:var(--c-text);}
 .setup-head{display:flex;align-items:center;gap:10px;padding:10px 12px;color:#fff;background:linear-gradient(135deg,var(--c-accent1),var(--c-accent2));}
 .setup-head .app-back{min-height:44px;min-width:76px;}
 .setup-head :focus-visible{outline:2px solid #fff;outline-offset:2px;}
@@ -1511,20 +1513,24 @@ body.on-shelf .header{border-radius:12px;}
 .setup .preview-btn{display:none;}
 .setup-lead{margin:0 0 12px;font-size:var(--fs-md);line-height:1.45;}
 .setup-hint{margin:10px 0 14px;font-size:var(--fs-base);line-height:1.45;color:var(--c-text-dim);}
-.setup-demo{display:grid;grid-template-columns:repeat(3,minmax(0,130px));justify-content:center;gap:8px;padding:12px;border-radius:10px;background:var(--c-body-bg);border:1px solid var(--c-border-soft);}
+.setup-demo{display:grid;grid-template-columns:repeat(3,minmax(0,108px));justify-content:center;gap:8px;padding:12px;border-radius:10px;background:var(--c-body-bg);border:1px solid var(--c-border-soft);}
 .setup-two,.setup-three{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;}
 .setup-three{grid-template-columns:repeat(3,1fr);}
 .setup .theme-opt{min-height:44px;font-size:var(--fs-base);}
 .setup-restore{display:block;width:fit-content;margin:10px auto 0;padding:10px 0;cursor:pointer;}
 .setup-restore:focus-within{outline:2px solid var(--c-accent-ink);}
-.setup-way{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:12px;align-items:center;margin-bottom:10px;padding:10px;border:2px solid var(--c-border-strong);border-radius:11px;cursor:pointer;}
+/* Side by side, so all three are seen at once; under each other on a phone. */
+.setup-ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+.setup-way{display:grid;grid-template-rows:subgrid;grid-row:span 2;gap:12px;align-items:start;padding:10px;border:2px solid var(--c-border-strong);border-radius:11px;cursor:pointer;}
 .setup-way:has(.pv-opt.active),.setup-goal[aria-pressed=true]{border-color:var(--c-accent-ink);background:var(--c-surface-3);}
 .setup-pick,.setup-goal{border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;}
 .setup-pick{min-height:44px;padding:4px;}
 .setup-pick strong,.setup-goal strong{display:block;font-size:var(--fs-lg);}
 .setup-pick span,.setup-goal-text span{color:var(--c-text-dim);font-size:var(--fs-base);line-height:1.4;}
 .setup-pick.active strong::after,.setup-goal[aria-pressed=true] strong::after{content:' ✓';color:var(--c-accent-ink);}
-.setup-way-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.setup-way-cards{display:flex;justify-content:center;gap:8px;}
+.setup-way-cards .card{flex:0 1 108px;min-width:0;}
+.setup-way-cards .lang{display:none;} /* not what this step is about, and the row is short */
 .setup-way .pchips{gap:6px;}
 .setup-way .pchip{min-height:44px;flex:1 1 100%;font-size:var(--fs-base);}
 /* A reverse holo shines everywhere but in its picture. */
@@ -1544,8 +1550,10 @@ body.on-shelf .header{border-radius:12px;}
   .setup .picker-body{padding:14px 12px;}
   .setup-head{padding-top:calc(10px + env(safe-area-inset-top,0px));}
   .setup .picker-foot{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));}
-  .setup-way{grid-template-columns:minmax(0,1fr);}
-  .setup-way-cards{grid-template-columns:repeat(2,minmax(0,150px));}
+  .setup-ways{grid-template-columns:minmax(0,1fr);}
+  .setup-demo{grid-template-columns:repeat(3,minmax(0,130px));}
+  .setup-way-cards{justify-content:flex-start;}
+  .setup-way-cards .card{flex-basis:150px;}
   .setup-goal{grid-template-columns:104px minmax(0,1fr);}
 }
 /* A question of the app itself (js/ui/ask.js). */

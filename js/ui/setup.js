@@ -82,7 +82,9 @@ function versionStep() {
     way.addEventListener('keydown', e => (e.key === ' ' || e.key === 'Enter') && e.target.closest('.card') && setPrintView(view));
     return way;
   });
-  return [el('p', 'setup-lead', 'Reverse holo: the card shines around the picture. Do you want to tick it separately?'), ...ways];
+  const row = el('div', 'setup-ways');
+  row.append(...ways);
+  return [el('p', 'setup-lead', 'Reverse holo: the card shines around the picture. Do you want to tick it separately?'), row];
 }
 
 const GOALS = [
