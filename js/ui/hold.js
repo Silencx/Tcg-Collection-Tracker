@@ -34,7 +34,7 @@ export function onHold(container, tileAt, open) {
     from = { x: e.clientX, y: e.clientY };
     timer = setTimeout(() => {
       from = null;
-      swallowClick();
+      swallowRest();
       navigator.vibrate?.(10);
       learned();
       open(tile);
@@ -49,14 +49,18 @@ export function onHold(container, tileAt, open) {
   container.addEventListener('click', e => touch && tileAt(e) && showTip());
 }
 
-/** The finger that held still comes up, and that can count as a tap: on the tile, or on what opened over it. */
-function swallowClick() {
+/**
+ * What else the same hold brings, on the tile or on what opened over it: the phone's own menu
+ * (save image) just after, and a tap when the finger comes up.
+ */
+function swallowRest() {
   const refuse = e => {
     e.preventDefault();
     e.stopPropagation();
   };
-  const done = () => setTimeout(() => document.removeEventListener('click', refuse, true), 400);
-  document.addEventListener('click', refuse, true);
+  const kinds = ['click', 'contextmenu'];
+  const done = () => setTimeout(() => kinds.forEach(k => document.removeEventListener(k, refuse, true)), 400);
+  kinds.forEach(k => document.addEventListener(k, refuse, true));
   document.addEventListener('pointerup', done, { once: true, capture: true });
   document.addEventListener('pointercancel', done, { once: true, capture: true });
 }

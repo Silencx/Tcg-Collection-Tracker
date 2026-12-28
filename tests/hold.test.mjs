@@ -29,9 +29,12 @@ test('a finger that stays opens the card, and its lifting ticks nothing', () => 
   let stopped = 0;
   doc.click({ preventDefault: () => stopped++, stopPropagation: () => stopped++ });
   assert.equal(stopped, 2);
+  doc.contextmenu({ preventDefault: () => stopped++, stopPropagation: () => stopped++ });
+  assert.equal(stopped, 4, 'nor does the phone offer to save the large picture');
   doc.pointerup();
   mock.timers.tick(400);
   assert.equal(doc.click, undefined, 'the next tap counts again');
+  assert.equal(doc.contextmenu, undefined);
 });
 
 test('a tap, a scroll, a mouse, a second finger and a button on the tile do not', () => {
