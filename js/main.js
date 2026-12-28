@@ -95,6 +95,8 @@ function applyPaletteClass(cls) {
   document.body.classList.remove(...PALETTES);
   if (cls) document.body.classList.add(cls);
   palette = readPalette(cls);
+  const bars = document.querySelector('meta[name=theme-color]');
+  if (bars) bars.content = getComputedStyle(document.body).getPropertyValue('--c-body-bg').trim();
   const mark = (selector, isOn) =>
     document.querySelectorAll(selector).forEach(b => {
       b.classList.toggle('active', isOn(b));
@@ -105,7 +107,7 @@ function applyPaletteClass(cls) {
 }
 
 /**
- * Restore the saved palette on load (prevents a flash of the default theme), falling
+ * Restore the saved palette on load, falling
  * back to the OS preference when the user has never picked one.
  *
  * The null check is the whole point: storage.get returns null for "never chose" and ''
@@ -496,6 +498,7 @@ function finishBoot() {
   // build into a display:none container the user might never look at — and it would have
   // done exactly the same for the dashboard.
   MODE_ENTER[state.appMode]();
+  document.body.classList.remove('booting');
   // Master's document title names the tab after the open set, which changes without
   // a mode switch. Every change of it fires this event, so one listener keeps the title in step
   // without renderPokeChips having to own it again.

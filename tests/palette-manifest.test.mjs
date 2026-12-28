@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COLOURS, PALETTES, paletteOf, readPalette } from '../js/ui/palette-model.js';
-import { APP_MODES } from '../js/config.js';
+import { APP_MODES, PALETTE_KEY } from '../js/config.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = p => readFileSync(resolve(ROOT, p), 'utf8');
@@ -141,4 +141,8 @@ test('every dark theme can be read: 4.5 to 1 for text on its surfaces and white 
     for (const bar of ['--c-accent1', '--c-accent2', '--c-accent3', '--c-set-head', '--c-set-head-jp'])
       assert.ok(contrast('#ffffff', t[bar]) >= 4.5, `${name}: white on ${bar}`);
   }
+});
+
+test('the first paint reads the same stored theme', () => {
+  assert.ok(html.includes(`localStorage.getItem('${PALETTE_KEY}')`));
 });
