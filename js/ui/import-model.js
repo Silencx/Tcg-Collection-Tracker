@@ -126,7 +126,7 @@ export function readBackup(text) {
   try {
     payload = JSON.parse(text);
   } catch {
-    return { error: 'that file is not valid JSON.' };
+    return { error: 'this is not a backup file of this app.' };
   }
   if (!payload || payload.tool !== EXPORT_TOOL || !payload.keys || typeof payload.keys !== 'object') {
     return { error: 'this is not a backup file of this app.' };
