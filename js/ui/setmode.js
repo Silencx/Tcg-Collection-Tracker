@@ -330,6 +330,7 @@ function cardMeta(card, def) {
     lang: def.badge,
     langColor: def.color,
     symSrc: openSet?.symbol || null,
+    variants: card.variants,
     ...imgMeta(lo, hi),
   };
 }
@@ -451,7 +452,7 @@ function installTiles(root) {
 /**
  * The open set's "P / Q prints" and its print-sheet size, in its own language.
  * Q counts every card (min one print each); P the prints ticked; `slots` is one per
- * ticked print plus one per owned card with no print recorded — what Print selected prints.
+ * ticked print plus one per owned card with no print recorded — what Print ticked prints.
  */
 function setPrintStats(badge) {
   let total = 0,
@@ -478,16 +479,17 @@ function renderSetStats() {
   if (stats) {
     stats.textContent = prog.total ? `${prog.cards}/${prog.total}` : `${prog.cards}`;
     stats.appendChild(el('span', 'sr-only', ' cards'));
-    if (pr) stats.appendChild(el('span', 'stats-prints', ` · ${pr.done}/${pr.total} prints`));
+    if (pr) stats.appendChild(el('span', 'stats-prints', ` · ${pr.done}/${pr.total} versions`));
     document.getElementById('set-count')?.replaceChildren(...[...stats.childNodes].map(n => n.cloneNode(true)));
   }
   tickView.count({
     all: prog.total ?? openCards.length,
     missing: openCards.filter(c => tickView.isMissing(`${badge}_${c.id}`)).length,
+    partly: openCards.filter(c => tickView.isPartly(`${badge}_${c.id}`)).length,
     owned: prog.cards,
   });
   const pb = document.getElementById('btn-set-print-sel');
-  if (pb) pb.textContent = `Print selected (${pr ? pr.slots : prog.cards})`;
+  if (pb) pb.textContent = `Print ticked cards (${pr ? pr.slots : prog.cards})`;
   const shown = shownTiles();
   const allTicked = shown.length > 0 && shown.every(t => t.classList.contains('done'));
   syncTickAll('set', { allTicked, anyTicked: prog.cards > 0, view: tickView.view });

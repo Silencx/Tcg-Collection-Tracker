@@ -52,9 +52,16 @@ export function createTickView(book, onPick) {
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', String(on));
       b.textContent = on && stale ? `${label} ↻` : label;
-      if (counts) b.append(' ', el('small', '', String(counts[id])));
+      if (counts) b.append(' ', countOf(id));
       b.title = on && stale ? 'You changed ticks since. Press again to update the list.' : title;
     }
+  }
+  function countOf(id) {
+    const { partly = 0 } = counts;
+    if (id !== 'missing' || !partly) return el('small', '', String(counts[id]));
+    const small = el('small', '', String(counts.missing - partly));
+    small.append(' ', el('span', 'view-partly', `+${partly} partly`));
+    return small;
   }
   paint();
 
@@ -75,12 +82,15 @@ export function createTickView(book, onPick) {
       stale = false;
       paint();
     },
-    /** The numbers on the switch. A card with one of its prints missing is in both of the last two. */
+    /** The numbers on the switch. `partly`: cards you have, but not in every version. They are shown
+     *  under Missing too, so they are named apart, or missing and owned would be more than all. */
     count(next) {
       counts = next;
       paint();
     },
     isMissing: cardId => inView('missing', cardId),
+    /** Owned, with a version of it missing. */
+    isPartly: cardId => inView('missing', cardId) && inView('owned', cardId),
     /** Show or hide a tile by the view: a new one, or all of them after a choice. */
     place: tile => void tile.classList.toggle('tile-out', !belongs(tile)),
     /** Ticks changed from elsewhere (an undo, another tab): show what belongs again, hide nothing. */

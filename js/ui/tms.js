@@ -8,9 +8,12 @@
 // Each Pokémon's built card list is cached in state.tmsPokeCache (persisted).
 // =============================================================================
 
+import * as storage from '../storage.js';
 import { binderIds, binderName } from '../binders.js';
+import { msetIds } from '../msets.js';
 import {
   state,
+  msetOf,
   binderPlace,
   binderTicks,
   chosenAnywhere,
@@ -22,7 +25,7 @@ import {
   settleTmsOwned,
   tmsOwnedKnown,
 } from '../state.js';
-import { LANGUAGES, BADGE_ORDER, DIGITAL_SERIES, TMS_CACHE_TTL } from '../config.js';
+import { LANGUAGES, BADGE_ORDER, DIGITAL_SERIES, TMS_CACHE_TTL, TMSFILTERSTORE } from '../config.js';
 import { hasTile, mirrorTileId, mirrorLangs } from './mirror-model.js';
 import { limitlessJpUrl, tcgdexSymbolUrl, tcgdexSerieSegment } from '../api/images.js';
 import { tcgdexCardBase, isMisfiledCdnUrl, standInBase, hostedEnKey, savedCardSources } from '../api/card-image-model.js';
@@ -255,9 +258,17 @@ function renderTmsGrid() {
   });
 }
 
+/** Until you choose, the popup shows the languages you collect in elsewhere. */
+function startLanguages() {
+  if (storage.has(TMSFILTERSTORE)) return;
+  const picked = LANGUAGES.find(l => l.code === state.ssPickerLang)?.badge || 'EN';
+  state.tmsActiveLangs = new Set([picked, ...msetIds().flatMap(id => msetOf(id).langs)]);
+}
+
 // ── TMS: Open popup for a Pokémon ─────────────────────────────────────────────
 async function openTmsPopup(pokeName) {
   state._tmsOpenPoke = pokeName;
+  startLanguages();
   const overlay = document.getElementById('tms-overlay');
   const titleEl = document.getElementById('tms-popup-title');
   const subEl = document.getElementById('tms-popup-sub');
@@ -569,6 +580,7 @@ export function tmsMeta(c, pokeName) {
     lang: c.lang,
     langColor: c.langColor,
     symSrc: c.symSrc,
+    variants: c.variants,
     ...imgMeta(lo, hi),
   };
 }

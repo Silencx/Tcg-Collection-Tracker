@@ -8,7 +8,7 @@
 // rule is a second place for the JP special case to be got wrong.
 // =============================================================================
 
-import { parseCardId, percentComplete } from './dashboard-model.js';
+import { logoFor, parseCardId, percentComplete } from './dashboard-model.js';
 import { addedSet } from '../api/added-sets.js';
 import { LANGUAGES, DIGITAL_SERIES, OTHER_SERIES_ID, OTHER_SERIES_NAME } from '../config.js';
 
@@ -77,7 +77,7 @@ export function setRow(meta, extra, setId, lang, owned = 0) {
     name: setDisplayName(meta, setId, lang) || setId,
     date: dateFor(meta, lang, setId),
     symbol: meta?.symbols?.[setId] || null,
-    logo: meta?.logos?.[setId] || null,
+    logo: logoFor(meta, setId, lang),
     owned,
     total,
     left: total === null ? null : Math.max(0, total - owned),
@@ -142,7 +142,7 @@ export function buildSetList(meta = {}, { lang = 'en', includeDigital = false, c
       name: names[id] || id,
       date: dateFor(meta, lang, id),
       symbol: meta.symbols?.[id] || null,
-      logo: meta.logos?.[id] || null,
+      logo: logoFor(meta, id, lang),
       count: countFor(meta, lang, id),
       serie: setSeries[id] || OTHER_SERIES_ID,
       // TCGdex lists the set but has no card list for it in this language — 80 of

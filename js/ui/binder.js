@@ -199,7 +199,7 @@ function syncPlace(tile) {
   tile.classList.toggle('done', some);
   tile.setAttribute('aria-checked', states.every(s => s === 'owned') ? 'true' : some ? 'mixed' : 'false');
   tile.classList.toggle('prints-unset', unnamed);
-  if (unnamed) tile.title = 'You have this card. Tick the print you have.';
+  if (unnamed) tile.title = 'You have this card. Tick the version you have.';
   else tile.removeAttribute('title');
   for (const chip of tile.querySelectorAll('.pchip')) {
     chip.setAttribute('aria-pressed', String(stateOf(cardId, chip.dataset.key) === 'owned'));
@@ -420,7 +420,7 @@ function renderStats() {
   document.getElementById('stats').replaceChildren(`${owned}/${total}`, el('span', 'sr-only', ' cards'));
   document.getElementById('binder-count').textContent = `${owned}/${total}`;
   document.getElementById('binder-fill').style.width = `${(owned / total) * 100}%`;
-  const what = keysOf.size ? 'cards and prints' : total === 1 ? 'card' : 'cards';
+  const what = keysOf.size ? 'cards and versions' : total === 1 ? 'card' : 'cards';
   document.getElementById('binder-line').textContent = `You have ${owned} of ${total} ${what}. ${tapWord()} a card when you have it.`;
   tickView.count({ all: total, missing: total - owned, owned });
   for (const block of app().querySelectorAll('.binder-group')) {
@@ -535,7 +535,9 @@ function openAdd() {
     focusOn('binder-add');
   });
   window.scrollTo(0, 0);
-  focusOn('binder-back');
+  // On a phone the keyboard would cover half of the page.
+  if (window.matchMedia('(hover: none)').matches) focusOn('binder-back');
+  else document.querySelector('.tms-search')?.focus({ preventScroll: true });
 }
 
 /** Repaint after an undo, a clear or another tab changed the lists. */

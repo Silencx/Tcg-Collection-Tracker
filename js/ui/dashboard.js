@@ -38,7 +38,8 @@ import { exportData, importData } from './io.js';
 import { alsoInQuestion } from './also-in.js';
 import { nextInBinder } from './binder.js';
 import { countBinder } from './tms.js';
-import { langColor, mkTile, mkArt, syncTile, onTiles } from './tile.js';
+import { demoTiles } from './demo-cards.js';
+import { langColor } from './tile.js';
 import { el, tapWord } from './dom.js';
 
 // data/sets.json and the cards our overrides add to each set. Read once: they are build
@@ -184,6 +185,9 @@ function startBinder() {
   else if (ids.length === 1) binderPlace(ids[0]).open();
   else go('tms');
 }
+
+/** The goal chosen in the first setup (setup.js). @param {'set'|'mset'|'binder'} goal */
+export const startGoal = goal => ({ set: openSetList, mset: startMset, binder: startBinder })[goal]();
 
 // ── CONTINUE ──────────────────────────────────────────────────────────────────
 
@@ -419,22 +423,14 @@ const DEMO = [
   ['003', 'Mega Venusaur ex'],
 ];
 
-/** Three cards to try a tick on. Nothing of it is saved. */
+/** Three cards to try a tick on, and the word that says they are only that. */
 function demoCards() {
-  const box = el('div', 'dash-demo');
-  const book = { cards: new Set(['demo-1']), prints: new Set(), keysOf: () => [], on: 'done' };
-  DEMO.forEach(([num, name], i) => {
-    const shown = { cardId: `demo-${i}`, name, native: null, setName: 'Mega Evolution', localId: num, badge: 'EN', color: langColor('EN') };
-    const tile = mkTile({ ...shown, art: mkArt(shown, [`https://assets.tcgdex.net/en/me/me01/${num}/low.webp`]) });
-    syncTile(tile, book);
-    box.append(tile);
-  });
-  const flip = (tile, id) => {
-    if (!book.cards.delete(id)) book.cards.add(id);
-    syncTile(tile, book);
-  };
-  onTiles(box, '.card', { book, toggle: flip, restore: () => {} });
-  return box;
+  const wrap = el('div', 'dash-demo-wrap'),
+    box = el('div', 'dash-demo');
+  const cards = DEMO.map(([num, name]) => ({ name, num, setName: 'Mega Evolution', at: `me/me01/${num}` }));
+  demoTiles(box, cards, [cards[1].at]);
+  wrap.append(el('p', 'dash-kicker', 'Example: try it here'), box);
+  return wrap;
 }
 
 function renderFirstRun(root) {
@@ -460,7 +456,7 @@ function renderFirstRun(root) {
   file.accept = 'application/json,.json';
   file.addEventListener('change', () => importData(file));
   restore.append(file);
-  const note = el('p', 'dash-note', 'Your ticks are saved in this browser only. Have a backup? ');
+  const note = el('p', 'dash-note', 'Your ticks are saved in this browser only. Have a backup, also from another device? ');
   note.append(restore);
   root.append(intro, goals, note);
 }

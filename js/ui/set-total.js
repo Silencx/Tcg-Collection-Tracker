@@ -1,5 +1,5 @@
 // =============================================================================
-// ui/set-total.js — "Set total" in an open set's More menu, and its window.
+// ui/set-total.js — "Price of this set" in an open set's More menu, and its window.
 //
 // TCGdex has no price list per set, so a total reads every card once: about 200 requests
 // for a large set. That is why it waits for a click, runs a few at a time, stops when the
@@ -81,17 +81,17 @@ function totalNodes() {
   const t = setTotals(target.cards, pricesNow(), state.ssChecked, state.ssPrints, { perPrint });
   if (!t.one.priced) return [el('p', 'set-total-note', `No ${market.name} prices for this set.`), ...failedNote()];
   const out = [
-    row('Your cards', t.have, perPrint ? 'print' : 'card'),
+    row('Your cards', t.have, perPrint ? 'version' : 'card'),
     row('Missing cards', t.missing, 'card'),
     row(`One of each card (${target.cards.length})`, t.one, 'card'),
   ];
   const prints = t.every ? t.every.priced + t.every.unpriced : 0;
-  if (prints > target.cards.length) out.push(row(`Every print (${prints})`, t.every, 'print'));
+  if (prints > target.cards.length) out.push(row(`Every version (${prints})`, t.every, 'version'));
   out.push(
     el(
       'p',
       'set-total-note',
-      [`Prices from ${market.name}`, 'the cheapest print where none is named', languageNote(target.cards[0].id)]
+      [`Prices from ${market.name}`, 'the cheapest version where none is named', languageNote(target.cards[0].id)]
         .filter(Boolean)
         .join(' · '),
     ),
@@ -142,7 +142,7 @@ function open() {
   if (!available()) return;
   if (!loaded || Date.now() - loaded.at >= KEEP_MS) read();
   modal = showModal({
-    title: `${target.name}: set total`,
+    title: `Price of ${target.name}`,
     paint(_q, list) {
       const nodes = running ? [el('p', 'set-total-note', `Reading prices: ${reading} of ${target.cards.length} cards…`)] : totalNodes();
       list.replaceChildren(...nodes);

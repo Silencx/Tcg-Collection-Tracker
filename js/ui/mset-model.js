@@ -10,12 +10,39 @@
 import { BADGE_ORDER } from '../config.js';
 import { PART_KINDS } from '../api/themes-model.js';
 
+/** @typedef {'new'|'old'|'look'|'name'|'number'} Order */
 /** @typedef {{name:string, pokes:string[], parts:[string,string][], langs:string[],
- *    cameos:boolean, order:''|'new'|'old'|'look', made:number}} Mset
+ *    cameos:boolean, order:''|Order, made:number}} Mset
  *    `name` '' = called after what is in it; `order` '' = never chosen */
 
-/** The orders of a set's cards: newest or oldest sets first, or the same picture together. */
-export const ORDERS = ['new', 'old', 'look'];
+/** The orders of a set's cards. The first two keep the cards in their sets, under a heading. */
+export const ORDERS = ['new', 'old', 'look', 'name', 'number'];
+
+/** Is this an order of single cards, without the sets' headings? */
+export const isFlat = order => ORDERS.indexOf(order) > 1;
+
+const byLocalId = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
+/** One set's cards by the number on them; those without one last, and two of the same stay as they were. */
+export const inNumberOrder = (cards, numOf) =>
+  [...cards].sort((a, b) => !numOf(a) - !numOf(b) || byLocalId.compare(numOf(a) || '', numOf(b) || ''));
+
+/**
+ * Cards by name and then number, or by number and then name. Two that are the same in both go
+ * newest first, and else stay as they were.
+ * @template {{name:string, num:string, date:number}} T `date` in ms, NaN when not known: last
+ * @param {T[]} cards
+ * @param {'name'|'number'} order
+ * @returns {T[]}
+ */
+export function sortCards(cards, order) {
+  const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+  const byName = (a, b) => collator.compare(a.name, b.name);
+  const byNumber = (a, b) => !a.num - !b.num || collator.compare(a.num, b.num);
+  const [first, then] = order === 'name' ? [byName, byNumber] : [byNumber, byName];
+  const age = c => (Number.isNaN(c.date) ? Infinity : -c.date);
+  return [...cards].sort((a, b) => first(a, b) || then(a, b) || (age(a) < age(b) ? -1 : age(a) > age(b) ? 1 : 0));
+}
 
 export const NAME_MAX = 40;
 const MAX_POKES = 2000;

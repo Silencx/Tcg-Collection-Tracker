@@ -63,45 +63,27 @@ import { setAlsoIn, syncAlsoInUI } from './ui/also-in.js';
 import { initSearch } from './ui/search.js';
 import { initSetTotal } from './ui/set-total.js';
 import { forgetUndo, initUndo } from './ui/undo.js';
+import { PALETTES, paletteOf, readPalette } from './ui/palette-model.js';
+import { initSetup, setupAgain } from './ui/setup.js';
 import { initOffline } from './ui/offline.js';
 import { initInstall } from './ui/install.js';
 import { migrateJpIdsOnBoot, refreshJpCacheOnBoot } from './ui/jp-migrate.js';
 import { loadSpecies } from './api/species.js';
 import { mergeNativeNames } from './api/species-model.js';
 
-// LOAD-BEARING: setPalette clears the previous theme with classList.remove(...PALETTES),
-// so a palette missing from this list can be added but never removed. It must stay in
-// step with the body.palette-* rules in css/style.css and with the .theme-grid picker
-// in index.html — tests/palette-manifest.test.mjs asserts all three agree, because
-// "added the CSS, forgot this array" is a silent, one-way bug.
-const PALETTES = ['palette-ocean', 'palette-dusk', 'palette-fire', 'palette-mono', 'palette-dark'];
-
 // ── COLOUR PALETTE ────────────────────────────────────────────────────────────
-/**
- * Mark the active option by its data-palette, not by element identity.
- *
- * The picker used to be duplicated once per mode control row (applyModeUI hides
- * whichever row is inactive, so a single copy inside one of them would vanish in the
- * other mode); it now lives once in Settings. Matching on the value
- * rather than on `this` survives either arrangement.
- */
-function markPaletteActive(cls) {
-  document.querySelectorAll('.theme-opt[data-palette]').forEach(b => {
-    b.classList.toggle('active', b.dataset.palette === cls);
-    b.setAttribute('aria-pressed', b.dataset.palette === cls);
-  });
-}
+// What a theme is: ui/palette-model.js. tests/palette-manifest.test.mjs asserts that it, the
+// css and the choices in Settings agree.
+let palette = readPalette('');
 
-/**
- * Apply a palette class to <body>, mark the swatch active, persist the choice.
- * `btn` is unused — the markup passes `this` and markPaletteActive matches on
- * data-palette so every copy of the picker stays in sync — but the parameter stays
- * because index.html's inline onclick= attributes supply it.
- */
-function setPalette(btn, cls) {
+function setPalette(cls) {
   applyPaletteClass(cls);
   storage.set(PALETTE_KEY, cls); // writing (even '') opts out of the OS default
 }
+
+/** Inline-onclick targets (Settings). Each leaves the other choice as it is. */
+const setDark = dark => setPalette(paletteOf(palette.colour, dark));
+const setColour = colour => setPalette(paletteOf(colour, palette.dark));
 
 /** '' (Forest) or 'palette-dark', per the OS setting. Used only when nothing is stored. */
 function systemPalette() {
@@ -112,7 +94,14 @@ function systemPalette() {
 function applyPaletteClass(cls) {
   document.body.classList.remove(...PALETTES);
   if (cls) document.body.classList.add(cls);
-  markPaletteActive(cls);
+  palette = readPalette(cls);
+  const mark = (selector, isOn) =>
+    document.querySelectorAll(selector).forEach(b => {
+      b.classList.toggle('active', isOn(b));
+      b.setAttribute('aria-pressed', String(isOn(b)));
+    });
+  mark('[data-shade]', b => (b.dataset.shade === 'dark') === palette.dark);
+  mark('[data-colour]', b => b.dataset.colour === palette.colour);
 }
 
 /**
@@ -466,7 +455,7 @@ if (damagedLists.size) {
     'banner-error',
   );
 }
-initSetTotal(); // an open set's "Set total"; no request until it is clicked
+initSetTotal(); // an open set's "Price of this set"; no request until it is clicked
 initUndo(); // the bar that takes a bulk tick back
 initInstall(); // the Install app line in Settings
 initOffline(); // saves the app on the device once the page has loaded
@@ -529,6 +518,7 @@ function finishBoot() {
     const btn = document.getElementById('more-collapse-all');
     if (btn) btn.textContent = collapseButtonLabel(!!e.detail?.allCollapsed);
   });
+  if (!urlSession) initSetup(); // for someone new
   console.info('[boot] dashboard + 3-mode shell | mode:', state.appMode, '| pokémon:', state.pokemonList.join(', '));
 }
 
@@ -570,8 +560,10 @@ Promise.all([
 // ReferenceError.
 Object.assign(window, {
   setMode,
-  setPalette,
+  setColour,
+  setDark,
   setHomeView,
+  setupAgain,
   // Master Set
   clearCache,
   closePreview,

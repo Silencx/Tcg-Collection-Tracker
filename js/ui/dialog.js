@@ -35,6 +35,7 @@ export function leaveDialog(box) {
   if (i < 0) return;
   const [{ from }] = open.splice(i, 1);
   back?.closed();
+  if (i < open.length) return; // another opened over it, and has the focus
   if (from?.isConnected) from.focus({ preventScroll: true });
 }
 

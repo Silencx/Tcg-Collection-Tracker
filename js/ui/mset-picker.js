@@ -146,6 +146,22 @@ function cameoText(set, off) {
 
 const cardCount = n => `${n.toLocaleString()} ${n === 1 ? 'card' : 'cards'}`;
 
+/** What the search found, marked for Enter. */
+function foundGrid(tiles) {
+  const grid = tileGrid(tiles);
+  grid.dataset.found = '1';
+  return grid;
+}
+
+/** Enter picks the result you typed in full, or the only one there is. */
+function pickTyped(modal) {
+  const typed = foldName(modal.query());
+  if (!typed) return;
+  const found = [...modal.list.querySelectorAll('[data-found] > *')];
+  const hit = found.length === 1 ? found[0] : found.find(t => foldName(t.querySelector('.picker-tile-name').textContent) === typed);
+  if (hit?.getAttribute('aria-pressed') === 'false') hit.click();
+}
+
 /**
  * @param {object} opts
  * @param {string} opts.title
@@ -171,8 +187,8 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
 
   const pokeTile = (name, note = '') => {
     const on = pokes.includes(name);
-    const press = () => changed({ pokes: on ? pokes.filter(p => p !== name) : [...pokes, name] });
-    return tile({ key: `poke:${name}`, label: name, note, on, press });
+    const next = on ? pokes.filter(p => p !== name) : [...pokes, name];
+    return tile({ key: `poke:${name}`, label: name, note, on, press: () => changed({ pokes: next }) });
   };
   const partTile = (part, note = '') => {
     const on = parts.some(p => samePart(p, part));
@@ -186,7 +202,7 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
     // "pikachu" as a word is the Pokémon again, with fewer cards.
     const whole = species.some(p => foldName(p.name) === foldName(q));
     const shown = whole ? themes.filter(t => t.part[0] !== 'word') : themes;
-    const group = (name, tiles) => tiles.length && list.append(sectionLabel(name), tileGrid(tiles));
+    const group = (name, tiles) => tiles.length && list.append(sectionLabel(name), foundGrid(tiles));
     group(
       'Pokémon',
       species.slice(0, MOST_POKES).map(p => pokeTile(p.name, `#${String(p.dex).padStart(3, '0')}`)),
@@ -209,8 +225,7 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
     else list.append(hint(START));
     if (failed) list.append(hint('Illustrators and themes could not be loaded. This finds Pokémon only.'));
     const n = pokes.length + parts.length;
-    if (!n) return;
-    list.append(sectionLabel(`Cards of (${n})`), tileGrid([...pokes.map(p => pokeTile(p)), ...parts.map(p => partTile(p))]));
+    if (n) list.append(sectionLabel(`Cards of (${n})`), tileGrid([...pokes.map(p => pokeTile(p)), ...parts.map(p => partTile(p))]));
     if (parts.length) list.append(el('p', 'picker-note', ENGLISH_ONLY));
   }
 
@@ -222,6 +237,7 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
     langRow.sync({ langs });
     if (!createBtn) return;
     createBtn.disabled = !(pokes.length + parts.length);
+    createBtn.textContent = createBtn.disabled ? 'Choose a result first' : 'Create master set';
     nameField.placeholder = createBtn.disabled ? 'Name (optional)' : msetName({ name: '', pokes, parts });
   }
 
@@ -229,6 +245,7 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
     title,
     search: 'Search Pokémon, illustrators, themes…',
     paint,
+    onEnter: () => pickTyped(modal),
     foot(foot) {
       foot.before(langRow.row, cameoRow.row);
       syncFoot();

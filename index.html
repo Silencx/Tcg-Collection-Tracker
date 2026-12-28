@@ -41,12 +41,16 @@
     </div>
     <div class="search-panel" id="search-panel" hidden></div>
   </div>
-  <!-- An open Master set: which of its cards you see. On a phone the page's controls that
+  <!-- An open Master set: the order of its cards, and which of them you see. On a phone the page's controls that
        have no room in the bar are in here too: js/ui/menus.js moves them in and back. -->
   <details class="more-menu filter-menu" id="filter-menu">
-    <summary class="btn">Filter</summary>
-    <div class="more-panel"><div class="sheet-head"><span>Filter</span><button type="button" class="sheet-close" aria-label="Close">&times;</button></div>
+    <summary class="btn" aria-label="Sort and filter"><span>Sort<span class="btn-more"> and filter</span></span></summary>
+    <div class="more-panel"><div class="sheet-head"><span>Sort and filter</span><button type="button" class="sheet-close" aria-label="Close">&times;</button></div>
       <div class="filter-slot" id="filter-slot"></div>
+      <!-- js/ui/mset-order.js -->
+      <span class="menu-label" id="ms-order-label">Sort</span>
+      <div id="ms-order" role="group" aria-labelledby="ms-order-label"></div>
+      <span class="menu-label" id="show-label">Show</span>
       <!-- Hidden for a set without Pokémon (js/ui/masterset.js, syncCameosUI). -->
       <label class="menu-item menu-toggle" id="more-cameos" title="Also cards of others that have a Pokémon of this set in the picture">Include cameo cards<input type="checkbox" role="switch" class="toggle" onchange="setCameos(this.checked)"></label>
       <div class="filter-slot" id="filter-slot-2"></div>
@@ -60,7 +64,7 @@
     <div class="more-panel">
       <div id="print-items">
         <div id="print-master">
-          <button class="menu-item" id="btn-print-sel" onclick="printSelected()">Print selected</button>
+          <button class="menu-item" id="btn-print-sel" onclick="printSelected()">Print ticked cards</button>
           <button class="menu-item" onclick="printChecklist()" title="Every card on this page, with your ticks">Print checklist</button>
           <button class="menu-item" onclick="printChecklist(true)" title="Only the cards you miss">Print missing checklist</button>
         </div>
@@ -73,54 +77,15 @@
           <button class="menu-item" id="btn-tms-print-missing" onclick="printTmsSelected('missing')">Print missing cards</button>
         </div>
         <div id="print-set">
-          <button class="menu-item" id="btn-set-print-sel" onclick="printSetSelected()">Print selected</button>
+          <button class="menu-item" id="btn-set-print-sel" onclick="printSetSelected()">Print ticked cards</button>
           <button class="menu-item" onclick="printSetChecklist()" title="Every card on this page, with your ticks">Print checklist</button>
           <button class="menu-item" onclick="printSetChecklist(true)" title="Only the cards you miss">Print missing checklist</button>
         </div>
       </div>
     </div>
   </details>
-  <!-- What you do with the open set or binder, whose name is on top (js/main.js). One copy for
-       every mode: applyModeUI shows the parts that belong to the mode on screen. What is about
-       the whole app is behind the gear. -->
-  <details class="more-menu" id="more-menu">
-    <summary class="btn" id="more-summary"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.1M12 12h.1M19 12h.1" stroke-width="3.5"/></svg>More</summary>
-    <div class="more-panel">
-      <div class="sheet-head"><span id="more-title">More</span><button type="button" class="sheet-close" aria-label="Close">&times;</button></div>
-      <div class="menu-group" id="more-master">
-        <button class="menu-item" id="btn-select-all" onclick="selectAll()">Tick all</button>
-        <button class="menu-item" id="btn-untick-all" onclick="resetAll()">Untick all</button>
-        <!-- js/ui/mset-order.js -->
-        <details class="more-sub" id="order-menu">
-          <summary class="menu-item">Order</summary>
-          <div class="sub-body" id="ms-order" role="group" aria-label="Order of the cards"></div>
-        </details>
-      </div>
-      <div class="menu-group" id="more-set">
-        <button class="menu-item" id="btn-select-set" onclick="selectAllSet()">Tick all</button>
-        <button class="menu-item" id="btn-untick-set" onclick="resetSet()">Untick all</button>
-        <!-- js/ui/set-total.js: reads the price of every card, so only when asked. -->
-        <button class="menu-item" id="btn-set-total" hidden>Set total</button>
-      </div>
-      <div class="menu-group" id="more-tms">
-        <button class="menu-item" onclick="untickBinder()" title="Your cards stay in the binder, as missing">Untick all</button>
-      </div>
-      <!-- Phone only: the header has a button for it. -->
-      <details class="more-sub phone-only" id="more-print">
-        <summary class="menu-item">Print</summary>
-        <div class="sub-body" id="print-slot"></div>
-      </details>
-      <div class="menu-group" id="more-master-end">
-        <button class="menu-item" onclick="renameMset()">Rename</button>
-        <button class="menu-item btn-danger" onclick="removeMset()">Delete</button>
-      </div>
-      <div class="menu-group" id="more-tms-end">
-        <button class="menu-item" onclick="renameBinder()">Rename</button>
-        <button class="menu-item btn-danger" onclick="resetTms()">Take out all cards</button>
-        <button class="menu-item btn-danger" onclick="removeBinder()">Delete</button>
-      </div>
-    </div>
-  </details>
+  <!-- Phone only, once the wide search button has scrolled away (js/ui/search.js). -->
+  <button type="button" class="btn search-mini" id="search-mini" aria-label="Search any card, set or number"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg></button>
   <button type="button" class="btn app-open" id="app-open" aria-haspopup="dialog" aria-label="App and settings" title="App and settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.8"/><path d="M12 2v3.2M12 18.8V22M2 12h3.2M18.8 12H22M4.9 4.9l2.3 2.3M16.8 16.8l2.3 2.3M19.1 4.9l-2.3 2.3M7.2 16.8l-2.3 2.3"/></svg><span class="notif-count" id="notif-count" hidden>0</span></button>
   <!-- Banners are appended into #dyn, which nothing announces. This is the live region
        instead — never #dyn itself, which would try to announce a 776-tile render. -->
@@ -165,6 +130,42 @@
     <span class="menu-label phone-only">Language</span>
     <div class="filter-pills" id="filter-pills"></div>
   </div>
+  <!-- What you do with the open set or binder, whose name is on top (js/main.js). One copy for
+       every mode: applyModeUI shows the parts that belong to the mode on screen. What is about
+       the whole app is behind the gear. -->
+  <details class="more-menu" id="more-menu">
+    <summary class="btn" id="more-summary" aria-label="More"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.1M12 12h.1M19 12h.1" stroke-width="3.5"/></svg><span class="more-word">More</span></summary>
+    <div class="more-panel">
+      <div class="sheet-head"><span id="more-title">More</span><button type="button" class="sheet-close" aria-label="Close">&times;</button></div>
+      <div class="menu-group" id="more-master">
+        <button class="menu-item" id="btn-select-all" onclick="selectAll()">Tick all</button>
+        <button class="menu-item" id="btn-untick-all" onclick="resetAll()">Untick all</button>
+      </div>
+      <div class="menu-group" id="more-set">
+        <button class="menu-item" id="btn-select-set" onclick="selectAllSet()">Tick all</button>
+        <button class="menu-item" id="btn-untick-set" onclick="resetSet()">Untick all</button>
+        <!-- js/ui/set-total.js: reads the price of every card, so only when asked. -->
+        <button class="menu-item" id="btn-set-total" hidden>Price of this set</button>
+      </div>
+      <div class="menu-group" id="more-tms">
+        <button class="menu-item" onclick="untickBinder()" title="Your cards stay in the binder, as missing">Untick all</button>
+      </div>
+      <!-- Phone only: the header has a button for it. -->
+      <details class="more-sub phone-only" id="more-print">
+        <summary class="menu-item">Print</summary>
+        <div class="sub-body" id="print-slot"></div>
+      </details>
+      <div class="menu-group" id="more-master-end">
+        <button class="menu-item" onclick="renameMset()">Rename</button>
+        <button class="menu-item btn-danger" onclick="removeMset()">Delete</button>
+      </div>
+      <div class="menu-group" id="more-tms-end">
+        <button class="menu-item" onclick="renameBinder()">Rename</button>
+        <button class="menu-item btn-danger" onclick="resetTms()">Take out all cards</button>
+        <button class="menu-item btn-danger" onclick="removeBinder()">Delete</button>
+      </div>
+    </div>
+  </details>
 </div><!-- /page-bar -->
 </div><!-- /sticky-top -->
 
@@ -235,7 +236,7 @@
     <div class="picker-head"><h2 class="picker-title">App</h2><button type="button" class="picker-close" aria-label="Close">&times;</button></div>
     <div class="picker-body">
       <button type="button" class="menu-item app-row" data-view="notif-menu">Messages<span class="app-new" id="notif-new" hidden></span></button>
-      <button type="button" class="menu-item app-row" data-view="backup-menu">Back up, restore or share</button>
+      <button type="button" class="menu-item app-row" data-view="backup-menu">Back up, move or share</button>
       <button type="button" class="menu-item app-row" data-view="settings-menu">Settings</button>
       <a class="menu-item" href="https://github.com/Silencx/Tcg-Collection-Tracker/issues/new?template=missing-card.yml" target="_blank" rel="noopener">Report a missing card</a>
       <button type="button" class="menu-item app-row" data-view="about-menu">About and credits</button>
@@ -252,11 +253,14 @@
       <div class="notif-rows" id="notif-rows"></div>
     </div>
   </div>
-  <div class="picker-modal app-view" id="backup-menu" role="dialog" aria-modal="true" aria-label="Back up, restore or share" hidden>
-    <div class="picker-head"><button type="button" class="app-back">&#8249; Back</button><h2 class="picker-title">Back up, restore or share</h2><button type="button" class="picker-close" aria-label="Close">&times;</button></div>
+  <div class="picker-modal app-view" id="backup-menu" role="dialog" aria-modal="true" aria-label="Back up, move or share" hidden>
+    <div class="picker-head"><button type="button" class="app-back">&#8249; Back</button><h2 class="picker-title">Back up, move or share</h2><button type="button" class="picker-close" aria-label="Close">&times;</button></div>
     <div class="picker-body">
-      <button class="menu-item" onclick="exportData()" title="Download all your data as one file">Back up to a file</button>
-      <label class="menu-item" title="Replace what is here with a backup file">Restore a backup<input type="file" accept="application/json,.json" class="sr-only" onchange="importData(this)"></label>
+      <span class="settings-label">All your lists, ticks and settings</span>
+      <button class="menu-item" onclick="exportData()">Download a backup</button>
+      <label class="menu-item">Restore a backup<input type="file" accept="application/json,.json" class="sr-only" onchange="importData(this)"></label>
+      <p class="settings-note">To move: send the file to your other device and restore it there. It replaces what is there.</p>
+      <span class="settings-label">Only what you are looking at, without ticks</span>
       <button class="menu-item" onclick="shareSession()" title="Copy a link to your current view: page, the open master set, filters, sort and theme. No ticks.">Share view</button>
       <button class="menu-item" onclick="openSharedView()" title="Open a view someone shared with you">Open shared view</button>
     </div>
@@ -264,34 +268,41 @@
   <div class="picker-modal app-view" id="settings-menu" role="dialog" aria-modal="true" aria-label="Settings" hidden>
     <div class="picker-head"><button type="button" class="app-back">&#8249; Back</button><h2 class="picker-title">Settings</h2><button type="button" class="picker-close" aria-label="Close">&times;</button></div>
     <div class="picker-body">
+      <!-- js/ui/setup.js -->
+      <button class="menu-item" onclick="setupAgain()">Set up step by step</button>
       <span class="settings-label">Home shows</span>
       <!-- js/ui/dashboard.js setHomeView; remembered on this device. -->
       <div class="theme-grid pv-grid sia-grid" role="group" aria-label="What Home shows">
         <button class="theme-opt home-opt" data-home="continue" aria-pressed="true" onclick="setHomeView('continue')">Continue</button>
         <button class="theme-opt home-opt" data-home="overview" aria-pressed="false" onclick="setHomeView('overview')">Overview</button>
       </div>
-      <span class="settings-label">Appearance</span>
-      <div class="theme-grid">
-        <button class="theme-opt active" data-palette="" onclick="setPalette(this,'')"><span class="theme-dot" style="background:linear-gradient(135deg,#1a3a2a,#c8a400)"></span>Forest</button>
-        <button class="theme-opt" data-palette="palette-ocean" onclick="setPalette(this,'palette-ocean')"><span class="theme-dot" style="background:linear-gradient(135deg,#0d2137,#29b6f6)"></span>Ocean</button>
-        <button class="theme-opt" data-palette="palette-dusk" onclick="setPalette(this,'palette-dusk')"><span class="theme-dot" style="background:linear-gradient(135deg,#2a1a3a,#ce93d8)"></span>Dusk</button>
-        <button class="theme-opt" data-palette="palette-fire" onclick="setPalette(this,'palette-fire')"><span class="theme-dot" style="background:linear-gradient(135deg,#3a1a0d,#ff8f00)"></span>Fire</button>
-        <button class="theme-opt" data-palette="palette-mono" onclick="setPalette(this,'palette-mono')"><span class="theme-dot" style="background:linear-gradient(135deg,#1c1c1c,#9e9e9e)"></span>Mono</button>
-        <button class="theme-opt" data-palette="palette-dark" onclick="setPalette(this,'palette-dark')"><span class="theme-dot" style="background:linear-gradient(135deg,#0f1216,#3a4552)"></span>Dark</button>
+      <!-- js/ui/palette-model.js: every colour is there in light and in dark. -->
+      <span class="settings-label">Colours</span>
+      <div class="theme-grid sia-grid" role="group" aria-label="Light or dark">
+        <button class="theme-opt" data-shade="light" aria-pressed="false" onclick="setDark(false)">Light</button>
+        <button class="theme-opt" data-shade="dark" aria-pressed="false" onclick="setDark(true)">Dark</button>
       </div>
-      <!-- Per-print tracking (js/ui/printview.js). One choice for all three checklists;
-           Off is the plain "have this card" checklist. -->
-      <span class="settings-label">Print variants</span>
-      <div class="theme-grid pv-grid" role="group" aria-label="How to track print variants">
-        <button class="theme-opt pv-opt" data-pv="off" aria-pressed="true" onclick="setPrintView('off')" title="Tick cards only — the plain checklist">Off</button>
-        <button class="theme-opt pv-opt" data-pv="chips" aria-pressed="false" onclick="setPrintView('chips')" title="One tile per card, with a chip to tick each print (normal, reverse holo, holo…)">Chips</button>
-        <button class="theme-opt pv-opt" data-pv="tiles" aria-pressed="false" onclick="setPrintView('tiles')" title="Every print gets its own tile">Tiles</button>
+      <div class="theme-grid" role="group" aria-label="Colour">
+        <button class="theme-opt" data-colour="forest" aria-pressed="false" onclick="setColour('forest')"><span class="theme-dot" style="background:#2e7d32"></span>Forest</button>
+        <button class="theme-opt" data-colour="ocean" aria-pressed="false" onclick="setColour('ocean')"><span class="theme-dot" style="background:#0288d1"></span>Ocean</button>
+        <button class="theme-opt" data-colour="dusk" aria-pressed="false" onclick="setColour('dusk')"><span class="theme-dot" style="background:#8e24aa"></span>Dusk</button>
+        <button class="theme-opt" data-colour="fire" aria-pressed="false" onclick="setColour('fire')"><span class="theme-dot" style="background:#e64a19"></span>Fire</button>
+        <button class="theme-opt" data-colour="mono" aria-pressed="false" onclick="setColour('mono')"><span class="theme-dot" style="background:#8a8a8a"></span>Mono</button>
+        <button class="theme-opt" data-colour="slate" aria-pressed="false" onclick="setColour('slate')"><span class="theme-dot" style="background:#546e8a"></span>Slate</button>
+      </div>
+      <!-- Per-print tracking (js/ui/printview.js). One choice for all lists; the first is the
+           plain "have this card" checklist. The names are those of the first setup. -->
+      <span class="settings-label">Card versions, such as reverse holo</span>
+      <div class="theme-grid pv-grid version-grid" role="group" aria-label="How to tick the versions of a card">
+        <button class="theme-opt pv-opt" data-pv="off" aria-pressed="true" onclick="setPrintView('off')" title="One tick, whichever version you have"><svg viewBox="0 0 44 30" aria-hidden="true"><rect x="13" y="2" width="18" height="26" rx="2.5"/></svg>Just the card</button>
+        <button class="theme-opt pv-opt" data-pv="chips" aria-pressed="false" onclick="setPrintView('chips')" title="One card, with a button for each version"><svg viewBox="0 0 44 30" aria-hidden="true"><rect x="13" y="1" width="18" height="19" rx="2.5"/><rect class="on" x="9" y="23" width="12" height="6" rx="2"/><rect x="23" y="23" width="12" height="6" rx="2"/></svg>Versions as buttons</button>
+        <button class="theme-opt pv-opt" data-pv="tiles" aria-pressed="false" onclick="setPrintView('tiles')" title="Each version has its own place in the list"><svg viewBox="0 0 44 30" aria-hidden="true"><rect class="on" x="3" y="2" width="18" height="26" rx="2.5"/><rect x="24" y="2" width="18" height="26" rx="2.5"/></svg>Versions as separate cards</button>
       </div>
       <!-- js/ui/printview.js setStandInArt; the badge on such a tile is .art-tag. -->
-      <span class="settings-label">Missing scans</span>
+      <span class="settings-label">Cards without a picture</span>
       <div class="theme-grid pv-grid sia-grid" role="group" aria-label="What to show for a card with no scan">
         <button class="theme-opt sia-opt" data-sia="on" aria-pressed="true" onclick="setStandInArt(true)" title="Show the same card in English or Japanese, marked &quot;EN art&quot; or &quot;JP art&quot;">Other language</button>
-        <button class="theme-opt sia-opt" data-sia="off" aria-pressed="false" onclick="setStandInArt(false)" title="Show a placeholder instead">Placeholder</button>
+        <button class="theme-opt sia-opt" data-sia="off" aria-pressed="false" onclick="setStandInArt(false)" title="Show an empty card with its name">Empty card</button>
       </div>
       <!-- js/ui/prices.js. Two markets, not a conversion; Off asks for no prices at all. -->
       <span class="settings-label">Prices</span>
@@ -315,10 +326,10 @@
       <div class="theme-grid pv-grid sia-grid">
         <button class="theme-opt" id="install-app" hidden>Install</button>
       </div>
-      <span class="settings-label">Card data</span>
+      <span class="settings-label">Card lists</span>
       <!-- Only while a Master set is open (js/main.js): it is that set's list. -->
-      <button class="menu-item" id="btn-refresh" onclick="doRefresh()">Refresh card data</button>
-      <button class="menu-item" onclick="clearCache()">Download card data again</button>
+      <button class="menu-item" id="btn-refresh" onclick="doRefresh()">Check for new cards</button>
+      <button class="menu-item" onclick="clearCache()" title="When cards look wrong or are missing">Reload the card lists</button>
     </div>
   </div>
   <div class="picker-modal app-view" id="about-menu" role="dialog" aria-modal="true" aria-label="About and credits" hidden>

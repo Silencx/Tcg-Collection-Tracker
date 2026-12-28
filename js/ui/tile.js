@@ -285,7 +285,7 @@ export function tickTiles(tiles, on, { cards, prints, keysOf }) {
  * What the mouse and the keyboard do to the tiles in `container`, now and later:
  *   click, Space, Enter   tick the tile's card or print
  *   a chip                tick that print, never the card under it
- *   🔍 or a double click  open the preview; on a touch screen, holding the tile (hold.js)
+ *   🔍, a version badge or a double click  open the preview; on a touch screen, holding the tile (hold.js)
  * A double click is not told apart by delaying the first one, since ticking hundreds of
  * tiles is the core of the app. So the first click ticks, and the double click puts the
  * card back as it was.
@@ -310,7 +310,7 @@ export function onTiles(container, selector, { book, toggle, restore, preview = 
     const tile = tileAt(e);
     if (!tile) return;
     const cardId = cardIdOf(tile);
-    if (e.target.closest('.preview-btn')) {
+    if (e.target.closest('.preview-btn, .vbadges')) {
       preview?.(cardId, tile.dataset.print);
       return;
     }
@@ -326,7 +326,7 @@ export function onTiles(container, selector, { book, toggle, restore, preview = 
 
   container.addEventListener('dblclick', e => {
     const tile = tileAt(e);
-    if (!tile || e.target.closest('.preview-btn, .img-retry-btn, .pchip')) return;
+    if (!tile || e.target.closest('.preview-btn, .vbadges, .img-retry-btn, .pchip')) return;
     const cardId = cardIdOf(tile);
     if (before?.cardId === cardId) {
       restore(tile, cardId, before.ticks);

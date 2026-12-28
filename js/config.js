@@ -107,7 +107,8 @@ export const STANDINSTORE = 'tcgStandInArt_v1'; // 'off', or absent
 // Prices on hover and in the preview (ui/prices.js): Cardmarket's in euros, TCGplayer's in
 // dollars, or none. This device's choice too: not in #s=.
 export const PRICECURSTORE = 'tcgPriceCur_v1';
-// Home (ui/dashboard.js), all three this device's own: not in #s=.
+// Home (ui/dashboard.js) and the first setup, this device's own: not in #s=.
+export const SETUPSTORE = 'tcgSetup_v1'; // 'done' once the first setup was closed (ui/setup.js)
 export const HOMEVIEWSTORE = 'tcgHomeView_v1'; // 'overview', or absent = Continue
 export const LASTPLACESTORE = 'tcgLastPlace_v1'; // where cards were ticked last, newest first: [{mode, set?, lang?}]
 export const BACKUPSTORE = 'tcgLastBackup_v1'; // ISO date of the last backup file

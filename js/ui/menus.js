@@ -5,7 +5,12 @@
 // adds what <details> does not do: closing it again, and moving the controls that have no
 // room in a phone's bar into its menus. MOVED, not copied: two copies of a button are two
 // labels to keep in step, and their ids could only be on one of them.
+//
+// On a phone a menu is a sheet over the page, so there it is a dialog too (dialog.js): the
+// back button closes it, and the focus stays in it.
 // =============================================================================
+
+import { enterDialog, leaveDialog } from './dialog.js';
 
 // Keep in step with the PHONE block in css/style.css.
 const PHONE = '(max-width:760px)';
@@ -25,6 +30,7 @@ function close(menu, { refocus = false } = {}) {
   // Not when the action opened a dialog: that has taken the focus already.
   const back = refocus && menu.contains(document.activeElement);
   menu.open = false;
+  leaveDialog(menu.querySelector('.more-panel'));
   if (back) menu.querySelector('summary').focus();
 }
 
@@ -61,7 +67,13 @@ export function initMenus() {
     });
     // Next time it opens on its first level again.
     menu.addEventListener('toggle', () => {
-      if (!menu.open) menu.querySelectorAll('.more-sub[open]').forEach(d => (d.open = false));
+      const panel = menu.querySelector('.more-panel');
+      if (menu.open) {
+        if (window.matchMedia(PHONE).matches) enterDialog(panel, () => close(menu, { refocus: true }));
+        return;
+      }
+      leaveDialog(panel);
+      menu.querySelectorAll('.more-sub[open]').forEach(d => (d.open = false));
     });
   }
   document.addEventListener('click', e => {

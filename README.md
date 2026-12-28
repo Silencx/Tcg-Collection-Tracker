@@ -6,11 +6,16 @@ a binder of your own choice, in every language. No account, no install, no cost.
 **🔗 Live site:** https://silencx.github.io/Tcg-Collection-Tracker/
 
 Your collections are saved in your own browser, so make a backup now and then: the **gear** →
-**Back up, restore or share**.
+**Back up, move or share**.
 
 ---
 
 ## For collectors
+
+### First start
+The first time, three steps show with real cards how the app can look, how it ticks normal and
+reverse holo, and what you can collect. What you choose is set at once, also when you press
+**Skip**. A shared link opens without it. Run it again with **Settings** → **Set up step by step**.
 
 ### Four pages
 - **Home** — the checklist or set you last ticked or chose a card in, the next cards you miss, and
@@ -27,14 +32,14 @@ Every checklist is kept separately, each master set and each binder too, so tick
 changes another. Each page opens where you left it. The pages are tabs at the top, or at the bottom on a
 phone.
 
-An open set or binder has three menus. **Filter** says which cards of a master set you see,
-**Print** has the checklists, and **More** is about the set itself: tick or untick all, its
-order, rename, delete. On a phone Print is in More too. What is about the whole app is behind
+An open set or binder has three menus. **Sort and filter** has the order of a
+master set's cards and which of them you see, **Print** has the checklists, and **More** is about
+the set itself: tick or untick all, rename, delete. On a phone Print is in More too. What is about the whole app is behind
 the **gear** beside the search field: messages, backup, settings, a form to report a missing
 card, and who the data is from. Below, **Settings** is the one behind the gear.
 
 In an open master set the list of sets stands beside the cards, with how many you have of each;
-**Hide set list** gives the cards its room. On a phone it is **Filter** → **Jump to set**.
+**Hide set list** gives the cards its room. On a phone it is **Sort and filter** → **Jump to set**.
 
 ### Find a card
 **Search any card, set or number**, at the top of every page, finds a card by name, number and
@@ -45,11 +50,11 @@ accents do not matter. On a phone it is above the page's title.
 - You see one collection at a time: choose **Master sets**, **Sets** or **My binders** above
   the results, and with more than one master set or binder also which. It starts with the page you
   came from, and a tick goes only into the one chosen.
-- Under each card it says whether you own it: **Owned in**, **Missing in**, or **Not in your
+- Under each card it says whether you own it, by the name of the list: **Owned in**, **Missing in**, or **Not in your
   lists**. That covers all your lists; the button is for the one you chose.
 - **+ Add** puts a card in the binder you chose. After that you can tick it.
 - A brand-new card can take up to a week to show in search. It is on its page as usual.
-- **In Master sets** a card of a Pokémon or language that is not in the set has **+ Add**. It
+- **In Master sets** a card of a Pokémon or language that is not in the set has **+ All … cards** or **+ Add** and the language. It
   adds all cards of that Pokémon or language, and can be undone. After that you can tick the
   card. Trainer and Energy cards can be ticked in Sets, and in a master set whose illustrator
   or theme has them.
@@ -72,8 +77,8 @@ a tick. From a binder only cards you have count.
 - To take a card out, open its preview and choose **Remove from** (its name), or click it
   again under **Add cards**. The binder then also forgets that you have it. **Undo** brings
   back both.
-- With **Print variants** on, every print you chose counts on its own. A card you ticked
-  without naming its print stays under Missing, outlined in dashed gold, until you do.
+- With **Card versions** on, every version you chose counts on its own. A card you ticked
+  without naming its version stays under Missing, outlined in dashed gold, until you do.
 - Cards you ticked before the binder asked what you have are the cards you chose. None is
   marked as owned: tick them yourself, or choose **I have all of them** once.
 - **More** → **Untick all** keeps the cards in the binder. **Take out all cards** empties it.
@@ -84,7 +89,7 @@ a tick. From a binder only cards you have count.
   a wrong click; press **Missing ↻** to update the list. **More** → **Tick all** then ticks what is shown.
 - **Undo** appears after every button that changes many ticks at once: Tick all,
   Untick all, and add or remove all. It brings back exactly the cards
-  and prints you had, one step at a time, until you open another page or list.
+  and versions you had, one step at a time, until you open another page or list.
 - **Sets counts every card**, secret cards included: 151 with only its 165 main cards
   is at 165 of 207. It says 100% when you have all of them. On the set list, a set with no
   known size shows a number of cards.
@@ -115,7 +120,7 @@ starts in the languages of the set you were in last, or in English. Change them 
 the cards that show one of its Pokémon in the picture while the card is of another one:
 Seedot on Temporal Forces' Shiftry. They are marked **cameo**, and holding or opening the
 card says who is in it. It is off at first and set per master set: change it with **+ Add**,
-or in **Filter**. Switching it off hides those cards and
+or in **Sort and filter**. Switching it off hides those cards and
 keeps their ticks. The list has English cards (and so their European printings), 1,475 of
 them for 696 Pokémon in December 2026. Cards that only came out in Japanese are not in it.
 
@@ -124,10 +129,11 @@ set, and under **More** when it is open. Deleting takes its ticks along, asks fi
 be undone right after. The list you had before there could be several is your
 first set, with every tick as it was. For cards you pick one by one there are binders.
 
-**More** → **Order** is the order of an open set: **Newest sets first**, **Oldest sets first** or
-**Same picture together**. By picture there are no headings: cards that look the same stand
+**Sort and filter** has the order of an open set: **Newest sets first**, **Oldest sets first**,
+**Same picture together**, **Name, then number** or **Number, then name**. The last three have no
+headings: every card has its set's name under it. By picture, cards that look the same stand
 next to each other, such as Base Set's Pikachu in English and Japanese and its reprint in
-Evolutions, each with its set's name under it. The oldest card is first, and the pictures go by
+Evolutions. The oldest card is first, and the pictures go by
 their first card, newest first. Cards without a picture come last.
 Each master set remembers its own order.
 
@@ -165,7 +171,7 @@ marked **EN art** or **JP art** on the tile, in the preview and on printed cards
 English card for German, French, Spanish, Italian and Portuguese, the Japanese one for
 Korean, Thai, Indonesian and Chinese. On 2026-12-22 that covered about 22,900 cards in
 Sets. Asian promo sets are left out, because each language numbers its own promos.
-Turn it off under **Settings** → **Missing scans**; the choice stays on this device.
+Turn it off under **Settings** → **Cards without a picture**; the choice stays on this device.
 
 Without either scan, the tile is a placeholder with the card's name, set and number.
 
@@ -193,11 +199,11 @@ shows in Master sets and My binder (English and Japanese cards) and in Sets
 (any language), with a placeholder tile. When a source later lists the card itself,
 the hand-added entry is removed and the report gets a comment.
 
-### Print variant badges
-Each card's footer shows which prints exist: **H** holo, **RH** reverse holo,
+### Version badges
+Each card's footer shows which versions exist: **H** holo, **RH** reverse holo,
 **1ED** 1st Edition, **SL** shadowless, **P** promo, and **+N** for anything
-rarer (stamps, Poké Ball / Master Ball patterns, jumbo, error prints). Hover
-the badges for the full list of prints. Nearly all of it comes from TCGdex. Two
+rarer (stamps, Poké Ball / Master Ball patterns, jumbo, error prints). Tap
+the badges for the full list in words. Nearly all of it comes from TCGdex. Two
 exceptions. TCGdex has no reverse-holo data for most XY and Sun & Moon
 sets, so those RH badges are worked out from rarity and checked against
 TCGplayer's catalogue. A dashed outline marks one that is not confirmed: on
@@ -206,40 +212,41 @@ another language. And 149
 Jumbo prints and 1,968 stamped, foil and theme deck prints TCGdex does not list yet come
 from TCGplayer's catalogue.
 
-### Tracking individual prints (optional)
+### Tracking versions of a card (optional)
 Off by default — the plain checklist only asks "do I have this card?". Turn it on
-under **Settings** → **Print variants** to tick the exact prints you own, in
-Master sets, Sets and My binder:
-- **Chips** keeps one tile per card and adds a toggle for each print (N, RH, H,
-  1ED, SL…). Tap the art for the card, a chip for that print.
-- **Tiles** gives every print its own tile, like binder slots.
+in the first setup or under **Settings** → **Card versions** to tick the exact versions you
+own (normal, reverse holo, holo…), in Master sets, Sets and My binder:
+- **Versions as buttons** keeps one tile per card and adds a button for each version. Tap the
+  picture for the card, a button for that version.
+- **Versions as separate cards** gives every version its own tile, like binder slots.
 
-Ticking a print ticks the card; unticking its last print unticks the card. Cards you
+Ticking a version ticks the card; unticking its last version unticks the card. Cards you
 ticked before turning this on stay ticked, outlined in dashed gold until you pick the
-print. The bar on top adds a "P / Q prints" count, and Print selected
-prints one entry per ticked print. Turning it off hides the prints but keeps them, and
+version. Under Missing, "+2 partly" are cards you own with a version still missing. The bar on
+top adds a "P / Q versions" count, and **Print ticked cards** has one entry per ticked
+version. Turning it off hides the versions but keeps them, and
 they are included in a backup.
 
 ### Prices
-Point at a card to see what each of its prints costs, or open its preview: double-click
+Point at a card to see what each of its versions costs, or open its preview: double-click
 it or press 🔍, and on a phone hold the card. The back button closes the large card, a
 window or the phone's search before it leaves the page. **Settings** → **Prices**
 switches between Cardmarket in euros and TCGplayer in dollars, or turns them off.
 These are two markets, not one price converted, so they can be far apart.
 
-With prints shown as tiles, each tile and its preview show that print's price only. A print
+With versions as separate cards, each tile and its preview show that version's price only. A version
 with no price says so. English cards and their translations share a price, as the
 markets do not split them by language. Most Japanese cards of older sets, Pokémon TCG
 Pocket and many special prints have none, and only English cards have dollar prices.
 
-**More** → **Set total**, in an open set, adds the set up: your cards, the
-cards you still need, one of each card, and every print if you track prints. It reads each
-card once, which takes a few seconds. A card ticked without naming its print counts as its
-cheapest one, and the total says how many cards or prints have no price. There is no total
+**More** → **Price of this set**, in an open set, adds the set up: your cards, the
+cards you still need, one of each card, and every version if you track versions. It reads each
+card once, which takes a few seconds. A card ticked without naming its version counts as its
+cheapest one, and the total says how many cards or versions have no price. There is no total
 for a whole collection.
 
 ### Printable checklists
-- **Print selected**: a photo-accurate 9-up sheet of the cards you ticked, in the
+- **Print ticked cards**: a photo-accurate 9-up sheet of the cards you ticked, in the
   languages shown.
 - **Print checklist**: every card on the page as compact text, with your ticks filled in.
   In a binder it lists the cards you chose.
@@ -261,11 +268,11 @@ browser allows one, and else how to do it from the browser's menu.
 On an iPhone that app keeps its own ticks, apart from Safari's: move them with a backup.
 
 ### Backup, transfer, sharing and themes
-These are behind the gear, under **Back up, restore or share**, and the themes in **Settings**. Home
+These are behind the gear, under **Back up, move or share**, and the themes in **Settings**. Home
 says when your last backup was.
-- **Back up to a file** downloads everything you have ticked as one JSON file; **Restore a
-  backup** puts it on another device and replaces the ticks there (old files are migrated
-  automatically). It first says what is in the file and what you have now. A damaged file,
+- **Download a backup** saves all your lists, ticks and settings as one file. To move to another
+  device, send yourself that file, open the app there and choose **Restore a backup**. It replaces
+  what is on that device (old files are migrated automatically). It first says what is in the file and what you have now. A damaged file,
   one that does not fit, or one from a newer version of the app changes nothing.
   The app can be open in two tabs: each takes over the ticks of the other.
 - **Share view** copies a link capturing your current page, filters, Pokémon list,
@@ -273,8 +280,8 @@ says when your last backup was.
   view, after a question when it would replace their own Pokémon list. **Open shared
   view** does the same for a pasted link. Your ticks themselves travel in
   a backup, not the link.
-- Six themes (Forest, Ocean, Dusk, Fire, Mono, Dark); until you pick one, the
-  app follows your system's light/dark setting.
+- Six colours, each light and dark: Forest, Ocean, Dusk, Fire, Mono and Slate.
+  Until you pick one, the app follows your system's light/dark setting.
 
 ---
 
@@ -311,7 +318,7 @@ npm run format       # Prettier, for the scripts only; CI runs format:check
 
 ```
 index.html            markup; boots js/main.js as a module
-css/style.css         all styles (six palettes, fluid type scale)
+css/style.css         all styles (twelve palettes, fluid type scale)
 js/                   config, state (one shared `state` object), storage, main (boot + modes)
   api/                data: router, the TCGdex provider + data/ snapshot reader,
                       the TCGdex card catalogue (catalog, catalog-model),
@@ -335,7 +342,7 @@ Start with `js/main.js` (boot, mode switching, the window handler manifest),
 - EN cards: `data/cat/en/` catalogue → `data/cards/<slug>.json` shards → live TCGdex
   (a name search and an exact Pokédex-number search). Each source matches cards to
   Pokémon by name or number, by the one rule in `js/api/match-model.js`, with the
-  numbers from `data/species.json`. Print variants: the Pokémon's shard, else live TCGdex
+  numbers from `data/species.json`. Versions: the Pokémon's shard, else live TCGdex
   GraphQL (by name and by number).
 - Sets: live TCGdex → `data/cat/{lang}/` catalogue when TCGdex is down or has no
   list for the set (see "Copied card lists" below).
@@ -350,7 +357,7 @@ Start with `js/main.js` (boot, mode switching, the window handler manifest),
 - Prices: live TCGdex, one card at a time, when someone looks at it (see "Prices" below).
 - Card search: `data/search/{lang}.json`, only the languages searched, on the first search
   (see "Card search" below).
-- A user-triggered **Refresh card data** skips the catalogue and snapshot and fetches EN cards and
+- A user-triggered **Check for new cards** skips the catalogue and snapshot and fetches EN cards and
   set data live.
 
 **State:** all app state lives on one exported `state` object (ES module bindings
@@ -518,7 +525,7 @@ about two thirds of the Traditional Chinese, Thai and Indonesian cards.
   where the catalogue would load every shard of the language. When TCGdex is down, the set
   is listed from the catalogue, with its name, date and count from `data/sets.json`, and
   scans are requested for the same cards as when TCGdex answers.
-- **Refresh card data** skips the catalogue and searches TCGdex live, which is how a card added
+- **Check for new cards** skips the catalogue and searches TCGdex live, which is how a card added
   since Monday shows up.
 
 The build needs no key: per language, `/{lang}/cards` (the whole list in one answer),

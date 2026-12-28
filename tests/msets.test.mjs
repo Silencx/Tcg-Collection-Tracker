@@ -3,7 +3,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHKSTORE, CHKPRINTSTORE, POKESTORE, FILTERSTORE } from '../js/config.js';
-import { msetName, madeOf, readMset, sameContents } from '../js/ui/mset-model.js';
+import { inNumberOrder, msetName, madeOf, readMset, sameContents, sortCards } from '../js/ui/mset-model.js';
 
 const store = new Map();
 globalThis.localStorage = new Proxy(
@@ -165,4 +165,30 @@ test('each set has its own order, and one that never chose keeps the old choice 
   tab.openMset(tab.addMset({ ...CLAY, name: 'Other' }));
   assert.equal(tab.state.msOrder, 'look');
   assert.equal(readMset({ order: 'random' }).order, '');
+});
+
+test('by name the numbers decide, and by number the names', () => {
+  const card = (name, num, date = 1) => ({ name, num, date });
+  const cards = [
+    card('Pikachu', '58', 1),
+    card('Mew', '151'),
+    card('Pikachu', '5'),
+    card('Abra', ''),
+    card('Mew', '58'),
+    card('Pikachu', '58', 9),
+    card('Mew', 'TG05'),
+  ];
+  const show = order => sortCards(cards, order).map(c => `${c.name} ${c.num} ${c.date}`);
+  assert.deepEqual(show('name'), ['Abra  1', 'Mew 58 1', 'Mew 151 1', 'Mew TG05 1', 'Pikachu 5 1', 'Pikachu 58 9', 'Pikachu 58 1']);
+  assert.deepEqual(show('number'), ['Pikachu 5 1', 'Mew 58 1', 'Pikachu 58 9', 'Pikachu 58 1', 'Mew 151 1', 'Mew TG05 1', 'Abra  1']);
+});
+
+test('the cards of one set are in number order, those without a number last', () => {
+  const show = nums =>
+    inNumberOrder(
+      nums.map(num => ({ num })),
+      c => c.num,
+    ).map(c => c.num);
+  assert.deepEqual(show(['014', '015', '013']), ['013', '014', '015']);
+  assert.deepEqual(show(['100', '', '9', 'TG01', '10a', '10']), ['9', '10', '10a', '100', 'TG01', '']);
 });
