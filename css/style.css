@@ -17,11 +17,11 @@ body{font-family:Arial,Helvetica,sans-serif;background:var(--c-body-bg,#ecf5ec);
   --c-accent1:#1b5e20;--c-accent2:#2e7d32;--c-accent3:#338537;
   /* ── ACCENT AS INK ──
      --c-accent1/2/3 paint the header, poke bar and sidebar, which is why the Dark
-     palette pins all three to near-black (see the CONSTRAINT note on body.palette-dark).
+     palette pins all three to near-black (see the CONSTRAINT note at THE DARK THEMES).
      That makes them unusable anywhere they are the FOREGROUND on a light surface: the
      dashboard's big stat numbers came out at contrast 1.01 against their own panel —
-     literally invisible. These two are the accent's ink form; every palette but Dark
-     inherits the same colours, and Dark overrides them alone.
+     literally invisible. These two are the accent's ink form; the light themes
+     inherit the same colours, and every dark theme sets its own.
 
      DECLARED ON body, NOT HERE — see the rule immediately after this block. */
   --c-body-bg:#ecf5ec;
@@ -57,7 +57,7 @@ body{font-family:Arial,Helvetica,sans-serif;background:var(--c-body-bg,#ecf5ec);
 
   /* Banner triples (the loading and the failure banner). Pale pastels are unreadable
      on a dark surface, so each variant needs a real per-theme value rather than a
-     shared neutral. Only the dark palette overrides them; the five light palettes
+     shared neutral. Only the dark themes override them; the light palettes
      inherit these and are unaffected. */
   --c-bn-load-bg:#f3e5f5;--c-bn-load-bd:#ce93d8;--c-bn-load-fg:#4a148c;
   --c-bn-error-bg:#fce4ec;--c-bn-error-bd:#f48fb1;--c-bn-error-fg:#880e4f;
@@ -72,7 +72,7 @@ body{font-family:Arial,Helvetica,sans-serif;background:var(--c-body-bg,#ecf5ec);
    Fire and Mono all silently rendered Forest-green stat numbers; measured, all four
    reported the identical contrast ratio, which is what gave it away.
    Declared here, the substitution happens on body, after body.palette-* has had its say.
-   body.palette-dark's own override still wins on specificity. */
+   A dark theme's own override still wins on specificity. */
 body{
   --c-accent-ink:var(--c-accent1);
   --c-accent-ink-2:var(--c-accent3);
@@ -125,49 +125,136 @@ body.palette-mono{
   --c-divider:#eeeeee;--c-divider-text:#616161;
   --c-set-head-jp:#424242;
 }
-/* Dark
-   The one palette that inverts the neutrals rather than just re-tinting them, which
-   is why the twelve neutral tokens in :root had to exist first.
+/* Slate */
+body.palette-slate{
+  --ph-bg1:#1b2733;--ph-bg2:#2f4152;--ph-border:#90a4ae;--ph-name:#cfd8dc;--ph-native:#eceff1;--ph-set:#b0bec5;--ph-num:#90a4ae;--ph-inner:rgba(144,164,174,.3);
+  --c-accent1:#2c3e50;--c-accent2:#3b5268;--c-accent3:#4a657f;
+  --c-body-bg:#e9eef3;
+  --c-era:#3b5268;--c-era-bg:#e3eaf0;
+  --c-set-head:#3b5268;
+  --c-card-done-bg:#e3eaf0;--c-card-done-border:#546e8a;
+  --c-card-hover:#eff3f7;--c-card-hover-border:#90a4b8;
+  --c-divider:#e3eaf0;--c-divider-text:#3b5268;
+  --c-set-head-jp:#8a4a35;
+}
+/* ── THE DARK THEMES ──
+   They invert the neutrals rather than just re-tint them. What all of them share is in
+   this rule; each one below has its own page, surfaces and accent. A new dark theme is
+   named palette-dark-<name>, or it does not get these.
 
-   CONSTRAINT: --c-accent1/2/3 must stay DARK. The header and both
-   modal heads all paint white or white-alpha text straight onto
-   them, so a "dark theme" that lightened the accents would break every one of those
-   at once. Dark here means the neutrals invert and the accents stay near-black. */
-body.palette-dark{
+   CONSTRAINT: --c-accent1/2/3 must stay DARK. The header and the window heads paint white
+   text straight onto them. So every dark theme sets --c-accent-ink itself: the light form
+   of its colour, for text and lines on a dark surface. */
+body[class*="palette-dark"]{
   color-scheme:dark;
+  --c-set-head-jp:#7a3520;
+  --c-pick:#7db4f0;--c-pick-bg:#16283c;
+  --c-danger:#ef9a9a;
+  --c-shadow:rgba(0,0,0,.55);
+  --c-bn-load-bg:#241a2e;--c-bn-load-bd:#4a3560;--c-bn-load-fg:#d7b3ea;
+  --c-bn-error-bg:#2e1620;--c-bn-error-bd:#632a3d;--c-bn-error-fg:#f2a5bd;
+  /* The default dark-on-light thumb would be invisible on these surfaces. */
+  --scroll-thumb:rgba(255,255,255,.22);--scroll-thumb-hover:rgba(255,255,255,.36);
+}
+/* Slate */
+body.palette-dark{
   --ph-bg1:#141922;--ph-bg2:#232c38;--ph-border:#c8a400;--ph-name:#ffd54f;--ph-native:#ffe082;--ph-set:#9fb4c9;--ph-num:#7e94aa;--ph-inner:rgba(200,164,0,.3);
   --c-accent1:#161a20;--c-accent2:#1f262f;--c-accent3:#2b3542;
-  /* The ONE palette that has to break the accent ↔ ink link, because the constraint
-     above forces its accents to near-black. Green + gold rather than a lightened
-     near-black: this is ink on a dark surface, so it wants to read like the done-state
-     colour the checkboxes already borrow. */
   --c-accent-ink:#5fb37d;--c-accent-ink-2:#c8a400;
   --c-body-bg:#0f1216;
   --c-era:#9aa4b0;--c-era-bg:#1d232b;
   --c-set-head:#37506b;
-  --c-set-head-jp:#7a3520;
   --c-card-done-bg:#14301f;--c-card-done-border:#3f8b57;
   --c-card-hover:#222a33;--c-card-hover-border:#3b4756;
-  --c-divider:#2c343e;--c-divider-text:#c3cad2;
-  --c-pick:#7db4f0;--c-pick-bg:#16283c;
-  --c-text:#e6e8eb;--c-text-dim:#9aa4b0;--c-text-muted:#8b96a3;--c-danger:#ef9a9a;
+  --c-divider:#2c343e;--c-divider-text:#e6e8eb;
+  --c-text:#e6e8eb;--c-text-dim:#9aa4b0;--c-text-muted:#8b96a3;
   --c-surface:#171b21;--c-surface-2:#1d232b;--c-surface-3:#252d37;
-  --c-border:#2c343e;--c-border-soft:#232a33;--c-border-strong:#3a4552;
-  --c-border-tint:#2c343e;
-  --c-shadow:rgba(0,0,0,.55);
-  --c-bn-load-bg:#241a2e;--c-bn-load-bd:#4a3560;--c-bn-load-fg:#d7b3ea;
-  --c-bn-error-bg:#2e1620;--c-bn-error-bd:#632a3d;--c-bn-error-fg:#f2a5bd;
-  /* The neutral surfaces are dark here, so the default dark-on-light thumb would be
-     invisible on them. The sidebar keeps its own lighter pair regardless. */
-  --scroll-thumb:rgba(255,255,255,.22);--scroll-thumb-hover:rgba(255,255,255,.36);
+  --c-border:#2c343e;--c-border-soft:#232a33;--c-border-strong:#3a4552;--c-border-tint:#2c343e;
+}
+/* Forest, dark */
+body.palette-dark-forest{
+  --ph-bg1:#1a3a2a;--ph-bg2:#24523a;--ph-border:#c8a400;--ph-name:#ffd54f;--ph-native:#ffe082;--ph-set:#a5d6a7;--ph-num:#81c784;--ph-inner:rgba(200,164,0,.3);
+  --c-accent1:#12301d;--c-accent2:#1a4429;--c-accent3:#235836;
+  --c-accent-ink:#6fcf8b;--c-accent-ink-2:#d9b63a;
+  --c-body-bg:#0b130e;
+  --c-era:#a3b5a8;--c-era-bg:#18251c;
+  --c-set-head:#2b6440;
+  --c-card-done-bg:#17381f;--c-card-done-border:#4caf6a;
+  --c-card-hover:#1c2b21;--c-card-hover-border:#3f5f4a;
+  --c-divider:#2a3d31;--c-divider-text:#e6ece7;
+  --c-text:#e6ece7;--c-text-dim:#a3b5a8;--c-text-muted:#91a496;
+  --c-surface:#121c15;--c-surface-2:#18251c;--c-surface-3:#203126;
+  --c-border:#2a3d31;--c-border-soft:#1f2f25;--c-border-strong:#3d5545;--c-border-tint:#2a3d31;
+}
+/* Ocean, dark */
+body.palette-dark-ocean{
+  --ph-bg1:#0d2137;--ph-bg2:#1a3d5c;--ph-border:#29b6f6;--ph-name:#81d4fa;--ph-native:#b3e5fc;--ph-set:#4fc3f7;--ph-num:#29b6f6;--ph-inner:rgba(41,182,246,.3);
+  --c-accent1:#0b2b47;--c-accent2:#0f3c62;--c-accent3:#154f7f;
+  --c-accent-ink:#5cb8f5;--c-accent-ink-2:#7fd6e8;
+  --c-body-bg:#08121b;
+  --c-era:#9fb4c6;--c-era-bg:#142737;
+  --c-set-head:#1c5a8a;
+  --c-card-done-bg:#0f3350;--c-card-done-border:#2f95d8;
+  --c-card-hover:#182d3f;--c-card-hover-border:#346085;
+  --c-divider:#24405a;--c-divider-text:#e4ecf3;
+  --c-text:#e4ecf3;--c-text-dim:#9fb4c6;--c-text-muted:#8da3b6;
+  --c-surface:#0f1d2a;--c-surface-2:#142737;--c-surface-3:#1b3346;
+  --c-border:#24405a;--c-border-soft:#1a3044;--c-border-strong:#365a7a;--c-border-tint:#24405a;
+  /* Choosing may not look like owning, and owning is blue here. */
+  --c-pick:#f0b45c;--c-pick-bg:#3a2a12;
+}
+/* Dusk, dark */
+body.palette-dark-dusk{
+  --ph-bg1:#2a1a3a;--ph-bg2:#3d2d5a;--ph-border:#ce93d8;--ph-name:#e1bee7;--ph-native:#f3e5f5;--ph-set:#ce93d8;--ph-num:#ce93d8;--ph-inner:rgba(206,147,216,.3);
+  --c-accent1:#2f1650;--c-accent2:#41206c;--c-accent3:#552c8a;
+  --c-accent-ink:#c79bf0;--c-accent-ink-2:#f0a6d2;
+  --c-body-bg:#110c19;
+  --c-era:#b2a6c4;--c-era-bg:#221b32;
+  --c-set-head:#5e3690;
+  --c-card-done-bg:#321d4f;--c-card-done-border:#9b62d6;
+  --c-card-hover:#282038;--c-card-hover-border:#5f4a86;
+  --c-divider:#3a2f52;--c-divider-text:#ebe6f2;
+  --c-text:#ebe6f2;--c-text-dim:#b2a6c4;--c-text-muted:#a196b3;
+  --c-surface:#1a1426;--c-surface-2:#221b32;--c-surface-3:#2d2441;
+  --c-border:#3a2f52;--c-border-soft:#2a213d;--c-border-strong:#544574;--c-border-tint:#3a2f52;
+}
+/* Fire, dark */
+body.palette-dark-fire{
+  --ph-bg1:#3a1a0d;--ph-bg2:#5a2d1a;--ph-border:#ff8f00;--ph-name:#ffcc80;--ph-native:#ffe0b2;--ph-set:#ffb74d;--ph-num:#ffa726;--ph-inner:rgba(255,143,0,.3);
+  --c-accent1:#4a1a0a;--c-accent2:#65240d;--c-accent3:#7f2f12;
+  --c-accent-ink:#ff9d66;--c-accent-ink-2:#f5c04a;
+  --c-body-bg:#150d0a;
+  --c-era:#c2aba2;--c-era-bg:#2b1c17;
+  --c-set-head:#8f3a17;
+  --c-card-done-bg:#45200f;--c-card-done-border:#e0662f;
+  --c-card-hover:#32211b;--c-card-hover-border:#7a4c39;
+  --c-divider:#483028;--c-divider-text:#f2e8e4;
+  --c-text:#f2e8e4;--c-text-dim:#c2aba2;--c-text-muted:#b09a91;
+  --c-surface:#211512;--c-surface-2:#2b1c17;--c-surface-3:#38251f;
+  --c-border:#483028;--c-border-soft:#33221c;--c-border-strong:#694638;--c-border-tint:#483028;
+}
+/* Mono, dark: real black */
+body.palette-dark-mono{
+  --ph-bg1:#1c1c1c;--ph-bg2:#2e2e2e;--ph-border:#9e9e9e;--ph-name:#f5f5f5;--ph-native:#e0e0e0;--ph-set:#bdbdbd;--ph-num:#9e9e9e;--ph-inner:rgba(158,158,158,.3);
+  --c-accent1:#141414;--c-accent2:#1f1f1f;--c-accent3:#2c2c2c;
+  --c-accent-ink:#e0e0e0;--c-accent-ink-2:#b8b8b8;
+  --c-body-bg:#000;
+  --c-era:#a8a8a8;--c-era-bg:#171717;
+  --c-set-head:#484848;
+  --c-card-done-bg:#2a2a2a;--c-card-done-border:#9e9e9e;
+  --c-card-hover:#1c1c1c;--c-card-hover-border:#505050;
+  --c-divider:#2e2e2e;--c-divider-text:#ededed;
+  --c-text:#ededed;--c-text-dim:#a8a8a8;--c-text-muted:#969696;
+  --c-surface:#0f0f0f;--c-surface-2:#171717;--c-surface-3:#222;
+  --c-border:#2e2e2e;--c-border-soft:#212121;--c-border-strong:#474747;--c-border-tint:#2e2e2e;
 }
 /* color-scheme has to reach the ROOT element to flip the page canvas and the native
    scrollbar; the palette class only ever lands on <body>. */
-:root:has(body.palette-dark){color-scheme:dark;}
+:root:has(body[class*="palette-dark"]){color-scheme:dark;}
 
 body{background:var(--c-body-bg);}
 /* ── THE TOP BAR ──
-   Two rows in one card: the tabs with Print and More, and under them the page's own
+   Two rows in one card: the tabs with search, Print and the gear, and under them the page's own
    controls. On a phone it is one row and the tabs go to the bottom: see PHONE. */
 .sr-only{
   position:absolute;width:1px;height:1px;padding:0;margin:-1px;
@@ -192,8 +279,9 @@ svg.i{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-
    js/ui/menus.js closes them. ── */
 .more-menu{position:relative;}
 .filter-menu{display:none;}
+@media (min-width:761px) and (max-width:1000px){.btn-more{display:none;}} /* the search field needs the room */
 body.ms-open .filter-menu{display:block;}
-@media (min-width:761px){.filter-menu:not(:has(.menu-item:not([hidden]))){display:none!important;}} /* nothing in it */
+#show-label:has(~#more-cameos[hidden]~#more-collapse-all[hidden]){display:none;} /* nothing under it */
 .sheet-head{display:none;}
 #more-menu .sheet-head{display:block;padding:6px 10px 8px;border-bottom:1px solid var(--c-border);margin-bottom:5px;font-weight:bold;overflow-wrap:anywhere;}
 #more-menu .sheet-close{display:none;}
@@ -221,7 +309,7 @@ label.menu-item{position:relative;}
 label.menu-item:focus-within{outline:2px solid var(--c-accent-ink);outline-offset:-2px;}
 .menu-item.btn-danger{color:var(--c-danger);}
 .menu-label,.settings-label{display:block;padding:7px 10px 4px;font-size:var(--fs-sm);font-weight:bold;color:var(--c-text-dim);}
-/* A row of More that opens in place: Order, Print. */
+/* A row of More that opens in place: Print. */
 .more-sub>summary{list-style:none;}
 .more-sub>summary::-webkit-details-marker{display:none;}
 .more-sub>summary::after{content:'▾';margin-left:auto;color:var(--c-text-dim);}
@@ -258,6 +346,9 @@ a.menu-item{text-decoration:none;}
 }
 .theme-opt:hover{background:var(--c-surface-3);}
 .theme-opt.active{border-color:var(--c-accent-ink);box-shadow:inset 0 0 0 1px var(--c-accent-ink);font-weight:bold;}
+.version-grid .theme-opt{flex-direction:column;justify-content:flex-start;text-align:center;padding:8px 5px;}
+.version-grid svg{width:44px;height:30px;fill:var(--c-surface-3);stroke:var(--c-text-dim);stroke-width:1.5;}
+.version-grid svg .on{fill:var(--c-accent-ink);stroke:var(--c-accent-ink);}
 .theme-dot{width:13px;height:13px;border-radius:3px;flex-shrink:0;}
 
 @media print{.header,.page-bar{display:none!important;}}
@@ -328,11 +419,23 @@ a.menu-item{text-decoration:none;}
   background:var(--c-surface);color:var(--c-text);font:inherit;font-size:var(--fs-base);font-weight:bold;white-space:nowrap;cursor:pointer;
 }
 .bar-btn:hover,.poke-add-btn:hover{background:var(--c-surface-3);border-color:var(--c-accent-ink);}
+/* More is about the open list, so it is here, away from the gear, which is about the app. */
+.page-bar .more-menu{flex-shrink:0;}
+@media (min-width:761px){
+  .page-bar .btn{height:32px;border-color:var(--c-border-strong);background:var(--c-surface);color:var(--c-text);}
+  .page-bar .btn:hover{background:var(--c-surface-3);border-color:var(--c-accent-ink);}
+}
 .page-bar :focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
 .stats{flex-shrink:0;font-size:var(--fs-md);font-weight:bold;white-space:nowrap;font-variant-numeric:tabular-nums;}
 .stats-prints{font-weight:normal;color:var(--c-text-dim);}
 /* The chips need the room more. */
-@media (max-width:999px){ body[data-mode=master] .stats-prints{display:none;} }
+@media (max-width:999px){ body[data-mode=master] .stats{display:none;} } /* the switch beside it says the same */
+/* On a tablet what is in the set has a line of its own: beside the rest there is no room. */
+@media (min-width:761px) and (max-width:999px){
+  body.ms-open .page-bar{flex-wrap:wrap;}
+  body.ms-open #poke-bar{order:1;flex:1 0 100%;}
+  body.ms-open #ms-view{margin-left:auto;}
+}
 .dash-bar-text{font-size:var(--fs-base);color:var(--c-text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .dash-bar-text strong{color:var(--c-text);font-variant-numeric:tabular-nums;}
 .phone-only,.phone-title{display:none;}
@@ -582,7 +685,8 @@ main{padding:12px;}
 .dash-mini-art img:not([src]){display:none;}
 .dash-mini-name{font-size:var(--fs-sm);line-height:1.2;overflow-wrap:anywhere;color:var(--c-text-dim);}
 .dash-mini-num{display:block;margin-top:3px;font-size:var(--fs-sm);color:var(--c-text-dim);}
-.dash-demo{flex:0 1 400px;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.dash-demo-wrap{flex:0 1 400px;min-width:0;}
+.dash-demo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
 .dash-demo .preview-btn{display:none;}
 
 .dash-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px;}
@@ -1027,6 +1131,8 @@ body.on-shelf .header{border-radius:12px;}
 .card .img-wrap{filter:grayscale(.82) opacity(.72);transition:filter .18s ease;}
 @media (hover:hover){ .card:hover .img-wrap{filter:grayscale(.4) opacity(.9);} }
 .card.done .img-wrap{filter:none;}
+/* Not by colour alone: a grey theme or a card without a scan has little of it. */
+:is(.card.done,.tms-popup-card.tms-in) .card-num::before{content:'✓ ';font-weight:bold;color:var(--c-accent-ink);}
 @media (prefers-reduced-motion:reduce){ .card .img-wrap{transition:none;} }
 /* Focusable now that the tile is the control. */
 .card:focus-visible,.tms-popup-card:focus-visible,.tms-poke-tile:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
@@ -1096,7 +1202,7 @@ body.on-shelf .header{border-radius:12px;}
 .card-footer{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:clamp(2px,2cqw,5px);}
 .card-num{font-size:clamp(12px,6.6cqw,14px);color:var(--c-text-dim,#555);margin-right:auto;}
 .lang{font-size:clamp(12px,6cqw,13px);font-weight:bold;padding:1px clamp(3px,2.4cqw,6px);border-radius:3px;color:white;}
-.vbadges{display:inline-flex;gap:2px;align-items:center;}
+.vbadges{display:inline-flex;gap:2px;align-items:center;cursor:pointer;} /* opens the card, which says it in words */
 .vbadge{font-size:clamp(12px,6cqw,13px);font-weight:bold;line-height:1.4;padding:1px clamp(2px,1.8cqw,5px);border-radius:3px;background:#3a2f00;color:#ffd54f;border:1px solid rgba(255,213,79,.45);letter-spacing:.3px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 /* Inferred from the era rule, not listed by TCGdex (api/variants.js REVERSE_GAP): same
    pill, dashed outline, so "very likely" reads differently from "listed". */
@@ -1117,7 +1223,7 @@ body.on-shelf .header{border-radius:12px;}
 .pchips{width:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(2px,1.5cqw,4px);padding:clamp(2px,1.5cqw,4px) 0 1px;}
 .pchip{
   font-family:inherit;font-size:clamp(12px,6cqw,13px);font-weight:bold;line-height:1.2;letter-spacing:.3px;cursor:pointer;
-  min-height:26px;min-width:28px;
+  min-height:26px;min-width:28px;max-width:100%;overflow-wrap:anywhere;
   padding:1px clamp(3px,2.4cqw,7px);border-radius:4px;
   border:1px solid rgba(200,164,0,.6);background:transparent;color:var(--c-text-muted);
   -webkit-print-color-adjust:exact;print-color-adjust:exact;
@@ -1132,6 +1238,7 @@ body.on-shelf .header{border-radius:12px;}
 /* Owned, but no print recorded yet — every checklist saved before this feature. A hint,
    not an error: dashed gold outline on the tile (chips view) or on each print tile. */
 .card.prints-unset,.tms-popup-card.prints-unset{border-style:dashed;border-color:#c8a400;}
+.card.prints-unset .pchips::before{content:'Which one?';flex:0 0 100%;text-align:center;font-size:clamp(12px,6cqw,13px);color:var(--c-text-dim);}
 #btn-print-view[hidden]{display:none;}
 /* (.chk / .chk-hit removed with the per-card checkbox — the whole tile is the toggle
    now and colour is the state. The print sheet keeps its own .chk-col checkbox, which
@@ -1390,6 +1497,57 @@ body.on-shelf .header{border-radius:12px;}
 .picker-act:hover{background:var(--c-surface-3,#f5f5f5);border-color:var(--c-accent-ink);color:var(--c-accent-ink);}
 @media (prefers-reduced-motion:reduce){ .picker-tile{transition:none;} .picker-tile:hover{transform:none;} }
 @media print{.picker-overlay{display:none!important;}}
+/* The first setup (js/ui/setup.js). Its cards are the app's own tiles. */
+.setup .picker-modal{width:min(94vw,680px);height:min(86vh,760px);color:var(--c-text);}
+.setup-head{display:flex;align-items:center;gap:10px;padding:10px 12px;color:#fff;background:linear-gradient(135deg,var(--c-accent1),var(--c-accent2));}
+.setup-head .app-back{min-height:44px;min-width:76px;}
+.setup-head :focus-visible{outline:2px solid #fff;outline-offset:2px;}
+.setup-names{flex:1;min-width:0;text-align:center;font-size:var(--fs-sm);}
+.setup-names h2{margin:0;font-size:var(--fs-lg);}
+.setup-names h2:focus{outline:none;}
+.setup-bar{height:4px;flex-shrink:0;background:var(--c-surface-3);}
+.setup-bar i{display:block;height:100%;background:var(--c-accent-ink);transition:width .2s;}
+.setup .picker-foot .btn-main{flex:1;min-height:48px;}
+.setup .preview-btn{display:none;}
+.setup-lead{margin:0 0 12px;font-size:var(--fs-md);line-height:1.45;}
+.setup-hint{margin:10px 0 14px;font-size:var(--fs-base);line-height:1.45;color:var(--c-text-dim);}
+.setup-demo{display:grid;grid-template-columns:repeat(3,minmax(0,130px));justify-content:center;gap:8px;padding:12px;border-radius:10px;background:var(--c-body-bg);border:1px solid var(--c-border-soft);}
+.setup-two,.setup-three{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;}
+.setup-three{grid-template-columns:repeat(3,1fr);}
+.setup .theme-opt{min-height:44px;font-size:var(--fs-base);}
+.setup-restore{display:block;width:fit-content;margin:10px auto 0;padding:10px 0;cursor:pointer;}
+.setup-restore:focus-within{outline:2px solid var(--c-accent-ink);}
+.setup-way{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:12px;align-items:center;margin-bottom:10px;padding:10px;border:2px solid var(--c-border-strong);border-radius:11px;cursor:pointer;}
+.setup-way:has(.pv-opt.active),.setup-goal[aria-pressed=true]{border-color:var(--c-accent-ink);background:var(--c-surface-3);}
+.setup-pick,.setup-goal{border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;}
+.setup-pick{min-height:44px;padding:4px;}
+.setup-pick strong,.setup-goal strong{display:block;font-size:var(--fs-lg);}
+.setup-pick span,.setup-goal-text span{color:var(--c-text-dim);font-size:var(--fs-base);line-height:1.4;}
+.setup-pick.active strong::after,.setup-goal[aria-pressed=true] strong::after{content:' ✓';color:var(--c-accent-ink);}
+.setup-way-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.setup-way .pchips{gap:6px;}
+.setup-way .pchip{min-height:44px;flex:1 1 100%;font-size:var(--fs-base);}
+/* A reverse holo shines everywhere but in its picture. */
+.setup-way :is(.card[data-print=reverse],.card:has(.pchip[data-key=reverse][aria-pressed=true])) .img-wrap::after{
+  content:'';position:absolute;inset:0;border-radius:5px;pointer-events:none;mix-blend-mode:hard-light;opacity:.6;
+  background:linear-gradient(115deg,#ff8ad4 0%,#ffe98a 18%,#8affc1 34%,#fff 44%,#8ad4ff 58%,#c79aff 76%,#ff8ad4 100%);
+  clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,8% 11%,92% 11%,92% 48%,8% 48%,8% 11%);
+}
+.setup-goal{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:center;width:100%;margin-bottom:10px;padding:10px;border:2px solid var(--c-border-strong);border-radius:11px;}
+.setup-fan{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;}
+.setup-fan img{display:block;width:100%;aspect-ratio:63.5/88.9;border-radius:3px;}
+.setup .picker-body :focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
+@media (prefers-reduced-motion:reduce){.setup-bar i{transition:none;}}
+@media (max-width:760px){
+  .setup{padding:0;}
+  .setup .picker-modal{width:100%;height:100dvh;max-height:none;border-radius:0;}
+  .setup .picker-body{padding:14px 12px;}
+  .setup-head{padding-top:calc(10px + env(safe-area-inset-top,0px));}
+  .setup .picker-foot{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));}
+  .setup-way{grid-template-columns:minmax(0,1fr);}
+  .setup-way-cards{grid-template-columns:repeat(2,minmax(0,150px));}
+  .setup-goal{grid-template-columns:104px minmax(0,1fr);}
+}
 /* A question of the app itself (js/ui/ask.js). */
 .ask{z-index:410;}
 .ask .picker-modal{width:min(94vw,420px);}
@@ -1407,7 +1565,7 @@ body.on-shelf .header{border-radius:12px;}
 /* ── SEARCH (js/ui/search.js) ──
    The field in the header, its panel hanging under it. The bar rises over My binder's popup
    (300) while it is open, and stays under the undo bar (320) and the preview (350). */
-.search-open,.search:not(.open) .search-close{display:none;}
+.search-open,.search-mini,.search:not(.open) .search-close{display:none;}
 .sticky-top:has(.search.open){z-index:315;}
 .search{position:relative;flex:1 1 200px;min-width:0;max-width:400px;}
 .search-field{display:flex;align-items:center;gap:6px;height:34px;padding:0 4px 0 10px;border-radius:6px;background:var(--c-surface);color:var(--c-text-dim);}
@@ -1594,7 +1752,7 @@ body.on-shelf .header{border-radius:12px;}
   .undo-bar{bottom:calc(8px + var(--tabs-h));}
 
   .dash-continue,.dash-first{flex-direction:column;align-items:stretch;}
-  .dash-continue-main,.dash-first>div:first-child,.dash-demo{flex:none;}
+  .dash-continue-main,.dash-first>div:first-child,.dash-demo-wrap{flex:none;}
   .dash-minis{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;}
   .dash-continue .btn-main{width:100%;}
   .dash-board{grid-template-columns:minmax(0,1fr);}
@@ -1616,6 +1774,8 @@ body.on-shelf .header{border-radius:12px;}
     display:flex;flex:1;min-width:0;align-items:center;gap:10px;min-height:44px;padding:0 14px;
     border:1px solid var(--c-border-strong);border-radius:8px;background:var(--c-surface);color:var(--c-text);font:inherit;font-size:var(--fs-md);text-align:left;cursor:pointer;
   }
+  body.top-gone .search-mini{display:flex;order:2;width:44px;padding:0;justify-content:center;}
+  body.top-gone .more-word{display:none;} /* its room is for the search button */
   .search-open:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
   .more-sub.phone-only{display:block;}
   .search{display:none;}

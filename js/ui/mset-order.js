@@ -1,9 +1,9 @@
 // =============================================================================
-// ui/mset-order.js — the order of a master set: newest or oldest sets first, or cards with the
-// same picture next to each other. The choice in More, and that last order itself. Each set
-// has its own.
+// ui/mset-order.js — the order of a master set: newest or oldest sets first, or all its cards
+// in one list by picture, name or number. The choice in Sort and filter, and those lists
+// themselves. Each set has its own order.
 //
-// masterset.js draws the sets either way. For the order by picture the finished tiles are
+// masterset.js draws the sets either way. For one list the finished tiles are
 // taken out of their sets and into one grid, so a tile is the same in both, and the Japanese
 // and other Asian cards, which come in later, are sorted in when they arrive.
 // =============================================================================
@@ -13,10 +13,16 @@ import { byPicture, lookOf } from '../api/looks-model.js';
 import { loadLooks, looksNow } from '../api/looks.js';
 import { cardIdOf } from './tile.js';
 import { el } from './dom.js';
-import { ORDERS } from './mset-model.js';
+import { isFlat, ORDERS, sortCards } from './mset-model.js';
 import { record as recordNotice } from './notify.js';
 
-const LABELS = { new: 'Newest sets first', old: 'Oldest sets first', look: 'Same picture together' };
+const LABELS = {
+  new: 'Newest sets first',
+  old: 'Oldest sets first',
+  look: 'Same picture together',
+  name: 'Name, then number',
+  number: 'Number, then name',
+};
 
 const dates = new WeakMap(); // tile → when its set came out
 
@@ -41,9 +47,9 @@ export function renderOrderMenu(order, onPick) {
       return b;
     }),
   );
-  // There are no sets to collapse in the order by picture.
+  // There are no sets to collapse in one list.
   const collapse = document.getElementById('more-collapse-all');
-  if (collapse) collapse.hidden = order === 'look';
+  if (collapse) collapse.hidden = isFlat(order);
 }
 
 /** The set a card is from: its heading is gone. */
@@ -56,11 +62,12 @@ function nameSet(tile) {
 }
 
 /**
- * Take every tile on the page into one block, in the order by picture. Called again when more
- * sets were added.
+ * Take every tile on the page into one block, in an order of single cards. Called again when
+ * more sets were added.
+ * @param {'look'|'name'|'number'} order
  * @param {() => HTMLElement} mkBlock an empty set block
  */
-export function gatherByPicture(container, mkBlock) {
+export function gatherCards(container, order, mkBlock) {
   const sets = [...container.querySelectorAll('.set-block:not(.looks-block)')];
   if (!sets.length) return;
   for (const block of sets) {
@@ -73,7 +80,15 @@ export function gatherByPicture(container, mkBlock) {
   const tiles = [...container.querySelectorAll('.card[data-id]')];
   const cards = tiles.map(tile => {
     const id = cardIdOf(tile);
-    return { tile, date: dates.get(tile), look: lookOf(id, looksNow()), bare: !state._meta.get(id)?.imgSources?.length };
+    const meta = state._meta.get(id);
+    return {
+      tile,
+      date: dates.get(tile),
+      look: lookOf(id, looksNow()),
+      bare: !meta?.imgSources?.length,
+      name: meta?.name.en || '',
+      num: meta?.num.replace(/^#—?/, '') || '', // '#—' is a card without one
+    };
   });
   let all = container.querySelector('.looks-block');
   if (!all) {
@@ -81,6 +96,7 @@ export function gatherByPicture(container, mkBlock) {
     all.classList.add('looks-block');
     sets[0].before(all);
   }
-  all.querySelector('.cards-grid').append(...byPicture(cards, true).map(c => c.tile));
+  const sorted = order === 'look' ? byPicture(cards, true) : sortCards(cards, order);
+  all.querySelector('.cards-grid').append(...sorted.map(c => c.tile));
   container.querySelectorAll('.era-label, .set-block:not(.looks-block)').forEach(n => n.remove());
 }

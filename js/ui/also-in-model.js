@@ -18,8 +18,8 @@ function inBinder({ cards, prints, owned }, cardId, byPrint) {
   return chosen.some(k => stateOf(cardId, k) === 'unnamed') ? [] : null;
 }
 
-/** What a list is called next to others; `of` is how many of its kind there are. */
-export const masterLabel = (name, of) => (of > 1 ? `Master set “${name}”` : 'Master sets');
+/** What a list is called next to others; `of` is how many binders there are. */
+export const masterLabel = name => `Master set “${name}”`;
 export const binderLabel = (name, of) => (of > 1 ? `Binder “${name}”` : name);
 
 /**
@@ -64,7 +64,7 @@ export function alsoIn(cardId, here, lists, { setName, byPrint }) {
   }
   for (const m of lists.masters) {
     const keys = here !== `master:${m.id}` && ticked(m);
-    if (keys) add(masterLabel(m.name, lists.masters.length), keys);
+    if (keys) add(masterLabel(m.name), keys);
   }
   for (const b of lists.binders) {
     const keys = here !== `tms:${b.id}` && inBinder(b, cardId, byPrint);

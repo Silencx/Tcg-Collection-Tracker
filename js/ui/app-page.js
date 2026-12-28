@@ -31,7 +31,7 @@ function openView(id) {
   opened.get(id)?.();
 }
 
-function closeApp() {
+export function closeApp() {
   const view = document.querySelector('.app-view:not([hidden])');
   if (view && view.id !== 'app-menu') closeView(view.id);
   $('app-page').classList.remove('open');

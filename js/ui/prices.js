@@ -37,7 +37,7 @@ function priceNodes(detail, { cardId, print = null, max = Infinity }) {
   const { rows, updated } = cardPrices(detail, state.priceCur);
   const mine = rowsForPrint(rows, print);
   const priced = mine.filter(r => r.price !== null);
-  if (!priced.length) return [el('div', 'price-none', `No ${market.name} price${print ? ' for this print' : ''}`)];
+  if (!priced.length) return [el('div', 'price-none', `No ${market.name} price${print ? ' for this version' : ''}`)];
 
   const out = [];
   const shown = mine.length > max ? priced.slice(0, max) : mine;

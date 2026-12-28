@@ -169,6 +169,16 @@ export function formatSetDate(iso) {
 }
 
 /**
+ * A set's logo, or null. TCGdex's logos are pictures of a name, and where one language has none
+ * the snapshot holds another's: "Gewalten der Zeit" says nothing about Temporal Forces.
+ */
+export function logoFor(meta, setId, lang = 'en') {
+  const logo = meta?.logos?.[setId] || null;
+  const of = /^https:\/\/assets\.tcgdex\.net\/([a-z-]+)\//.exec(logo || '')?.[1];
+  return !of || of === 'en' || of === 'univ' || of === lang ? logo : null;
+}
+
+/**
  * The "Expansions" cards: one row per set you hold cards from, enriched with the name,
  * date and symbol from data/sets.json, and how far Master set's own list of it is.
  *
@@ -187,7 +197,6 @@ export function expansionRows(setsByDate = [], meta = {}, limit = 6, goals = new
   const langOf = id => (meta.names?.en?.[id] ? null : Object.keys(meta.names || {}).find(l => meta.names[l][id]) || null);
   const dates = meta.dates || {};
   const symbols = meta.symbols || {};
-  const logos = meta.logos || {};
   return setsByDate.slice(0, limit).map(s => {
     const goal = goals.get(s.key);
     const more = goal ? (s.count ?? 0) - goal.owned : 0;
@@ -198,9 +207,9 @@ export function expansionRows(setsByDate = [], meta = {}, limit = 6, goals = new
       ...(lang && { lang }),
       date: dates[s.key] || null,
       symbol: symbols[s.key] || null,
-      // 157 of 218 sets have a logo; the symbol is the fallback art, and some sets have
+      // Not every set has a logo; the symbol is the fallback art, and some sets have
       // neither — hence a card that has to look right with an empty art box.
-      logo: logos[s.key] || null,
+      logo: logoFor(meta, s.key, lang || 'en'),
       owned: goal ? goal.owned : (s.cards ?? s.count ?? 0),
       // Without a goal, `owned` is distinct cards; the languages of each are a footnote.
       printings: goal ? null : (s.count ?? 0),

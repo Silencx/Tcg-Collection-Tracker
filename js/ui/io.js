@@ -58,7 +58,7 @@ export function exportData() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `tcg-export-${exportedAt.slice(0, 10)}.json`;
+  a.download = `tcg-backup-${exportedAt.slice(0, 10)}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();

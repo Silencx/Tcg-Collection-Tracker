@@ -2,7 +2,7 @@
 // ui/search-ticks.js — what can be done with a search result in each collection.
 //
 // A tick goes into the one collection chosen above the results, through the same rules and
-// undo as on its page. A tick that its page could not show again is never made: "+ Add" then
+// undo as on its page. A tick that its page could not show again is never made: "+ All Pikachu cards" then
 // first adds the Pokémon or the language to that Master set, which can be undone, or a text
 // says why there is no button.
 // The search files can be a week behind the pages, so a new tick first checks (`listed`)
@@ -131,10 +131,10 @@ function inMaster(result, mset = MAIN) {
       () => bulkMaster(nameOf(mset), () => applyCard(cards, prints, id, !cards.has(id)), mset),
       () => (byPart ? inEnglishList(card.id) : inPokemonList(card.id, badge, names)),
     );
-  if (tracked) return { label: ADD, adds: `${languageName(badge)} cards`, run: () => addLanguage(mset, badge) };
+  if (tracked) return { label: `+ Add ${languageName(badge)}`, adds: `${languageName(badge)} cards`, run: () => addLanguage(mset, badge) };
   const name = pokemonOf(result);
   if (!name) return noPokemon(badge);
-  return { label: ADD, adds: `all ${name} cards`, run: () => addPokemon(mset, name, badge) };
+  return { label: `+ All ${name} cards`, adds: `all ${name} cards`, run: () => addPokemon(mset, name, badge) };
 }
 
 // ── SETS ──────────────────────────────────────────────────────────────────────
@@ -214,11 +214,9 @@ export function statusOf(result) {
     missing = [],
     unsure = [];
   if (!state.ssChecked.has(id) && setStarted(result)) missing.push(setName(card.set.id, badge));
-  const masters = msetIds();
-  for (const m of masters) {
+  for (const m of msetIds()) {
     const set = msetOf(m);
-    if (!msetTicks(m).cards.has(id) && set.langs.includes(badge) && tracking(set, result).tracked)
-      missing.push(masterLabel(msetName(set), masters.length));
+    if (!msetTicks(m).cards.has(id) && set.langs.includes(badge) && tracking(set, result).tracked) missing.push(masterLabel(msetName(set)));
   }
   const binders = binderIds();
   for (const b of binders) {

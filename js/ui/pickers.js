@@ -26,11 +26,12 @@ let openModal = null;
  * @param {string} opts.sub          one line under the title
  * @param {string} [opts.search]     placeholder; omitted means no search field
  * @param {(q:string, body:HTMLElement)=>void} opts.paint  fills the body for a query
+ * @param {()=>void} [opts.onEnter]    Enter in the search field
  * @param {(foot:HTMLElement)=>void} [opts.foot]           optional footer controls
  * @param {()=>void} [opts.onClose]
- * @returns {{close:()=>void, repaint:()=>void, list:HTMLElement}} `list`: what `paint` fills
+ * @returns {{close:()=>void, repaint:()=>void, query:()=>string, list:HTMLElement}} `list`: what `paint` fills
  */
-export function showModal({ title, sub, search, paint, foot, onClose }) {
+export function showModal({ title, sub, search, paint, onEnter, foot, onClose }) {
   openModal?.close();
 
   const overlay = document.createElement('div');
@@ -55,7 +56,8 @@ export function showModal({ title, sub, search, paint, foot, onClose }) {
   const searchEl = overlay.querySelector('.picker-search');
   const footEl = overlay.querySelector('.picker-foot');
 
-  const repaint = () => paint(searchEl ? searchEl.value.trim() : '', list);
+  const query = () => searchEl?.value.trim() || '';
+  const repaint = () => paint(query(), list);
 
   function close() {
     overlay.remove();
@@ -70,13 +72,14 @@ export function showModal({ title, sub, search, paint, foot, onClose }) {
     if (e.target === overlay) close();
   });
   searchEl?.addEventListener('input', repaint);
+  searchEl?.addEventListener('keydown', e => e.key === 'Enter' && !e.isComposing && onEnter?.());
 
   if (foot) foot(footEl);
   else footEl.remove();
   repaint();
   enterDialog(box, close, searchEl);
 
-  openModal = { close, repaint, list };
+  openModal = { close, repaint, query, list };
   return openModal;
 }
 

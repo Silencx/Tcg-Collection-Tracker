@@ -147,10 +147,46 @@ function whichSelect() {
   return box;
 }
 
+const badgesIn = ids => [...new Set([...ids].map(id => id.slice(0, id.indexOf('_'))))];
+
+/**
+ * The languages you collect in another list and that are not searched here, and the list with
+ * most of them: a card you own in Japanese would else seem to be missing. null: none, or you
+ * chose the language yourself.
+ */
+function searchedElsewhere() {
+  if (chosen[where]) return null;
+  const here = languages();
+  const lists = [
+    ...msetIds().map(id => ({ place: 'master', id, langs: msetOf(id).langs })),
+    ...binderIds().map(id => ({ place: 'tms', id, langs: badgesIn(binderTicks(id).cards) })),
+  ].map(l => ({ ...l, langs: l.langs.filter(b => !here.includes(b)) }));
+  const most = Math.max(0, ...lists.map(l => l.langs.length));
+  return most ? lists.find(l => l.langs.length === most) : null;
+}
+
+function elsewhereNote({ place, id, langs }) {
+  const p = el('p', 'sr-note', 'Not all your languages are searched here. ');
+  const names = langs.length > 2 ? `${langs.length} more languages` : langs.map(languageName).join(' and ');
+  const b = el('button', 'dash-link', `Search “${SEVERAL[place].name(id)}” for ${names}`);
+  b.type = 'button';
+  b.addEventListener('click', () => {
+    where = place;
+    which[place] = id;
+    delete chosen[place];
+    drawHead();
+    search();
+    $('search-input').focus({ preventScroll: true });
+  });
+  p.append(b);
+  return p;
+}
+
 /** What is said once above the results, about all of them. */
 function headNotes() {
-  const byPrint = state.printView !== 'off' ? ' Choose the print on the card’s own page.' : '';
-  return [el('p', 'sr-note', `Adds to: ${placeName()}.${byPrint}`)];
+  const byPrint = state.printView !== 'off' ? ' Choose the version on the card’s own page.' : '';
+  const other = searchedElsewhere();
+  return [el('p', 'sr-note', `What you tick or add goes into ${placeName()}.${byPrint}`), ...(other ? [elsewhereNote(other)] : [])];
 }
 
 let headFor = ''; // the list's name when the head was drawn
@@ -382,6 +418,14 @@ function close() {
   leaveDialog($('search'));
 }
 
+/** Opened by hand: what was typed last is selected, so typing replaces it. */
+function openToType() {
+  if (isOpen) return;
+  open();
+  $('search-input').focus({ preventScroll: true });
+  $('search-input').select();
+}
+
 /** Clicks and focus elsewhere close it on a wide screen, but not in what stands over it. */
 function onLeave(e) {
   if (!isOpen || phone()) return;
@@ -411,7 +455,7 @@ function onKey(e) {
 export function initSearch() {
   drawPanel();
   const input = $('search-input');
-  input.addEventListener('click', open);
+  input.addEventListener('click', openToType);
   input.addEventListener('input', () => {
     open();
     searchSoon();
@@ -421,7 +465,10 @@ export function initSearch() {
     input.focus();
     close();
   });
-  $('search-open').addEventListener('click', open);
+  $('search-open').addEventListener('click', openToType);
+  $('search-mini').addEventListener('click', openToType);
+  // On a phone the wide button scrolls away; the bar then has a small one.
+  new IntersectionObserver(([row]) => document.body.classList.toggle('top-gone', !row.isIntersecting)).observe($('top-row'));
   document.addEventListener('pointerdown', onLeave);
   document.addEventListener('focusin', onLeave);
   window.matchMedia(PHONE).addEventListener('change', close);

@@ -43,13 +43,13 @@ import { seriesNames, eraKey, eraLabel } from './era-model.js';
 import { setNavReset, setNavRebuild, setNavSync, setNavFilter } from './setnav.js';
 import { bulkTicks, offerUndo } from './undo.js';
 import { createTickView } from './tick-view.js';
-import { gatherByPicture, loadOrder, renderOrderMenu } from './mset-order.js';
+import { gatherCards, loadOrder, renderOrderMenu } from './mset-order.js';
 import { toggleBlockCollapsed, applyCollapseState, resetCollapse } from './collapse.js';
 import { cacheAge } from './notify-model.js';
 import { record as recordNotice } from './notify.js';
 import { cardPlace, hasTile, mirrorTileId, mirrorLangs, cardListShare, mirrorNotice, ownSetLangs } from './mirror-model.js';
 import { getSetMeta as snapshotSetMeta } from '../api/providers/snapshot.js';
-import { msetName, partLabel, samePart } from './mset-model.js';
+import { inNumberOrder, isFlat, msetName, partLabel, samePart } from './mset-model.js';
 import { openMsetPicker as openMsetPickerModal } from './mset-picker.js';
 import { openLanguagePicker, renderLangSummary } from './pickers.js';
 
@@ -62,6 +62,7 @@ let statVisible = 0,
 let statPrints = 0,
   statPrintsDone = 0;
 let statMissing = 0; // cards with something left to get, for the switch
+let statPartly = 0; // of those, the ones you have in another version
 let statShown = 0; // cards the All / Missing / Owned view shows
 
 // Per-set tallies from the last countTicks: block → {vis, done}, for the side panel.
@@ -95,15 +96,15 @@ function renderStats() {
   if (el) {
     el.textContent = `${statChecked}/${statVisible}`;
     el.append(mkEl('span', 'sr-only', ' owned'));
-    if (state.printView !== 'off') el.append(mkEl('span', 'stats-prints', ` · ${statPrintsDone}/${statPrints} prints`));
+    if (state.printView !== 'off') el.append(mkEl('span', 'stats-prints', ` · ${statPrintsDone}/${statPrints} versions`));
   }
   renderTitle();
-  tickView.count({ all: statVisible, missing: statMissing, owned: statChecked });
-  // With prints on, Print selected prints one sheet cell per ticked print (print.js).
+  tickView.count({ all: statVisible, missing: statMissing, owned: statChecked, partly: statPartly });
+  // With versions on, Print ticked prints one sheet cell per ticked print (print.js).
   const shown = new Set([...state.checked].filter(id => state._meta.has(id))); // the languages on the page
   const n = state.printView !== 'off' ? slotCount(shown, state.msPrints) : shown.size;
   const b = document.getElementById('btn-print-sel');
-  if (b) b.textContent = `Print selected (${n})`;
+  if (b) b.textContent = `Print ticked cards (${n})`;
   // .done is a tile's own unit: its card, or in the tiles view its print.
   const allDone = !!document.querySelector(SHOWN_TILES) && !document.querySelector(`${SHOWN_TILES}:not(.done)`);
   syncTickAll('all', { allTicked: allDone, anyTicked: state.checked.size > 0, view: tickView.view });
@@ -135,14 +136,14 @@ async function resetAll() {
 
 // ── ORDER ─────────────────────────────────────────────────────────────────────
 const newestFirst = () => state.msOrder !== 'old';
-const byLook = () => state.msOrder === 'look';
 
 /** Another order for the open set. main.js draws it again on 'tcg:msets-changed'. */
 async function setOrder(order) {
   const id = state.msId;
   await loadOrder(order);
-  if (byLook() || order === 'look') resetCollapse();
+  if (isFlat(state.msOrder) || isFlat(order)) resetCollapse();
   changeMset(id, { order });
+  window.scrollTo(0, 0); // other cards stand here now
 }
 
 /**
@@ -207,7 +208,7 @@ function paintMaster(data) {
 
 /** The blocks on the page changed: the side panel, the collapse state and the totals follow. */
 function gridChanged(container) {
-  if (byLook()) gatherByPicture(container, () => mkSetBlock(setName(), setName(), null, 'c-green'));
+  if (isFlat(state.msOrder)) gatherCards(container, state.msOrder, () => mkSetBlock(setName(), setName(), null, 'c-green'));
   applyCollapseState(container);
   setNavRebuild(container); // from the page: the Japanese sets land in between the others
   countTicks();
@@ -228,12 +229,14 @@ function changeCard(el, cardId, mutate) {
   const prints = () => tiles.reduce((n, t) => n + tilePrints(t)[1], 0);
   const wasCard = state.checked.has(cardId),
     wasMissing = tickView.isMissing(cardId),
+    wasPartly = tickView.isPartly(cardId),
     before = prints();
   mutate();
   tiles.forEach(t => syncTile(t, book));
   const delta = (state.checked.has(cardId) ? 1 : 0) - (wasCard ? 1 : 0);
   statPrintsDone += prints() - before;
   statMissing += tickView.isMissing(cardId) - wasMissing;
+  statPartly += tickView.isPartly(cardId) - wasPartly;
   tickView.touched();
   bumpStats(delta);
   if (delta) bumpBlock(el.closest('.set-block'), delta);
@@ -284,7 +287,7 @@ function showTickView() {
   const blocks = [...container.querySelectorAll('.set-block')];
   // Before the first set there is nothing to hold on to.
   const at = window.scrollY > 0 ? blocks.findIndex(b => b.getBoundingClientRect().bottom > top + 8) : -1;
-  const seen = byLook() && at >= 0 ? firstTileBelow(container, top) : null;
+  const seen = isFlat(state.msOrder) && at >= 0 ? firstTileBelow(container, top) : null;
   const gm = gridMetrics(container);
   for (const block of blocks) {
     const tiles = [...block.querySelectorAll('.card[data-id]')];
@@ -413,10 +416,15 @@ function renderPokeChips() {
 
 // A change here goes through changeMset, whose 'tcg:msets-changed' makes main.js draw the set
 // again, the same as after a change from search or another tab.
-function removeFromSet(kind, part, name) {
+async function removeFromSet(kind, part, name) {
   const id = state.msId,
     same = x => (kind === 'pokes' ? x === part : samePart(x, part)),
     at = msetOf(id)[kind].findIndex(same);
+  if (state.pokemonList.length + state.msParts.length === 1) {
+    const title = `Take out ${name}? “${setName()}” is then empty`;
+    if (!(await ask.confirm({ title, text: 'Your ticks stay.', act: 'Take out', danger: true }))) return;
+    if (state.msId !== id) return;
+  }
   changeMset(id, { [kind]: msetOf(id)[kind].filter(x => !same(x)) });
   offerUndo(`Removed ${name}`, () => {
     const now = msetExists(id) ? msetOf(id)[kind] : null;
@@ -434,7 +442,7 @@ export function openMsetPicker() {
   });
 }
 
-/** Inline-onchange target (Filter): the open set with or without its cameos. */
+/** Inline-onchange target (Sort and filter): the open set with or without its cameos. */
 export function setCameos(on) {
   if (on !== state.msCameos) changeMset(state.msId, { cameos: on });
 }
@@ -650,6 +658,7 @@ function addTiles(grid, c, art, { variants = null, list = [] } = {}) {
     langColor: c.color,
     symSrc: c.symSrc,
     cameo: c.cameo,
+    variants,
     ...imgMeta(art.lo, art.hi),
     ...(tracks ? { printList: list, printKeys: list.map(p => p.key) } : {}),
   });
@@ -718,7 +727,14 @@ function mkMirrorSet(si, date, gm) {
   const names = [...new Set(BADGE_ORDER.filter(b => state.activeLangs.has(b) && si.namesByBadge[b]).map(b => si.namesByBadge[b]))];
   const block = mkSetBlock(si.enName, names.join(' | '), si.symSrc, 'c-green');
   block.dataset.releaseDate = date; // where the Japanese sets go in between
-  return fillSet(block, si.cards, gm, (grid, c) => addMirrorTiles(grid, c, si)) ? block : null;
+  return fillSet(
+    block,
+    inNumberOrder(si.cards, c => c.localId),
+    gm,
+    (grid, c) => addMirrorTiles(grid, c, si),
+  )
+    ? block
+    : null;
 }
 
 function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, symbols: {} }) {
@@ -818,6 +834,7 @@ function countTicks() {
   statPrints = 0;
   statPrintsDone = 0;
   statMissing = 0;
+  statPartly = 0;
   statShown = 0;
   let era = null,
     eraSets = 0;
@@ -842,6 +859,7 @@ function countTicks() {
       vis++;
       if (state.checked.has(cardIdOf(tile))) done++;
       if (tickView.isMissing(cardIdOf(tile))) statMissing++;
+      if (tickView.isPartly(cardIdOf(tile))) statPartly++;
     }
     statVisible += vis;
     statChecked += done;
@@ -869,7 +887,7 @@ function syncEmptyNotice(container) {
   if (statVisible)
     note.textContent = tickView.view === 'owned' ? 'You have none of these cards yet.' : 'Nothing is missing: you have every card here.';
   else if (!state.pokemonList.length && !state.msParts.length) {
-    // On a phone the other + Add is inside Filter.
+    // On a phone the other + Add is inside Sort and filter.
     const add = mkEl('button', 'poke-add-btn', '+ Add');
     add.type = 'button';
     add.addEventListener('click', openMsetPicker);
@@ -889,9 +907,12 @@ function updRefreshBtn(ts) {
   const btn = document.getElementById('btn-refresh');
   if (!btn) return;
   btn.disabled = false;
-  btn.textContent = 'Refresh card data';
+  btn.textContent = CHECK_NEW;
   btn.title = ts ? `Last time: ${new Date(ts).toLocaleString()}` : '';
 }
+
+/** The button in Settings, and what the messages call it. */
+const CHECK_NEW = 'Check for new cards';
 
 // ── FETCH ─────────────────────────────────────────────────────────────────────
 //
@@ -976,7 +997,12 @@ async function fetchAndInjectJPCards(container, isCurrent) {
   for (const si of sets) {
     const block = mkSetBlock(si.bulbaName, si.bulbaName, escapeUrl(si.sym), 'c-orange');
     if (si.date) block.dataset.date = new Date(si.date).getTime();
-    fillSet(block, si.cards, gm, (grid, c) => addJpTile(grid, c, si));
+    fillSet(
+      block,
+      inNumberOrder(si.cards, c => c.jpnum),
+      gm,
+      (grid, c) => addJpTile(grid, c, si),
+    );
     container.insertBefore(block, placeInEra(container, si));
   }
 
@@ -1027,7 +1053,12 @@ async function injectAsianCards(container, isCurrent) {
     const name = `${[...si.names].join(' | ')} (${si.id})`;
     const block = mkSetBlock(name, name, si.sym, 'c-green');
     block.dataset.releaseDate = new Date(si.date).getTime() || 0;
-    fillSet(block, si.cards, gm, addAsianTile);
+    fillSet(
+      block,
+      inNumberOrder(si.cards, c => c.localId),
+      gm,
+      addAsianTile,
+    );
     container.insertBefore(block, placeInEra(container, si));
   }
   gridChanged(container);
@@ -1067,7 +1098,7 @@ function noteFetched({ cards, missing }, before) {
   }
   if (missing.length)
     recordNotice(
-      `Couldn't load ${escapeHtml(missing.join(', '))} (TCGdex unavailable). To retry: Settings, Refresh card data.`,
+      `Couldn't load ${escapeHtml(missing.join(', '))} (TCGdex unavailable). To retry: Settings, ${CHECK_NEW}.`,
       'banner-amber',
       { once: 'src-partial' },
     );
@@ -1115,7 +1146,7 @@ async function buildAll(forceRefresh) {
     if (!fresh) {
       loadBanner.remove();
       // BELL, not a banner — see the note above buildAll's loadBanner.
-      recordNotice(`Loaded from cache (${cacheAge(cached.ts)}). To check for new cards: Settings, Refresh card data.`, 'banner-blue');
+      recordNotice(`Loaded from cache (${cacheAge(cached.ts)}). To look again: Settings, ${CHECK_NEW}.`, 'banner-blue');
     } else {
       loadBanner.querySelector('.banner-body').textContent = 'Fetching cards, set names and translations…';
       data = await fetchMasterData(forceRefresh, isCurrent);
@@ -1143,7 +1174,7 @@ async function buildAll(forceRefresh) {
     showLoadError(container, err);
     if (btn) {
       btn.disabled = false;
-      btn.textContent = 'Refresh card data';
+      btn.textContent = CHECK_NEW;
     }
   }
 }
@@ -1159,7 +1190,7 @@ function doRefresh() {
 }
 /** Inline-onclick target (Settings): the lists of your Master sets, and those of your binders. */
 async function clearCache() {
-  if (!(await ask.confirm({ title: 'Download all card data again?', text: 'Your ticks stay.', act: 'Download' }))) return;
+  if (!(await ask.confirm({ title: 'Reload the card lists?', text: 'Your own lists and ticks stay.', act: 'Reload' }))) return;
   await historySettled();
   clearCardCache(); // removes all tcgData* keys
   removeTmsCache();

@@ -32,8 +32,8 @@ test('the collection you are in is not named', () => {
   const all = pair(['EN_sv05-010']);
   const have = lists({ master: all, set: all, tms: all, owned: all });
   assert.deepEqual(places('EN_sv05-010', 'master', have), ['sv05', 'My binder']);
-  assert.deepEqual(places('EN_sv05-010', 'set', have), ['Master sets', 'My binder']);
-  assert.deepEqual(places('EN_sv05-010', 'tms', have), ['sv05', 'Master sets']);
+  assert.deepEqual(places('EN_sv05-010', 'set', have), ['Master set “Mew”', 'My binder']);
+  assert.deepEqual(places('EN_sv05-010', 'tms', have), ['sv05', 'Master set “Mew”']);
 });
 
 test('a card you only chose for the binder is not reported, nor an owned mark on one not chosen', () => {
@@ -54,7 +54,7 @@ test('in the binder only the chosen prints you have count', () => {
 test('an Asian card has one id in every collection', () => {
   const all = pair(['TW_S4-001']);
   const have = lists({ master: all, set: all, tms: all, owned: all });
-  assert.deepEqual(places('TW_S4-001', 'set', have), ['Master sets', 'My binder']);
+  assert.deepEqual(places('TW_S4-001', 'set', have), ['Master set “Mew”', 'My binder']);
   assert.deepEqual(places('TW_S4-001', 'master', have), ['S4', 'My binder']);
   // A tick from before, on the English card, is not that card.
   assert.deepEqual(places('TW_S4-001', 'set', lists({ master: pair(['TW_swsh4-001']) })), []);

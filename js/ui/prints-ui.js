@@ -27,9 +27,8 @@ export function mkPrintChips(list) {
     b.type = 'button';
     b.className = 'pchip' + (p.inferred ? ' pchip-inferred' : '');
     b.dataset.key = p.key;
-    b.textContent = p.short;
+    b.textContent = p.label;
     b.title = printTitle(p);
-    b.setAttribute('aria-label', p.label);
     b.setAttribute('aria-pressed', 'false');
     row.appendChild(b);
   }
@@ -59,15 +58,15 @@ export function syncChips(tile, prints, cardId, keys, owned) {
  */
 export function markUnset(tile, unset) {
   tile.classList.toggle('prints-unset', unset);
-  if (unset) tile.title = 'Owned — tick the print you have';
+  if (unset) tile.title = 'You have this card. Tick the version you have.';
   else tile.removeAttribute('title');
 }
 
-/** The short print label a tile in the "tiles" view carries in its footer. */
+/** The version a tile in the "tiles" view carries in its footer. */
 export function mkPrintTag(p) {
   const t = document.createElement('span');
   t.className = 'ptag' + (p.inferred ? ' ptag-inferred' : '');
-  t.textContent = p.short;
+  t.textContent = p.label;
   t.title = printTitle(p);
   return t;
 }

@@ -29,15 +29,18 @@ came from; this file is about words, and about where things go.
 | binder | your list of cards chosen one by one | collection |
 | list | any of the three | collection, checklist (that is the print) |
 | Back up, Restore | the file with everything | export, import |
-| print | normal, holo, reverse holo | variant (outside "Print variants") |
+| version | normal, holo, reverse holo | print, variant, chip, tile |
+| print | what a printer does: a checklist, card sheets | a version of a card |
 | tap, click | on a touch screen, with a mouse | "click or tap": use `tapWord()` in `js/ui/dom.js` |
 
 ## Where things go
 
 1. **Every control has one place.** A second way to the same thing is one too many.
-2. **More is about the open set or binder**, and carries its name: tick, order, rename, delete.
-3. **The gear is about the whole app**: messages, backup, settings, credits.
-4. **Filter holds only what hides or shows cards.** How cards are ordered is in More.
+2. **More is about the open set or binder**, and carries its name: tick, rename, delete.
+3. **The gear is about the whole app**: messages, backup, settings, credits. It is in the top
+   bar, and More in the row under it: next to each other they look like two settings.
+4. **Sort and filter holds how cards are ordered, and what hides or shows them.** A menu with
+   one line in it looks like a mistake: put that line elsewhere.
 5. **What decides which cards a master set has is chosen when it is made**, in sight in the
    New master set window: languages and cameo cards, for example. It can be changed later.
 6. **An option that is rarely changed takes no room above the cards.**

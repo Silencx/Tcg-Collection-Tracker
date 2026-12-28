@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCardId, summarise, languageBars, plural, formatSetDate, expansionRows, percentComplete } from '../js/ui/dashboard-model.js';
+import {
+  parseCardId,
+  summarise,
+  languageBars,
+  plural,
+  formatSetDate,
+  expansionRows,
+  logoFor,
+  percentComplete,
+} from '../js/ui/dashboard-model.js';
 
 // ── id parsing ────────────────────────────────────────────────────────────────
 test('a normal id splits into badge and TCGdex set id', () => {
@@ -275,4 +284,14 @@ test('plural', () => {
   assert.equal(plural(1, 'card'), '1 card');
   assert.equal(plural(2, 'card'), '2 cards');
   assert.equal(plural(1, 'Japanese printing'), '1 Japanese printing');
+});
+
+test("a logo with another language's name on it is not shown", () => {
+  const at = lang => `https://assets.tcgdex.net/${lang}/sv/sv05/logo.webp`;
+  const meta = { logos: { a: at('en'), b: at('de') } };
+  assert.equal(logoFor(meta, 'a'), at('en'));
+  assert.equal(logoFor(meta, 'a', 'fr'), at('en'));
+  assert.equal(logoFor(meta, 'b'), null);
+  assert.equal(logoFor(meta, 'b', 'de'), at('de'));
+  assert.equal(logoFor(meta, 'c'), null);
 });

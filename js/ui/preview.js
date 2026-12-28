@@ -8,7 +8,14 @@ import { showPreviewAlsoIn } from './also-in.js';
 import { enterDialog, leaveDialog } from './dialog.js';
 import { escapeHtml } from './html.js';
 import { showPreviewPrice } from './prices.js';
+import { printsOf } from './prints-model.js';
 import { buildPlaceholderHTML, cameoLine } from './tile.js';
+
+/** What the badges on a tile stand for, in words. */
+function versionsLine(variants) {
+  const names = printsOf(variants).map(p => (p.inferred ? `${p.label} (very likely)` : p.label));
+  return names.length ? `<br>Versions: ${escapeHtml(names.join(', '))}` : '';
+}
 
 const overlay = () => document.getElementById('preview-overlay');
 const box = () => document.getElementById('preview-box');
@@ -48,7 +55,7 @@ export async function openPreview(m, price = null, action = null) {
 
   line.innerHTML = `<strong>${escapeHtml(en)}</strong>${native ? ` · ${escapeHtml(native)}` : ''}
     <br>${escapeHtml(m.setName)} &middot; ${escapeHtml(m.num)} &middot;
-    <span class="preview-lang" style="background:${escapeHtml(m.langColor)}">${escapeHtml(m.lang)}</span>${m.cameo ? `<br>Cameo: ${escapeHtml(cameoLine(m.cameo))}` : ''}`;
+    <span class="preview-lang" style="background:${escapeHtml(m.langColor)}">${escapeHtml(m.lang)}</span>${m.cameo ? `<br>Cameo: ${escapeHtml(cameoLine(m.cameo))}` : ''}${versionsLine(m.variants)}`;
 
   const act = document.getElementById('preview-action');
   act.hidden = !action;

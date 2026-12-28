@@ -1,23 +1,14 @@
-// A palette is declared in THREE places that have no compile-time link to each other:
+// A theme is declared in three places that have no compile-time link to each other:
 //
-//   css/style.css   body.palette-<name> { … }        the actual colours
-//   index.html      data-palette="palette-<name>"    the .theme-grid picker in the gear panel
-//   js/main.js      PALETTES = [ … ]                 what setPalette can REMOVE
-//
-// Two failure modes this catches, both silent in a browser:
-//   • adding the CSS + swatches but forgetting main.js's PALETTES — the theme applies
-//     and can never be switched away from, because classList.remove(...PALETTES) does
-//     not know about it;
-//   • a second copy of the picker creeping back in (there used to be one per mode row,
-//     and they drifted).
-//
-// Source-scanning rather than importing, in the same zero-dependency style as
-// tests/import-graph.test.mjs: main.js touches document at import time.
+//   css/style.css             body.palette-<name> { … }   the actual colours
+//   js/ui/palette-model.js    COLOURS                     its colour, light or dark
+//   index.html                data-colour, data-shade     the choices in Settings
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { COLOURS, PALETTES, paletteOf, readPalette } from '../js/ui/palette-model.js';
 import { APP_MODES } from '../js/config.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -25,27 +16,11 @@ const read = p => readFileSync(resolve(ROOT, p), 'utf8');
 
 const css = read('css/style.css');
 const html = read('index.html');
-const mainJs = read('js/main.js');
 
 // `body.palette-ocean{` / `body.palette-dark {`
 const cssPalettes = new Set([...css.matchAll(/^body\.(palette-[\w-]+)\s*\{/gm)].map(m => m[1]));
 
-// The picker is the .theme-grid inside the settings panel. '' is the Forest default,
-// which is a real option but deliberately has no CSS class of its own.
-//
-// There used to be TWO copies — one per mode control row, because applyModeUI hides
-// whichever row is inactive — and this file asserted they stayed identical. The settings
-// panel sits at .header level and survives both modes, so a single copy is now correct
-// and duplication is the thing to guard against.
-const pickerBlocks = [...html.matchAll(/<div class="theme-grid">([\s\S]*?)<\/div>/g)].map(
-  m => new Set([...m[1].matchAll(/data-palette="([^"]*)"/g)].map(d => d[1])),
-);
-
-const jsPalettes = (() => {
-  const m = mainJs.match(/const PALETTES\s*=\s*\[([^\]]*)\]/);
-  assert.ok(m, 'could not find the PALETTES array literal in js/main.js');
-  return new Set([...m[1].matchAll(/'([^']+)'/g)].map(s => s[1]));
-})();
+const inHtml = attr => [...html.matchAll(new RegExp(`data-${attr}="([^"]*)"`, 'g'))].map(m => m[1]);
 
 const sorted = s => [...s].sort();
 
@@ -55,10 +30,9 @@ test('the CSS declares at least the five original palettes', () => {
   }
 });
 
-test('there is exactly one theme picker', () => {
-  // A second copy would mean the settings panel had been pushed back inside a mode row,
-  // which is what forced the duplication — and the drift — in the first place.
-  assert.equal(pickerBlocks.length, 1, 'expected exactly one .theme-grid picker in index.html');
+test('Settings has one Light and Dark switch, and each colour once', () => {
+  assert.deepEqual(inHtml('shade'), ['light', 'dark']);
+  assert.deepEqual(inHtml('colour'), Object.keys(COLOURS));
 });
 
 test('the picker lives outside EVERY mode-switched container', () => {
@@ -119,16 +93,52 @@ test('every mode has a switch button, and every button names a real mode', () =>
   );
 });
 
-test('main.js PALETTES matches the palettes declared in the CSS', () => {
-  assert.deepEqual(
-    sorted(jsPalettes),
-    sorted(cssPalettes),
-    'PALETTES in js/main.js must list every body.palette-* rule — setPalette uses it to ' +
-      'REMOVE the previous theme, so an omission makes that palette impossible to leave',
-  );
+test('every theme in the model has its colours in the css, and the other way round', () => {
+  // PALETTES is what takes the last theme off: one that is missing there could never be left.
+  assert.deepEqual(sorted(PALETTES), sorted(cssPalettes));
 });
 
-test('the picker offers every CSS palette, plus the empty default', () => {
-  const expected = sorted(new Set([...cssPalettes, '']));
-  assert.deepEqual(sorted(pickerBlocks[0]), expected);
+test('a dark class gets the shared dark rule, a light one does not', () => {
+  for (const [light, dark] of Object.values(COLOURS)) {
+    assert.ok(dark.startsWith('palette-dark'), dark);
+    assert.ok(!light.startsWith('palette-dark'), light);
+  }
+});
+
+test('a class is read back as its colour and shade', () => {
+  for (const colour of Object.keys(COLOURS))
+    for (const dark of [false, true]) assert.deepEqual(readPalette(paletteOf(colour, dark)), { colour, dark });
+  assert.deepEqual(readPalette('palette-gone'), { colour: 'forest', dark: false });
+});
+
+// ── Can it be read? ──────────────────────────────────────────────────────────────
+
+const tokensOf = body => Object.fromEntries([...body.matchAll(/(--[\w-]+):\s*(#[0-9a-f]{3,6})\b/g)].map(m => [m[1], m[2]]));
+const light = hex => {
+  const full = hex.length === 4 ? [...hex.slice(1)].map(c => c + c).join('') : hex.slice(1);
+  const [r, g, b] = [0, 2, 4].map(i => {
+    const v = parseInt(full.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+test('every dark theme can be read: 4.5 to 1 for text on its surfaces and white on its bars', () => {
+  const shared = tokensOf(css.match(/^body\[class\*="palette-dark"\]\{([\s\S]*?)^\}/m)[1]);
+  for (const name of [...cssPalettes].filter(n => n.startsWith('palette-dark'))) {
+    const t = { ...shared, ...tokensOf(css.match(new RegExp(`^body\\.${name}\\{([\\s\\S]*?)^\\}`, 'm'))[1]) };
+    const pairs = [];
+    for (const on of ['--c-body-bg', '--c-surface', '--c-surface-2', '--c-surface-3', '--c-card-done-bg'])
+      for (const ink of ['--c-text', '--c-text-dim', '--c-text-muted', '--c-accent-ink', '--c-danger']) pairs.push([ink, on]);
+    for (const [ink, on] of pairs) {
+      const c = contrast(t[ink], t[on]);
+      assert.ok(c >= 4.5, `${name}: ${ink} on ${on} is ${c.toFixed(2)}`);
+    }
+    for (const bar of ['--c-accent1', '--c-accent2', '--c-accent3', '--c-set-head', '--c-set-head-jp'])
+      assert.ok(contrast('#ffffff', t[bar]) >= 4.5, `${name}: white on ${bar}`);
+  }
 });
