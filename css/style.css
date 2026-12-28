@@ -253,6 +253,13 @@ body.palette-dark-mono{
 :root:has(body[class*="palette-dark"]){color-scheme:dark;}
 
 body{background:var(--c-body-bg);}
+/* Room for the phone's own bar at the bottom. Not in Firefox: on Android it asks for that
+   room (Mozilla bug 2057232) though it never draws the page under the bar. */
+:root{--safe-bottom:env(safe-area-inset-bottom,0px);}
+@supports (-moz-appearance:none){:root{--safe-bottom:0px;}}
+/* Until js/main.js has put everything in its place, only the tabs show. */
+.booting :is(.top-row,.sticky-top,.sticky-top *){visibility:hidden;}
+.booting :is(.mode-toggle,.mode-toggle *){visibility:visible;}
 /* ── THE TOP BAR ──
    Two rows in one card: the tabs with search, Print and the gear, and under them the page's own
    controls. On a phone it is one row and the tabs go to the bottom: see PHONE. */
@@ -955,7 +962,7 @@ body.on-shelf .header{border-radius:12px;}
    under the preview (350).  --tabs-h: a phone's tabs, 0 elsewhere. */
 .undo-bar{
   position:fixed;left:50%;transform:translateX(-50%);z-index:320;
-  bottom:calc(12px + var(--tabs-h) + env(safe-area-inset-bottom,0px));
+  bottom:calc(12px + var(--tabs-h) + var(--safe-bottom));
   display:flex;align-items:center;gap:10px;max-width:calc(100vw - 16px);width:max-content;
   padding:7px 8px 7px 14px;border-radius:10px;font-size:var(--fs-md);
   background:var(--c-surface,#fff);color:var(--c-text,#1a1a1a);
@@ -1199,7 +1206,7 @@ body.on-shelf .header{border-radius:12px;}
    Sized in cqw against the card, so the footer keeps the same proportion of the tile at
    every viewport instead of being tuned for one width. */
 .card-name{width:100%;font-size:clamp(12px,6.6cqw,14px);font-weight:bold;color:var(--c-divider-text,#2e7d32);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.card-footer{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:clamp(2px,2cqw,5px);}
+.card-footer{width:100%;margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:clamp(2px,2cqw,5px);}
 .card-num{font-size:clamp(12px,6.6cqw,14px);color:var(--c-text-dim,#555);margin-right:auto;}
 .lang{font-size:clamp(12px,6cqw,13px);font-weight:bold;padding:1px clamp(3px,2.4cqw,6px);border-radius:3px;color:white;}
 .vbadges{display:inline-flex;gap:2px;align-items:center;cursor:pointer;} /* opens the card, which says it in words */
@@ -1232,15 +1239,14 @@ body.on-shelf .header{border-radius:12px;}
 .pchip-inferred{border-style:dashed;}
 .pchip:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
 @media (hover:hover){ .pchip:hover{border-color:#c8a400;color:var(--c-text,#222);} .pchip[aria-pressed="true"]:hover{color:#ffe082;} }
-/* Tiles view: the print a tile stands for, in the footer where the badges were. */
+/* One version as a word: what a tile stands for, or the only one the card has. */
 .ptag{font-size:clamp(12px,6cqw,13px);font-weight:bold;line-height:1.4;padding:1px clamp(2px,1.8cqw,5px);border-radius:3px;color:var(--c-text-dim);border:1px solid var(--c-border-strong);letter-spacing:.3px;overflow-wrap:anywhere;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 /* Yellow when you have it, as a pressed chip is. */
 [aria-checked="true"] .ptag{background:#3a2f00;color:#ffd54f;border-color:#c8a400;}
 .ptag-inferred{border-style:dashed;}
-/* Owned, but no print recorded yet — every checklist saved before this feature. A hint,
-   not an error: dashed gold outline on the tile (chips view) or on each print tile. */
-.card.prints-unset,.tms-popup-card.prints-unset{border-style:dashed;border-color:#c8a400;}
-.card.prints-unset .pchips:not(.ptag-row)::before{content:'Which one?';flex:0 0 100%;text-align:center;font-size:clamp(12px,6cqw,13px);color:var(--c-text-dim);}
+/* Owned, but no print recorded yet — every checklist saved before this feature. A question
+   above the versions, no outline of its own: that read as a card half ticked. */
+.card.prints-unset .pchips::before{content:'Which one?';flex:0 0 100%;text-align:center;font-size:clamp(12px,6cqw,13px);color:var(--c-text-dim);}
 #btn-print-view[hidden]{display:none;}
 /* (.chk / .chk-hit removed with the per-card checkbox — the whole tile is the toggle
    now and colour is the state. The print sheet keeps its own .chk-col checkbox, which
@@ -1401,6 +1407,10 @@ body.on-shelf .header{border-radius:12px;}
 .binder-group.one .binder-head{flex:1;align-items:flex-end;font-size:var(--fs-base);}
 .binder-group.one .binder-head>:first-child{min-width:0;overflow-wrap:anywhere;}
 .binder-group.one .cards-grid{grid-template-columns:1fr;}
+/* The names in a row line up, and so do the cards, however long a name or a version is. */
+@supports (grid-template-rows:subgrid){
+  .binder-group.one{grid-row:span 2;display:grid;grid-template-rows:subgrid;row-gap:0;}
+}
 .binder-head{display:flex;align-items:baseline;gap:8px;margin:0 4px 2px;font-size:var(--fs-lg);}
 .binder-count{font-size:var(--fs-base);font-weight:normal;color:var(--c-text-dim);font-variant-numeric:tabular-nums;}
 .binder-track{flex:0 1 130px;height:6px;margin:0 0 0 auto;}
@@ -1549,7 +1559,7 @@ body.on-shelf .header{border-radius:12px;}
   .setup .picker-modal{width:100%;height:100dvh;max-height:none;border-radius:0;}
   .setup .picker-body{padding:14px 12px;}
   .setup-head{padding-top:calc(10px + env(safe-area-inset-top,0px));}
-  .setup .picker-foot{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));}
+  .setup .picker-foot{padding-bottom:calc(12px + var(--safe-bottom));}
   .setup-ways{grid-template-columns:minmax(0,1fr);}
   .setup-demo{grid-template-columns:repeat(3,minmax(0,130px));}
   .setup-way-cards{justify-content:flex-start;}
@@ -1650,7 +1660,7 @@ body.on-shelf .header{border-radius:12px;}
    The two halves of the bar melt together (display:contents) so that one flex row can hold
    parts of both. */
 @media (max-width:760px){
-  :root{--tabs-h:calc(56px + env(safe-area-inset-bottom,0px));}
+  :root{--tabs-h:calc(56px + var(--safe-bottom));}
   body{padding-top:0;padding-bottom:var(--tabs-h);}
   main{padding:10px 8px;}
 
@@ -1701,7 +1711,7 @@ body.on-shelf .header{border-radius:12px;}
 
   /* The tabs. */
   .mode-toggle{
-    position:fixed;left:0;right:0;bottom:0;margin:0;padding-bottom:env(safe-area-inset-bottom,0px);
+    position:fixed;left:0;right:0;bottom:0;margin:0;padding-bottom:var(--safe-bottom);
     border:0;border-top:1px solid var(--c-border-strong);border-radius:0;background:var(--c-surface);
   }
   .mode-btn{flex:1;flex-direction:column;justify-content:center;gap:3px;min-width:0;height:55px;padding:0 2px;color:var(--c-text-dim);font-size:var(--fs-sm);}
@@ -1715,7 +1725,7 @@ body.on-shelf .header{border-radius:12px;}
   .more-menu[open]::before{content:'';position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.55);}
   .more-panel{
     position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:82dvh;
-    padding:0 10px calc(12px + env(safe-area-inset-bottom,0px));border-radius:16px 16px 0 0;border-width:1px 0 0;
+    padding:0 10px calc(12px + var(--safe-bottom));border-radius:16px 16px 0 0;border-width:1px 0 0;
   }
   .sheet-head,#more-menu .sheet-head{
     position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;

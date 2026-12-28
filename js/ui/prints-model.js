@@ -139,6 +139,16 @@ export function printsOf(v) {
 /** Is this card tracked per print (two or more prints)? */
 export const tracksPrints = list => Array.isArray(list) && list.length >= 2;
 
+/**
+ * What a tile says that has no version of its own and no buttons: the only one the card has,
+ * or "Any version" for a binder card chosen without saying which. Null when none is known.
+ */
+export function soleVersion(variants) {
+  const all = printsOf(variants);
+  if (!all.length) return null;
+  return all.length === 1 ? all[0] : { label: 'Any version' };
+}
+
 // ── THE THREE RULES ───────────────────────────────────────────────────────────
 // All of these MUTATE the two sets passed in — the callers own them (they are state.*
 // sets) and persist afterwards. `keys` is the card's print keys (printsOf → .key).

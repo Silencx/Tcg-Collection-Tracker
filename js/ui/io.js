@@ -20,6 +20,7 @@ import {
   saveSsPrints,
   saveTmsCache,
   flushAll,
+  hasNoLists,
   saveMode,
   saveTmsFilter,
   clearCardCache,
@@ -29,7 +30,16 @@ import {
 import * as storage from '../storage.js';
 import { binderIds, binderName, extraBinders, keysOfBinder } from '../binders.js';
 import { extraIds, keysOfMset, msetIds } from '../msets.js';
-import { SCHEMA_VERSION, CACHESTORE, TMSCACHESTORE, PALETTE_KEY, BACKUPSTORE, isValidMode, isValidPrintView } from '../config.js';
+import {
+  SCHEMA_VERSION,
+  CACHESTORE,
+  TMSCACHESTORE,
+  PALETTE_KEY,
+  BACKUPSTORE,
+  SETUPSTORE,
+  isValidMode,
+  isValidPrintView,
+} from '../config.js';
 import { migrateIdToken } from '../api/id-migration.js';
 import { ask, historySettled } from './ask.js';
 import { migratePrintId } from './prints-model.js';
@@ -196,12 +206,13 @@ export async function importData(input) {
   const msets = msetIds().map(id => ({ id, name: msetName(msetOf(id)) }));
   const binders = binderIds().map(id => ({ id, name: binderName(id) }));
   const now = describeLists(stored, state.printView !== 'off', msets, binders);
-  const sure = await ask.confirm({
-    title: 'Replace everything with this backup?',
-    text: [`In the backup: ${backup.holds}`, `You have now: ${now}`],
-    act: 'Replace',
-    danger: true,
-  });
+  const holds = `In the backup: ${backup.holds}`;
+  // Someone new, on a second device, has nothing to replace.
+  const sure = await ask.confirm(
+    hasNoLists()
+      ? { title: 'Restore this backup?', text: holds, act: 'Restore' }
+      : { title: 'Replace everything with this backup?', text: [holds, `You have now: ${now}`], act: 'Replace', danger: true },
+  );
   if (!sure) {
     input.value = '';
     return;
@@ -210,6 +221,7 @@ export async function importData(input) {
     fail('there is not enough storage space. Your data is unchanged.');
     return;
   }
+  storage.set(SETUPSTORE, 'done'); // an older backup does not say so
   await ask.tell('Backup restored', 'The page reloads now.');
   await historySettled();
   location.reload();

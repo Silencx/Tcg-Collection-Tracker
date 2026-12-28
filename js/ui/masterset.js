@@ -499,7 +499,16 @@ function gridMetrics(container) {
   const img = document.createElement('div');
   img.className = 'card-img';
   wrap.appendChild(img);
-  const card = mkTile({ cardId: 'probe', name: '', localId: '1', badge: 'EN', color: '#000', art: wrap, label: 'M' });
+  const card = mkTile({
+    cardId: 'probe',
+    name: '',
+    localId: '1',
+    badge: 'EN',
+    color: '#000',
+    art: wrap,
+    label: 'M',
+    variants: { normal: true },
+  });
   probe.append(card);
   container.appendChild(probe);
 

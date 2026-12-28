@@ -23,7 +23,7 @@ import { viableSources, markBad, markGood } from '../api/img-cache.js';
 import { variantBadges, printsSummary } from '../api/variants.js';
 import { escapeHtml, escapeUrl } from './html.js';
 import { el } from './dom.js';
-import { applyPrint, clearPrintsOf, printId, printUnset, readTicks, splitPrintId } from './prints-model.js';
+import { applyPrint, clearPrintsOf, printId, printUnset, readTicks, soleVersion, splitPrintId } from './prints-model.js';
 import { markUnset, mkPrintChips, mkPrintTag, syncChips } from './prints-ui.js';
 
 export const JP_LANG = { badge: 'JP', color: '#4527a0' };
@@ -204,12 +204,24 @@ function mkFooter({ localId, badge, color, variants, note, cameo }) {
 }
 
 /**
+ * The version line of a tile, above its number. While versions are ticked every card has one:
+ * the version it stands for, a button for each, or soleVersion. Null: versions are off, or
+ * none is known.
+ */
+function versionLine({ chips, print, variants }) {
+  if (chips) return mkPrintChips(chips);
+  if (print) return mkPrintTag(print);
+  const sole = state.printView === 'off' ? null : soleVersion(variants);
+  return sole && mkPrintTag(sole);
+}
+
+/**
  * One tile. Its ticks are shown by syncTile, which the caller runs once it is built.
  * @param {object} t
  * @param {string} t.cardId
  * @param {string} t.name @param {string} t.localId @param {string} t.badge @param {string} t.color
  * @param {Element} t.art from mkArt
- * @param {object} [t.variants] the prints to show as badges
+ * @param {object} [t.variants] the prints to show as badges, or in the version line
  * @param {object} [t.print] the one print this tile stands for (tiles view)
  * @param {object[]} [t.chips] the prints to give a chip each (chips view)
  * @param {string} [t.note] why the card is marked "copy"
@@ -236,11 +248,10 @@ export function mkTile({ cardId, name, localId, badge, color, art, variants, pri
     line.title = labelTitle || label;
     tile.append(line);
   }
-  // The version stands in the same place in both views: above the number.
-  if (chips) tile.append(mkPrintChips(chips));
-  else if (print) tile.append(mkPrintTag(print));
-  // With prints tracked, the chips or the print tag say what the badges did.
-  tile.append(mkFooter({ localId, badge, color, note, cameo, variants: print || chips ? null : variants }));
+  const version = versionLine({ chips, print, variants });
+  if (version) tile.append(version);
+  // The version line says what the badges did.
+  tile.append(mkFooter({ localId, badge, color, note, cameo, variants: version ? null : variants }));
   return tile;
 }
 

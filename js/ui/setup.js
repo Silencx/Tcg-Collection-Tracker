@@ -8,9 +8,7 @@
 // =============================================================================
 
 import * as storage from '../storage.js';
-import { state, binderTicks, damagedLists, msetTicks } from '../state.js';
-import { binderIds } from '../binders.js';
-import { msetIds } from '../msets.js';
+import { hasNoLists } from '../state.js';
 import { SETUPSTORE } from '../config.js';
 import { closeApp } from './app-page.js';
 import { startGoal } from './dashboard.js';
@@ -205,14 +203,7 @@ export function openSetup({ again = false } = {}) {
 }
 
 /** Has this browser never been used for anything? */
-const isNew = () =>
-  storage.get(SETUPSTORE) === null &&
-  !damagedLists.size &&
-  !state.ssChecked.size &&
-  !msetIds().length &&
-  !binderIds().length &&
-  !msetTicks(state.msId).cards.size &&
-  !binderTicks(state.bdId).cards.size;
+const isNew = () => storage.get(SETUPSTORE) === null && hasNoLists();
 
 /** Open it for someone new. Called once at boot, but not for a shared link: they came to look at that. */
 export function initSetup() {

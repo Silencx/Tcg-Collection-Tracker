@@ -78,7 +78,7 @@ a tick. From a binder only cards you have count.
   again under **Add cards**. The binder then also forgets that you have it. **Undo** brings
   back both.
 - With **Card versions** on, every version you chose counts on its own. A card you ticked
-  without naming its version stays under Missing, outlined in dashed gold, until you do.
+  without naming its version stays under Missing, with "Which one?" on it, until you do.
 - Cards you ticked before the binder asked what you have are the cards you chose. None is
   marked as owned: tick them yourself, or choose **I have all of them** once.
 - **More** → **Untick all** keeps the cards in the binder. **Take out all cards** empties it.
@@ -203,7 +203,8 @@ the hand-added entry is removed and the report gets a comment.
 Each card's footer shows which versions exist: **H** holo, **RH** reverse holo,
 **1ED** 1st Edition, **SL** shadowless, **P** promo, and **+N** for anything
 rarer (stamps, Poké Ball / Master Ball patterns, jumbo, error prints). Tap
-the badges for the full list in words. Nearly all of it comes from TCGdex. Two
+the badges for the full list in words. With card versions turned on, a line above the
+number says it in words instead, also on a card with only one version. Nearly all of it comes from TCGdex. Two
 exceptions. TCGdex has no reverse-holo data for most XY and Sun & Moon
 sets, so those RH badges are worked out from rarity and checked against
 TCGplayer's catalogue. A dashed outline marks one that is not confirmed: on
@@ -221,7 +222,7 @@ own (normal, reverse holo, holo…), in Master sets, Sets and My binder:
 - **Versions as separate cards** gives every version its own tile, like binder slots.
 
 Ticking a version ticks the card; unticking its last version unticks the card. Cards you
-ticked before turning this on stay ticked, outlined in dashed gold until you pick the
+ticked before turning this on stay ticked, and ask "Which one?" until you pick the
 version. Under Missing, "+2 partly" are cards you own with a version still missing. The bar on
 top adds a "P / Q versions" count, and **Print ticked cards** has one entry per ticked
 version. Turning it off hides the versions but keeps them, and
@@ -266,6 +267,8 @@ Prices, and the Japanese scans that come from Limitless, need internet.
 To have it on your home screen, see **Install app** in the same place: a button where the
 browser allows one, and else how to do it from the browser's menu.
 On an iPhone that app keeps its own ticks, apart from Safari's: move them with a backup.
+The phone's own bars get the colour of your theme. The one at the bottom follows when the browser
+updates the app, which can take a day or more; installing it again does it at once.
 
 ### Backup, transfer, sharing and themes
 These are behind the gear, under **Back up, move or share**, and the themes in **Settings**. Home

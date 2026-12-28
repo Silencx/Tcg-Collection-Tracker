@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pokémon TCG Collection Tracker</title>
+<!-- The colour of the phone's own bars: js/main.js keeps it in step with the theme. -->
+<meta name="theme-color" content="#0f1216">
 <link rel="stylesheet" href="css/style.css">
 <!-- For the home screen, and without internet (sw.js). -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,6 +13,25 @@
 <link rel="apple-touch-icon" href="icons/app-180.png">
 </head>
 <body>
+<!-- Before anything is drawn: your colours, and no half-built bar (css, .booting). The same
+     choice as restorePalette in js/main.js, which runs later. -->
+<script>
+(function () {
+  var c = null;
+  try { c = localStorage.getItem('tcgPalette_v1'); } catch (e) {}
+  if (c === null) c = matchMedia('(prefers-color-scheme: dark)').matches ? 'palette-dark' : '';
+  document.body.className = 'booting' + (/^palette-[\w-]+$/.test(c) ? ' ' + c : '');
+})();
+// The phone's own bars around the installed app. Chrome gives the top one the meta tag's colour
+// at once. The bottom one, and both in Firefox, have the manifest's, which the browser reads
+// again in its own time.
+window.colourBars = function () {
+  var theme = /palette-[\w-]+/.exec(document.body.className);
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--c-body-bg').trim();
+  document.querySelector('link[rel=manifest]').href = 'manifest/' + (theme ? theme[0] : 'palette-forest') + '.webmanifest';
+};
+colourBars();
+</script>
 
 <!-- PHONE ONLY: the way into search (js/ui/search.js), above the bar that stays. The gear
      moves in beside it (js/ui/menus.js). -->

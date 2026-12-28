@@ -44,7 +44,7 @@ export function mkPrintChips(list) {
  * @param {boolean} owned whether the card itself is ticked
  */
 export function syncChips(tile, prints, cardId, keys, owned) {
-  const row = tile.querySelector('.pchips');
+  const row = tile.querySelector('.pchips:not(.ptag-row)');
   if (!row) return;
   for (const b of row.children) {
     b.setAttribute('aria-pressed', prints.has(printId(cardId, b.dataset.key)) ? 'true' : 'false');
@@ -54,7 +54,7 @@ export function syncChips(tile, prints, cardId, keys, owned) {
 
 /**
  * Owned, but no print recorded — the state every checklist saved before this feature
- * is in. Shown as a dashed outline (css) with a hint, never as an error.
+ * is in. Shown as the question "Which one?" (css), never as an error.
  */
 export function markUnset(tile, unset) {
   tile.classList.toggle('prints-unset', unset);
@@ -62,7 +62,7 @@ export function markUnset(tile, unset) {
   else tile.removeAttribute('title');
 }
 
-/** The version a tile in the "tiles" view stands for: a line where the chips would be. */
+/** One version as a word, not a button: a line where the chips would be. */
 export function mkPrintTag(p) {
   const t = document.createElement('span');
   t.className = 'ptag' + (p.inferred ? ' ptag-inferred' : '');

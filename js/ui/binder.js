@@ -359,11 +359,13 @@ function notice() {
 }
 
 function groupBlock(g) {
-  const block = el('section', `binder-group${g.cards.length === 1 ? ' one' : ''}`),
+  const cards = g.cards.flatMap(mkCardTiles),
+    // One tile stands beside its neighbours; a card with two of them has a row of its own.
+    block = el('section', `binder-group${cards.length === 1 ? ' one' : ''}`),
     head = el('h2', 'binder-head');
   head.append(el('span', '', g.title), el('span', 'binder-count'));
   const grid = el('div', 'cards-grid');
-  for (const c of g.cards) grid.append(...mkCardTiles(c));
+  grid.append(...cards);
   block.append(head, grid);
   return block;
 }

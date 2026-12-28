@@ -562,6 +562,16 @@ function binderFromElsewhere(id) {
 }
 
 binderIds().forEach(binderTicks);
+
+/** Is there no list, no tick, and none that could not be read? Then there is nothing to lose. */
+export const hasNoLists = () =>
+  !damagedLists.size &&
+  !state.ssChecked.size &&
+  !msetIds().length &&
+  !binderIds().length &&
+  !msetTicks(state.msId).cards.size &&
+  !binderTicks(state.bdId).cards.size;
+
 showBinder([...state.lastPlaces.filter(p => p.mode === 'tms').map(p => p.set || MAIN), ...binderIds()].find(binderExists) || MAIN);
 
 /** For state.lastPlaces, as msetPlace. */

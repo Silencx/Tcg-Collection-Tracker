@@ -13,6 +13,7 @@ import {
   printKey,
   printId,
   splitPrintId,
+  soleVersion,
   tracksPrints,
   ticked,
   applyPrint,
@@ -340,4 +341,12 @@ test('a card with only some of its prints is missing and owned; one with none na
   // prints off, or a card with one print
   assert.deepEqual(views('some', undefined, []), ['all', 'owned']);
   assert.deepEqual(views('plain', undefined, ['holo']), ['all', 'owned']);
+});
+
+test('a card without versions to choose from still says which one it is', () => {
+  assert.equal(soleVersion({ holo: true }).label, 'Holo');
+  assert.equal(soleVersion({ normal: true }).label, 'Normal');
+  assert.equal(soleVersion({ normal: true, reverse: true }).label, 'Any version');
+  assert.equal(soleVersion(null), null);
+  assert.equal(soleVersion({}), null);
 });
