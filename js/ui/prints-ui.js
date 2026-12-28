@@ -62,11 +62,14 @@ export function markUnset(tile, unset) {
   else tile.removeAttribute('title');
 }
 
-/** The version a tile in the "tiles" view carries in its footer. */
+/** The version a tile in the "tiles" view stands for: a line where the chips would be. */
 export function mkPrintTag(p) {
   const t = document.createElement('span');
   t.className = 'ptag' + (p.inferred ? ' ptag-inferred' : '');
   t.textContent = p.label;
   t.title = printTitle(p);
-  return t;
+  const row = document.createElement('div');
+  row.className = 'pchips ptag-row';
+  row.append(t);
+  return row;
 }
