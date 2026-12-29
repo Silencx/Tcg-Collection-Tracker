@@ -1,8 +1,9 @@
 // =============================================================================
 // ui/prices.js — prices on hover and in the preview, and the setting for them.
 //
-// One setting (state.priceCur: 'eur', 'usd' or 'off'), changed in Settings. Its buttons are
-// `.cur-opt`, painted by syncPriceUI. Off asks TCGdex for nothing.
+// Two settings: state.priceCur ('eur', 'usd' or 'off') and state.priceKind (which of the
+// market's prices). Their buttons are `.cur-opt` and `.kind-opt`, painted by syncPriceUI. Off
+// asks TCGdex for nothing.
 //
 // The hover note is one element for the whole page, driven by listeners on the document:
 // the three grids build their own tiles, and thousands of them, so nothing is added per
@@ -10,9 +11,9 @@
 // does for ticking. Touch has no hover; there the preview shows the price.
 // =============================================================================
 
-import { state, savePriceCur } from '../state.js';
-import { isValidPriceCur } from '../config.js';
-import { MARKETS, cardPrices, formatPrice, priceRefs, rowsForPrint } from '../api/prices-model.js';
+import { state, savePriceCur, savePriceKind } from '../state.js';
+import { PRICE_KINDS, isValidPriceCur } from '../config.js';
+import { MARKETS, cardPrices, formatPrice, kindFor, priceKinds, priceName, priceRefs, rowsForPrint } from '../api/prices-model.js';
 import { getPriceDetail } from '../api/prices.js';
 import { el } from './dom.js';
 
@@ -33,7 +34,7 @@ export function languageNote(cardId) {
 
 function priceNodes(detail, { cardId, print = null, max = Infinity }) {
   const market = MARKETS[state.priceCur];
-  const { rows, updated } = cardPrices(detail, state.priceCur);
+  const { rows, updated } = cardPrices(detail, state.priceCur, state.priceKind);
   const mine = rowsForPrint(rows, print);
   const priced = mine.filter(r => r.price !== null);
   if (!priced.length) return [el('div', 'price-none', `No ${market.name} price${print ? ' for this version' : ''}`)];
@@ -52,7 +53,7 @@ function priceNodes(detail, { cardId, print = null, max = Infinity }) {
     }
   }
   if (shown.length < mine.length) out.push(el('div', 'price-note', `+${mine.length - shown.length} more`));
-  out.push(sourceNote(market.name, updated, cardId));
+  out.push(sourceNote(updated, cardId));
   return out;
 }
 
@@ -84,7 +85,7 @@ async function fillVersions(box, amounts, target, current) {
     return;
   }
   if (!current()) return;
-  const { rows, updated } = cardPrices(detail, state.priceCur),
+  const { rows, updated } = cardPrices(detail, state.priceCur, state.priceKind),
     { name } = MARKETS[state.priceCur];
   if (!rows.some(r => r.price !== null)) {
     amounts(() => 'no price');
@@ -98,15 +99,15 @@ async function fillVersions(box, amounts, target, current) {
   const shared = rows.filter(r => r.price !== null && r.labels.length > 1);
   box.replaceChildren(
     ...shared.map(r => el('div', 'price-note', `${name} has one price for ${r.labels.join(' and ')}`)),
-    sourceNote(name, updated, target.cardId),
+    sourceNote(updated, target.cardId),
   );
 }
 
-/** Whose price it is, and of which day. */
-function sourceNote(name, updated, cardId) {
+/** Whose price it is, which one, and of which day. */
+function sourceNote(updated, cardId) {
   const when = updated ? new Date(updated) : null;
   const day = when && !Number.isNaN(when.getTime()) ? when.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
-  const note = el('div', 'price-note', [name, day].filter(Boolean).join(' · ')),
+  const note = el('div', 'price-note', [priceName(state.priceCur, state.priceKind), day].filter(Boolean).join(' · ')),
     language = languageNote(cardId);
   if (language) note.append(el('div', '', language));
   return note;
@@ -121,11 +122,14 @@ export async function priceSummary(cardId, { ownSet = false } = {}) {
     market = MARKETS[cur]?.name;
   if (!on() || !canPrice({ cardId, ownSet })) return { text: '', title: '' };
   try {
-    const { rows } = cardPrices(await getPriceDetail(cardId, { ownSet }), cur);
+    const { rows } = cardPrices(await getPriceDetail(cardId, { ownSet }), cur, state.priceKind);
     const prices = [...new Set(rows.map(r => r.price).filter(p => p !== null))];
     if (!prices.length) return { text: 'No price', title: `No ${market} price` };
     const low = formatPrice(Math.min(...prices), cur);
-    return { text: prices.length > 1 ? `from ${low}` : low, title: [market, languageNote(cardId)].filter(Boolean).join(' · ') };
+    return {
+      text: prices.length > 1 ? `from ${low}` : low,
+      title: [priceName(cur, state.priceKind), languageNote(cardId)].filter(Boolean).join(' · '),
+    };
   } catch {
     return { text: 'Price not loaded', title: '' };
   }
@@ -299,12 +303,38 @@ export function setPriceCur(cur) {
   syncPriceUI();
 }
 
+/** Inline-onclick target (Settings): one of PRICE_KINDS. */
+export function setPriceKind(kind) {
+  if (PRICE_KINDS.includes(kind) && kind !== state.priceKind) {
+    state.priceKind = kind;
+    savePriceKind();
+    hideTip();
+  }
+  syncPriceUI();
+}
+
 /** Paint every price control from state; the price panel (ui/price-panel.js) follows the event. */
 export function syncPriceUI() {
   document.dispatchEvent(new CustomEvent('tcg:price-cur'));
-  document.querySelectorAll('.cur-opt').forEach(b => {
-    const active = b.dataset.cur === state.priceCur;
+  const press = (b, active) => {
     b.classList.toggle('active', active);
     b.setAttribute('aria-pressed', active ? 'true' : 'false');
+  };
+  document.querySelectorAll('.cur-opt').forEach(b => press(b, b.dataset.cur === state.priceCur));
+
+  // Which price: not every market has them all, or calls them the same.
+  const row = document.getElementById('price-kind');
+  if (!row) return;
+  row.hidden = !on();
+  if (row.hidden) return;
+  const kinds = priceKinds(state.priceCur),
+    chosen = kindFor(state.priceCur, state.priceKind);
+  row.querySelectorAll('.kind-opt').forEach(b => {
+    const kind = kinds[b.dataset.kind];
+    b.hidden = !kind;
+    if (kind) b.textContent = kind.button;
+    press(b, b.dataset.kind === chosen);
   });
+  row.querySelector('.theme-grid').classList.toggle('sia-grid', Object.keys(kinds).length === 2);
+  row.querySelector('.settings-note').textContent = kinds[chosen].means;
 }

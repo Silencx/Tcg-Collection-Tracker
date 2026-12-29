@@ -74,6 +74,10 @@ to show up in search, though it is on its own page sooner.
 Prices are Cardmarket's in euros or TCGplayer's in dollars. They are two different markets, so
 they can be far apart. A translated card shows the price of the English one.
 
+Under the gear, **Settings** → **Which price** has three choices: the lowest offer, the trend, or the
+average of 30 days. The lowest offer can be for a damaged card, so it makes your cards look worth
+less than they are.
+
 **Worth**, above your cards, adds up what you have. Press it to see what the missing cards cost and
 which are the most expensive. If you ticked a card without its version, the cheapest one counts.
 A version without a price is left out of the total, and the window says how many there are.

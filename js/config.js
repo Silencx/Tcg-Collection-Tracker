@@ -112,6 +112,7 @@ export const STANDINSTORE = 'tcgStandInArt_v1'; // 'off', or absent
 // Prices on hover and in the preview (ui/prices.js): Cardmarket's in euros, TCGplayer's in
 // dollars, or none. This device's choice too: not in #s=.
 export const PRICECURSTORE = 'tcgPriceCur_v1';
+export const PRICEKINDSTORE = 'tcgPriceKind_v1'; // one of PRICE_KINDS, or absent = the trend
 // Home (ui/dashboard.js) and the first setup, this device's own: not in #s=.
 export const SETUPSTORE = 'tcgSetup_v1'; // 'done' once the first setup was closed (ui/setup.js)
 export const HOMEVIEWSTORE = 'tcgHomeView_v1'; // 'overview', or absent = Continue
@@ -124,6 +125,7 @@ export const DEFAULT_PRICE_CUR = 'eur';
 export function isValidPriceCur(v) {
   return v === 'eur' || v === 'usd' || v === 'off';
 }
+export const PRICE_KINDS = ['trend', 'low', 'avg']; // the first is the default
 export const DEFAULT_POKEMON = ['Seedot', 'Nuzleaf', 'Shiftry']; // default list + pre-build target
 export const CACHE_TTL = 24 * 60 * 60 * 1000; // 24h EN card-data cache TTL
 export const TMS_CACHE_TTL = 7 * 24 * 60 * 60 * 1000; // True master set: a Pokémon's list is read again after a week

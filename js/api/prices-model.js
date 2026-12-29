@@ -30,6 +30,24 @@ export const MARKETS = {
   usd: { field: 'tcgplayer', name: 'TCGplayer', unit: 'USD', sign: '$', label: 'dollars' },
 };
 
+// The prices each market has: a word for "Cardmarket trend", the button in Settings and what
+// it means. TCGplayer has no average over time, so there 'avg' is its market price as well.
+const LOWEST = { word: 'lowest', button: 'Lowest', means: 'The cheapest offer. It can be a damaged card.' };
+const KINDS = {
+  eur: {
+    low: LOWEST,
+    trend: { word: 'trend', button: 'Trend', means: 'What the card sells for lately.' },
+    avg: { word: '30 days', button: '30 days', means: 'The average over the last 30 days.' },
+  },
+  usd: { low: LOWEST, trend: { word: 'market price', button: 'Market price', means: 'What the card sells for lately.' } },
+};
+/** The prices to choose from: {low, trend, avg?}. */
+export const priceKinds = currency => KINDS[currency] || {};
+/** The one shown for the choice `kind`. */
+export const kindFor = (currency, kind) => (KINDS[currency]?.[kind] ? kind : 'trend');
+/** "Cardmarket trend": whose price it is, and which. */
+export const priceName = (currency, kind) => `${MARKETS[currency].name} ${KINDS[currency][kindFor(currency, kind)].word}`;
+
 // ── WHICH CARD TO ASK FOR ─────────────────────────────────────────────────────
 
 // English cards and their translations share ids, and TCGdex gives them all one price.
@@ -92,23 +110,26 @@ const amount = n => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 
 // One TCGdex `pricing` object per market → {product, figures}. `product` only tells two
 // prints of one listing apart; it stays in memory.
 const cardmarketOf = p => (p?.cardmarket ? { product: p.cardmarket.idProduct ?? null, f: p.cardmarket } : null);
-function tcgplayerOf(p) {
+function tcgplayerOf(p, kind) {
   if (!p?.tcgplayer) return null;
   const f = {};
   let product = null;
   for (const [finish, v] of Object.entries(p.tcgplayer)) {
     if (!v || typeof v !== 'object') continue;
-    f[finish] = amount(v.marketPrice);
+    f[finish] = amount(kind === 'low' ? v.lowPrice : v.marketPrice);
     product ??= v.productId ?? null;
   }
   return Object.keys(f).length ? { product, f } : null;
 }
 
-// The trend is what Cardmarket shows as a card's price; the 30-day average stands in for
-// a card that sells too rarely to have one.
-function eurFor(print, src, sharedWithOther) {
-  const plain = [amount(src.f.trend) ?? amount(src.f.avg30), 'plain'];
-  const holo = [amount(src.f['trend-holo']) ?? amount(src.f['avg30-holo']), 'holo'];
+// The trend and the 30-day average stand in for each other on a card that sells too rarely
+// to have both. The lowest offer is another kind of figure: nothing stands in for it.
+const EUR_FIELDS = { low: ['low'], trend: ['trend', 'avg30'], avg: ['avg30', 'trend'] };
+
+function eurFor(print, src, sharedWithOther, kind) {
+  const first = end => EUR_FIELDS[kind].map(k => amount(src.f[k + end])).find(n => n !== null) ?? null;
+  const plain = [first(''), 'plain'];
+  const holo = [first('-holo'), 'holo'];
   const order = print.type === 'reverse' ? [holo, plain] : [plain, holo];
   // The other half of a shared listing is the other print's price.
   return (sharedWithOther ? order.slice(0, 1) : order).find(([n]) => n !== null) || [null, null];
@@ -150,14 +171,15 @@ function mergeRows(rows) {
  * A card's prices on one market, one row per print, in the order the checklist shows them.
  * @param {object|null} detail TCGdex's REST card detail
  * @param {'eur'|'usd'} currency
+ * @param {'trend'|'low'|'avg'} [kind]
  * @returns {{rows:Array<{keys:string[], labels:string[], price:number|null}>, updated:string|null}}
  *   `labels` go with `keys`; more than one when the market has one price for them.
  *   `price` null: that print has no price there. `updated`: when TCGdex read the market.
  */
-export function cardPrices(detail, currency) {
+export function cardPrices(detail, currency, kind = 'trend') {
   const market = MARKETS[currency];
   if (!detail || !market) return { rows: [], updated: null };
-  const read = currency === 'eur' ? cardmarketOf : tcgplayerOf;
+  const read = p => (currency === 'eur' ? cardmarketOf(p) : tcgplayerOf(p, kind));
   const base = read(detail.pricing);
 
   const prints = new Map();
@@ -190,6 +212,7 @@ export function cardPrices(detail, currency) {
             e.print,
             e.src,
             mates.some(o => (o.print.type === 'reverse') !== (e.print.type === 'reverse')),
+            kindFor('eur', kind),
           )
         : usdFor(e.print, e.src, mates.length > 0 || e.src === base);
     return { keys: [e.id], label: e.label, price, source: price === null ? null : `${e.src.product}:${field}` };
