@@ -27,7 +27,7 @@ const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * `?name=` is a CONTAINS match (see providers/tcgdex.js), so querying "Mew" also
  * returns every Mewtwo, Mewtwo-EX and Mew & Mewtwo-GX card. Requiring the query
  * to sit between non-alphanumerics keeps genuine cameos — "Seedot & Nuzleaf-GX"
- * still counts for both Seedot and Nuzleaf, which the README treats as a feature
+ * still counts for both Seedot and Nuzleaf, which counts as a feature
  * — while "Mewtwo" stops answering to "Mew".
  *
  * Hand-rolled boundaries rather than `\b`: names ending in a non-word character

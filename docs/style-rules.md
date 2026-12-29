@@ -8,7 +8,7 @@ came from; this file is about words, and about where things go.
 
 1. **One line of help at most, about 12 words.** No line at all when the title or the button
    already says it.
-2. **Say what to do or what happens.** How it works inside belongs in the README.
+2. **Say what to do or what happens.** How it works inside belongs in `docs/how-it-works.md`.
 3. **Explain a thing once, where the choice is made.** That each list keeps its own ticks is
    said on Home, and nowhere else.
 4. **Say what does not change only where people fear it:** delete, restore, install.

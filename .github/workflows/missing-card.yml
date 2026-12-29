@@ -15,7 +15,7 @@ name: Missing card report
 #
 # Needs, once: Settings → Actions → General → "Allow GitHub Actions to create and
 # approve pull requests". Without it the check still runs and comments, but opening the
-# pull request fails (see README, "Missing cards").
+# pull request fails (see docs/data.md, "Missing cards").
 on:
   issues:
     types: [opened, edited]
