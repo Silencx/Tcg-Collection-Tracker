@@ -466,7 +466,7 @@ export function initSearch() {
     close();
   });
   $('search-open').addEventListener('click', openToType);
-  $('search-mini').addEventListener('click', openToType);
+  for (const b of document.querySelectorAll('.search-mini')) b.addEventListener('click', openToType);
   // On a phone the wide button scrolls away; the bar then has a small one.
   new IntersectionObserver(([row]) => document.body.classList.toggle('top-gone', !row.isIntersecting)).observe($('top-row'));
   document.addEventListener('pointerdown', onLeave);

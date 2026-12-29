@@ -15,24 +15,34 @@ import { overrideCards } from './overrides-model.js';
 import { hasOwnSets } from './printed-model.js';
 import { dexByName, router } from './router.js';
 
-const setLists = new Map(); // `${lang} ${set}` → promise of its card ids, while the page is open
+const setLists = new Map(); // `${lang} ${set}` → promise of its cards by id, while the page is open
 
 /**
  * For Sets: is the card in its set's list, in that language?
  * @param {string} id without the language, as in 'sv05-003'
  * @returns {Promise<boolean|null>} null: the list could not be loaded
  */
-export function inSetList(id, set, lang) {
-  const at = `${lang} ${set}`;
-  if (!setLists.has(at)) {
-    const ids = router.getSetCards(set, { lang }).then(res => new Set(res.cards.map(c => c.id)));
-    ids.catch(() => setLists.delete(at)); // asked again next time
-    setLists.set(at, ids);
-  }
-  return setLists.get(at).then(
-    ids => ids.has(id),
+export const inSetList = (id, set, lang) =>
+  cardsOfSet(set, lang).then(
+    cards => cards.has(id),
     () => null,
   );
+
+/** A card's versions (variants.js), or null when they are not known. The same arguments. */
+export const variantsInSet = (id, set, lang) =>
+  cardsOfSet(set, lang).then(
+    cards => cards.get(id)?.variants || null,
+    () => null,
+  );
+
+function cardsOfSet(set, lang) {
+  const at = `${lang} ${set}`;
+  if (!setLists.has(at)) {
+    const cards = router.getSetCards(set, { lang }).then(res => new Map(res.cards.map(c => [c.id, c])));
+    cards.catch(() => setLists.delete(at)); // asked again next time
+    setLists.set(at, cards);
+  }
+  return setLists.get(at);
 }
 
 /**

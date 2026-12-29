@@ -50,7 +50,7 @@ export async function getPriceDetail(cardId, { ownSet = false } = {}) {
   return null;
 }
 
-// A set total asks for every card, so it goes gently, and gives up when TCGdex does not
+// A list's total asks for every card, so it goes gently, and gives up when TCGdex does not
 // answer rather than sending the rest.
 const AT_ONCE = 6;
 const MAX_FAILED = 10;

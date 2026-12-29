@@ -13,6 +13,13 @@ export function el(tag, cls, text) {
   return e;
 }
 
+export function button(cls, text, onClick) {
+  const b = el('button', cls, text);
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+
 /** "Tap" on a touch screen, "Click" with a mouse. */
 export const tapWord = () => (window.matchMedia('(hover: none)').matches ? 'Tap' : 'Click');
 

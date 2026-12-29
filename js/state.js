@@ -18,6 +18,8 @@ import {
   TMSSTORE,
   TMSOWNEDSTORE,
   BINDERSORTSTORE,
+  BINDER_ORDERS,
+  LISTVIEWSTORE,
   MSETORDERSTORE,
   TMSFILTERSTORE,
   TMSCACHESTORE,
@@ -27,6 +29,7 @@ import {
   SETCHKPRINTSTORE,
   PRINTVIEWSTORE,
   STANDINSTORE,
+  CARDGLOWSTORE,
   PRICECURSTORE,
   LASTPLACESTORE,
   ALSOINSTORE,
@@ -109,7 +112,7 @@ export const state = {
   // eleven other printings. Extra languages are added from the language picker.
   activeLangs: new Set(['EN']), // MS language filter
   checked: new Set(), // Set<cardId>: the very list of msetTicks(msId), never replaced
-  msOrder: 'new', // 'new' | 'old' | 'look' (ui/mset-model.js ORDERS)
+  msOrder: 'new', // ui/mset-model.js ORDERS
   // Boot ALWAYS lands on the dashboard — a product decision, not a fallback. MODESTORE
   // is still written on every switch, because the mode is part of the shareable session
   // (io.js encodeSession) and of the export envelope; it is simply not read back as a
@@ -124,7 +127,7 @@ export const state = {
   bdOpen: false, // the page shows this binder; false = the page with all of them (runtime)
   tmsIncluded: new Set(), // Set<cardId>, the cards CHOSEN for it
   tmsOwned: new Set(), // Set<cardId>, those you have (ui/binder-model.js)
-  tmsBySet: storage.get(BINDERSORTSTORE) === 'set', // My binder's order: by set, or by Pokémon
+  tmsSort: (v => (BINDER_ORDERS.includes(v) ? v : 'poke'))(storage.get(BINDERSORTSTORE)), // the order of a binder's cards
   tmsActiveLangs: new Set(tmsFilter), // TMS sticky lang filter
   tmsPokeCache: new Map(), // pokeName → card[] (restored below)
   tmsCacheTimes: new Map(), // pokeName → when that list was read; 0 or absent = read it again
@@ -154,9 +157,12 @@ export const state = {
   tmsOwnedPrints: new Set(), // Set<printId>, binder, owned (beside `tmsOwned`)
   // 'off' | 'chips' | 'tiles'. A shareable setting, like the language filters.
   standInArt: storage.get(STANDINSTORE) !== 'off', // show another language's scan when there is none
+  cardGlow: storage.get(CARDGLOWSTORE) === 'card', // the large card's own colours behind it (ui/preview.js)
   priceCur: (v => (isValidPriceCur(v) ? v : DEFAULT_PRICE_CUR))(storage.get(PRICECURSTORE)), // 'eur' | 'usd' | 'off'
   showAlsoIn: readAlsoIn(storage.get(ALSOINSTORE)), // true | false | null = nobody has answered (ui/also-in.js)
   printView: (v => (isValidPrintView(v) ? v : DEFAULT_PRINT_VIEW))(storage.get(PRINTVIEWSTORE)),
+
+  listView: storage.get(LISTVIEWSTORE) === 'list', // cards on lines, not in a grid
 
   // Where cards were ticked last, newest first, for Home's Continue (ui/home-model.js).
   // Read once: a tick in another tab is not this tab's last one.
@@ -634,12 +640,6 @@ if (typeof window !== 'undefined') {
     if (document.visibilityState === 'hidden') flushAll();
   });
 }
-/** Save the current Master set's languages after a change in place. */
-export function saveFilter() {
-  const { msId: id } = state;
-  if (msetExists(id)) writeStored(id, msetOf(id));
-  settingsChanged();
-}
 export function saveMode() {
   storage.set(MODESTORE, state.appMode);
   settingsChanged();
@@ -650,6 +650,9 @@ export function saveTmsFilter() {
 }
 export function saveStandInArt() {
   storage.set(STANDINSTORE, state.standInArt ? 'on' : 'off');
+}
+export function saveCardGlow() {
+  storage.set(CARDGLOWSTORE, state.cardGlow ? 'card' : 'theme');
 }
 export function saveAlsoIn() {
   storage.set(ALSOINSTORE, state.showAlsoIn ? 'on' : 'off');
@@ -673,6 +676,9 @@ export function restorePlaces(places) {
 export function settlePlace(place) {
   state.lastPlaces = lastResort(state.lastPlaces, place);
   if (!readPlaces(storage.getJSON(LASTPLACESTORE, null)).length) storage.setJSON(LASTPLACESTORE, state.lastPlaces);
+}
+export function saveListView() {
+  storage.set(LISTVIEWSTORE, state.listView ? 'list' : 'grid');
 }
 export function savePrintView() {
   storage.set(PRINTVIEWSTORE, state.printView);
@@ -725,7 +731,7 @@ export function settleTmsOwned(id = state.bdId) {
   binderTicks(id).owned.flush();
 }
 export function saveBinderSort() {
-  storage.set(BINDERSORTSTORE, state.tmsBySet ? 'set' : 'poke');
+  storage.set(BINDERSORTSTORE, state.tmsSort);
 }
 
 // ── EN CARD-DATA CACHE (24h TTL, enforced by masterset.buildAll) ──────────────

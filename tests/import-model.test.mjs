@@ -94,8 +94,9 @@ test('a backup from before owned marks brings the chosen cards, and marks none a
 });
 
 test('the "Also in" answer travels in a backup, and an older backup leaves yours alone', () => {
-  const r = readBackup(backup({ [config.TMSSTORE]: chosen, [config.ALSOINSTORE]: 'on' }));
+  const r = readBackup(backup({ [config.TMSSTORE]: chosen, [config.ALSOINSTORE]: 'on', [config.CARDGLOWSTORE]: 'card' }));
   assert.ok(r.writes.some(([k, v]) => k === config.ALSOINSTORE && v === 'on'));
+  assert.ok(r.writes.some(([k, v]) => k === config.CARDGLOWSTORE && v === 'card'));
   const old = readBackup(backup({ [config.TMSSTORE]: chosen }));
   assert.ok(!old.clear.includes(config.ALSOINSTORE) && !old.writes.some(([k]) => k === config.ALSOINSTORE));
 });

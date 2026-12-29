@@ -216,3 +216,9 @@ export function rowsForPrint(rows, id) {
 export function formatPrice(n, currency, locale) {
   return new Intl.NumberFormat(locale, { style: 'currency', currency: MARKETS[currency].unit }).format(n);
 }
+
+/** The same for a total that is read at a glance: "€4,143", and with cents below 100. */
+export function formatTotal(n, currency, locale) {
+  if (n < 100) return formatPrice(n, currency, locale);
+  return new Intl.NumberFormat(locale, { style: 'currency', currency: MARKETS[currency].unit, maximumFractionDigits: 0 }).format(n);
+}

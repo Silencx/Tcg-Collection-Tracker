@@ -50,36 +50,39 @@ function scrimEl() {
 }
 
 /**
- * The sticky header wraps to several rows and its height changes with the
- * viewport, so no fixed jump offset works. Publish the measured height as
- * --sticky-h; style.css turns it into scroll-margin-top on set blocks and era
- * labels, which scrollIntoView then honours without any manual arithmetic.
+ * What stays on top differs per page and per width: the bar with the tabs, the row of an open
+ * list, or both. Publish the measured height as --sticky-h; style.css turns it into
+ * scroll-margin-top on set blocks and era labels, which scrollIntoView then honours without
+ * any manual arithmetic. --head-h is the first of the two, which the second stands under.
  */
 function watchStickyHeight() {
-  const top = document.querySelector('.sticky-top');
+  const top = document.querySelector('.sticky-top'),
+    bar = document.getElementById('list-bar');
   if (!top || typeof ResizeObserver === 'undefined') return;
-  const publish = h => {
-    const px = Math.round(h);
+  const publish = () => {
+    const head = Math.round(top.offsetHeight),
+      px = head + Math.round(bar.offsetHeight); // 0 for the one that is not on this page
+    const root = document.documentElement.style;
+    root.setProperty('--head-h', head + 'px');
     // Bail on a no-op republish. installSpy() disconnects and re-observes EVERY
     // .set-head in the document — 41 on the demo list, hundreds on a popular Pokémon —
-    // so it must not run for a resize that did not actually change the height. The
-    // sticky header re-wraps on window resizes and whenever a Pokémon chip is added or
-    // removed, and ResizeObserver reports those as a burst; this collapses the burst
-    // to at most one rebuild per genuine height change.
+    // so it must not run for a resize that did not actually change the height.
     if (px === lastStickyH) return;
     lastStickyH = px;
-    document.documentElement.style.setProperty('--sticky-h', px + 'px');
+    root.setProperty('--sticky-h', px + 'px');
     if (spy) installSpy(); // rootMargin is derived from it
   };
-  publish(top.offsetHeight);
-  new ResizeObserver(() => {
+  publish();
+  const seen = new ResizeObserver(() => {
     // ResizeObserver can deliver several callbacks per frame; collapse them into one.
     if (stickyRaf) return;
     stickyRaf = requestAnimationFrame(() => {
       stickyRaf = 0;
-      publish(top.offsetHeight);
+      publish();
     });
-  }).observe(top);
+  });
+  seen.observe(top);
+  seen.observe(bar);
 }
 
 function stickyH() {
@@ -101,10 +104,7 @@ function applyOpenState() {
   p.classList.toggle('open', open);
   p.setAttribute('aria-hidden', open ? 'false' : 'true');
   const btn = document.getElementById('set-nav-toggle');
-  if (btn) {
-    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    btn.textContent = isDocked ? (open ? 'Hide set list' : 'Set list') : 'Jump to set';
-  }
+  if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   // Over the cards it is a dialog: the keyboard stays in it and Escape closes it.
   if (open && !isDocked) enterDialog(p, () => setOpen(false));
   else leaveDialog(p);
@@ -436,14 +436,13 @@ export function initSetNav() {
   });
 
   scrimEl()?.addEventListener('click', () => setOpen(false));
-  // Open where it stands beside the cards, unless it was closed there. Never at first over
-  // them: a phone would open on the list instead of on the cards.
-  open = docked() && storage.get(SETNAVSTORE) !== '0';
+  // Closed until someone opens it; beside the cards that choice is remembered.
+  open = docked() && storage.get(SETNAVSTORE) === '1';
 
   watchStickyHeight();
   applyOpenState();
   window.matchMedia(`(min-width:${DOCK_MIN_PX}px)`).addEventListener('change', () => {
-    open = docked() && storage.get(SETNAVSTORE) !== '0';
+    open = docked() && storage.get(SETNAVSTORE) === '1';
     applyPanelVisibility();
   });
 }

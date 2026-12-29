@@ -11,11 +11,10 @@ import { state } from '../state.js';
 import { foldName, searchSpecies } from '../api/species-model.js';
 import { allParts, inParts, searchParts } from '../api/themes-model.js';
 import { englishCards, loadCameos, loadThemes, themesNow } from '../api/themes.js';
-import { BADGE_ORDER } from '../config.js';
 import { el } from './dom.js';
-import { flagSvg } from './flags.js';
+import { langChoice } from './lang-choice.js';
 import { NAME_MAX, msetName, partLabel, samePart, tidyName } from './mset-model.js';
-import { hint, languageLabel, sectionLabel, showModal, tileGrid } from './pickers.js';
+import { hint, sectionLabel, showModal, tileGrid } from './pickers.js';
 
 const MOST_POKES = 36;
 const MOST_ARTISTS = 12;
@@ -91,47 +90,6 @@ function cameoSwitch(press) {
     // An illustrator or a theme is in no picture.
     box.disabled = !set.pokes.length && set.parts.length > 0;
     about.textContent = cameoText(set, box.disabled);
-  };
-  return { row, sync };
-}
-
-/**
- * The languages of the set, above the cameo switch: all of them in sight, as flags.
- * @param {(langs:string[]) => void} press
- */
-function langChoice(press) {
-  const row = el('div', 'picker-langs'),
-    head = el('div', 'picker-langs-head'),
-    names = el('span'),
-    grid = el('div', 'picker-langs-grid');
-  head.append(el('strong', '', 'Languages'), names);
-  grid.setAttribute('role', 'group');
-  grid.setAttribute('aria-label', 'Languages of the master set');
-  let langs = [];
-  const buttons = BADGE_ORDER.map(badge => {
-    const b = el('button', 'picker-lang'),
-      flag = el('span', 'picker-lang-flag');
-    b.type = 'button';
-    flag.innerHTML = flagSvg(badge) || ''; // flags.js markup is ours
-    b.append(flag, badge);
-    b.setAttribute('aria-label', languageLabel(badge));
-    b.addEventListener('click', () => {
-      const next = langs.includes(badge) ? langs.filter(l => l !== badge) : BADGE_ORDER.filter(l => l === badge || langs.includes(l));
-      if (next.length) press(next); // a set without a language has no cards
-    });
-    grid.append(b);
-    return [badge, b];
-  });
-  row.append(head, grid);
-  const sync = set => {
-    langs = set.langs;
-    names.textContent = langs.length > 3 ? `${langs.length} chosen` : langs.map(languageLabel).join(', ');
-    for (const [badge, b] of buttons) {
-      const on = langs.includes(badge),
-        only = on && langs.length === 1;
-      b.setAttribute('aria-pressed', String(on));
-      b.title = only ? `${languageLabel(badge)}: keep at least one language` : languageLabel(badge);
-    }
   };
   return { row, sync };
 }

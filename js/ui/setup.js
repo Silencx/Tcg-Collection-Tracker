@@ -31,6 +31,21 @@ function button(cls, text, onClick) {
 
 // ── THE STEPS ─────────────────────────────────────────────────────────────────
 
+/** The two things to do with a card. The examples above it do both. */
+function howTo() {
+  const mouse = tapWord() === 'Click',
+    box = el('div', 'setup-how');
+  for (const [what, then] of [
+    [`${tapWord()} a card`, 'It turns to colour: you have it.'],
+    [mouse ? 'Hold or double-click a card' : 'Hold a card', 'It opens large, with its prices.'],
+  ]) {
+    const line = el('p');
+    line.append(el('strong', '', what), el('span', '', then));
+    box.append(line);
+  }
+  return box;
+}
+
 function lookStep() {
   const demo = el('div', 'setup-demo'),
     shades = el('div', 'setup-two'),
@@ -45,21 +60,21 @@ function lookStep() {
   file.accept = 'application/json,.json';
   file.addEventListener('change', () => importData(file));
   restore.append(file);
-  return [demo, el('p', 'setup-hint', `${tapWord()} a card: colour means you have it.`), shades, grid, restore];
+  return [demo, howTo(), shades, grid, restore];
 }
 
 const WAYS = [
   ['off', 'Just the card', 'One tick, whichever version you have.', [SEEDOT, NUZLEAF], [SEEDOT.at]],
   [
     'chips',
-    'Versions as buttons',
-    'One card, with a button for each version.',
+    'Stacked on one card',
+    'One card, with a small icon for each version.',
     [{ ...SEEDOT, more: { chips: DEMO_VERSIONS } }],
     [`${SEEDOT.at}#normal`],
   ],
   [
     'tiles',
-    'Versions as separate cards',
+    'Split into cards',
     'Each version has its own place in the list.',
     DEMO_VERSIONS.map(print => ({ ...SEEDOT, more: { print } })),
     [`${SEEDOT.at}#normal`],

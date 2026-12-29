@@ -11,13 +11,14 @@
 // function the markup expects to exist — treat it as the wiring manifest.
 // =============================================================================
 
+import { drawListHead } from './ui/list-head.js';
 import { state, saveMode, damagedLists, msetOf, openBinder, openMset } from './state.js';
 import { binderName } from './binders.js';
 import * as storage from './storage.js';
 import { PALETTE_KEY, DEFAULT_MODE, isValidMode } from './config.js';
 import {
   buildAll,
-  renderPokeChips,
+  syncSetParts,
   clearCache,
   doRefresh,
   openMsetPicker,
@@ -28,10 +29,12 @@ import {
   renderStats,
   rerenderMaster,
   setCameos,
+  setSamePictures,
+  closeFilters,
 } from './ui/masterset.js';
-import { closePreview } from './ui/preview.js';
+import { closePreview, setCardGlow, syncCardGlowUI } from './ui/preview.js';
 import { closeTmsPopup } from './ui/tms.js';
-import { rerenderBinder, renderBinder, syncBinder, showBinderView, untickBinder, resetTms } from './ui/binder.js';
+import { openAdd, rerenderBinder, renderBinder, syncBinder, showBinderView, untickBinder, resetTms } from './ui/binder.js';
 import { printSelected, printChecklist, printTmsSelected, printTmsChecklist, printSetSelected, printSetChecklist } from './ui/print.js';
 import { installStorageQuotaHandler } from './ui/banners.js';
 import { installSymbolFallback } from './ui/symbol-fallback.js';
@@ -52,16 +55,14 @@ import { initSetNav, toggleSetNav, setNavApplyMode } from './ui/setnav.js';
 import { toggleCollapseAll } from './ui/collapse.js';
 import { collapseButtonLabel } from './ui/collapse-model.js';
 import { initNotify, record as recordNotice } from './ui/notify.js';
-import { initHScroll } from './ui/hscroll.js';
 import { renderDashboard, setHomeView, syncHomeView } from './ui/dashboard.js';
 import { initMenus } from './ui/menus.js';
 import { initAppPage } from './ui/app-page.js';
-import { renderSetMode, selectAllSet, resetSet, openSetName, syncSetTicks, showSetView } from './ui/setmode.js';
+import { changeSet, openSetInfo, renderSetMode, selectAllSet, resetSet, openSetName, syncSetTicks, showSetView } from './ui/setmode.js';
 import { setPrintView, setStandInArt, syncPrintViewUI } from './ui/printview.js';
 import { initPrices, setPriceCur } from './ui/prices.js';
 import { setAlsoIn, syncAlsoInUI } from './ui/also-in.js';
 import { initSearch } from './ui/search.js';
-import { initSetTotal } from './ui/set-total.js';
 import { forgetUndo, initUndo } from './ui/undo.js';
 import { PALETTES, paletteOf, readPalette } from './ui/palette-model.js';
 import { initSetup, setupAgain } from './ui/setup.js';
@@ -150,10 +151,8 @@ const MODE_PANELS = {
   'ms-shelf': 'block',
   'bd-shelf': 'block',
   dyn: '',
-  'ms-title': '',
-  // The row under the tabs.
-  'ms-back': '',
-  'poke-bar': '',
+  'ms-price': '',
+  // The row under the tabs, and above an open list.
   'tms-filter-bar': '',
   'set-bar': '',
   'dash-bar': '',
@@ -161,22 +160,20 @@ const MODE_PANELS = {
   'ms-view': '',
   'set-view': '',
   'tms-view': '',
-  'lang-bar': '',
-  // The menus, and what is in them.
-  'filter-menu': '',
-  'print-menu': '',
-  'print-items': '',
+  'ms-filter': '',
+  'set-filter': '',
+  'tms-filter': '',
+  // What is in More.
   'print-master': '',
   'print-tms': '',
   'print-set': '',
-  'more-menu': '',
   'more-master': '',
   'more-master-end': '',
   'more-set': '',
   'more-tms': '',
   'more-tms-end': '',
+  // In Settings.
   'btn-refresh': '',
-  // The open set's bar at the bottom.
 };
 
 /** Which of the above each mode shows. Anything not listed is hidden. */
@@ -185,26 +182,9 @@ const MODE_VISIBLE = {
   // Master sets and binders with all of them on the page, and with one open.
   shelf: ['ms-shelf'],
   binders: ['bd-shelf'],
-  master: [
-    ...['ms-back', 'poke-bar', 'stats', 'ms-view', 'lang-bar', 'ms-title', 'dyn'],
-    ...['filter-menu', 'print-menu', 'print-items', 'print-master', 'more-menu', 'more-master', 'more-master-end', 'btn-refresh'],
-  ],
-  // js/ui/binder.js hides the switch again while the binder is empty or cards are added.
-  tms: [
-    'tms-filter-bar',
-    'stats',
-    'tms-view',
-    'tms-app',
-    'print-menu',
-    'print-items',
-    'print-tms',
-    'more-menu',
-    'more-tms',
-    'more-tms-end',
-  ],
-  // renderSetMode hides what needs an open set again while the list of sets is showing
-  // (OPEN_SET_PARTS in js/ui/setmode.js).
-  set: ['set-bar', 'stats', 'set-view', 'set-app', 'print-menu', 'print-items', 'print-set', 'more-menu', 'more-set'],
+  master: ['ms-view', 'ms-filter', 'ms-price', 'dyn', 'print-master', 'more-master', 'more-master-end', 'btn-refresh'],
+  tms: ['tms-filter-bar', 'stats', 'tms-view', 'tms-filter', 'tms-app', 'print-tms', 'more-tms', 'more-tms-end'],
+  set: ['set-bar', 'set-view', 'set-filter', 'set-app', 'print-set', 'more-set'],
 };
 
 /** Mode-switch button id → the mode it selects. */
@@ -253,12 +233,25 @@ function applyModeUI(mode) {
   document.body.dataset.mode = mode; // for the stylesheet: a phone's bar differs per mode
   document.body.classList.toggle('ms-open', page === 'master');
   document.body.classList.toggle('on-shelf', page !== mode); // it has no controls of its own
-  if (page !== 'tms') document.body.classList.remove('binder-open');
+  if (page !== 'tms') document.body.classList.remove('binder-open', 'binder-adding');
   setNavApplyMode(page);
 }
 
 /** What More is about: the open set or binder. */
 const MORE_TITLE = { master: () => msetName(msetOf(state.msId)), tms: () => binderName(state.bdId), set: () => openSetName() || 'Set' };
+
+// Above an open list: its name, and the way back to all of them.
+const LIST_HEAD = {
+  master() {
+    const set = msetOf(state.msId);
+    return { back: 'Master sets', name: msetName(set), note: set.name && madeOf(set) };
+  },
+  tms: () => ({ back: 'My binders', name: binderName(state.bdId) }),
+  set: () => ({ back: 'Sets', name: openSetName() || '', ...openSetInfo() }),
+};
+
+/** Inline-onclick target: from the open list back to all of them. */
+const closeList = () => ({ master: closeMset, tms: closeBinder, set: changeSet })[state.appMode]?.();
 
 let pageNow = null;
 
@@ -277,6 +270,7 @@ function applyModeTitle(mode) {
   if (h) h.textContent = t.h1();
   document.title = t.doc();
   document.getElementById('more-title').textContent = MORE_TITLE[mode]?.() ?? 'More';
+  drawListHead(openedSet(mode) ? LIST_HEAD[mode]() : null);
 }
 
 // The Master set whose cards are on the page, and what it was made of then. applyModeUI only
@@ -307,7 +301,7 @@ function enterMaster() {
     renderShelf();
     return;
   }
-  renderPokeChips();
+  syncSetParts();
   if (isDrawn()) {
     syncMasterTicks(); // another tab may have ticked while this mode was away
     return;
@@ -352,7 +346,7 @@ function onMsetsChanged({ id, what }) {
     turnMaster(); // the open one was deleted
   else if (!state.msOpen) renderShelf();
   else if (id === state.msId) {
-    renderPokeChips();
+    syncSetParts();
     if (!isDrawn()) enterMaster();
     else if (what === 'name') renderStats();
     else rerenderMaster();
@@ -433,7 +427,6 @@ function setMode(mode, view) {
   saveMode();
   applyModeUI(mode);
   applyModeTitle(mode);
-  renderPokeChips(); // no-op outside Master; see its own guard
   restoreScroll(mode, MODE_ENTER[mode]());
 }
 
@@ -456,11 +449,11 @@ if (damagedLists.size) {
     'banner-error',
   );
 }
-initSetTotal(); // an open set's "Price of this set"; no request until it is clicked
 initUndo(); // the bar that takes a bulk tick back
 initInstall(); // the Install app line in Settings
 initOffline(); // saves the app on the device once the page has loaded
 syncAlsoInUI();
+syncCardGlowUI();
 initPrices(); // prices on hover; listeners only, no request until a card is pointed at
 installSymbolFallback(); // before the first render, so no set symbol fails unseen
 // Session restore: a #s= link overrides the per-key persisted settings. Must run
@@ -477,19 +470,15 @@ migrateCheckedOnBoot(); // one-time: upgrade any old pokemontcg.io checklist ids
 /** Second half of boot: palette, chrome, initial render. */
 function finishBoot() {
   restorePalette();
-  renderPokeChips();
+  syncSetParts();
   // Build the sidebar shell BEFORE applyModeUI (which shows/hides it) and before
   // buildAll (whose renderBySet fills it via setNavRebuild).
   syncPrintViewUI();
   syncHomeView();
   initAppPage();
-  initMenus(); // before initHScroll, which measures the rows where they end up
+  initMenus();
   initSetNav();
   initSearch();
-  // After renderPokeChips: the fades are derived from
-  // measured widths, so the rows have to hold their real content first. Later changes
-  // (pills rebuilt, chips added, mode switched) are picked up by its own observers.
-  initHScroll();
   applyModeUI(state.appMode);
   applyModeTitle(state.appMode);
   // Same dispatch setMode uses, rather than a second `if (tms) … else buildAll()`. That
@@ -500,7 +489,7 @@ function finishBoot() {
   document.body.classList.remove('booting');
   // Master's document title names the tab after the open set, which changes without
   // a mode switch. Every change of it fires this event, so one listener keeps the title in step
-  // without renderPokeChips having to own it again.
+  // without the pages having to own it.
   document.addEventListener('tcg:settings-changed', () => applyModeTitle(state.appMode));
   // Another open tab changed the ticks. The mode on screen repaints; the others do on entry.
   document.addEventListener('tcg:ticks-synced', () => {
@@ -569,14 +558,16 @@ Object.assign(window, {
   // Master Set
   clearCache,
   closePreview,
+  setCardGlow,
   doRefresh,
+  closeList,
   openMsetPicker,
-  closeMset,
   renameMset,
   removeMset,
   resetAll,
   selectAll,
   // My binder + print
+  addToBinder: openAdd,
   untickBinder,
   renameBinder,
   removeBinder,
@@ -598,7 +589,8 @@ Object.assign(window, {
   resetSet,
   // the set list
   toggleSetNav,
-  // collapse (Filter)
+  // in Filters
+  closeFilters,
   toggleCollapseAll,
   // per-print tracking (Settings)
   setPrintView,
@@ -608,4 +600,5 @@ Object.assign(window, {
   // "Also in" (Settings)
   setAlsoIn,
   setCameos,
+  setSamePictures,
 });

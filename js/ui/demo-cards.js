@@ -3,7 +3,8 @@
 // They are the app's own tiles, so they look and work as a list does. Nothing is saved.
 // =============================================================================
 
-import { applyCard, applyPrint, printId } from './prints-model.js';
+import { openPreview } from './preview.js';
+import { applyCard, applyPrint, printId, writeTicks } from './prints-model.js';
 import { langColor, mkArt, mkTile, onTiles, syncTile, tilesOfCard } from './tile.js';
 
 /** The versions the examples have. */
@@ -13,7 +14,19 @@ export const DEMO_VERSIONS = [
 ];
 
 /** @param {string} at the scan's place at TCGdex: 'sv/sv05/003' */
-export const demoScan = at => `https://assets.tcgdex.net/en/${at}/low.webp`;
+export const demoScan = (at, size = 'low') => `https://assets.tcgdex.net/en/${at}/${size}.webp`;
+
+/** Open an example large, as a card in a list. Its prices and details are the real ones. */
+function openDemo({ name, num, setName, at }, print, ticks) {
+  const [, set, id] = at.split('/');
+  const shown = { name: { en: name, native: null }, setName, num: `#${num}`, lang: 'EN', langColor: langColor('EN'), symSrc: null };
+  openPreview(
+    { ...shown, hiSources: [demoScan(at, 'high')], imgSources: [demoScan(at)] },
+    { cardId: `EN_${set}-${id}`, print },
+    null,
+    ticks,
+  );
+}
 
 /**
  * Fill `box` with example tiles.
@@ -41,6 +54,15 @@ export function demoTiles(box, cards, ticked = []) {
       else applyCard(book.cards, book.prints, id, !book.cards.has(id));
       tilesOfCard(tile).forEach(t => syncTile(t, book));
     },
-    restore: () => {},
+    restore: (tile, id, ticks) => {
+      writeTicks(book.cards, book.prints, id, ticks);
+      tilesOfCard(tile).forEach(t => syncTile(t, book));
+    },
+    preview: (id, print, ticks) =>
+      openDemo(
+        cards.find(c => c.at === id),
+        print,
+        ticks,
+      ),
   });
 }

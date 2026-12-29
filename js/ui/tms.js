@@ -153,7 +153,6 @@ function renderTMS(back = goBack) {
   // Generation filter and search, in this mode's bar so they stay in view.
   const bar = document.getElementById('tms-filter-bar');
   bar.textContent = '';
-  bar.classList.remove('only-back');
   const genDiv = document.createElement('div');
   genDiv.className = 'tms-gen-filter';
   // One button per generation the catalogue holds, so a new generation in data/species.json
@@ -539,7 +538,7 @@ function renderTmsPopupCards(pokeName) {
 
     si.cards.forEach(c => {
       const list = pv !== 'off' ? popupPrints.get(c.id) : null;
-      // Tiles view: one tile per print, in place of the card's single tile.
+      // Split: one tile per print, in place of the card's single tile.
       if (list && pv === 'tiles') {
         list.forEach(pr => grid.appendChild(tmsPopupTile(c, pokeName, pr, null)));
         return;
@@ -585,7 +584,7 @@ export function tmsMeta(c, pokeName) {
   };
 }
 
-/** One popup tile: a card, or (tiles view) one `print` of it. `chips`: its prints (chips view). */
+/** One popup tile: a card, or (Split) one `print` of it. `chips`: its prints (Stack). */
 function tmsPopupTile(c, pokeName, print, chips) {
   const meta = tmsMeta(c, pokeName);
   const shown = {
@@ -644,10 +643,12 @@ function installTiles(body) {
   onTiles(body, '.tms-popup-card', {
     book,
     toggle: toggleCard,
+    ask: 'Which ones do you want?',
+    any: true,
     restore: restoreCard,
-    preview(cardId, print) {
+    preview(cardId, print, ticks) {
       const c = state._tmsPopupAllCards.find(x => x.id === cardId);
-      if (c) openPreview(tmsMeta(c, state._tmsOpenPoke), { cardId, print, here: 'tms' });
+      if (c) openPreview(tmsMeta(c, state._tmsOpenPoke), { cardId, print, here: 'tms' }, null, ticks);
     },
   });
 }
@@ -681,7 +682,7 @@ function showCounts() {
 // ── TMS: Bulk include/exclude all visible popup cards ─────────────────────────
 function tmsPopupBulk(include) {
   const visible = state._tmsPopupAllCards.filter(c => state.tmsActiveLangs.has(c.lang));
-  // In the tiles view a print tile is what you see, so "add all" chooses every print.
+  // In Split a print tile is what you see, so "add all" chooses every print.
   const everyPrint = include && state.printView === 'tiles';
   chooseWithUndo(() => {
     visible.forEach(c => {

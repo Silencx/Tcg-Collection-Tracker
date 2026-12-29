@@ -1,8 +1,8 @@
 // =============================================================================
 // ui/dashboard-model.js — everything the start page counts, DOM-free.
 //
-// Same split as grid-height.js / setnav-index.js / collapse-model.js / notify-model.js
-// / hscroll-model.js: the arithmetic lives here so `node --test` can cover it.
+// Same split as grid-height.js / setnav-index.js / collapse-model.js / notify-model.js:
+// the arithmetic lives here so `node --test` can cover it.
 //
 // WHERE THE NUMBERS COME FROM, and what they deliberately do NOT come from:
 //

@@ -1,9 +1,8 @@
 // =============================================================================
-// ui/prices.js — prices on hover and in the preview, and the € / $ switch.
+// ui/prices.js — prices on hover and in the preview, and the setting for them.
 //
-// One setting (state.priceCur: 'eur', 'usd' or 'off') and two places to change it: Settings
-// and the preview. Every control is a `.cur-opt`, painted
-// by syncPriceUI. Off asks TCGdex for nothing.
+// One setting (state.priceCur: 'eur', 'usd' or 'off'), changed in Settings. Its buttons are
+// `.cur-opt`, painted by syncPriceUI. Off asks TCGdex for nothing.
 //
 // The hover note is one element for the whole page, driven by listeners on the document:
 // the three grids build their own tiles, and thousands of them, so nothing is added per
@@ -29,7 +28,7 @@ const on = () => state.priceCur !== 'off';
 /** What a price does not split, said where it matters: any card that is not English. */
 export function languageNote(cardId) {
   if (cardId.startsWith('EN_')) return '';
-  return state.priceCur === 'usd' ? 'Price of the English card' : 'One price for all languages of this card';
+  return state.priceCur === 'usd' ? 'Price of the English card' : 'Same for all languages';
 }
 
 function priceNodes(detail, { cardId, print = null, max = Infinity }) {
@@ -53,9 +52,7 @@ function priceNodes(detail, { cardId, print = null, max = Infinity }) {
     }
   }
   if (shown.length < mine.length) out.push(el('div', 'price-note', `+${mine.length - shown.length} more`));
-  const when = updated ? new Date(updated) : null;
-  const day = when && !Number.isNaN(when.getTime()) ? when.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
-  out.push(el('div', 'price-note', [market.name, day, languageNote(cardId)].filter(Boolean).join(' · ')));
+  out.push(sourceNote(market.name, updated, cardId));
   return out;
 }
 
@@ -69,6 +66,50 @@ async function fill(box, target, current) {
     nodes = [el('div', 'price-none', 'Could not load the price')];
   }
   if (current()) box.replaceChildren(...nodes);
+}
+
+/**
+ * The same where the versions have lines of their own: the amounts go there, and `box` says
+ * whose prices they are.
+ * @param {(textOf:(key:string)=>string)=>void} amounts puts each version's price on its line
+ */
+async function fillVersions(box, amounts, target, current) {
+  amounts(() => 'not loaded');
+  box.replaceChildren(el('div', 'price-none', 'Loading price…'));
+  let detail;
+  try {
+    detail = await getPriceDetail(target.cardId, target);
+  } catch {
+    if (current()) box.replaceChildren(el('div', 'price-none', 'Could not load the price'));
+    return;
+  }
+  if (!current()) return;
+  const { rows, updated } = cardPrices(detail, state.priceCur),
+    { name } = MARKETS[state.priceCur];
+  if (!rows.some(r => r.price !== null)) {
+    amounts(() => 'no price');
+    box.replaceChildren(el('div', 'price-none', `No ${name} price`));
+    return;
+  }
+  amounts(key => {
+    const price = rowsForPrint(rows, key)[0]?.price ?? null;
+    return price === null ? 'no price' : formatPrice(price, state.priceCur);
+  });
+  const shared = rows.filter(r => r.price !== null && r.labels.length > 1);
+  box.replaceChildren(
+    ...shared.map(r => el('div', 'price-note', `${name} has one price for ${r.labels.join(' and ')}`)),
+    sourceNote(name, updated, target.cardId),
+  );
+}
+
+/** Whose price it is, and of which day. */
+function sourceNote(name, updated, cardId) {
+  const when = updated ? new Date(updated) : null;
+  const day = when && !Number.isNaN(when.getTime()) ? when.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
+  const note = el('div', 'price-note', [name, day].filter(Boolean).join(' · ')),
+    language = languageNote(cardId);
+  if (language) note.append(el('div', '', language));
+  return note;
 }
 
 /**
@@ -131,7 +172,7 @@ function hideTip() {
 
 async function showTip(tile) {
   const target = targetOf(tile);
-  if (!on() || !tile.isConnected || !canPrice(target)) return;
+  if (!on() || !tile.isConnected || saysPrice(tile) || !canPrice(target)) return;
   if (!tip) {
     tip = el('div', 'price-tip');
     tip.setAttribute('role', 'tooltip');
@@ -145,6 +186,9 @@ async function showTip(tile) {
   if (token === tipToken) placeTip(); // its size changed
 }
 
+/** In the list the lines of a card say what it costs, once the prices are read. */
+const saysPrice = tile => [...tile.querySelectorAll('.prow-price')].some(p => p.textContent && !p.classList.contains('waits'));
+
 function enterTile(tile) {
   if (tile === tipTile) return;
   hideTip();
@@ -155,36 +199,53 @@ function enterTile(tile) {
 
 /** Wire the hover note once, at boot. */
 export function initPrices() {
+  let missed = false, // the pointer may be on a tile that nothing was said about: its next movement looks again
+    at = ''; // where it was last
+  const place = e => `${e.clientX},${e.clientY}`;
   document.addEventListener('pointerover', e => {
     if (e.pointerType === 'touch') return;
+    // A window that closes leaves a tile under a pointer that stands still. That is no
+    // question about its price.
+    if (place(e) === at) {
+      if (e.target.closest?.(TILE) !== tipTile) hideTip(); // the one it is about is gone
+      missed = true;
+      return;
+    }
     enterTile(e.target.closest?.(TILE) || null);
   });
   document.documentElement.addEventListener('pointerleave', hideTip);
   // Keyboard: the tiles are focusable, so moving to one shows its price as well.
+  let tabbed = false; // the focus also comes back to a tile when a window closes
+  document.addEventListener(
+    'keydown',
+    e => {
+      tabbed = e.key === 'Tab';
+    },
+    true,
+  );
   document.addEventListener('focusin', e => {
-    if (e.target.matches?.(TILE) && e.target.matches(':focus-visible')) enterTile(e.target);
+    if (tabbed && e.target.matches?.(TILE) && e.target.matches(':focus-visible')) enterTile(e.target);
   });
   document.addEventListener('focusout', e => {
     if (e.target === tipTile) hideTip();
   });
-  // Scrolling the tile away takes its note along. The pointer may still be on a tile then,
-  // and the browser says nothing about that, so the next movement looks again. Another
-  // panel scrolling (the set list follows the page) is no reason to hide it.
-  let scrolled = false;
+  // Scrolling the tile away takes its note along, and the browser does not say on which tile
+  // the pointer is then. Another panel scrolling (the set list follows the page) is no reason to hide it.
   document.addEventListener(
     'scroll',
     e => {
       if (!tipTile || !e.target.contains(tipTile)) return;
       hideTip();
-      scrolled = true;
+      missed = true;
     },
     { capture: true, passive: true },
   );
   document.addEventListener(
     'pointermove',
     e => {
-      if (!scrolled || e.pointerType === 'touch') return;
-      scrolled = false;
+      at = place(e);
+      if (!missed || e.pointerType === 'touch') return;
+      missed = false;
       enterTile(e.target.closest?.(TILE) || null);
     },
     { passive: true },
@@ -199,14 +260,17 @@ export function initPrices() {
 // ── PREVIEW ───────────────────────────────────────────────────────────────────
 
 let previewTarget = null,
+  previewAmounts = null,
   previewPriceToken = 0;
 
 /**
  * Show a card's prices under the preview.
  * @param {{cardId:string, ownSet?:boolean, print?:string}|null} target `print`: only that one
+ * @param {function} [amounts] puts the prices on the versions' own lines (versions.js)
  */
-export function showPreviewPrice(target) {
+export function showPreviewPrice(target, amounts = null) {
   previewTarget = target;
+  previewAmounts = amounts;
   hideTip();
   paintPreviewPrice();
 }
@@ -217,23 +281,25 @@ function paintPreviewPrice() {
   if (!box || !body) return;
   const token = ++previewPriceToken;
   box.hidden = !on() || !previewTarget || !canPrice(previewTarget);
-  if (!box.hidden) fill(body, previewTarget, () => token === previewPriceToken);
+  const current = () => token === previewPriceToken;
+  if (box.hidden) previewAmounts?.(() => (on() && previewTarget ? 'no price' : ''));
+  else if (previewAmounts) fillVersions(body, previewAmounts, previewTarget, current);
+  else fill(body, previewTarget, current);
 }
 
 // ── THE SWITCH ────────────────────────────────────────────────────────────────
 
-/** Inline-onclick target (Settings, preview): 'eur', 'usd' or 'off'. */
+/** Inline-onclick target (Settings): 'eur', 'usd' or 'off'. */
 export function setPriceCur(cur) {
   if (isValidPriceCur(cur) && cur !== state.priceCur) {
     state.priceCur = cur;
     savePriceCur();
     hideTip();
-    if (document.getElementById('preview-overlay')?.classList.contains('open')) paintPreviewPrice();
   }
   syncPriceUI();
 }
 
-/** Paint every price control from state; the set total (ui/set-total.js) follows the event. */
+/** Paint every price control from state; the price panel (ui/price-panel.js) follows the event. */
 export function syncPriceUI() {
   document.dispatchEvent(new CustomEvent('tcg:price-cur'));
   document.querySelectorAll('.cur-opt').forEach(b => {

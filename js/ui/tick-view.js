@@ -25,8 +25,10 @@ const VIEWS = [
  * @param {object} book the mode's ticks (tile.js); with `inView(view, cardId, key)` when it
  *   has a rule of its own for what is missing
  * @param {() => void} onPick another view was chosen, or the same one again
+ * @param {(tile:Element, seen:(key?:string) => boolean) => boolean} [fits] does it pass Filters too
+ *   (list-tools.js)? `seen`: is this version of it in the view
  */
-export function createTickView(book, onPick) {
+export function createTickView(book, onPick, fits = (tile, seen) => seen(tile.dataset.print)) {
   let view = 'all',
     stale = false,
     counts = null; // {all, missing, owned}, in cards
@@ -52,16 +54,9 @@ export function createTickView(book, onPick) {
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', String(on));
       b.textContent = on && stale ? `${label} ↻` : label;
-      if (counts) b.append(' ', countOf(id));
+      if (id === 'missing' && counts) b.append(' ', el('small', '', String(counts.missing - (counts.partly || 0))));
       b.title = on && stale ? 'You changed ticks since. Press again to update the list.' : title;
     }
-  }
-  function countOf(id) {
-    const { partly = 0 } = counts;
-    if (id !== 'missing' || !partly) return el('small', '', String(counts[id]));
-    const small = el('small', '', String(counts.missing - partly));
-    small.append(' ', el('span', 'view-partly', `+${partly} partly`));
-    return small;
   }
   paint();
 
@@ -69,7 +64,7 @@ export function createTickView(book, onPick) {
 
   // Without per-print tracking a card is one thing, whatever prints were ticked before.
   const inView = book.inView || ((v, cardId, key) => inTickView(v, book.cards, book.prints, cardId, key, keysOf(cardId)));
-  const belongs = tile => inView(view, cardIdOf(tile), tile.dataset.print);
+  const belongs = tile => fits(tile, key => inView(view, cardIdOf(tile), key));
 
   return {
     el: box,
@@ -82,8 +77,8 @@ export function createTickView(book, onPick) {
       stale = false;
       paint();
     },
-    /** The numbers on the switch. `partly`: cards you have, but not in every version. They are shown
-     *  under Missing too, so they are named apart, or missing and owned would be more than all. */
+    /** For the number at Missing. `partly`: cards you have, but not in every version. They are shown
+     *  there too, but not counted: "7 of 62" counts them as yours. */
     count(next) {
       counts = next;
       paint();

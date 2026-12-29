@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { byPicture, lookOf, readLooks } from '../js/api/looks-model.js';
+import { byPicture, lookOf, readLooks, samePictures } from '../js/api/looks-model.js';
 import { AREA, COPY_BYTES, SAME, groupsOf, likeness, packIds, packLooks, poolsBy, samePairs } from '../tools/lib/looks.mjs';
 
 /** A made-up picture, moved by (dx, dy); `seed` decides which picture. */
@@ -70,6 +70,15 @@ test('the same picture is together, oldest card first, and pictures go by their 
     byPicture(bare, true).map(x => x.id),
     ['b1', 'first', 'reprint', 'undated', 'none'],
     'no picture: last',
+  );
+});
+
+test('in any order the same pictures go to where the first of them stood', () => {
+  const c = (id, look) => ({ id, look });
+  const sorted = [c('Mew 1', 'a'), c('Mew 2', 'b'), c('Mew 3', 'a'), c('Seedot 1', 'c'), c('Seedot 2', 'b')];
+  assert.deepEqual(
+    samePictures(sorted).map(x => x.id),
+    ['Mew 1', 'Mew 3', 'Mew 2', 'Seedot 2', 'Seedot 1'],
   );
 });
 

@@ -93,9 +93,35 @@ const FLAG_PRINTS = [
 ];
 const TYPE_RANK = { normal: 0, holo: 1, reverse: 2 };
 
+const BALL = /^\S+ Ball( pattern)?$/;
+
+/** "Holo · Cosmos pattern · Staff stamp" → "Staff holo". `full` keeps the pattern beside a stamp. */
+function shortName(label, full) {
+  const [type, ...mods] = label.split(' · ');
+  const stamped = mods.some(m => m.endsWith(' stamp'));
+  const said = mods
+    .filter(m => full || !stamped || !m.endsWith(' pattern'))
+    .map(m => m.replace(/ (pattern|stamp)$/, '').replace(/ program$/, ''))
+    .join(' ')
+    .replace(' Set logo', ' set logo');
+  if (!said) return label;
+  if (type === 'Normal' || (type === 'Reverse holo' && mods.length === 1 && BALL.test(mods[0]))) return said;
+  return `${said} ${type.toLowerCase()}`;
+}
+
+/** Give each print the shortest name (`name`) no other print of its card has. */
+export function nameShort(list) {
+  const alone = (names, i) => names.indexOf(names[i]) === names.lastIndexOf(names[i]);
+  const short = list.map(p => shortName(p.label, false)),
+    full = list.map(p => shortName(p.label, true));
+  const names = list.map((p, i) => (alone(short, i) ? short[i] : full[i]));
+  list.forEach((p, i) => (p.name = alone(names, i) ? names[i] : p.label));
+  return list;
+}
+
 /**
  * A card's `variants` (api/variants.js shape) → its prints, in display order:
- * [{key, short, label, inferred}]. Fewer than two entries means "not tracked per print".
+ * [{key, short, label, name, inferred}]. Fewer than two entries means "not tracked per print".
  */
 export function printsOf(v) {
   if (!v || typeof v !== 'object') return [];
@@ -133,7 +159,7 @@ export function printsOf(v) {
       seen.add(e.key);
       out.push({ ...e, inferred: false });
     }
-  return out;
+  return nameShort(out);
 }
 
 /** Is this card tracked per print (two or more prints)? */
@@ -147,6 +173,33 @@ export function soleVersion(variants) {
   const all = printsOf(variants);
   if (!all.length) return null;
   return all.length === 1 ? all[0] : { label: 'Any version' };
+}
+
+/** The versions to choose from in Filters: [kind, what it is called]. */
+export const VERSION_KINDS = [
+  ['normal', 'Normal'],
+  ['holo', 'Holo'],
+  ['reverse', 'Reverse holo'],
+  ['special', 'Special'],
+];
+
+/** Which of those a print is: anything with a stamp, a pattern or a size is special. */
+export const versionKind = key => (['normal', 'holo', 'reverse'].includes(key) ? key : 'special');
+
+/**
+ * Does a tile pass the versions chosen in Filters, in the page's view? A reverse holo you
+ * have is not missing because the normal card is.
+ * @param {Set<string>} kinds the chosen ones; none: every version
+ * @param {object} tile
+ * @param {string[]} tile.keys the versions it lets you tick one by one
+ * @param {string[]} tile.kinds what the card is, when there are none
+ * @param {string} [tile.print] the one version it stands for
+ * @param {(key?:string) => boolean} seen is this version in the view? Without a key: the card
+ */
+export function fitsVersions(kinds, tile, seen) {
+  if (!kinds.size) return seen(tile.print);
+  if (tile.keys.length) return tile.keys.some(k => kinds.has(versionKind(k)) && seen(k));
+  return tile.kinds.some(k => kinds.has(k)) && seen(tile.print);
 }
 
 // ── THE THREE RULES ───────────────────────────────────────────────────────────

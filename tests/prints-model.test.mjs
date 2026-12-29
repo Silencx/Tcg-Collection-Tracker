@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  nameShort,
   printsOf,
   printKey,
   printId,
@@ -349,4 +350,24 @@ test('a card without versions to choose from still says which one it is', () => 
   assert.equal(soleVersion({ normal: true, reverse: true }).label, 'Any version');
   assert.equal(soleVersion(null), null);
   assert.equal(soleVersion({}), null);
+});
+
+test('a version has a short name, and never one another version of the card has', () => {
+  const names = labels => nameShort(labels.map(label => ({ label }))).map(p => p.name);
+  assert.deepEqual(
+    names([
+      'Normal',
+      'Reverse holo',
+      'Reverse holo · Poké Ball pattern',
+      'Reverse holo · Master Ball pattern',
+      'Holo · Cosmos pattern · Player rewards program stamp',
+      'Normal · Player rewards program stamp',
+    ]),
+    ['Normal', 'Reverse holo', 'Poké Ball', 'Master Ball', 'Player rewards holo', 'Player rewards'],
+  );
+  assert.deepEqual(names(['Holo · Cosmos pattern · Staff stamp', 'Holo · Staff stamp']), ['Cosmos Staff holo', 'Staff holo']);
+  assert.deepEqual(names(['Normal · Poké Ball pattern', 'Reverse holo · Poké Ball pattern']), [
+    'Normal · Poké Ball pattern',
+    'Reverse holo · Poké Ball pattern',
+  ]);
 });

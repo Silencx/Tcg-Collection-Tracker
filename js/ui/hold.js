@@ -1,13 +1,13 @@
 // =============================================================================
-// ui/hold.js — hold a card to open it, on a touch screen. A tap ticks, so opening needs
-// something else, and a phone has no double click worth the name.
+// ui/hold.js — hold a card to open it, with a finger or the mouse. A tap or a click ticks, so
+// opening needs something else, and it is the same on a phone and a computer.
 //
 // Android asks for its own menu on a long press and iOS for a callout: the first is refused
 // here, the second in the CSS (-webkit-touch-callout), with the tiles' text not selectable.
 // =============================================================================
 
 import * as storage from '../storage.js';
-import { el } from './dom.js';
+import { el, tapWord } from './dom.js';
 
 const HOLD_MS = 450; // under the half second after which Android calls it a long press
 const MOVED = 10; // px: a scroll, not a hold
@@ -20,7 +20,7 @@ const TIPSTORE = 'tcgHoldTip_v1';
  */
 export function onHold(container, tileAt, open) {
   let timer = 0,
-    from = null, // where the finger came down; null when none is
+    from = null, // where the finger or the mouse came down; null when none is
     touch = false;
   const stop = () => {
     clearTimeout(timer);
@@ -29,7 +29,7 @@ export function onHold(container, tileAt, open) {
   container.addEventListener('pointerdown', e => {
     stop();
     touch = e.pointerType === 'touch';
-    const tile = touch && e.isPrimary && !e.target.closest('button') && tileAt(e);
+    const tile = e.isPrimary && !e.button && !e.target.closest('button') && tileAt(e);
     if (!tile) return;
     from = { x: e.clientX, y: e.clientY };
     timer = setTimeout(() => {
@@ -45,8 +45,9 @@ export function onHold(container, tileAt, open) {
   });
   container.addEventListener('pointerup', stop);
   container.addEventListener('pointercancel', stop);
+  container.addEventListener('dragstart', e => tileAt(e) && e.preventDefault()); // a mouse would take the picture along
   container.addEventListener('contextmenu', e => touch && tileAt(e) && e.preventDefault());
-  container.addEventListener('click', e => touch && tileAt(e) && showTip());
+  container.addEventListener('click', e => tileAt(e) && showTip());
 }
 
 /**
@@ -77,8 +78,8 @@ function learned() {
 }
 
 function showTip() {
-  if (tip || storage.has(TIPSTORE)) return;
-  tip = el('div', 'undo-bar', 'Hold a card to see it large.');
+  if (tip || document.querySelector('.preview-overlay.open, .setup') || storage.has(TIPSTORE)) return;
+  tip = el('div', 'undo-bar', `Hold${tapWord() === 'Click' ? ' or double-click' : ''} a card to see it large.`);
   tip.setAttribute('role', 'status');
   const ok = el('button', 'undo-btn', 'Got it');
   ok.type = 'button';
