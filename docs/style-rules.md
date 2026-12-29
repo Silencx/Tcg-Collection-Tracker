@@ -36,16 +36,21 @@ came from; this file is about words, and about where things go.
 ## Where things go
 
 1. **Every control has one place.** A second way to the same thing is one too many.
-2. **More is about the open set or binder**, and carries its name: tick, rename, delete.
+2. **More (•••) is about the open list**, beside its name: print, rename, tick, delete. What takes
+   something away stands apart, at the bottom.
 3. **The gear is about the whole app**: messages, backup, settings, credits. It is in the top
-   bar, and More in the row under it: next to each other they look like two settings.
-4. **Sort and filter holds how cards are ordered, and what hides or shows them.** A menu with
+   bar, and More beside the name of the list: next to each other they look like two settings.
+4. **Filters holds how cards are ordered, and what hides or shows them.** All, Missing and
+   Owned stay in the row, and so does the button for Stack, Split or List. A menu with
    one line in it looks like a mistake: put that line elsewhere.
 5. **What decides which cards a master set has is chosen when it is made**, in sight in the
    New master set window: languages and cameo cards, for example. It can be changed later.
 6. **An option that is rarely changed takes no room above the cards.**
-7. **Back is at the top left**, on every page and in every window.
-8. **Remember a choice where it was made.** An order chosen in one master set is for that one.
+7. **The three lists have the same top**: name, one row of buttons, one quiet line with numbers,
+   cards. A new button there needs a reason why it cannot be in a menu.
+8. **A button that opens a choice shows what is chosen now**, and the menu explains each one.
+9. **Back is at the top left**, on every page and in every window.
+10. **Remember a choice where it was made.** An order chosen in one master set is for that one.
 
 ## Asking and telling
 

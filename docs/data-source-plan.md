@@ -34,7 +34,7 @@ How each was built, with its measurements, is in this file's git history before 
 - **Phase 6, TCGplayer product lines as stamped prints** ✅ In `data/print-overrides.json`,
   issue #24. A stamp gets a word only where TCGdex uses that word; nothing is invented.
 - **Phase 7, prices** ✅ Live from TCGdex, in € or $, nothing stored (owner, 2026-12-23):
-  one card on hover and in the preview, and a set's total when asked for.
+  one card on hover and in the preview, and the total of the open list.
 - **Phase 8, TCGdex's Japanese list as a second source** ✅ `tools/jp-check.mjs`; 89 cards
   became overrides under issue #40.
 - **Phase 11, Start Deck 100 Battle Collection** ✅ `data/jp-extra.json`, the one Japanese
@@ -45,9 +45,9 @@ How each was built, with its measurements, is in this file's git history before 
 
 ## Still open
 
-- [ ] Owner: collection totals. They need a stored price file, so both markets' terms read
-  (their pages refuse automated reading) and TCGdex asked about a weekly sweep of every
-  card: its card detail has the prices, at one request per card.
+- [ ] Owner: one total for the whole collection. It needs a stored price file, so both
+  markets' terms read (their pages refuse automated reading) and TCGdex asked about a weekly
+  sweep of every card: its card detail has the prices, at one request per card.
 - [ ] Sets TCGdex does not have. Trading Card Game Classic, McDonald's 2026 and the Alolan
   Sandslash & Ninetales trainer kit are added by hand (`js/api/added-sets.js`; owner,
   2026-12-27). Not added: Battle Academy and EX Battle Stadium, which are stamped reprints, and

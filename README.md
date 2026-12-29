@@ -13,7 +13,8 @@ Your collections are saved in your own browser, so make a backup now and then: t
 ## For collectors
 
 ### First start
-The first time, three steps show with real cards how the app can look, how it ticks normal and
+The first time, three steps show with real cards how to tick a card and open it large, how the app
+can look, how it ticks normal and
 reverse holo, and what you can collect. What you choose is set at once, also when you press
 **Skip**. A shared link opens without it. Run it again with **Settings** → **Set up step by step**.
 
@@ -32,14 +33,16 @@ Every checklist is kept separately, each master set and each binder too, so tick
 changes another. Each page opens where you left it. The pages are tabs at the top, or at the bottom on a
 phone.
 
-An open set or binder has three menus. **Sort and filter** has the order of a
-master set's cards and which of them you see, **Print** has the checklists, and **More** is about
-the set itself: tick or untick all, rename, delete. On a phone Print is in More too. What is about the whole app is behind
-the **gear** beside the search field: messages, backup, settings, a form to report a missing
-card, and who the data is from. Below, **Settings** is the one behind the gear.
+An open set, master set or binder has the same top: its name, and one row of buttons that stays when
+you scroll. **All**, **Missing** and **Owned** choose which cards you see. The button beside them is how
+they look: **Stack**, **Split** or **List** (see *Tracking versions of a card*). **Filters** has the order
+of the cards and which versions and languages you see; a number on it says how many of those are chosen. **•••** at
+the end of the row is about the list itself: print, rename, tick or untick all, delete. What is about the whole
+app is behind the **gear** beside the search field: messages, backup, settings, a form to report a
+missing card, and who the data is from. Below, **Settings** is the one behind the gear.
 
-In an open master set the list of sets stands beside the cards, with how many you have of each;
-**Hide set list** gives the cards its room. On a phone it is **Sort and filter** → **Jump to set**.
+**Jump to set**, in an open master set, shows the list of its sets with how many you have of each. On a
+wide screen it stands beside the cards and stays the way you leave it. On a phone it is under **•••**.
 
 ### Find a card
 **Search any card, set or number**, at the top of every page, finds a card by name, number and
@@ -71,22 +74,25 @@ a tick. From a binder only cards you have count.
   own cards and its own ticks, so one card can be in two binders and ticked in only one.
 - The binder you had before there could be several is your first one, called My binder, with
   every card and tick as it was.
-- Renaming and deleting are under **⋯** on the binder, and under **More** when it is open.
+- Renaming and deleting are under **⋯** on the binder, and under **•••** when it is open.
   Deleting asks first, and can be undone right after.
-- **By Pokémon / By set** changes the order, and is remembered on your device.
+- **Filters** has the order: by Pokédex number, set, card number, name or price. It is remembered on your
+  device.
 - To take a card out, open its preview and choose **Remove from** (its name), or click it
   again under **Add cards**. The binder then also forgets that you have it. **Undo** brings
   back both.
 - With **Card versions** on, every version you chose counts on its own. A card you ticked
-  without naming its version stays under Missing, with "Which one?" on it, until you do.
+  without naming its version stays under Missing until you do.
 - Cards you ticked before the binder asked what you have are the cards you chose. None is
   marked as owned: tick them yourself, or choose **I have all of them** once.
-- **More** → **Untick all** keeps the cards in the binder. **Take out all cards** empties it.
+- **•••** → **Untick all** keeps the cards in the binder. **Take out all cards** empties it.
 
 ### Ticking and progress
+- A card you have is in colour. When you have every version of it, there is a gold star
+  after its number and its tile is brighter, in the colour of the theme.
 - **All / Missing / Owned**, in Master sets, an open set and a binder, shows only the cards
   you still need or have. A card you tick under Missing stays in place, so you can correct
-  a wrong click; press **Missing ↻** to update the list. **More** → **Tick all** then ticks what is shown.
+  a wrong click; press **Missing ↻** to update the list. **•••** → **Tick all** then ticks what is shown.
 - **Undo** appears after every button that changes many ticks at once: Tick all,
   Untick all, and add or remove all. It brings back exactly the cards
   and versions you had, one step at a time, until you open another page or list.
@@ -114,28 +120,39 @@ and Portuguese printings. The Japanese and other Asian cards come with Pokémon 
 
 **Languages** are chosen in the same dialog, with the flags above the cameo switch. A new set
 starts in the languages of the set you were in last, or in English. Change them later with
-**+ Add** or the language button.
+**•••** → **Pokémon and languages**. **Filters** then shows only the ones you tap; a language
+the set does not have is grey there.
 
 **Cameo cards**: switch **Include cameo cards** on when you make a set, and the set also has
 the cards that show one of its Pokémon in the picture while the card is of another one:
 Seedot on Temporal Forces' Shiftry. They are marked **cameo**, and holding or opening the
-card says who is in it. It is off at first and set per master set: change it with **+ Add**,
-or in **Sort and filter**. Switching it off hides those cards and
+card says who is in it. It is off at first and set per master set: change it in
+**Filters**, or under **•••** → **Pokémon and languages**. Switching it off hides those cards and
 keeps their ticks. The list has English cards (and so their European printings), 1,475 of
 them for 696 Pokémon in December 2026. Cards that only came out in Japanese are not in it.
 
-**+ Add** in an open set changes what is in it. Renaming and deleting are under **⋯** on the
-set, and under **More** when it is open. Deleting takes its ticks along, asks first, and can
+Changing what is in a set, renaming and deleting are under **•••** when it is open; the last two
+also under **⋯** on the set. Deleting takes its ticks along, asks first, and can
 be undone right after. The list you had before there could be several is your
 first set, with every tick as it was. For cards you pick one by one there are binders.
 
-**Sort and filter** has the order of an open set: **Newest sets first**, **Oldest sets first**,
-**Same picture together**, **Name, then number** or **Number, then name**. The last three have no
-headings: every card has its set's name under it. By picture, cards that look the same stand
-next to each other, such as Base Set's Pikachu in English and Japanese and its reprint in
-Evolutions. The oldest card is first, and the pictures go by
-their first card, newest first. Cards without a picture come last.
-Each master set remembers its own order.
+**Filters** has the order of an open master set: **Set**, **Card number**, **Pokédex**, **Name**
+or **Price**. The two buttons under them say which way it goes, such as
+**Low to high** or **High to low**. In the order by price every card shows its price.
+All but **Set** have no headings: every card has its set's name under it.
+
+**Same pictures together** is a switch below it, and works with each of those orders. Cards that look
+the same then stand next to each other, such as Base Set's Pikachu in English and Japanese and its
+reprint in Evolutions. By name, number or price they stand where the first of them would be. With
+**Set** there are no headings either: the oldest card of a picture is first, the pictures go by that
+card, and cards without a picture come last.
+Each master set remembers its own order. In Sets the order is by card number, Pokédex number, name or price, and
+another set starts by number again.
+
+**Versions**, also in Filters, shows only cards with a normal, holo, reverse holo or special version
+(one with a stamp, a pattern or another size). With **Missing** on, that is a card of which you
+miss that version, and the order by price goes by its price. **Clear** shows everything again. It is not
+remembered: a page that opens with cards hidden looks like a page with cards lost.
 
 ### Languages, and cameo appearances
 - **English, German, French, Spanish, Italian, Portuguese** show real card images from
@@ -203,8 +220,8 @@ the hand-added entry is removed and the report gets a comment.
 Each card's footer shows which versions exist: **H** holo, **RH** reverse holo,
 **1ED** 1st Edition, **SL** shadowless, **P** promo, and **+N** for anything
 rarer (stamps, Poké Ball / Master Ball patterns, jumbo, error prints). Tap
-the badges for the full list in words. With card versions turned on, a line above the
-number says it in words instead, also on a card with only one version. Nearly all of it comes from TCGdex. Two
+the badges for the full list in words. With card versions turned on, the
+picture says it instead. Nearly all of it comes from TCGdex. Two
 exceptions. TCGdex has no reverse-holo data for most XY and Sun & Moon
 sets, so those RH badges are worked out from rarity and checked against
 TCGplayer's catalogue. A dashed outline marks one that is not confirmed: on
@@ -217,34 +234,43 @@ from TCGplayer's catalogue.
 Off by default — the plain checklist only asks "do I have this card?". Turn it on
 in the first setup or under **Settings** → **Card versions** to tick the exact versions you
 own (normal, reverse holo, holo…), in Master sets, Sets and My binder:
-- **Versions as buttons** keeps one tile per card and adds a button for each version. Tap the
-  picture for the card, a button for that version.
-- **Versions as separate cards** gives every version its own tile, like binder slots.
+- **Stack** keeps one tile per card, with a small round icon for each version, in a colour of
+  its own: filled when you have it. Tap the card: it opens large, with its versions and prices beside it to tick. A card with one
+  version is ticked with that one tap.
+- **Split** gives every version its own tile with its name on it, like binder slots.
+
+Switch between the two above the cards. **List** beside them shows every card on a line, with all its
+versions, prices and ticks under it. Click the picture or the name there to see the card large.
+
+In search, **Tick** opens the same window for a card with several versions.
 
 Ticking a version ticks the card; unticking its last version unticks the card. Cards you
-ticked before turning this on stay ticked, and ask "Which one?" until you pick the
-version. Under Missing, "+2 partly" are cards you own with a version still missing. The bar on
-top adds a "P / Q versions" count, and **Print ticked cards** has one entry per ticked
-version. Turning it off hides the versions but keeps them, and
-they are included in a backup.
+ticked before turning this on stay ticked, with none of their versions lit until you pick one. The price window above the cards says how many cards you have but not in every
+version, and how many versions you ticked. **Print ticked cards** has one entry per ticked
+version. Turning it off hides the versions but keeps them, and they are included in a backup.
 
 ### Prices
-Point at a card to see what each of its versions costs, or open its preview: double-click
-it or press 🔍, and on a phone hold the card. The back button closes the large card, a
+Point at a card to see what each of its versions costs, or open the card large: hold it, with
+your finger or the mouse. A double click does it too, and a stacked card opens with one click. The large
+card also says its number, Pokédex number, rarity, type, HP, illustrator and release day, as far as
+TCGdex has them, and leans to your mouse. Without room for those they fold into one line, **Details**.
+Each version has a small card in front of it that shows where it shines: a holo in the picture, a reverse
+holo around it. The back button closes the large card, a
 window or the phone's search before it leaves the page. **Settings** → **Prices**
 switches between Cardmarket in euros and TCGplayer in dollars, or turns them off.
 These are two markets, not one price converted, so they can be far apart.
 
-With versions as separate cards, each tile and its preview show that version's price only. A version
+With versions split, each tile and its preview show that version's price only. A version
 with no price says so. English cards and their translations share a price, as the
 markets do not split them by language. Most Japanese cards of older sets, Pokémon TCG
 Pocket and many special prints have none, and only English cards have dollar prices.
 
-**More** → **Price of this set**, in an open set, adds the set up: your cards, the
-cards you still need, one of each card, and every version if you track versions. It reads each
-card once, which takes a few seconds. A card ticked without naming its version counts as its
-cheapest one, and the total says how many cards or versions have no price. There is no total
-for a whole collection.
+Above the cards of an open set, master set or binder you see how many you have and what those
+are worth. Click the price for the rest: what the whole list and the missing cards cost, each in its
+cheapest version, every version if you track versions, and the most expensive cards you miss. It reads each card once, which takes a
+few seconds; a list of more than 300 cards waits until you ask. A card ticked without naming its
+version counts as its cheapest one, and the total says how many cards or versions have no price.
+Each list has its own total; there is none for a whole collection.
 
 ### Printable checklists
 - **Print ticked cards**: a photo-accurate 9-up sheet of the cards you ticked, in the
@@ -283,7 +309,8 @@ says when your last backup was.
   view, after a question when it would replace their own Pokémon list. **Open shared
   view** does the same for a pasted link. Your ticks themselves travel in
   a backup, not the link.
-- Six colours, each light and dark: Forest, Ocean, Dusk, Fire, Mono and Slate.
+- Six colours, each light and dark: Forest, Ocean, Dusk, Fire, Mono and Slate. Behind a large
+  card is the colour you chose, or with **Card colours** the colours of its picture.
   Until you pick one, the app follows your system's light/dark setting.
 
 ---
@@ -1049,16 +1076,16 @@ prices a tile:
 - A Chinese, Korean, Thai or Indonesian card is looked up by its own set. TCGdex has
   prices for a part of them; an old tick on an English card has none.
 
-**Set totals** (`js/ui/set-total.js`, sums in `js/ui/set-total-model.js`) read the same
-card details live, on a click: TCGdex has no price list per set. Six at a time, stopped by
-closing the window, by leaving the set or after 10 failures, and kept in the same hour of
+**Totals** (`js/ui/price-panel.js`, sums in `js/ui/set-total-model.js`) read the same
+card details live when a list opens: TCGdex has no price list per set. Above 300 cards it waits
+for a click. Six at a time, stopped by opening another list or after 10 failures, and kept in the same hour of
 memory, so a tick or a currency switch asks for nothing. Storing prices in `data/` was
 left out: neither market's terms could be read (their pages refuse automated reading), and
 it would take a weekly request for every card.
 
 **Withdrawing it.** In `js/config.js` set `DEFAULT_PRICE_CUR` to `'off'` and let
-`isValidPriceCur` accept only `'off'`, so a saved choice goes too. Then remove the "Prices" section, the
-`btn-set-total` button and `preview-price` from `index.html`, and its credit from the
+`isValidPriceCur` accept only `'off'`, so a saved choice goes too. Then remove the "Prices" section
+and `preview-price` from `index.html`, and its credit from the
 About page. To drop one market, do the same for its value and buttons.
 
 ### Without internet
