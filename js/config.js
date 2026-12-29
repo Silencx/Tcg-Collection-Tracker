@@ -66,7 +66,9 @@ export const TMSSTORE = 'tcgTMS_v1';
 // it does not exist, nobody has told the binder what is owned (ui/binder.js, the notice).
 export const TMSOWNEDSTORE = 'tcgTMSOwned_v1';
 export const MSETORDERSTORE = 'tcgMsetOrder_v1'; // 'picture', or absent = per set
-export const BINDERSORTSTORE = 'tcgBinderSort_v1'; // 'set', or absent = by Pokémon
+export const BINDERSORTSTORE = 'tcgBinderSort_v1'; // one of BINDER_ORDERS, or absent = by Pokémon
+// The first four keep the cards in groups; a '-' is the same order turned around.
+export const BINDER_ORDERS = ['poke', 'poke-', 'set', 'set-', 'number', 'number-', 'name', 'name-', 'price', 'price-'];
 export const TMSFILTERSTORE = 'tcgTMSFilter_v1';
 export const TMSCACHESTORE = 'tcgTMSPokes_v1';
 // Single-set mode. The tcg prefix is functional — storage.keys('tcg') drives
@@ -92,8 +94,8 @@ export const CHKPRINTSTORE = 'tcgChkPrints_v1'; // Master Set
 export const SETCHKPRINTSTORE = 'tcgSetChkPrints_v1'; // Single set
 export const TMSPRINTSTORE = 'tcgTMSPrints_v1'; // My binder, chosen
 export const TMSOWNEDPRINTSTORE = 'tcgTMSOwnedPrints_v1'; // My binder, owned
-// How prints are shown: not at all (the plain checklist, and the default), as toggle
-// chips on each card, or as one tile per print. A shareable SETTING — it rides #s=.
+// How prints are shown: not at all (the plain checklist, and the default), as an icon each
+// on their card ('chips', called Stack), or as one tile per print ('tiles', called Split). A shareable SETTING — it rides #s=.
 export const PRINTVIEWSTORE = 'tcgPrintView_v1';
 export const PRINT_VIEWS = ['off', 'chips', 'tiles'];
 export const DEFAULT_PRINT_VIEW = 'off';
@@ -101,8 +103,10 @@ export const DEFAULT_PRINT_VIEW = 'off';
 export function isValidPrintView(v) {
   return PRINT_VIEWS.includes(v);
 }
+export const LISTVIEWSTORE = 'tcgListView_v1'; // 'list', or absent = a grid. This device's own: not in #s=
 // Whether a card with no scan shows another language's (api/card-image-model.js, rule 3).
 // On unless switched off. Like the picker's chrome it belongs to this device: not in #s=.
+export const CARDGLOWSTORE = 'tcgCardGlow_v1'; // 'card', or absent
 export const STANDINSTORE = 'tcgStandInArt_v1'; // 'off', or absent
 // Prices on hover and in the preview (ui/prices.js): Cardmarket's in euros, TCGplayer's in
 // dollars, or none. This device's choice too: not in #s=.

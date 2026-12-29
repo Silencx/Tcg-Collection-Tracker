@@ -37,7 +37,7 @@ function setup(tile, saved = () => {}) {
         writeTicks(book.cards, book.prints, id, ticks);
         saved();
       },
-      preview: (id, print) => previews.push([id, print]),
+      preview: (id, print, ticks) => previews.push(ticks ? [id, print, ticks] : [id, print]),
     },
   );
   // `on`: the part of the tile under the mouse, by its class.
@@ -97,11 +97,32 @@ test('the magnifier opens the preview and never ticks', () => {
   assert.equal(s.book.cards.size, 0);
 });
 
-test('a chip ticks its own print, and a double tap on it is one tick', () => {
-  const s = setup(cardTile('a'));
-  s.double('.pchip', { ['key']: 'reverse' });
+const rowOf = id => ({ dataset: { id, versions: 'rows' }, querySelectorAll: () => [] });
+
+test('a line of the list ticks its own print, and a double tap on it is one tick', () => {
+  const s = setup(rowOf('a'));
+  s.double('.prow', { ['key']: 'reverse' });
   assert.deepEqual([...s.book.prints], [printId('a', 'reverse')]);
   assert.equal(s.previews.length, 0);
+});
+
+test('a stacked card opens large, and its versions are ticked there', () => {
+  const icon = { dataset: { ['key']: 'normal' } };
+  const s = setup({ dataset: { id: 'a', versions: 'stack' }, isConnected: true, querySelectorAll: () => [icon, icon] });
+  s.double();
+  assert.equal(s.book.cards.size, 0, 'a click only opens it');
+  assert.equal(s.previews.length, 1);
+  s.previews[0][2].toggle('reverse');
+  assert.deepEqual([...s.book.prints], [printId('a', 'reverse')]);
+});
+
+test('the line of a card with one version ticks the card, and the rest of the row opens it', () => {
+  const s = setup(rowOf('b'));
+  s.click('.prow');
+  assert.deepEqual([...s.book.cards], ['b']);
+  s.click();
+  assert.deepEqual([...s.book.cards], ['b']);
+  assert.deepEqual(s.previews, [['b', undefined]]);
 });
 
 test('Space and Enter tick the tile, but not from a button on it', () => {

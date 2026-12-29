@@ -287,10 +287,6 @@ svg.i{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-
 /* ── MENUS (Print, More; Filter on a phone) — <details>, so opening one needs no JS.
    js/ui/menus.js closes them. ── */
 .more-menu{position:relative;}
-.filter-menu{display:none;}
-@media (min-width:761px) and (max-width:1000px){.btn-more{display:none;}} /* the search field needs the room */
-body.ms-open .filter-menu{display:block;}
-#show-label:has(~#more-cameos[hidden]~#more-collapse-all[hidden]){display:none;} /* nothing under it */
 .sheet-head{display:none;}
 #more-menu .sheet-head{display:block;padding:6px 10px 8px;border-bottom:1px solid var(--c-border);margin-bottom:5px;font-weight:bold;overflow-wrap:anywhere;}
 #more-menu .sheet-close{display:none;}
@@ -303,7 +299,15 @@ body.ms-open .filter-menu{display:block;}
   background:var(--c-surface);color:var(--c-text);border:1px solid var(--c-border-strong);
   box-shadow:0 10px 30px rgba(0,0,0,.4);
 }
-#print-menu .more-panel,#more-menu .more-panel,#filter-menu .more-panel{width:240px;}
+#more-menu .more-panel{width:240px;}
+.menu-apart{margin-top:5px;padding-top:5px;border-top:1px solid var(--c-border);}
+/* View: each choice with its own icon and a line that says what it does. */
+.view-item{padding:8px 10px;gap:12px;}
+.view-item svg.i{flex-shrink:0;width:20px;height:20px;}
+.view-item span{display:flex;flex-direction:column;gap:1px;}
+.view-item small{font-size:var(--fs-sm);color:var(--c-text-dim);}
+.view-item[aria-pressed=true]{color:var(--c-accent-ink);}
+.view-item[aria-pressed=true]::after{content:'✓';margin-left:auto;font-weight:bold;}
 .more-panel :focus-visible{outline-color:var(--c-accent-ink);outline-offset:-2px;}
 .menu-item{
   display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:7px 10px;border:0;border-radius:6px;
@@ -311,8 +315,6 @@ body.ms-open .filter-menu{display:block;}
 }
 .menu-item:hover{background:var(--c-surface-3);}
 .menu-item:disabled{opacity:.55;cursor:default;}
-.menu-choice[aria-pressed=true]{font-weight:bold;}
-.menu-choice[aria-pressed=true]::after{content:'✓';margin-left:auto;color:var(--c-accent-ink);}
 .menu-item[hidden]{display:none;}
 label.menu-item{position:relative;}
 label.menu-item:focus-within{outline:2px solid var(--c-accent-ink);outline-offset:-2px;}
@@ -360,58 +362,17 @@ a.menu-item{text-decoration:none;}
 .version-grid svg .on{fill:var(--c-accent-ink);stroke:var(--c-accent-ink);}
 .theme-dot{width:13px;height:13px;border-radius:3px;flex-shrink:0;}
 
-@media print{.header,.page-bar{display:none!important;}}
+@media print{.header,.page-bar,.list-head,.list-bar{display:none!important;}}
 
-/* ── NON-WRAPPING CHROME ──
-   The sticky header used to wrap into SEVEN rows on a 390px phone and the language
-   pills into two more: 257px, 30% of the screen, permanently occupied before a single
-   card was visible. And .sticky-top's height feeds --sticky-h, which drives
-   scroll-margin-top, so the waste compounded into jumps that landed short.
-
-   Every horizontal run of chips, pills and buttons now scrolls sideways instead of
-   wrapping. overflow-x:auto means the scrollbar only appears when it is actually
-   needed, so nothing changes on a desktop where the row already fits. */
-.poke-chips,.filter-pills,.tms-gen-filter{
+/* The generations above the Pokémon list: one row that scrolls sideways. */
+.tms-gen-filter{
   display:flex;flex-wrap:nowrap;align-items:center;
   overflow-x:auto;overscroll-behavior-x:contain;
   min-width:0;flex:1;
   scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent;
 }
-.poke-chips::-webkit-scrollbar,.filter-pills::-webkit-scrollbar{height:6px;}
-.poke-chips::-webkit-scrollbar-track,.filter-pills::-webkit-scrollbar-track{background:transparent;}
-.poke-chips::-webkit-scrollbar-thumb,.filter-pills::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border-radius:3px;}
-.poke-chips>*,.filter-pills>*,.tms-gen-filter>*{flex-shrink:0;}
+.tms-gen-filter>*{flex-shrink:0;}
 
-/* ── "THERE IS MORE THIS WAY" ──
-   overflow-x:auto reserves NO gutter under the overlay scrollbars Windows 11 and macOS
-   both default to, so the rows above scrolled but never looked like it: at a 500px
-   viewport the toolbar swallowed "Print checklist" and the language row five of its
-   twelve pills, and the only cue was that things stopped. js/ui/hscroll.js measures each
-   row and adds these classes for whichever edge still has content.
-
-   mask-image, not a gradient overlay: a colour-matched overlay would be wrong the moment a
-   palette changes. A mask is background-agnostic.
-
-   Both the standard property and -webkit- are declared, as elsewhere in this file. */
-:root{--hs-fade:26px;}
-.hs-fade-end{
-  -webkit-mask-image:linear-gradient(to right,#000 calc(100% - var(--hs-fade)),transparent);
-          mask-image:linear-gradient(to right,#000 calc(100% - var(--hs-fade)),transparent);
-}
-.hs-fade-start{
-  -webkit-mask-image:linear-gradient(to left,#000 calc(100% - var(--hs-fade)),transparent);
-          mask-image:linear-gradient(to left,#000 calc(100% - var(--hs-fade)),transparent);
-}
-/* Scrolled to neither end — must come last to outrank the two single-edge rules. */
-.hs-fade-start.hs-fade-end{
-  -webkit-mask-image:linear-gradient(to right,transparent,#000 var(--hs-fade),#000 calc(100% - var(--hs-fade)),transparent);
-          mask-image:linear-gradient(to right,transparent,#000 var(--hs-fade),#000 calc(100% - var(--hs-fade)),transparent);
-}
-/* Printing lays everything out at full width, and a mask left over from the last
-   on-screen measurement would fade content that is no longer clipped. */
-@media print{
-  .hs-fade-start,.hs-fade-end{-webkit-mask-image:none!important;mask-image:none!important;}
-}
 /* ── THE PAGE'S OWN CONTROLS (index.html, .page-bar) ──
    One row, one height: what is in it scrolls sideways rather than wrapping, so nothing
    under it moves while you are on a page. */
@@ -421,33 +382,62 @@ a.menu-item{text-decoration:none;}
   border-radius:0 0 12px 12px;box-shadow:0 4px 14px var(--c-shadow);
 }
 .bar-part{display:flex;align-items:center;gap:8px;min-width:0;}
-#poke-bar,#set-bar,#tms-filter-bar,#dash-bar{flex:1;}
-.view-slot{flex-shrink:0;}
+#set-bar,#tms-filter-bar,#dash-bar{flex:1;}
 .bar-btn,.poke-add-btn{
   flex-shrink:0;height:32px;padding:0 12px;border-radius:6px;border:1px solid var(--c-border-strong);
   background:var(--c-surface);color:var(--c-text);font:inherit;font-size:var(--fs-base);font-weight:bold;white-space:nowrap;cursor:pointer;
 }
 .bar-btn:hover,.poke-add-btn:hover{background:var(--c-surface-3);border-color:var(--c-accent-ink);}
-/* More is about the open list, so it is here, away from the gear, which is about the app. */
-.page-bar .more-menu{flex-shrink:0;}
-@media (min-width:761px){
-  .page-bar .btn{height:32px;border-color:var(--c-border-strong);background:var(--c-surface);color:var(--c-text);}
-  .page-bar .btn:hover{background:var(--c-surface-3);border-color:var(--c-accent-ink);}
-}
 .page-bar :focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
 .stats{flex-shrink:0;font-size:var(--fs-md);font-weight:bold;white-space:nowrap;font-variant-numeric:tabular-nums;}
-.stats-prints{font-weight:normal;color:var(--c-text-dim);}
-/* The chips need the room more. */
-@media (max-width:999px){ body[data-mode=master] .stats{display:none;} } /* the switch beside it says the same */
-/* On a tablet what is in the set has a line of its own: beside the rest there is no room. */
-@media (min-width:761px) and (max-width:999px){
-  body.ms-open .page-bar{flex-wrap:wrap;}
-  body.ms-open #poke-bar{order:1;flex:1 0 100%;}
-  body.ms-open #ms-view{margin-left:auto;}
-}
 .dash-bar-text{font-size:var(--fs-base);color:var(--c-text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .dash-bar-text strong{color:var(--c-text);font-variant-numeric:tabular-nums;}
-.phone-only,.phone-title{display:none;}
+.phone-only{display:none;}
+
+/* ── AN OPEN SET, MASTER SET OR BINDER (index.html, #list-head and #list-bar) ──
+   Its name scrolls away; the one row of buttons stays, under the tabs or on a phone at the top. */
+.list-head,.list-bar{display:none;width:min(100%,var(--page-w));margin:0 auto;align-items:center;gap:8px;}
+body.has-list:not(.binder-adding) .page-bar{display:none;}
+body.has-list:not(.binder-adding) .header{border-radius:12px;}
+body.has-list:not(.binder-adding) .list-head{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;padding:16px 12px 6px;
+}
+.list-back{
+  grid-column:1/-1;justify-self:start;min-height:28px;margin:0 0 0 -8px;padding:0 8px;border:0;border-radius:6px;
+  background:none;color:var(--c-text-dim);font:inherit;font-size:var(--fs-base);cursor:pointer;
+}
+.list-back:hover{color:var(--c-accent-ink);background:var(--c-surface);}
+.list-title{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;min-width:0;}
+.list-title h2{min-width:0;font-size:var(--fs-2xl);line-height:1.25;overflow-wrap:anywhere;}
+.list-sym{width:24px;height:24px;object-fit:contain;}
+.list-sym[hidden]{display:none;}
+.list-note{font-size:var(--fs-base);color:var(--c-text-dim);}
+.list-note:empty{display:none;}
+/* Only for a binder with cards in it: an empty one has the same button in the page. */
+.list-head .binder-add,.list-bar .search-mini{display:none;}
+body[data-mode=tms].binder-open .list-head .binder-add{display:inline-flex;}
+.list-bar #more-menu{margin-left:auto;}
+body.has-list:is(.ms-open,[data-mode=set].set-open,[data-mode=tms].binder-open) .list-bar{
+  display:flex;position:sticky;top:calc(8px + var(--head-h,60px));z-index:18;padding:8px 12px;
+  background:var(--c-body-bg);
+}
+.tool-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;flex-shrink:0;height:40px;padding:0 14px;border:0;border-radius:10px;
+  background:var(--c-surface);color:var(--c-text);font:inherit;font-size:var(--fs-base);font-weight:bold;white-space:nowrap;cursor:pointer;
+}
+.tool-btn:hover,.more-menu[open]>.tool-btn{background:var(--c-surface-3);}
+.tool-btn:focus-visible,.list-back:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
+.tool-btn svg.i{width:18px;height:18px;}
+.tool-btn[aria-expanded=true]{color:var(--c-accent-ink);}
+.view-icon{display:inline-flex;}
+.caret{font-size:var(--fs-sm);color:var(--c-text-dim);}
+#view-menu .more-panel{left:0;right:auto;width:250px;}
+.list-bar .view-switch{height:40px;padding:4px;border:0;border-radius:10px;background:var(--c-surface);}
+.list-bar .view-opt{padding:0 13px;border:0;border-radius:7px;background:none;}
+.list-bar .view-opt+.view-opt{border:0;}
+body.has-list:not(.binder-adding) main{padding-top:4px;}
+.list-bar .view-opt:hover{background:var(--c-surface-3);}
+.list-bar .view-opt.active{background:var(--c-accent-ink);}
 .sticky-top{position:sticky;top:8px;z-index:20;width:min(100%,var(--page-w));margin:0 auto;padding:0 12px;
   /* ── CHROME TYPE RAMP ──
      The top bar is chrome, not content, and chrome that keeps pace with a 4K monitor
@@ -468,34 +458,14 @@ a.menu-item{text-decoration:none;}
   --fs-lg  :clamp(.9375rem, .91rem + .1vw, .97rem);    /* 15   → 15.5px */
   --fs-xl  :clamp(1.00rem, .940rem + .28vw, 1.0625rem);/* 16   → 17px   */
 }
-.poke-chips{gap:6px;flex:0 1 auto;}
-.poke-chip{display:inline-flex;align-items:center;gap:2px;height:30px;padding:0 3px 0 11px;border-radius:15px;background:var(--c-surface-3);border:1px solid var(--c-border-strong);font-size:var(--fs-base);font-weight:bold;}
-.poke-chip-remove{width:26px;height:26px;border:0;border-radius:50%;background:none;color:var(--c-text-dim);cursor:pointer;font-size:var(--fs-lg);line-height:1;}
-.poke-chip-remove:hover{color:var(--c-danger);background:var(--c-surface);}
-.poke-add-btn{height:30px;border-radius:15px;}
 
-/* Still a scroller: the TMS card popup's pill row lives in here too, and .filter-pills is
-   the shared style class. Master Set's and TMS's sticky copies now hold ONE summary
-   button — see .lang-summary. */
-.filter-pills{gap:4px;}
+/* The language buttons of the window that adds cards to a binder. */
 .filter-pill{font-size:var(--fs-base);font-weight:bold;padding:2px 8px;border-radius:20px;border:1.5px solid transparent;cursor:pointer;color:white;opacity:.38;transition:opacity .12s,transform .08s;user-select:none;}
 .filter-pill:hover{opacity:.7;transform:scale(1.05);}
 .filter-pill.active{opacity:1;border-color:rgba(0,0,0,.2);transform:scale(1.05);}
 
-/* ── LANGUAGE SUMMARY (the sticky bar's stand-in for the pill row) ── */
-.lang-summary{
-  display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 10px;
-  border:1px solid var(--c-border-strong,#ccc);border-radius:6px;
-  background:var(--c-surface,#fff);color:var(--c-text,#1a1a1a);
-  font:inherit;font-size:var(--fs-base);cursor:pointer;white-space:nowrap;max-width:100%;
-}
-.lang-summary:hover{background:var(--c-surface-3,#f5f5f5);border-color:var(--c-accent-ink);}
-.lang-summary:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
-.lang-summary-text{overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;}
-.lang-summary-caret{color:var(--c-text-muted);font-size:var(--fs-sm);}
 /* The flag itself. A 1px hairline stops white-field flags (JP, KR, ID) dissolving into a
    white bar; the radius keeps it from reading as a broken image. */
-.lang-flag-wrap{display:inline-flex;flex-shrink:0;}
 .lang-flag{
   display:block;width:1.35em;height:.9em;border-radius:2px;
   box-shadow:0 0 0 1px rgba(0,0,0,.22);
@@ -816,8 +786,6 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
 /* That page has no controls of its own. */
 body.on-shelf .page-bar{display:none;}
 body.on-shelf .header{border-radius:12px;}
-#ms-back{flex-shrink:0;max-width:45%;}
-#ms-name,#tms-filter-bar>strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-md);}
 .mset-intro p{max-width:46em;margin-top:6px;font-size:var(--fs-md);line-height:1.5;color:var(--c-text-dim);}
 .mset-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:12px;}
 .mset-tile{position:relative;display:flex;min-height:128px;background:var(--c-surface);border:1px solid var(--c-border-tint);border-radius:12px;}
@@ -856,6 +824,9 @@ body.on-shelf .header{border-radius:12px;}
 .picker-lang:hover{background:var(--c-surface-3);}
 .picker-lang[aria-pressed=true]{border-color:var(--c-accent-ink);box-shadow:inset 0 0 0 1px var(--c-accent-ink);color:var(--c-text);font-weight:bold;}
 .picker-lang[aria-pressed=false] .picker-lang-flag{filter:grayscale(1) opacity(.6);}
+.picker-lang:disabled{opacity:.4;cursor:default;}
+.picker-lang:disabled:hover{background:var(--c-surface);}
+.filters .picker-lang:enabled .picker-lang-flag{filter:none;}
 .picker-lang:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
 .picker-lang-flag{display:flex;width:18px;flex-shrink:0;}
 .picker-lang-flag svg{width:100%;height:auto;border-radius:2px;}
@@ -921,14 +892,6 @@ body.on-shelf .header{border-radius:12px;}
 /* What does not count towards Home's "N of M": ticks outside Master set's list. */
 .dash-exp-more{font-size:var(--fs-sm);color:var(--c-text-muted);white-space:nowrap;}
 
-/* ── OPEN SET: its name in the row under the tabs ── */
-.set-bar-sym{height:22px;width:22px;object-fit:contain;flex-shrink:0;}
-/* flex:1 + min-width:0 is what makes the ellipsis reachable: without it a long set name
-   takes its full intrinsic width and pushes the date and count off the end instead of
-   truncating itself. */
-.set-bar-name{flex:1;min-width:0;font-size:var(--fs-md);font-weight:bold;color:var(--c-text,#1a1a1a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.set-bar-date{font-size:var(--fs-base);color:var(--c-text-muted);white-space:nowrap;flex-shrink:0;}
-/* Progress text in the bottom bar. */
 .set-back{
   flex-shrink:0;padding:4px 10px;border-radius:8px;cursor:pointer;white-space:nowrap;
   border:1px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);
@@ -938,7 +901,7 @@ body.on-shelf .header{border-radius:12px;}
 .set-back:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
 
 /* ── ALL / MISSING / OWNED (js/ui/tick-view.js) ──
-   In the row under the tabs; on a phone up in the bar itself. */
+   In the row above the cards, and in search. */
 .view-switch{display:inline-flex;flex-shrink:0;height:32px;border:1px solid var(--c-border-strong,#ccc);border-radius:6px;overflow:hidden;}
 .view-opt{
   padding:0 9px;border:0;cursor:pointer;white-space:nowrap;line-height:1;font:inherit;font-size:var(--fs-base);
@@ -979,8 +942,31 @@ body.on-shelf .header{border-radius:12px;}
 .undo-btn:focus-visible,.undo-close:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
 @media print{.undo-bar{display:none!important;}}
 
-/* ── SET TOTAL (js/ui/set-total.js) ── */
-.set-total-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;max-width:440px;line-height:1.6;}
+/* ── PRICE PANEL (js/ui/price-panel.js) ──
+   Above the cards of an open list: how many you have, and what the missing ones cost. On a
+   phone the two halves share one box, and the pictures are in the window only. */
+.price-panel{display:flex;align-items:center;gap:22px;min-height:52px;margin:4px 0 14px;padding:8px 16px;border-radius:12px;background:var(--c-surface);color:var(--c-text);}
+.price-panel[hidden],.panel-price[hidden]{display:none;}
+.panel-count{flex-shrink:0;}
+.panel-bar{flex:1;min-width:24px;}
+.panel-bar .dash-exp-track{height:7px;margin:0;}
+.panel-price{flex-shrink:0;min-height:44px;margin:-4px -8px -4px 0;padding:0 8px;border:0;border-radius:8px;background:none;font:inherit;color:inherit;text-align:right;cursor:pointer;}
+.panel-price:hover:not(.no-act){background:var(--c-surface-3);}
+.panel-price.no-act{cursor:default;}
+.panel-price:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:-2px;}
+.panel-words{display:flex;flex-direction:column;}
+.panel-big{font-size:var(--fs-lg);font-weight:bold;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.panel-count .panel-big{font-size:var(--fs-xl);}
+.panel-price:not(.no-act) .panel-big::after{content:' ›';}
+.panel-big small{font-size:var(--fs-base);font-weight:normal;color:var(--c-text-dim);}
+.panel-line{font-size:var(--fs-sm);line-height:1.35;color:var(--c-text-dim);font-variant-numeric:tabular-nums;}
+.dear-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+.dear-card{display:flex;flex-direction:column;min-width:0;text-align:center;container-type:inline-size;}
+.dear-name{margin-top:4px;font-size:var(--fs-base);overflow-wrap:anywhere;}
+.dear-price{font-size:var(--fs-base);font-weight:bold;}
+.dear-head{margin:14px 0 6px;font-size:var(--fs-md);}
+/* The window with everything */
+.set-total-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;line-height:1.6;}
 .set-total-amount{margin-left:auto;font-weight:bold;font-variant-numeric:tabular-nums;}
 .set-total-gap{flex-basis:100%;margin-top:-3px;text-align:right;font-size:var(--fs-sm);color:var(--c-text-dim,#555);}
 .set-total-note{margin:5px 0 0;font-size:var(--fs-sm);color:var(--c-text-dim,#555);}
@@ -1140,8 +1126,14 @@ body.on-shelf .header{border-radius:12px;}
 .card .img-wrap{filter:grayscale(.82) opacity(.72);transition:filter .18s ease;}
 @media (hover:hover){ .card:hover .img-wrap{filter:grayscale(.4) opacity(.9);} }
 .card.done .img-wrap{filter:none;}
-/* Not by colour alone: a grey theme or a card without a scan has little of it. */
-:is(.card.done,.tms-popup-card.tms-in) .card-num::before{content:'✓ ';font-weight:bold;color:var(--c-accent-ink);}
+/* You have every version of it (markComplete in js/ui/tile.js). A star after its number, and more
+   of the theme's own colour behind it: gold there would be lost in a yellow theme. */
+.card.complete{
+  --own:var(--c-card-done-border,#43a047);--own-bg:var(--c-card-done-bg,#e8f5e9);
+  background:linear-gradient(170deg,light-dark(color-mix(in srgb,var(--own) 37%,#fff),color-mix(in srgb,var(--own) 50%,var(--own-bg))),var(--own-bg) 75%);
+}
+.card.complete :is(.card-num,.card-set){color:var(--c-text,#1a1a1a);}
+.card.complete .card-num::after{content:'★';margin-left:5px;font-size:1.35em;line-height:.8;vertical-align:-.06em;color:light-dark(#8a5600,#ffd25e);}
 @media (prefers-reduced-motion:reduce){ .card .img-wrap{transition:none;} }
 /* Focusable now that the tile is the control. */
 .card:focus-visible,.tms-popup-card:focus-visible,.tms-poke-tile:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
@@ -1208,8 +1200,9 @@ body.on-shelf .header{border-radius:12px;}
    Sized in cqw against the card, so the footer keeps the same proportion of the tile at
    every viewport instead of being tuned for one width. */
 .card-name{width:100%;font-size:clamp(12px,6.6cqw,14px);font-weight:bold;color:var(--c-divider-text,#2e7d32);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.card-footer{width:100%;margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:clamp(2px,2cqw,5px);}
-.card-num{font-size:clamp(12px,6.6cqw,14px);color:var(--c-text-dim,#555);margin-right:auto;}
+.card-head{width:100%;min-height:22px;display:flex;align-items:center;gap:clamp(2px,2cqw,5px);}
+.card-tags{width:100%;display:flex;flex-wrap:wrap;gap:clamp(2px,2cqw,5px);}
+.card-num{font-size:clamp(12px,6.6cqw,14px);color:var(--c-text-dim,#555);margin-right:auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .lang{font-size:clamp(12px,6cqw,13px);font-weight:bold;padding:1px clamp(3px,2.4cqw,6px);border-radius:3px;color:white;}
 .vbadges{display:inline-flex;gap:2px;align-items:center;cursor:pointer;} /* opens the card, which says it in words */
 .vbadge{font-size:clamp(12px,6cqw,13px);font-weight:bold;line-height:1.4;padding:1px clamp(2px,1.8cqw,5px);border-radius:3px;background:#3a2f00;color:#ffd54f;border:1px solid rgba(255,213,79,.45);letter-spacing:.3px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
@@ -1224,31 +1217,140 @@ body.on-shelf .header{border-radius:12px;}
 .card-via{font-size:clamp(12px,6cqw,13px);line-height:1.4;padding:1px clamp(2px,1.8cqw,5px);border-radius:3px;border:1px dashed var(--c-border-strong,#ccc);color:var(--c-text-dim,#555);}
 .set-note{margin:0 0 12px;padding:8px 12px;border-radius:8px;border:1px dashed var(--c-border-strong,#ccc);color:var(--c-text-dim,#555);font-size:var(--fs-base);line-height:1.45;}
 
-/* ── PER-PRINT TRACKING (js/ui/prints-ui.js) ──
-   Chips view: a row of toggles under the art, one per print. Same gold-on-dark pill as
-   .vbadge when ticked, outline-only when not, so the row reads as "which of these do I
-   have" at a glance. Sized in container units like the rest of the tile, with a floor on
-   the tap target: these are the smallest controls in the app. */
-.pchips{width:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(2px,1.5cqw,4px);padding:clamp(2px,1.5cqw,4px) 0 1px;}
-.pchip{
-  font-family:inherit;font-size:clamp(12px,6cqw,13px);font-weight:bold;line-height:1.2;letter-spacing:.3px;cursor:pointer;
-  min-height:26px;min-width:28px;max-width:100%;overflow-wrap:anywhere;
-  padding:1px clamp(3px,2.4cqw,7px);border-radius:4px;
-  border:1px solid rgba(200,164,0,.6);background:transparent;color:var(--c-text-muted);
+/* ── THE VERSIONS OF A CARD (js/ui/prints-ui.js) ──
+   On the bottom of the picture: a round icon for each when they are stacked (.picon), the
+   name when they are split (.ptag). Fixed colours, not the theme's: they lie on the card's
+   art. Gold when you have it, as .vbadge. */
+.card-pic{position:relative;width:100%;}
+.pchips{position:absolute;inset:auto 0 0;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:0 3px 4px;pointer-events:none;}
+/* Always one row: six fit on the narrowest tile, and past that the last says how many more. */
+.picons{flex-wrap:nowrap;gap:clamp(1px,1.4cqw,4px);padding:0 1px 5px;}
+.picon,.ptag{
+  border:1px solid rgba(255,255,255,.4);background:#1b1424;color:#f3eefb;box-shadow:0 1px 4px rgba(0,0,0,.5);
   -webkit-print-color-adjust:exact;print-color-adjust:exact;
 }
-.pchip[aria-pressed="true"]{background:#3a2f00;color:#ffd54f;border-color:#c8a400;}
-.pchip-inferred{border-style:dashed;}
-.pchip:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
-@media (hover:hover){ .pchip:hover{border-color:#c8a400;color:var(--c-text,#222);} .pchip[aria-pressed="true"]:hover{color:#ffe082;} }
-/* One version as a word: what a tile stands for, or the only one the card has. */
-.ptag{font-size:clamp(12px,6cqw,13px);font-weight:bold;line-height:1.4;padding:1px clamp(2px,1.8cqw,5px);border-radius:3px;color:var(--c-text-dim);border:1px solid var(--c-border-strong);letter-spacing:.3px;overflow-wrap:anywhere;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-/* Yellow when you have it, as a pressed chip is. */
-[aria-checked="true"] .ptag{background:#3a2f00;color:#ffd54f;border-color:#c8a400;}
-.ptag-inferred{border-style:dashed;}
-/* Owned, but no print recorded yet — every checklist saved before this feature. A question
-   above the versions, no outline of its own: that read as a card half ticked. */
-.card.prints-unset .pchips::before{content:'Which one?';flex:0 0 100%;text-align:center;font-size:clamp(12px,6cqw,13px);color:var(--c-text-dim);}
+.picon{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;font-size:var(--fs-sm);font-weight:bold;line-height:1;}
+.picons .picon{width:clamp(16px,12cqw,22px);height:clamp(16px,12cqw,22px);font-size:clamp(11px,7cqw,13px);}
+.picon.over{display:none;}
+.ptag{
+  display:inline-flex;align-items:center;gap:5px;max-width:100%;min-height:26px;padding:2px 9px 2px 7px;border-radius:14px;
+  font-size:clamp(12px,6cqw,13px);font-weight:bold;line-height:1.15;text-align:left;overflow-wrap:anywhere;
+}
+/* Each version has a colour (--v, and --vt on it). On a card the icon is dark with the sign in
+   that colour, and filled when you have it; on a line, where a tick says so, it is always filled. */
+.pchips>*{color:color-mix(in srgb,var(--vs,var(--v,#fff)) 55%,#fff);}
+.pchips>.on,[aria-checked="true"] .ptag,.pcard>.picon{background:var(--v,#ece8f2);color:var(--vt,#fff);border-color:rgba(255,255,255,.75);}
+[data-icon=normal]{--v:#ece8f2;--vt:#1b1424;}
+[data-icon=holo]{--v:linear-gradient(135deg,#fff3b8,#f2b632);--vt:#1b1424;}
+[data-icon=reverse]{--v:linear-gradient(135deg,#9ad7ff,#f2b8ff,#ffe9a6);--vt:#1b1424;}
+[data-icon=ball]{--v:#d63b3b;}
+[data-icon=spark]{--v:#1b78b3;}
+[data-icon=flag]{--v:#23805a;}
+[data-icon=cup]{--v:#e39a2d;--vt:#1b1424;}
+[data-icon=snow]{--v:#a9e0f7;--vt:#1b1424;}
+[data-icon=star]{--v:#e0b020;--vt:#1b1424;}
+[data-letter]{--v:#5b6b7d;}
+[data-letter=M]{--v:#7b3fc4;}
+[data-letter=D]{--v:#2e7d32;}
+[data-letter=L]{--v:#c2407f;}
+[data-letter=F]{--v:#3c7a1f;}
+[data-letter=Q]{--v:#2a6fc0;}
+[data-letter=R]{--v:#b5470d;}
+.picon-inferred,.ptag-inferred{border-style:dashed;}
+/* What shines, or what is special about it. The same icon on a card, in the list and in Filters. */
+[data-icon=holo]{--vs:#ffd76a;}[data-icon=reverse]{--vs:#cfc4ff;}
+[data-icon]::before{
+  content:'';flex:none;width:62%;aspect-ratio:1;background:currentColor;
+  -webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat;
+}
+:is(.ptag,.filter-pill-btn)[data-icon]::before{width:16px;}
+[data-letter]::before{content:attr(data-letter);}
+.ptag[data-letter]::before{display:grid;place-items:center;flex:none;width:17px;height:17px;border:1.5px solid currentColor;border-radius:50%;font-size:var(--fs-sm);line-height:1;}
+[data-icon=normal]{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'%3E%3Crect x='5' y='2.5' width='14' height='19' rx='2'/%3E%3C/svg%3E");}
+[data-icon=holo]{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'%3E%3Crect x='5' y='2.5' width='14' height='19' rx='2'/%3E%3Cpath d='M8.5 6h7v5.5h-7z' fill='%23000'/%3E%3C/svg%3E");}
+[data-icon=reverse]{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath fill='%23000' fill-rule='evenodd' d='M5 2.5h14v19H5zM8.500 6v5.500h7V6z'/%3E%3C/svg%3E");}
+[data-icon=ball]{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h6M15 12h6'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");}
+[data-icon=spark]{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z'/%3E%3C/svg%3E");}
+[data-icon=flag]{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M6 21.5V3.500'/%3E%3Cpath d='M6 4h13l-3.500 4.500L19 13H6z' fill='%23000'/%3E%3C/svg%3E");}
+[data-icon=cup]{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M7 3.500h10v6a5 5 0 0 1-10 0z' fill='%23000'/%3E%3Cpath d='M7 5H3.500c0 3.500 1.500 5 3.800 5.300M17 5h3.500c0 3.500-1.500 5-3.800 5.300M12 14.500V20M8 20.500h8'/%3E%3C/svg%3E");}
+[data-icon=snow]{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 2.500v19M3.800 7.200l16.400 9.600M20.200 7.200L3.800 16.800M9 4l3 2.500L15 4M9 20l3-2.500L15 20'/%3E%3C/svg%3E");}
+[data-icon=star]{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z' fill='%23000'/%3E%3C/svg%3E");}
+
+/* A version on a line: in the window of a stacked card, and in the list. */
+.prow{
+  display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:5px 4px;border:0;border-top:1px solid var(--c-border-soft,#eee);
+  background:none;color:inherit;font:inherit;font-size:var(--fs-md);text-align:left;cursor:pointer;
+}
+.prow:first-child{border-top:0;}
+/* A small card: the foil is where the real one shines, in the picture or around it. */
+.pcard{
+  --foil:linear-gradient(125deg,#ff8ad4,#ffe98a 26%,#8affc1 44%,#fff 54%,#8ad4ff 70%,#c79aff);
+  position:relative;flex:none;width:20px;height:28px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#8f879f;
+}
+.pcard::before{content:'';position:absolute;left:2px;right:2px;top:4px;height:10px;background:#3d4a63;}
+.pcard::after{content:'';position:absolute;left:2px;right:2px;top:17px;height:7px;background:repeating-linear-gradient(rgba(0,0,0,.45) 0 1px,transparent 1px 3px);}
+.pcard[data-foil=holo]::before,.pcard[data-foil=reverse]{background:var(--foil);}
+.pcard>.picon{position:absolute;z-index:1;right:-6px;bottom:-4px;width:16px;height:16px;border-color:#1b1424;box-shadow:none;font-size:var(--fs-xs);}
+.prow-name{flex:1;min-width:0;overflow-wrap:anywhere;}
+.prow-price{flex:none;color:var(--c-text-dim,#555);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.prow-tick{display:grid;place-items:center;flex:none;width:24px;height:24px;border:2px solid var(--c-text-muted,#777);border-radius:6px;}
+.prow.on .prow-tick{background:var(--c-accent-ink);border-color:var(--c-accent-ink);}
+.prow.on .prow-tick::before{content:'';width:12px;height:6px;margin-top:-4px;border:solid var(--c-surface,#fff);border-width:0 0 3px 3px;transform:rotate(-45deg);}
+/* The mouse and the keyboard show on the tick, not as a box: a line can be all but empty. */
+.prow:focus-visible{outline:0;}
+.prow:focus-visible .prow-tick{outline:2px solid var(--c-accent-ink);outline-offset:3px;}
+@media (hover:hover){.prow:hover .prow-tick{border-color:var(--c-accent-ink);box-shadow:0 0 0 4px color-mix(in srgb,var(--c-accent-ink) 25%,transparent);}}
+
+/* ── THE LIST (Grid or List above the cards) ── */
+body.list-view .cards-grid{grid-template-columns:minmax(0,1fr);}
+.card.card-row{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:start;gap:4px 14px;padding:10px 12px;}
+.card-row .img-wrap{width:64px;}
+.card-row .row-info{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.card-row .card-name{font-size:var(--fs-lg);white-space:normal;}
+.card-row .card-set{font-size:var(--fs-base);white-space:normal;}
+.card-row .card-head{font-size:var(--fs-base);}
+.card-row .card-num{margin-right:0;}
+.card-row .prows{grid-column:1/-1;min-width:0;}
+@media (min-width:761px){
+  .card.card-row{grid-template-columns:64px minmax(160px,300px) minmax(0,560px);}
+  .card-row .prows{grid-column:auto;}
+}
+@media print{body.list-view .cards-grid{grid-template-columns:repeat(2,1fr)!important;}}
+
+/* ── FILTERS (js/ui/list-tools.js) ── */
+.filter-n{display:none;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--c-accent-ink);color:var(--c-surface);font-size:var(--fs-sm);line-height:20px;text-align:center;}
+.filter-n:not(:empty){display:inline-block;}
+.card-price{width:100%;font-size:clamp(12px,6.6cqw,14px);font-weight:bold;font-variant-numeric:tabular-nums;}
+.filter-btn.on{color:var(--c-accent-ink);}
+.filter-head{margin:14px 0 8px;font-size:var(--fs-base);color:var(--c-text-dim,#555);}
+/* Which way the order goes: one control in two halves, under what it goes by. */
+.filter-ways{display:grid;grid-template-columns:1fr 1fr;margin-top:8px;border:1px solid var(--c-border-strong,#ccc);border-radius:10px;overflow:hidden;}
+.filter-ways>.filter-pill-btn{border:0;border-radius:0;background:none;color:var(--c-text-dim);}
+.filter-ways>[aria-pressed=true]{background:color-mix(in srgb,var(--c-accent-ink) 22%,transparent);color:var(--c-text);}
+.filter-ways>.filter-pill-btn:focus-visible{outline-offset:-3px;}
+#filter-more .menu-item{padding-inline:0;}
+#filter-more .menu-item:hover{background:none;color:var(--c-accent-ink);}
+.filter-pills-row{display:grid;gap:8px;}
+.filter-pills-row:is([data-n="2"],[data-n="4"]){grid-template-columns:repeat(2,minmax(0,1fr));}
+.filter-pills-row[data-n="2"]>.filter-pill-btn{justify-content:flex-start;padding-left:14px;}
+.filter-pills-row[data-n="2"]>:last-child:nth-child(odd){grid-column:1/-1;}
+.filter-pills-row[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr));}
+/* Five: three and two, both the full width. */
+.filter-pills-row[data-n="5"]{grid-template-columns:repeat(6,minmax(0,1fr));}
+.filter-pills-row[data-n="5"]>*{grid-column:span 2;}
+.filter-pills-row[data-n="5"]>:nth-child(n+4){grid-column:span 3;}
+.filters .picker-langs{margin-top:14px;padding:0;border:0;}
+.filters .picker-langs-head strong{color:inherit;font-size:inherit;}
+.filters .picker-lang{min-height:44px;}
+.filter-pill-btn{
+  display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:44px;padding:0 4px;border-radius:10px;
+  border:1px solid var(--c-border-strong,#ccc);background:var(--c-surface-3);color:var(--c-text);font:inherit;font-size:var(--fs-md);cursor:pointer;
+}
+.filter-pill-btn[aria-pressed=true]{background:var(--c-accent-ink);border-color:var(--c-accent-ink);color:var(--c-surface,#fff);font-weight:bold;}
+.filter-pill-btn:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
+/* The window of Filters. */
+.filters .picker-modal{width:min(480px,100%);}
+.filters .picker-foot>*{flex:1;min-height:44px;margin:0;}
 #btn-print-view[hidden]{display:none;}
 /* (.chk / .chk-hit removed with the per-card checkbox — the whole tile is the toggle
    now and colour is the state. The print sheet keeps its own .chk-col checkbox, which
@@ -1256,7 +1358,7 @@ body.on-shelf .header{border-radius:12px;}
 
 /* ── PREVIEW MODAL ── */
 .preview-overlay{
-  display:none;position:fixed;inset:0;z-index:350;   /* over the True master set popup, which opens it too */
+  display:none;position:fixed;inset:0;z-index:410;   /* over the True master set popup and the first setup, which open it too */
   background:rgba(0,0,0,.8);backdrop-filter:blur(4px);
   align-items:center;justify-content:center;padding:16px;
 }
@@ -1267,13 +1369,25 @@ body.on-shelf .header{border-radius:12px;}
    sits next to. Those tokens are already per-palette, so this is pure reuse — and it
    incidentally stops the overlay being Forest-green while the rest of the page is Ocean. */
 .preview-box{
-  background:var(--ph-bg1,#1a2a1a);border-radius:12px;
+  /* Light in the theme's colour behind the card, dark at the edges: white text stands on it. */
+  --lit:color-mix(in srgb,var(--c-accent3) 88%,#fff);
+  background:var(--ph-bg1,#1a2a1a);
+  background:radial-gradient(circle at 50% 30%,var(--lit),color-mix(in srgb,var(--c-accent2) 78%,#08060c) 46%,color-mix(in srgb,var(--c-accent1) 58%,#08060c) 84%);
+  border-radius:14px;
   width:min(88vw,calc(80vh * 63.5 / 88.9));
-  max-width:500px;
+  max-width:500px;max-height:100%;
   position:relative;box-shadow:0 12px 60px rgba(0,0,0,.7);
+  display:flex;overflow:hidden;
+}
+.preview-in{
+  position:relative;flex:1;min-width:0;overflow-y:auto;
   display:flex;flex-direction:column;align-items:center;gap:10px;
   padding:36px 12px 14px; /* top padding leaves room for × button */
 }
+/* Card colours (Settings): the picture itself, far out of focus, under a dark veil. */
+.preview-glow{position:absolute;inset:-60px;background:center 22%/cover no-repeat;filter:blur(40px) saturate(1.7) brightness(.8);opacity:0;}
+.preview-glow.on{opacity:1;transition:opacity .25s;}
+.preview-glow.on::after{content:'';position:absolute;inset:0;background:rgba(17,12,25,.5);}
 /* preview-content must fill box width so both img and placeholder are equal size */
 #preview-content{width:100%;}
 .preview-img{
@@ -1295,13 +1409,90 @@ body.on-shelf .header{border-radius:12px;}
 @media(max-width:500px){
   .preview-box{width:min(94vw,calc(75vh * 63.5 / 88.9));}
 }
-.preview-meta{color:var(--ph-set,#a5d6a7);font-size:var(--fs-md);text-align:center;line-height:1.6;}
+.preview-meta{color:rgba(255,255,255,.88);font-size:var(--fs-md);text-align:center;line-height:1.6;}
 .preview-close{
-  position:absolute;top:8px;right:10px;background:none;border:none;
+  position:absolute;z-index:1;top:8px;right:10px;background:none;border:none;
   color:#fff;font-size:var(--fs-2xl);cursor:pointer;line-height:1;
   min-width:36px;min-height:28px;
 }
 .preview-close:hover{color:white;}
+/* A card with several versions (js/ui/versions.js): they are ticked beside the picture, or on a
+   phone under it. This window is dark in every theme, so its lines and buttons are too. */
+.preview-side{display:contents;}
+:is(.preview-versions,#preview-foot):empty{display:none;}
+.preview-box{
+  --c-text:#fff;--c-text-dim:rgba(255,255,255,.88);--c-text-muted:rgba(255,255,255,.65);--c-accent-ink:var(--pv-accent,var(--ph-name,#ffd54f));
+  --c-surface:#1b1424;--c-border-soft:rgba(255,255,255,.12);--c-border-strong:rgba(255,255,255,.3);
+  --panel:rgba(17,12,25,.6);
+}
+body[class*=palette-dark]{--pv-accent:var(--c-accent-ink);}
+body.palette-dusk{--pv-accent:#c79bf0;}
+.preview-box .btn-plain{background:var(--panel);color:#fff;}
+.preview-box .btn-plain:hover{background:rgba(17,12,25,.8);}
+.preview-box .btn-main{background:var(--c-accent-ink);border-color:var(--c-accent-ink);color:var(--c-surface);}
+.preview-box{
+  width:min(100%,820px);max-width:none;
+  background:radial-gradient(circle at 24% 42%,var(--lit),color-mix(in srgb,var(--c-accent2) 78%,#08060c) 48%,color-mix(in srgb,var(--c-accent1) 58%,#08060c) 88%);
+}
+.preview-box .preview-in{display:grid;grid-template-columns:min(46%,calc((100vh - 72px) * 63.5 / 88.9)) minmax(0,1fr);align-items:start;gap:24px;padding:20px;}
+.preview-box .preview-side{display:flex;flex-direction:column;align-self:stretch;--side-gap:12px;gap:var(--side-gap);flex:1;min-width:0;color:var(--c-text);}
+.preview-box :is(.preview-meta,.preview-also){text-align:left;}
+.preview-box .preview-meta{padding-right:36px;}
+.preview-box .preview-meta strong{color:#fff;font-size:var(--fs-xl);}
+.preview-versions .prows{border-radius:12px;overflow:hidden;background:var(--panel);}
+.preview-versions .prow{padding:5px 12px;}
+.preview-versions .prow.on{background:color-mix(in srgb,var(--c-accent-ink) 20%,transparent);}
+@media (hover:hover){.preview-versions .prow:not(.on):hover{background:rgba(255,255,255,.08);}}
+/* The lines with the prices name them too. */
+.preview-side:has(.price-row~.price-row) .preview-names{display:none;}
+.preview-box .price-amount{color:#fff;}
+.preview-box .price-rows{max-height:none;}
+.preview-end{display:contents;}
+.preview-box .preview-end{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:var(--panel);}
+.preview-box .preview-price{order:1;padding-top:0;border-top:0;text-align:center;}
+.preview-box #preview-action{margin:0;}
+/* A box with nothing in it is no box. */
+.preview-end:not(:has(.preview-foot)) #preview-price{order:0;}
+.preview-end:not(:has(#preview-price:not([hidden]),#preview-action:not([hidden]),.preview-foot)){display:none!important;}
+/* With versions it is the last line of their list. */
+.preview-versions:not(:empty){margin-bottom:calc(-1*var(--side-gap));}
+.preview-versions:not(:empty) .prows{border-radius:12px 12px 0 0;}
+.preview-box .preview-versions:not(:empty)+.preview-end{flex-flow:row wrap;align-items:center;border-top:1px solid var(--c-border-soft);border-radius:0 0 12px 12px;padding:8px 12px;}
+.preview-versions:not(:empty)+.preview-end .preview-price{order:0;flex:1 1 0;width:auto;min-width:0;text-align:left;}
+.preview-versions:not(:empty)+.preview-end #preview-foot{margin-left:auto;}
+.preview-versions:not(:empty)+.preview-end #preview-action{order:2;flex:1 0 100%;}
+/* Open while there is room for them (card-details.js); without, a line to open them with. */
+.preview-more{border-radius:12px;background:var(--panel);}
+.preview-more summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 12px;cursor:pointer;border-radius:12px;}
+.preview-more summary::-webkit-details-marker{display:none;}
+.preview-more summary::after{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);}
+.preview-more[open] summary::after{transform:translateY(2px) rotate(225deg);}
+.preview-more.fits summary{display:none;}
+.preview-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0;padding:12px;}
+.preview-details.loading{align-content:start;min-height:206px;}
+.preview-more:not(.fits) .preview-details{padding-top:0;}
+.detail dt{font-size:var(--fs-sm);color:rgba(255,255,255,.72);}
+.detail dd{margin:1px 0 0;font-size:var(--fs-md);overflow-wrap:anywhere;}
+/* The card leans to the mouse (js/ui/tilt.js). */
+#preview-content{position:relative;perspective:900px;}
+.preview-img{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .2s ease-out;}
+#preview-content::after{
+  content:'';position:absolute;inset:0;border-radius:8px;pointer-events:none;opacity:0;transition:opacity .2s,transform .2s ease-out;
+  transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));
+  background:radial-gradient(circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.34),transparent 55%);
+}
+#preview-content.leans::after{opacity:1;}
+.preview-foot{display:flex;gap:10px;}
+.preview-foot>*{flex:1;min-height:44px;margin:0;}
+/* As wide for "Untick card" as for "Tick all": the text beside it must not move. */
+.preview-foot>.btn-plain{min-width:7.5em;padding-inline:8px;}
+@media(max-width:640px){
+  .preview-box{background:radial-gradient(circle at 50% 24%,var(--lit),color-mix(in srgb,var(--c-accent2) 78%,#08060c) 45%,color-mix(in srgb,var(--c-accent1) 58%,#08060c) 82%);}
+  .preview-box .preview-in{display:flex;align-items:center;gap:10px;padding:16px 14px;}
+  .preview-box #preview-content{width:min(66%,calc(42vh * 63.5 / 88.9));}
+  .preview-box .preview-side{width:100%;flex:none;--side-gap:8px;}
+  .preview-box .preview-meta{padding-right:0;}
+}
 /* ── PRICES (js/ui/prices.js) ── the same rows in the hover note and the preview, on the
    placeholder palette like the rest of the preview. Above every overlay: the True master
    set popup has priced tiles too. */
@@ -1316,23 +1507,11 @@ body.on-shelf .header{border-radius:12px;}
 .price-amount{color:var(--ph-name,#ffd54f);font-weight:bold;white-space:nowrap;font-variant-numeric:tabular-nums;}
 .price-note{font-size:var(--fs-xs);}
 .preview-price{
-  width:100%;display:flex;align-items:flex-start;gap:12px;padding-top:9px;
-  border-top:1px solid var(--ph-inner,rgba(200,164,0,.35));
-  color:var(--ph-set,#a5d6a7);font-size:var(--fs-sm);line-height:1.5;
+  width:100%;padding-top:9px;
+  border-top:1px solid var(--c-border-soft);
+  color:rgba(255,255,255,.88);font-size:var(--fs-sm);line-height:1.5;
 }
-/* The prices need room under the card, so the card gives some up; a small screen scrolls. */
-.preview-box:has(#preview-price:not([hidden])){
-  width:min(88vw,calc(58vh * 63.5 / 88.9));min-width:min(88vw,290px);
-  max-height:100%;overflow-y:auto;
-}
-.price-rows{flex:1;min-width:0;max-height:18vh;overflow-y:auto;}
-.price-switch{display:flex;flex-shrink:0;border:1px solid var(--ph-inner,rgba(200,164,0,.35));border-radius:6px;overflow:hidden;}
-.price-switch .cur-opt{
-  min-width:34px;min-height:30px;border:none;background:none;color:inherit;
-  font-size:var(--fs-md);cursor:pointer;
-}
-.price-switch .cur-opt:hover{background:rgba(255,255,255,.1);}
-.price-switch .cur-opt.active{background:rgba(255,255,255,.2);color:var(--ph-name,#ffd54f);font-weight:bold;}
+.price-rows{max-height:18vh;overflow-y:auto;}
 @media print{.price-tip{display:none!important;}}
 /* Was font-size:var(--fs-2xs) with 1px padding — a ~12px target, unusable with a finger and
    fiddly with a mouse. Sized against the tile now, so it is a comfortable target on a
@@ -1347,11 +1526,13 @@ body.on-shelf .header{border-radius:12px;}
   display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
 }
 .preview-btn:hover{background:var(--c-surface-3);border-color:var(--c-accent-ink);}
-/* A touch screen: hold the card instead (js/ui/hold.js). The button stays for screen readers,
-   whose double tap and hold do not reach the page. */
+/* Hold the card instead (js/ui/hold.js). The button stays for the keyboard and for screen
+   readers, whose double tap and hold do not reach the page; it shows when it has the focus. */
+.preview-btn{position:absolute;z-index:3;top:3px;right:3px;}
+.preview-btn:not(:focus-visible){width:1px;height:1px;min-width:0;min-height:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);}
+.card,.tms-popup-card{position:relative;}
 @media (hover:none) and (pointer:coarse){
-  .preview-btn{position:absolute;width:1px;height:1px;min-width:0;min-height:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);}
-  .card,.tms-popup-card{position:relative;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+  .card,.tms-popup-card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
 }
 
 /* ── PRINT CHECKLIST ── */
@@ -1415,7 +1596,6 @@ body.on-shelf .header{border-radius:12px;}
 }
 .binder-head{display:flex;align-items:baseline;gap:8px;margin:0 4px 2px;font-size:var(--fs-lg);}
 .binder-count{font-size:var(--fs-base);font-weight:normal;color:var(--c-text-dim);font-variant-numeric:tabular-nums;}
-.binder-track{flex:0 1 130px;height:6px;margin:0 0 0 auto;}
 .binder-notice{display:flex;align-items:center;gap:12px 24px;font-size:var(--fs-md);line-height:1.5;}
 .binder-notice p{flex:1;}
 .binder-notice-acts{display:flex;flex-shrink:0;gap:8px;}
@@ -1486,8 +1666,6 @@ body.on-shelf .header{border-radius:12px;}
 .picker-section:first-child{margin-top:0;}
 .picker-hint{font-size:var(--fs-md);color:var(--c-text-muted);padding:18px 4px;text-align:center;}
 .picker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:6px;}
-/* Language tiles carry a flag and a full name, so they need more room than a bare name. */
-.lang-grid{grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));}
 .picker-tile{
   display:flex;align-items:center;gap:7px;width:100%;padding:7px 9px;
   border:2px solid var(--c-border,#e0e0e0);border-radius:8px;
@@ -1503,9 +1681,6 @@ body.on-shelf .header{border-radius:12px;}
 .picker-tile-meta{flex-shrink:0;font-size:var(--fs-sm);color:var(--c-text-muted);font-variant-numeric:tabular-nums;}
 /* THE OFF STATE. Same grammar as the card grid, where an unowned card is greyscaled —
    so "colour = you have it / it is on" means one thing everywhere in the app. */
-.picker-tile.off{opacity:.62;}
-.picker-tile.off .lang-flag{filter:grayscale(1);}
-.picker-tile.off:hover{opacity:1;}
 .picker-foot{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px 14px;border-top:1px solid var(--c-border-soft,#eee);flex-shrink:0;}
 .picker-act{padding:4px 11px;border-radius:6px;border:1px solid var(--c-border-strong,#ccc);background:var(--c-surface,#fff);color:var(--c-text-dim,#555);font:inherit;font-size:var(--fs-md);cursor:pointer;}
 .picker-act:hover{background:var(--c-surface-3,#f5f5f5);border-color:var(--c-accent-ink);color:var(--c-accent-ink);}
@@ -1525,6 +1700,10 @@ body.on-shelf .header{border-radius:12px;}
 .setup .preview-btn{display:none;}
 .setup-lead{margin:0 0 12px;font-size:var(--fs-md);line-height:1.45;}
 .setup-hint{margin:10px 0 14px;font-size:var(--fs-base);line-height:1.45;color:var(--c-text-dim);}
+.setup-how{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 14px;}
+.setup-how p{margin:0;padding:10px 12px;border-radius:10px;background:var(--c-surface-3);font-size:var(--fs-base);line-height:1.4;}
+.setup-how strong{display:block;font-size:var(--fs-md);}
+.setup-how span{color:var(--c-text-dim);}
 .setup-demo{display:grid;grid-template-columns:repeat(3,minmax(0,108px));justify-content:center;gap:8px;padding:12px;border-radius:10px;background:var(--c-body-bg);border:1px solid var(--c-border-soft);}
 .setup-two,.setup-three{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;}
 .setup-three{grid-template-columns:repeat(3,1fr);}
@@ -1543,10 +1722,8 @@ body.on-shelf .header{border-radius:12px;}
 .setup-way-cards{display:flex;justify-content:center;gap:8px;}
 .setup-way-cards .card{flex:0 1 108px;min-width:0;}
 .setup-way-cards .lang{display:none;} /* not what this step is about, and the row is short */
-.setup-way .pchips{gap:6px;}
-.setup-way .pchip{min-height:44px;flex:1 1 100%;font-size:var(--fs-base);}
 /* A reverse holo shines everywhere but in its picture. */
-.setup-way :is(.card[data-print=reverse],.card:has(.pchip[data-key=reverse][aria-pressed=true])) .img-wrap::after{
+.setup-way :is(.card[data-print=reverse],.card:has(.picon.on[data-key=reverse])) .img-wrap::after{
   content:'';position:absolute;inset:0;border-radius:5px;pointer-events:none;mix-blend-mode:hard-light;opacity:.6;
   background:linear-gradient(115deg,#ff8ad4 0%,#ffe98a 18%,#8affc1 34%,#fff 44%,#8ad4ff 58%,#c79aff 76%,#ff8ad4 100%);
   clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,8% 11%,92% 11%,92% 48%,8% 48%,8% 11%);
@@ -1647,7 +1824,7 @@ body.on-shelf .header{border-radius:12px;}
 @media print{.top-row{display:none!important;}}
 
 /* ── ALSO IN (js/ui/also-in.js) ── */
-.preview-also{color:var(--ph-name,#ffd54f);font-size:var(--fs-md);text-align:center;line-height:1.45;}
+.preview-also{color:var(--c-accent-ink);font-size:var(--fs-md);text-align:center;line-height:1.45;}
 .preview-also:empty{display:none;}
 .also-ask{position:relative;padding-right:52px;}
 .also-ask-text{flex:1;}
@@ -1674,33 +1851,48 @@ body.on-shelf .header{border-radius:12px;}
   }
   .header,.page-bar{display:contents;}
   /* Over the undo bar (320) while a sheet is open: that sheet is inside this. */
-  .sticky-top:has(.more-menu[open]){z-index:330;}
+  body.has-list .list-bar:has(.more-menu[open]){z-index:330;}
+  /* An open list has its own row; of this bar only the tabs, at the bottom, are left. */
+  body.has-list:not(.binder-adding) .sticky-top{display:contents;}
+  body.has-list:not(.binder-adding) .header .search-mini{display:none!important;}
   #page-title{
     position:static;flex:1;width:auto;height:auto;margin:0;clip:auto;order:1;
     font-size:var(--fs-xl);line-height:44px;text-overflow:ellipsis;
   }
-  body.ms-open #page-title,body[data-mode=set].set-open #page-title,body[data-mode=tms].binder-open #page-title{flex:0;position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
-  .view-slot{order:1;flex:1;min-width:0;}
+  body.has-list:not(.binder-adding) #page-title{flex:0;position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
+  .view-slot{flex:1;min-width:0;}
   .stats{order:2;}
-  .stats-prints{color:inherit;}
-  body.ms-open .stats,body[data-mode=set].set-open .stats,body[data-mode=tms].binder-open .stats,#dash-bar,#ms-back,body[data-mode=set].set-open #set-bar{display:none!important;}
-  .more-menu{order:3;}
-  #print-menu{display:none!important;} /* its items are in More */
+  #dash-bar{display:none!important;}
   .btn{height:44px;}
-  #more-summary{padding:0 10px;}
-  .view-switch{display:flex;width:100%;height:44px;border:0;}
-  .view-opt{flex:1;padding:0 4px;}
-  .view-opt small{display:block;margin-top:3px;}
+  body.has-list:not(.binder-adding) .list-head{gap:4px 8px;padding:2px 12px 4px;}
+  .list-back{min-height:44px;}
+  .list-title h2{font-size:var(--fs-xl);}
+  .list-note{flex-basis:100%;}
+  body.has-list:is(.ms-open,[data-mode=set].set-open,[data-mode=tms].binder-open) .list-bar{
+    top:0;gap:7px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;
+  }
+  .tool-btn{height:44px;padding:0 12px;}
+  /* The word does not fit beside the rest. */
+  .filter-word,.list-bar .view-opt small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  .filter-btn{position:relative;width:44px;padding:0;}
+  .filter-n:not(:empty){position:absolute;top:2px;right:1px;min-width:18px;height:18px;padding:0 4px;line-height:18px;}
+  /* Search comes in once its wide button is gone. Its room is that of the word Stack. */
+  body.top-gone .list-bar{gap:5px;}
+  body.top-gone .list-bar .caret{display:none;}
+  body.top-gone .list-bar :is(.tool-btn,.search-mini){width:40px;padding:0;}
+  body.top-gone .list-bar .search-mini{display:flex;order:0;justify-content:center;border:0;border-radius:10px;background:var(--c-surface);color:var(--c-text);}
+  body.top-gone .list-bar .view-word{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  @media (max-width:345px){body.top-gone .list-bar .search-mini{display:none;}}
+  .view-switch,.list-bar .view-switch{display:flex;width:100%;height:44px;border:0;}
+  /* In More, one line of it. */
+  #more-menu #set-nav-toggle{width:100%;justify-content:flex-start;padding:7px 10px;border-radius:6px;background:none;color:inherit;font-size:var(--fs-md);font-weight:normal;}
+  .view-opt,.list-bar .view-opt{flex:1;padding:0 4px;}
 
   #tms-filter-bar,#set-bar{
     order:4;flex:0 0 calc(100% + 20px);margin:0 -10px -8px;padding:6px 10px;
     background:var(--c-surface);color:var(--c-text);border-bottom:1px solid var(--c-border-tint);
   }
-  #tms-filter-bar:empty,#tms-filter-bar.only-back{display:none!important;}
-  /* On a phone these stand above the cards (.phone-title). */
-  #tms-filter-bar:has(#binder-add)>:is(.bar-btn:first-child,strong){display:none;}
-  .sort-switch{flex:1;width:auto;border:1px solid var(--c-border-strong);}
-  .binder-track{display:none;}
+  #tms-filter-bar:empty{display:none!important;}
   .binder-notice{flex-direction:column;align-items:stretch;}
   .binder-notice-acts>*{flex:1;}
   .binder-empty .btn-main{width:100%;}
@@ -1713,7 +1905,7 @@ body.on-shelf .header{border-radius:12px;}
 
   /* The tabs. */
   .mode-toggle{
-    position:fixed;left:0;right:0;margin:0;padding-bottom:var(--safe-most);
+    position:fixed;z-index:20;left:0;right:0;margin:0;padding-bottom:var(--safe-most);
     /* Written out: Chrome moves this along with its own bar only in this form. */
     bottom:calc(env(safe-area-inset-bottom,0px) - env(safe-area-max-inset-bottom,env(safe-area-inset-bottom,0px)));
     border:0;border-top:1px solid var(--c-border-strong);border-radius:0;background:var(--c-surface);
@@ -1731,41 +1923,31 @@ body.on-shelf .header{border-radius:12px;}
     position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:82dvh;
     padding:0 10px calc(12px + var(--safe-bottom));border-radius:16px 16px 0 0;border-width:1px 0 0;
   }
-  .sheet-head,#more-menu .sheet-head{
+  .sheet-head,#more-menu .sheet-head,#view-menu .sheet-head{
     position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;
     margin:0 -10px 4px;padding:4px 6px 4px 18px;background:inherit;background:var(--c-surface);border-bottom:1px solid var(--c-border);
     font-size:var(--fs-lg);font-weight:bold;
   }
   #more-menu .sheet-close{display:block;}
-  #print-menu .more-panel,#more-menu .more-panel,#filter-menu .more-panel{width:auto;}
+  #view-menu .more-panel,#more-menu .more-panel{left:0;right:0;width:auto;}
   .sheet-close{width:44px;height:44px;border:0;border-radius:8px;background:none;color:inherit;font-size:var(--fs-2xl);line-height:1;cursor:pointer;}
   .menu-item,.theme-opt{min-height:44px;}
-  .menu-label.phone-only{display:block;}
-  .filter-slot{display:flex;flex-direction:column;gap:10px;padding:0 8px 6px;color:var(--c-text);}
-  .filter-slot .bar-part{flex-wrap:wrap;gap:8px;}
-  .filter-slot .menu-label{flex:0 0 100%;padding-left:2px;}
-  .filter-slot .poke-chips{flex-wrap:wrap;overflow:visible;flex:0 1 auto;-webkit-mask-image:none;mask-image:none;}
-  .poke-chip{height:44px;border-radius:22px;padding-left:16px;}
-  .poke-chip-remove{width:40px;height:40px;}
-  .bar-btn,.poke-add-btn,.lang-summary{height:44px;}
+  .bar-btn,.poke-add-btn{height:44px;}
   .filter-pill{min-width:44px;min-height:40px;}
 
-  /* The page's name above the cards: the bar has no room for it. */
-  .phone-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 4px 8px;}
-  .phone-title h2{flex:1;min-width:0;font-size:var(--fs-xl);overflow-wrap:anywhere;}
-  .phone-title-count{flex-shrink:0;font-weight:bold;font-variant-numeric:tabular-nums;}
+  .price-panel{gap:14px;margin:0 4px 12px;padding:6px 14px;}
 
   .set-head{min-height:48px;padding:2px 8px;}
   .set-chevron{min-width:40px;min-height:40px;}
   .picker-tile{min-height:44px;}
   .set-select-btn{min-height:44px;}
-  @media (hover:hover),(pointer:fine){.preview-btn{min-width:44px;min-height:44px;}}
-  .pchip{min-width:44px;min-height:44px;}
+  /* These come up from the bottom, like the menus. */
+  .picker-overlay.filters{align-items:flex-end;padding:0;}
+  .picker-overlay.filters .picker-modal{width:100%;border-radius:16px 16px 0 0;}
+  .filters .picker-foot{padding-bottom:calc(12px + var(--safe-bottom));}
   .notif-close,.notif-clear,.undo-btn,.undo-close,.set-back,.btn-plain,.btn-main,.tms-act-btn,.picker-act{min-height:44px;}
   .notif-close,.undo-close,.preview-close,.tms-popup-close,.picker-close{min-width:44px;min-height:44px;}
   .preview-close,.tms-popup-close,.picker-close{top:0;right:0;}
-  .preview-box{padding-top:44px;}
-  .price-switch .cur-opt{min-width:44px;min-height:44px;}
   .sb-row{min-height:44px;}
   .dash-link{min-height:44px;display:inline-flex;align-items:center;}
   .dash-row{min-height:48px;}
@@ -1797,9 +1979,7 @@ body.on-shelf .header{border-radius:12px;}
     border:1px solid var(--c-border-strong);border-radius:8px;background:var(--c-surface);color:var(--c-text);font:inherit;font-size:var(--fs-md);text-align:left;cursor:pointer;
   }
   body.top-gone .search-mini{display:flex;order:2;width:44px;padding:0;justify-content:center;}
-  body.top-gone .more-word{display:none;} /* its room is for the search button */
   .search-open:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:2px;}
-  .more-sub.phone-only{display:block;}
   .search{display:none;}
   .search.open{
     position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;max-width:none;

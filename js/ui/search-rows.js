@@ -14,6 +14,7 @@ import { hasOwnSets } from '../api/printed-model.js';
 import { el } from './dom.js';
 import { openPreview } from './preview.js';
 import { priceSummary } from './prices.js';
+import { mkPrintIcons, setPrintsOn } from './prints-ui.js';
 import { actionFor, languageName, statusOf } from './search-ticks.js';
 import { langColor, mkArt } from './tile.js';
 
@@ -57,11 +58,28 @@ function metaOf(result, inSets) {
   };
 }
 
+/** For the card window: a card that is on no page, as its tile would be. */
+function ticksFor({ prints, sync, toggle }, done) {
+  const tile = el('div');
+  setPrintsOn(tile, prints);
+  tile.append(mkPrintIcons(prints));
+  return {
+    tile() {
+      sync(tile);
+      return tile;
+    },
+    toggle(key, off) {
+      toggle(key, off);
+      done();
+    },
+  };
+}
+
 /**
  * What a press of the result's button does. A new tick is stored only when the card is in
  * the list its page shows now: the search files can be days older (api/still-listed.js).
  */
-function pressing({ act, result, where, paint, onDone }) {
+function pressing({ act, result, where, paint, onDone, look }) {
   let checking = false;
   /** Nothing was stored, and why. `forGood`: the text takes the button's place, and its focus. */
   function refuse(text, forGood) {
@@ -99,6 +117,13 @@ function pressing({ act, result, where, paint, onDone }) {
       }
     }
     act.querySelector('.sr-why')?.remove();
+    checking = true;
+    const versions = await todo.versions?.().catch(() => null);
+    checking = false;
+    if (versions) {
+      look(ticksFor(versions, () => onDone(todo)));
+      return;
+    }
     todo.run();
     onDone(todo);
   };
@@ -123,7 +148,8 @@ export function mkRow(result, where, onDone) {
   const shown = { name: meta.name.en, native: null, setName: card.set.name, localId: card.num || '—', badge };
   art.append(mkArt({ ...shown, color: meta.langColor, symSrc: meta.symSrc }, meta.imgSources));
   // A second button in this one ("try the scan again") cannot be; the preview tries again.
-  art.addEventListener('click', () => openPreview(meta, { cardId: id, ownSet: inSets, here: where }));
+  const look = (ticks = null) => openPreview(meta, { cardId: id, ownSet: inSets, here: where }, null, ticks);
+  art.addEventListener('click', () => look());
 
   const text = el('div', 'sr-text'),
     name = el('div', 'sr-name', meta.name.en),
@@ -140,7 +166,7 @@ export function mkRow(result, where, onDone) {
     act = el('div', 'sr-act');
   node.append(art, text, price, act);
 
-  const press = pressing({ act, result, where, paint: () => paint(), onDone });
+  const press = pressing({ act, result, where, paint: () => paint(), onDone, look });
 
   function paint() {
     also.replaceChildren(...statusOf(result).map(line => el('div', line.startsWith('Owned') ? 'sr-owned' : '', line)));

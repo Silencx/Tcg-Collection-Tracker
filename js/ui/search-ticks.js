@@ -28,15 +28,16 @@ import { MAIN, msetExists, msetIds } from '../msets.js';
 import { LANGUAGES } from '../config.js';
 import { cardIsSpecies, dexByNameFrom } from '../api/match-model.js';
 import { hasOwnSets } from '../api/printed-model.js';
-import { inEnglishList, inPokemonList, inSetList } from '../api/still-listed.js';
+import { inEnglishList, inPokemonList, inSetList, variantsInSet } from '../api/still-listed.js';
 import { allParts, inParts } from '../api/themes-model.js';
 import { themesNow } from '../api/themes.js';
-import { binderCard, tickInBinder } from './binder.js';
+import { binderCard, binderVersions, tickInBinder } from './binder.js';
 import { ownedIn, setName } from './also-in.js';
 import { binderLabel, masterLabel, statusLines } from './also-in-model.js';
 import { bulkMaster } from './masterset.js';
 import { msetName } from './mset-model.js';
-import { applyCard } from './prints-model.js';
+import { applyCard, applyPrint, printId, printsOf, tracksPrints } from './prints-model.js';
+import { syncChips } from './prints-ui.js';
 import { chooseWithUndo } from './tms.js';
 import { bulkTicks, offerUndo } from './undo.js';
 
@@ -61,13 +62,35 @@ function pokemonOf(result) {
   return result.pokemon;
 }
 
-/** Tick or untick the whole card; prints are named on the collection's own page. */
-function flip(book, where, id, save) {
-  bulkTicks(book, where, save, () => applyCard(book.cards, book.prints, id, !book.cards.has(id)));
-}
+/**
+ * `listed` is asked before a new tick only: one that is there can always be taken away.
+ * `versions`: resolves to what the card window needs to tick them, or null: the card has one.
+ */
+const tick = (on, run, listed, versions) => ({ label: on ? '✓ Ticked' : 'Tick', on, run, versions, ...(!on && listed && { listed }) });
 
-/** `listed` is asked before a new tick only: one that is there can always be taken away. */
-const tick = (on, run, listed) => ({ label: on ? '✓ Ticked' : 'Tick', on, run, ...(!on && listed && { listed }) });
+/**
+ * The versions of a card in Sets or a Master set, ticked by the same rules as on its page.
+ * @param {{cards:Set, prints:Set}} book
+ * @param {(mutate:() => void) => void} bulk saves, and offers to undo it
+ * @returns {Promise<{prints:object[], sync:(tile:Element)=>void, toggle:(key:string|null, off?:boolean)=>void}|null>}
+ */
+async function versionsOf({ id, badge, card }, { cards, prints }, bulk) {
+  if (state.printView === 'off' || badge === 'JP') return null; // the Japanese lists name none
+  const lang = LANGUAGES.find(l => l.badge === badge).code,
+    list = printsOf(await variantsInSet(card.id, card.set.id, lang)),
+    keys = list.map(p => p.key);
+  if (!tracksPrints(list)) return null;
+  return {
+    prints: list,
+    sync: tile => syncChips(tile, prints, id, keys, cards.has(id)),
+    toggle: (key, off) =>
+      bulk(() =>
+        key
+          ? applyPrint(cards, prints, id, key, !prints.has(printId(id, key)), keys)
+          : applyCard(cards, prints, id, !off && !cards.has(id)),
+      ),
+  };
+}
 const openBinderPage = id => document.dispatchEvent(new CustomEvent('tcg:open-binder', { detail: { id } }));
 
 const ADD = '+ Add';
@@ -125,11 +148,13 @@ function inMaster(result, mset = MAIN) {
     { cards, prints } = msetTicks(mset),
     on = cards.has(id),
     { names, byPart, tracked } = tracking(set, result);
+  const bulk = mutate => bulkMaster(nameOf(mset), mutate, mset);
   if (on || (tracked && set.langs.includes(badge)))
     return tick(
       on,
-      () => bulkMaster(nameOf(mset), () => applyCard(cards, prints, id, !cards.has(id)), mset),
+      () => bulk(() => applyCard(cards, prints, id, !cards.has(id))),
       () => (byPart ? inEnglishList(card.id) : inPokemonList(card.id, badge, names)),
+      () => versionsOf(result, { cards, prints }, bulk),
     );
   if (tracked) return { label: `+ Add ${languageName(badge)}`, adds: `${languageName(badge)} cards`, run: () => addLanguage(mset, badge) };
   const name = pokemonOf(result);
@@ -148,17 +173,20 @@ const setBook = {
   },
 };
 
-function inSets({ id, badge, card }) {
+function inSets(result) {
+  const { id, badge, card } = result;
   const place = { mode: 'set', set: card.set.id, lang: LANGUAGES.find(l => l.badge === badge).code };
   const save = () => {
     saveSsPrints();
     saveSetChk();
     rememberPlace(place);
   };
+  const bulk = mutate => bulkTicks(setBook, 'Sets', save, mutate);
   return tick(
     state.ssChecked.has(id),
-    () => flip(setBook, 'Sets', id, save),
+    () => bulk(() => applyCard(setBook.cards, setBook.prints, id, !setBook.cards.has(id))),
     () => inSetList(card.id, place.set, place.lang),
+    () => versionsOf(result, setBook, bulk),
   );
 }
 
@@ -180,14 +208,19 @@ function inBinder(result, binder = MAIN) {
   }
   // Its page first explains what a tick means now, and a tick from here would hide that.
   if (!tmsOwnedKnown(binder)) return { label: 'Open binder', run: () => openBinderPage(binder), leaves: true };
-  return tick(has === 'owned', () => tickInBinder(id, binder));
+  return tick(
+    has === 'owned',
+    () => tickInBinder(id, binder),
+    null,
+    async () => binderVersions(id, binder),
+  );
 }
 
 /**
  * What the button of a result does now.
  * @param {string} where 'set', 'master:<id>' or 'tms:<id>'
  * @param {{id:string, badge:string, card:object}} result
- * @returns {{label:string, adds?:string, on?:boolean, run:()=>void, listed?:()=>Promise<boolean|null>, leaves?:boolean} | {why:string}}
+ * @returns {{label:string, adds?:string, on?:boolean, run:()=>void, listed?:()=>Promise<boolean|null>, versions?:()=>Promise<object|null>, leaves?:boolean} | {why:string}}
  *   `adds`: what else comes along with this card. `on`: it is a tick, and this is its state. `listed`: to be asked before `run`; only a
  *   true answer lets it go on. `leaves`: it opens a page. `why`: there is no button
  */

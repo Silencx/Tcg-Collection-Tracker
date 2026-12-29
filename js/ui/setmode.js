@@ -22,7 +22,7 @@ import { router } from '../api/router.js';
 import { hostedEnKey, listedImageBase, standInBase } from '../api/card-image-model.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
 import { loadOverrides } from '../api/overrides.js';
-import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles } from './tile.js';
+import { cardIdOf, mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles, versionsSplit } from './tile.js';
 import { openPreview } from './preview.js';
 import { expansionCard } from './expansion-card.js';
 import { imgMeta } from '../api/img-cache.js';
@@ -54,7 +54,10 @@ import {
   expandMeta,
   checklistRows,
 } from './prints-model.js';
-import { setTotalTarget, syncSetTotal } from './set-total.js';
+import { createListTools } from './list-tools.js';
+import { dexFinder } from '../api/match-model.js';
+import { sortCards } from './mset-model.js';
+import { setTotals } from './set-total-model.js';
 import { bulkTicks } from './undo.js';
 import { createTickView } from './tick-view.js';
 
@@ -161,29 +164,6 @@ function renderPicker(root) {
   paintPickerList(list);
 }
 
-/** The open set's part of the row under the tabs: the way back, and which set it is. */
-function renderSetBar() {
-  const bar = document.getElementById('set-bar');
-  if (!bar) return;
-  bar.textContent = '';
-  const back = el('button', 'bar-btn', '‹ All sets');
-  back.type = 'button';
-  back.addEventListener('click', changeSet);
-  bar.appendChild(back);
-  if (openSet?.symbol) {
-    const sym = el('img', 'set-bar-sym');
-    sym.src = openSet.symbol;
-    sym.alt = '';
-    sym.onerror = () => sym.remove();
-    bar.appendChild(sym);
-  }
-  bar.appendChild(el('span', 'set-bar-name', openSetName() || ''));
-  if (openSet?.releaseDate) {
-    bar.appendChild(el('span', 'set-bar-date', formatSetDate(openSet.releaseDate)));
-  }
-  document.getElementById('set-view').append(tickView.el);
-}
-
 /** The open set's progress, in its own language. */
 const openTally = () =>
   setTally(
@@ -193,19 +173,6 @@ const openTally = () =>
     setSize(openSet?.count || state.ssCardCounts[state.ssTarget]),
     openCards.map(c => String(c.localId)),
   );
-
-/** On a phone, above the cards: the way back, which set it is, and how far. */
-function phoneTitle() {
-  const title = el('div', 'phone-title'),
-    back = el('button', 'set-back', '‹ All'),
-    count = el('span', 'phone-title-count');
-  back.type = 'button';
-  back.setAttribute('aria-label', 'All sets');
-  back.addEventListener('click', changeSet);
-  count.id = 'set-count'; // renderSetStats
-  title.append(back, el('h2', '', openSetName() || ''), count);
-  return title;
-}
 
 function paintPickerList(list) {
   list.textContent = '';
@@ -270,7 +237,7 @@ export function chooseSet(setId) {
 let listY = 0; // where the set list was when a set was chosen from it
 
 /** Back to the list of sets. */
-function changeSet() {
+export function changeSet() {
   // ORDER IS LOAD-BEARING: saveSetTarget fires 'tcg:settings-changed', which main.js
   // uses to re-apply the page title — and the title for this mode is openSetName().
   // Clearing openSet after that call left the h1 reading the set you had just left.
@@ -365,9 +332,11 @@ function cardTile(card, def, print = null) {
   };
   const tile = mkTile({
     ...shown,
+    label: card.name,
     art: mkArt(shown, meta.imgSources),
     print,
-    chips: !print && state.printView === 'chips' ? openPrints.get(cardId) : null,
+    chips: !print && state.printView !== 'off' ? openPrints.get(cardId) : null,
+    list: state.listView,
     variants: card.variants,
     note: card.via ? openNote?.card || 'Copied from another set' : null,
   });
@@ -404,11 +373,15 @@ const shownTiles = () => tiles(':not(.tile-out)');
 
 // All / Missing / Owned. Another set starts at All again (renderSetMode), unless Home asked
 // for its missing cards.
-const tickView = createTickView(book, () => {
-  tiles().forEach(tickView.place);
-  syncEmptyView();
-  renderSetStats();
-});
+const tickView = createTickView(
+  book,
+  () => {
+    tiles().forEach(tickView.place);
+    syncEmptyView();
+    renderSetStats();
+  },
+  (tile, seen) => tools.fits(tile, seen),
+);
 
 let askedView = null;
 /** Open the chosen set on a view (Home's "Show missing cards"). */
@@ -423,7 +396,11 @@ function syncEmptyView() {
   const note = el(
     'p',
     'empty-note',
-    tickView.view === 'owned' ? 'You have no card of this set yet.' : 'Nothing is missing: you have every card.',
+    tools.filtering
+      ? 'No card fits these filters.'
+      : tickView.view === 'owned'
+        ? 'You have no card of this set yet.'
+        : 'Nothing is missing: you have every card.',
   );
   note.id = 'set-empty';
   app().append(note);
@@ -441,10 +418,10 @@ function installTiles(root) {
           : applyCard(state.ssChecked, state.ssPrints, cardId, !state.ssChecked.has(cardId)),
       ),
     restore: (tile, cardId, ticks) => changeCard(tile, () => writeTicks(state.ssChecked, state.ssPrints, cardId, ticks)),
-    preview(cardId, print) {
+    preview(cardId, print, ticks) {
       const def = openLanguage();
       const card = openCards.find(c => `${def.badge}_${c.id}` === cardId);
-      if (card) openPreview(cardMeta(card, def), { cardId, ownSet: true, print, here: 'set' });
+      if (card) openPreview(cardMeta(card, def), { cardId, ownSet: true, print, here: 'set' }, null, ticks);
     },
   });
 }
@@ -469,19 +446,74 @@ function setPrintStats(badge) {
   return { total, done, slots };
 }
 
+// The order of an open set; another set starts by number again.
+let order = 'number';
+
+const tools = createListTools({
+  orders: [
+    ['Card number', 'number', 'number-'],
+    ['Pokédex', 'dex', 'dex-'],
+    ['Name', 'name', 'name-'],
+    ['Price', 'price', 'price-'],
+  ],
+  order: () => order,
+  setOrder(next) {
+    order = next;
+    placeInOrder();
+  },
+  resort: () => placeInOrder(),
+  tiles: () => tiles(),
+  refilter() {
+    tiles().forEach(tickView.place);
+    syncEmptyView();
+    renderSetStats();
+  },
+});
+
+/** Put the tiles on the page in the chosen order. */
+function placeInOrder() {
+  const grid = app()?.querySelector('.cards-grid');
+  if (!grid) return;
+  const badge = openBadge(),
+    at = new Map(openCards.map((c, i) => [`${badge}_${c.id}`, i])),
+    dexOf = order.startsWith('dex') ? dexFinder(state.speciesCatalog, state.nativeNames[badge]) : () => null;
+  const cards = tiles().map(tile => {
+    const i = at.get(cardIdOf(tile));
+    // By number is the order the set comes in: TG01 and the like go after the rest.
+    return { tile, name: openCards[i].name, num: String(i + 1), dex: dexOf(openCards[i].name), price: tools.priceOfTile(tile) };
+  });
+  grid.append(...sortCards(cards, order).map(c => c.tile));
+}
+
+/** The open set, for the panel above its cards (list-tools.js). */
+function pricedSet(def) {
+  const cards = openCards.map(c => ({ id: `${def.badge}_${c.id}`, keys: printsOf(c.variants).map(p => p.key) }));
+  return {
+    id: `${def.badge}_${openSet?.id}`,
+    name: openSetName(),
+    cards,
+    ownSet: true,
+    count() {
+      const { cards: have, total } = openTally(),
+        pr = state.printView === 'off' ? null : setPrintStats(def.badge);
+      const partly = openCards.filter(c => tickView.isPartly(`${def.badge}_${c.id}`)).length;
+      return { have, total: total ?? cards.length, partly, versions: pr && [pr.done, pr.total] };
+    },
+    missing: () => cards.filter(c => !state.ssChecked.has(c.id)),
+    totals: prices => setTotals(cards, prices, state.ssChecked, state.ssPrints, { perPrint: state.printView !== 'off' }),
+    meta(id) {
+      const card = openCards.find(c => `${def.badge}_${c.id}` === id);
+      return card ? cardMeta(card, def) : null;
+    },
+  };
+}
+
 /** The one place that recomputes the header numbers, from the checklist. */
 function renderSetStats() {
   const badge = openBadge();
   const prog = openTally();
 
   const pr = state.printView !== 'off' && openSet?.id === state.ssTarget ? setPrintStats(badge) : null;
-  const stats = document.getElementById('stats');
-  if (stats) {
-    stats.textContent = prog.total ? `${prog.cards}/${prog.total}` : `${prog.cards}`;
-    stats.appendChild(el('span', 'sr-only', ' cards'));
-    if (pr) stats.appendChild(el('span', 'stats-prints', ` · ${pr.done}/${pr.total} versions`));
-    document.getElementById('set-count')?.replaceChildren(...[...stats.childNodes].map(n => n.cloneNode(true)));
-  }
   tickView.count({
     all: prog.total ?? openCards.length,
     missing: openCards.filter(c => tickView.isMissing(`${badge}_${c.id}`)).length,
@@ -493,7 +525,7 @@ function renderSetStats() {
   const shown = shownTiles();
   const allTicked = shown.length > 0 && shown.every(t => t.classList.contains('done'));
   syncTickAll('set', { allTicked, anyTicked: prog.cards > 0, view: tickView.view });
-  syncSetTotal();
+  tools.sync();
 }
 
 // ── NO LANGUAGE FILTER HERE, DELIBERATELY ─────────────────────────────────────
@@ -579,20 +611,15 @@ function setLanguage(setId) {
   return owner?.code || 'en';
 }
 
-// What only makes sense with a set open. applyModeUI (main.js) works per MODE and has shown
-// all of it; this holds until the next mode switch.
-const OPEN_SET_PARTS = ['stats', 'set-view', 'print-menu', 'print-items', 'more-menu', 'more-set'];
-function showOpenSetParts(on) {
-  document.body.classList.toggle('set-open', on);
-  for (const id of OPEN_SET_PARTS) document.getElementById(id).style.display = on ? '' : 'none';
-}
+/** The buttons above the cards and More have nothing to work on until the set is there (css). */
+const showOpenSetParts = on => document.body.classList.toggle('set-open', on);
 
 let openRun = 0; // counts renderSetMode calls, see isCurrent there
 
 /** No set chosen: the list of sets. */
 async function openPicker(root, isCurrent) {
   showOpenSetParts(false);
-  setTotalTarget(null);
+  tools.show(null);
   root.replaceChildren(el('p', 'set-loading', 'Loading sets…'));
   try {
     await loadPickerMeta();
@@ -622,7 +649,7 @@ function showSetError(root, err) {
   const retry = el('button', 'banner-retry-btn', '↺ Retry');
   retry.addEventListener('click', () => renderSetMode());
   fail.appendChild(retry);
-  root.replaceChildren(phoneTitle(), fail);
+  root.replaceChildren(fail);
 }
 
 /** Entry point, called by main.js's MODE_ENTER. Idempotent. */
@@ -650,14 +677,14 @@ export async function renderSetMode() {
     return;
   }
 
-  renderSetBar(); // the way back, also when loading takes long or fails
   showOpenSetParts(false);
   forgetSet(); // or Untick all would name the last set
-  root.replaceChildren(phoneTitle(), el('p', 'set-loading', 'Loading cards…'));
+  root.replaceChildren(el('p', 'set-loading', 'Loading cards…'));
   tickView.reset();
   if (askedView) tickView.set(askedView);
   askedView = null;
-  setTotalTarget(null); // the last set's prices stop loading
+  tools.show(null); // the last set's prices stop loading
+  order = 'number';
 
   let res;
   try {
@@ -690,6 +717,9 @@ export async function renderSetMode() {
   document.dispatchEvent(new CustomEvent('tcg:set-loaded'));
   paintSet(root);
 }
+
+/** What stands beside the open set's name (list-head.js). */
+export const openSetInfo = () => ({ symbol: openSet?.symbol, note: openSet?.releaseDate && formatSetDate(openSet.releaseDate) });
 
 /** The chosen set's display name, for main.js's per-mode title table. */
 export function openSetName() {
@@ -739,14 +769,16 @@ export function setModeChecklist() {
 function paintSet(root) {
   root.textContent = '';
   installTiles(root);
-  renderSetBar();
+  document.getElementById('set-view').append(tickView.el);
+  document.getElementById('set-filter').append(tools.button);
   showOpenSetParts(true);
   // ONE tile per card, in the set's own language. This used to be one tile per card per
   // language — 12× the DOM, 11 of them guaranteed 404s for any single-namespace set, and
   // a question the picker had already answered.
   const code = openSet?.lang || setLanguage(state.ssTarget);
   const def = LANGUAGES.find(l => l.code === code) || LANGUAGES[0];
-  root.append(phoneTitle());
+  tools.begin(`${def.badge}_${openSet?.id}`);
+  root.append(tools.el);
   openNote = copiedNote(openCards, def.label.replace(/\s*\([^)]*\)\s*$/, ''));
   if (openNote) root.appendChild(el('p', 'set-note', openNote.set));
   const grid = el('div', 'cards-grid');
@@ -757,20 +789,17 @@ function paintSet(root) {
   }
   for (const card of openCards) {
     const list = openPrints.get(`${def.badge}_${card.id}`);
-    // Tiles view: one tile per print, in place of the card's single tile.
-    if (list && state.printView === 'tiles') {
+    // Split: one tile per print, in place of the card's single tile.
+    if (list && versionsSplit()) {
       for (const pr of list) grid.appendChild(cardTile(card, def, pr));
     } else {
       grid.appendChild(cardTile(card, def));
     }
   }
   root.appendChild(grid);
+  if (order !== 'number') placeInOrder();
   syncEmptyView();
-  setTotalTarget({
-    setKey: `${def.badge}_${openSet?.id}`,
-    name: openSetName(),
-    cards: openCards.map(c => ({ id: `${def.badge}_${c.id}`, keys: printsOf(c.variants).map(p => p.key) })),
-  });
+  tools.show(pricedSet(def));
   renderSetStats();
 }
 

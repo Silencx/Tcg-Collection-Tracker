@@ -1,7 +1,7 @@
 // =============================================================================
 // ui/mset-order.js — the order of a master set: newest or oldest sets first, or all its cards
-// in one list by picture, name or number. The choice in Sort and filter, and those lists
-// themselves. Each set has its own order.
+// in one list by name, number, Pokédex number or price. The same pictures can stand together in each of them, also
+// in one list. Filters has the choices (list-tools.js); this makes those lists. Each set has its own order.
 //
 // masterset.js draws the sets either way. For one list the finished tiles are
 // taken out of their sets and into one grid, so a tile is the same in both, and the Japanese
@@ -9,47 +9,24 @@
 // =============================================================================
 
 import { state } from '../state.js';
-import { byPicture, lookOf } from '../api/looks-model.js';
+import { dexFinder } from '../api/match-model.js';
+import { byPicture, lookOf, samePictures } from '../api/looks-model.js';
 import { loadLooks, looksNow } from '../api/looks.js';
 import { cardIdOf } from './tile.js';
 import { el } from './dom.js';
-import { isFlat, ORDERS, sortCards } from './mset-model.js';
+import { byOf, hasLook, sortCards } from './mset-model.js';
 import { record as recordNotice } from './notify.js';
-
-const LABELS = {
-  new: 'Newest sets first',
-  old: 'Oldest sets first',
-  look: 'Same picture together',
-  name: 'Name, then number',
-  number: 'Number, then name',
-};
 
 const dates = new WeakMap(); // tile → when its set came out
 
 /** What an order needs before anything is drawn. Never rejects. */
 export async function loadOrder(order) {
-  if (order === 'look' && !(await loadLooks()))
+  if (hasLook(order) && !(await loadLooks()))
     recordNotice(
       "Couldn't load which cards have the same picture, so only languages are together. To retry: reload the page.",
       'banner-amber',
       { once: 'looks-failed' },
     );
-}
-
-/** @param {string} order the set's own @param {(order:string) => void} onPick */
-export function renderOrderMenu(order, onPick) {
-  document.getElementById('ms-order')?.replaceChildren(
-    ...ORDERS.map(id => {
-      const b = el('button', 'menu-item menu-choice', LABELS[id]);
-      b.type = 'button';
-      b.setAttribute('aria-pressed', String(id === order));
-      b.addEventListener('click', () => id !== order && onPick(id));
-      return b;
-    }),
-  );
-  // There are no sets to collapse in one list.
-  const collapse = document.getElementById('more-collapse-all');
-  if (collapse) collapse.hidden = isFlat(order);
 }
 
 /** The set a card is from: its heading is gone. */
@@ -61,15 +38,24 @@ function nameSet(tile) {
   tile.querySelector('.card-name').after(line);
 }
 
+function inOrder(cards, order) {
+  const by = byOf(order);
+  if (by === 'new' || by === 'old') return byPicture(cards, by === 'new');
+  const sorted = sortCards(cards, by);
+  return hasLook(order) ? samePictures(sorted) : sorted;
+}
+
 /**
  * Take every tile on the page into one block, in an order of single cards. Called again when
  * more sets were added.
- * @param {'look'|'name'|'number'} order
+ * @param {import('./mset-model.js').Order} order one of single cards
  * @param {() => HTMLElement} mkBlock an empty set block
+ * @param {(tile:HTMLElement) => number|null} priceOf
  */
-export function gatherCards(container, order, mkBlock) {
+export function gatherCards(container, order, mkBlock, priceOf) {
   const sets = [...container.querySelectorAll('.set-block:not(.looks-block)')];
-  if (!sets.length) return;
+  let all = container.querySelector('.looks-block');
+  if (!sets.length && !all) return;
   for (const block of sets) {
     const date = Number(block.dataset.date ?? block.dataset.releaseDate) || NaN;
     for (const tile of block.querySelectorAll('.card[data-id]')) {
@@ -77,7 +63,9 @@ export function gatherCards(container, order, mkBlock) {
       nameSet(tile);
     }
   }
+  const by = byOf(order);
   const tiles = [...container.querySelectorAll('.card[data-id]')];
+  const dexOf = by.startsWith('dex') ? dexFinder(state.speciesCatalog) : () => null;
   const cards = tiles.map(tile => {
     const id = cardIdOf(tile);
     const meta = state._meta.get(id);
@@ -87,16 +75,16 @@ export function gatherCards(container, order, mkBlock) {
       look: lookOf(id, looksNow()),
       bare: !meta?.imgSources?.length,
       name: meta?.name.en || '',
+      dex: dexOf(meta?.name.en),
+      price: by.startsWith('price') ? priceOf(tile) : null,
       num: meta?.num.replace(/^#—?/, '') || '', // '#—' is a card without one
     };
   });
-  let all = container.querySelector('.looks-block');
   if (!all) {
     all = mkBlock();
     all.classList.add('looks-block');
     sets[0].before(all);
   }
-  const sorted = order === 'look' ? byPicture(cards, true) : sortCards(cards, order);
-  all.querySelector('.cards-grid').append(...sorted.map(c => c.tile));
+  all.querySelector('.cards-grid').append(...inOrder(cards, order).map(c => c.tile));
   container.querySelectorAll('.era-label, .set-block:not(.looks-block)').forEach(n => n.remove());
 }

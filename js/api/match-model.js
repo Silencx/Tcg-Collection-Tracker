@@ -85,3 +85,28 @@ export function dexByNameFrom(catalog) {
   for (const s of catalog || []) if (s?.name && Number.isInteger(s.dex)) map.set(s.name, s.dex);
   return map;
 }
+
+/**
+ * Pokédex number by the name on a card: of the first Pokémon it names. A name in Japanese,
+ * Korean or Chinese has no spaces to look between, so there the longest one that is in it.
+ * @param {Array<{name:string, dex:number}>} catalog state.speciesCatalog
+ * @param {Object<string,string>} [native] English name → the name in the language of the cards
+ * @returns {(name:string) => number|null} null: no Pokémon, or not known
+ */
+export function dexFinder(catalog, native = {}) {
+  const names = (catalog || []).flatMap(({ name, dex }) =>
+    [...new Set([name, native[name]])].filter(Boolean).map(n => ({ dex, n, low: n.toLowerCase(), apart: /[a-z]/i.test(n) })),
+  );
+  const known = new Map();
+  return name => {
+    const low = String(name || '').toLowerCase();
+    if (!known.has(low)) {
+      const hits = names
+        .map(p => ({ ...p, at: low.indexOf(p.low) }))
+        .filter(p => p.at >= 0 && (!p.apart || namesSpecies(name, p.n)))
+        .sort((a, b) => a.at - b.at || b.low.length - a.low.length);
+      known.set(low, hits[0]?.dex ?? null);
+    }
+    return known.get(low);
+  };
+}

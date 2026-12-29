@@ -10,16 +10,27 @@
 import { BADGE_ORDER } from '../config.js';
 import { PART_KINDS } from '../api/themes-model.js';
 
-/** @typedef {'new'|'old'|'look'|'name'|'number'} Order */
+/** @typedef {'new'|'old'|'name'|'name-'|'number'|'number-'|'dex'|'dex-'|'price'|'price-'} By  '-' = turned around */
+/** @typedef {string} Order  a By; with the same pictures together 'look:' before it, and 'look' is 'look:new' */
 /** @typedef {{name:string, pokes:string[], parts:[string,string][], langs:string[],
  *    cameos:boolean, order:''|Order, made:number}} Mset
  *    `name` '' = called after what is in it; `order` '' = never chosen */
 
 /** The orders of a set's cards. The first two keep the cards in their sets, under a heading. */
-export const ORDERS = ['new', 'old', 'look', 'name', 'number'];
+const BYS = ['new', 'old', 'name', 'number', 'name-', 'number-', 'dex', 'dex-', 'price', 'price-'];
+const LOOK = 'look';
+
+/** 'look' alone is how it was stored when "same picture" was an order of its own. @returns {Order} */
+export const orderOf = (by, look) => (!look ? by : by === 'new' ? LOOK : `${LOOK}:${by}`);
+export const ORDERS = [...BYS, ...BYS.map(by => orderOf(by, true))];
+
+/** Do the same pictures stand together? */
+export const hasLook = order => order.startsWith(LOOK);
+/** What the cards, or the pictures, go by. @returns {By} */
+export const byOf = order => (hasLook(order) ? order.slice(LOOK.length + 1) || 'new' : order);
 
 /** Is this an order of single cards, without the sets' headings? */
-export const isFlat = order => ORDERS.indexOf(order) > 1;
+export const isFlat = order => hasLook(order) || BYS.indexOf(order) > 1;
 
 const byLocalId = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
@@ -28,20 +39,34 @@ export const inNumberOrder = (cards, numOf) =>
   [...cards].sort((a, b) => !numOf(a) - !numOf(b) || byLocalId.compare(numOf(a) || '', numOf(b) || ''));
 
 /**
- * Cards by name and then number, or by number and then name. Two that are the same in both go
- * newest first, and else stay as they were.
- * @template {{name:string, num:string, date:number}} T `date` in ms, NaN when not known: last
+ * Cards in one list. `date` in ms and `price` are the newest, and the cheapest version's; `dex` is
+ * the Pokédex number. A card without what the list goes by comes last, whichever way the list goes.
+ * @template {{name:string, num:string, date?:number, dex?:number|null, price?:number|null}} T
  * @param {T[]} cards
- * @param {'name'|'number'} order
+ * @param {string} order 'name', 'number', 'dex' or 'price', with a '-' to turn it around
  * @returns {T[]}
  */
 export function sortCards(cards, order) {
   const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
-  const byName = (a, b) => collator.compare(a.name, b.name);
-  const byNumber = (a, b) => !a.num - !b.num || collator.compare(a.num, b.num);
-  const [first, then] = order === 'name' ? [byName, byNumber] : [byNumber, byName];
-  const age = c => (Number.isNaN(c.date) ? Infinity : -c.date);
-  return [...cards].sort((a, b) => first(a, b) || then(a, b) || (age(a) < age(b) ? -1 : age(a) > age(b) ? 1 : 0));
+  const by = {
+    name: (a, b) => collator.compare(a.name, b.name),
+    number: (a, b) => collator.compare(a.num, b.num),
+    dex: (a, b) => a.dex - b.dex,
+    price: (a, b) => a.price - b.price,
+  };
+  const without = { name: () => false, number: c => !c.num, dex: c => c.dex == null, price: c => c.price == null };
+  const first = order.replace('-', ''),
+    way = order.endsWith('-') ? -1 : 1;
+  const compare = (key, way, a, b) => without[key](a) - without[key](b) || (without[key](a) ? 0 : way * by[key](a, b));
+  // One Pokémon's cards are the newest first, as in the order by set.
+  const then = { name: ['number'], number: ['name'], dex: [], price: ['name', 'number'] }[first];
+  const age = c => (Number.isFinite(c.date) ? -c.date : Infinity);
+  return [...cards].sort(
+    (a, b) =>
+      compare(first, way, a, b) ||
+      then.reduce((n, key) => n || compare(key, 1, a, b), 0) ||
+      (age(a) < age(b) ? -1 : age(a) > age(b) ? 1 : 0),
+  );
 }
 
 export const NAME_MAX = 40;

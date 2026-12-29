@@ -17,11 +17,15 @@ import { imgMeta } from '../api/img-cache.js';
 import { loadImageIndex } from '../api/local-images.js';
 import { binderPlaces, chosenKeys, groupCards, inBinderView, ownAll, placeStates, tickPlaces } from './binder-model.js';
 import { ask, confirmUntick } from './ask.js';
-import { el, tapWord } from './dom.js';
+import { button, el, tapWord } from './dom.js';
+import { createListTools } from './list-tools.js';
+import { sortCards } from './mset-model.js';
 import { openPreview } from './preview.js';
 import { applyCard, applyPrint, printOfKey, printsOf, writeTicks } from './prints-model.js';
+import { markPrint, markUnset, syncPrints } from './prints-ui.js';
+import { placeTotals } from './set-total-model.js';
 import { createTickView } from './tick-view.js';
-import { cardIdOf, langColor, mkArt, mkTile, onTiles, tilesOfCard } from './tile.js';
+import { cardIdOf, langColor, mkArt, mkTile, onTiles, setChecked, tilesOfCard, versionsSplit, markComplete } from './tile.js';
 import {
   binderBook,
   binderLabel,
@@ -79,10 +83,14 @@ function bulkOwned(mutate, id = state.bdId) {
   bulkTicks({ binder: id, cards, prints }, binderLabel(id), () => saveOwned(id), mutate);
 }
 
-const tickView = createTickView(book, () => {
-  tiles().forEach(tickView.place);
-  syncGroups();
-});
+const tickView = createTickView(
+  book,
+  () => {
+    tiles().forEach(tickView.place);
+    syncGroups();
+  },
+  (tile, seen) => tools.fits(tile, seen),
+);
 
 /** Open the binder on a view (Home's "Show missing cards"). */
 export const showBinderView = view => tickView.set(view);
@@ -118,10 +126,21 @@ function metaOf(c) {
   };
 }
 
-/** @param {'poke'|'set'} [sort] the page's own order, unless told */
-function groups(sort = state.tmsBySet ? 'set' : 'poke', chosen = state.tmsIncluded) {
-  const dex = new Map(state.speciesCatalog.map(p => [p.name, p.dex]));
-  return groupCards(binderCards(chosen), { sort, newestFirst: true, dexOf: n => dex.get(n) ?? Infinity, langs: BADGE_ORDER });
+/** Is the page in an order of groups, by Pokémon or by set? Else its cards are in one list. */
+const grouped = () => /^(poke|set)/.test(state.tmsSort);
+
+/** @param {'poke'|'poke-'|'set'|'set-'} [sort] the page's own order, unless told */
+function groups(sort = grouped() ? state.tmsSort : 'poke', chosen = state.tmsIncluded) {
+  const dex = new Map(state.speciesCatalog.map(p => [p.name, p.dex])),
+    back = sort.endsWith('-'),
+    bySet = sort.startsWith('set');
+  const way = back && !bySet ? -1 : 1;
+  return groupCards(binderCards(chosen), {
+    sort: bySet ? 'set' : 'poke',
+    newestFirst: !(back && bySet),
+    dexOf: n => (dex.get(n) ?? Infinity) * way,
+    langs: BADGE_ORDER,
+  });
 }
 
 const printOf = (c, key) => printsOf(c.variants).find(p => p.key === key) || printOfKey(key);
@@ -174,6 +193,7 @@ const tiles = () => [...app().querySelectorAll('.card[data-id]')];
 
 function mkCardTiles(c) {
   const meta = metaOf(c),
+    byPoke = state.tmsSort.startsWith('poke'),
     prints = keysOf.get(c.id)?.map(k => printOf(c, k));
   const shown = {
     cardId: c.id,
@@ -184,10 +204,12 @@ function mkCardTiles(c) {
     badge: c.lang,
     color: c.langColor,
     symSrc: meta.symSrc,
-    label: state.tmsBySet && c.pokeName ? c.pokeName : c.setName,
+    label: byPoke || !c.pokeName ? c.setName : c.pokeName,
+    under: grouped() || !c.pokeName ? null : c.setName,
+    list: state.listView,
   };
   const one = more => mkTile({ ...shown, art: mkArt(shown, meta.imgSources), variants: c.variants, ...more });
-  return prints && state.printView === 'tiles' ? prints.map(print => one({ print })) : [one({ chips: prints })];
+  return prints && versionsSplit() ? prints.map(print => one({ print })) : [one({ chips: prints })];
 }
 
 /** Show on a tile what you have of it. */
@@ -197,13 +219,12 @@ function syncPlace(tile) {
   const some = states.includes('owned'),
     unnamed = states.includes('unnamed');
   tile.classList.toggle('done', some);
-  tile.setAttribute('aria-checked', states.every(s => s === 'owned') ? 'true' : some ? 'mixed' : 'false');
-  tile.classList.toggle('prints-unset', unnamed);
-  if (unnamed) tile.title = 'You have this card. Tick the version you have.';
-  else tile.removeAttribute('title');
-  for (const chip of tile.querySelectorAll('.pchip')) {
-    chip.setAttribute('aria-pressed', String(stateOf(cardId, chip.dataset.key) === 'owned'));
-  }
+  setChecked(tile, states.every(s => s === 'owned') ? 'true' : some ? 'mixed' : 'false');
+  const own = tile.querySelector('.prow-card');
+  if (own) markPrint(own, some);
+  markUnset(tile, unnamed);
+  syncPrints(tile, key => stateOf(cardId, key) === 'owned');
+  markComplete(tile, some);
 }
 
 function changeCard(tile, mutate) {
@@ -215,10 +236,10 @@ function changeCard(tile, mutate) {
   renderStats();
 }
 
-/** A click on a card with several chosen prints is about all of them; its chips are for one. */
-function toggle(tile, cardId, key) {
+/** Without a key it is about every chosen print of the card. `off`: only ever untick. */
+function toggle(tile, cardId, key, off = false) {
   const keys = key ? [key] : placesOf(cardId);
-  const on = !keys.every(k => stateOf(cardId, k) === 'owned');
+  const on = !off && !keys.every(k => stateOf(cardId, k) === 'owned');
   changeCard(tile, () => tickPlaces(chosenBook, cardId, keys, on));
 }
 
@@ -245,13 +266,34 @@ export function tickInBinder(cardId, id) {
   bulkOwned(() => tickPlaces(lists, cardId, keys, on), id);
 }
 
-function preview(cardId, print) {
+/** For search too: the chosen versions of a card and their ticks (search-ticks.js); null when there is one. */
+export function binderVersions(cardId, id) {
+  const keys = (byPrint() && chosenKeys(binderBook(id)).get(cardId)) || [];
+  if (keys.length < 2) return null;
+  const { c } = tmsCard(cardId),
+    at = key => placeStates(binderBook(id), true)(cardId, key);
+  return {
+    prints: keys.map(k => (c ? printOf(c, k) : printOfKey(k))),
+    sync(tile) {
+      markUnset(tile, at(keys[0]) === 'unnamed');
+      syncPrints(tile, key => at(key) === 'owned');
+    },
+    toggle(key, off) {
+      const which = key ? [key] : keys,
+        on = !off && !which.every(k => at(k) === 'owned');
+      bulkOwned(() => tickPlaces(binderBook(id), cardId, which, on), id);
+    },
+  };
+}
+
+function preview(cardId, print, ticks) {
   const card = binderCards().find(c => c.id === cardId);
   if (card)
     openPreview(
       metaOf(card),
       { cardId, print, here: 'tms' },
       { label: `Remove from ${binderName(state.bdId)}`, run: () => takeOut(cardId, print) },
+      ticks,
     );
 }
 
@@ -260,7 +302,7 @@ function takeOut(cardId, key) {
   chooseWithUndo(() => (key ? applyPrint(cards, prints, cardId, key, false, placesOf(cardId)) : applyCard(cards, prints, cardId, false)));
   syncBinder();
   // The tile the preview was opened from is gone, and the focus with it.
-  if (document.activeElement === document.body) focusOn('binder-add');
+  if (document.activeElement === document.body) focusOnAdd();
 }
 
 function installTiles(root) {
@@ -273,54 +315,11 @@ function installTiles(root) {
 // ── THE PAGE ──────────────────────────────────────────────────────────────────
 
 const focusOn = id => document.getElementById(id)?.focus({ preventScroll: true });
-
-function button(cls, text, onClick) {
-  const b = el('button', cls, text);
-  b.type = 'button';
-  b.addEventListener('click', onClick);
-  return b;
-}
-
-const backButton = text => {
-  const b = button('bar-btn', text, () => document.dispatchEvent(new CustomEvent('tcg:close-binder')));
-  b.setAttribute('aria-label', 'All binders');
-  return b;
-};
-
-/** On a phone, above the cards. */
-function phoneTitle(...more) {
-  const title = el('div', 'phone-title');
-  title.append(backButton('‹ All'), ...more);
-  return title;
-}
+// There is one beside the binder's name, and one in an empty binder.
+const focusOnAdd = () => [...document.querySelectorAll('.binder-add')].find(b => b.offsetParent)?.focus({ preventScroll: true });
 
 function addButton(cls) {
-  const b = button(cls, '+ Add cards', openAdd);
-  b.id = 'binder-add';
-  return b;
-}
-
-function sortSwitch() {
-  const box = el('div', 'view-switch sort-switch');
-  box.setAttribute('role', 'group');
-  box.setAttribute('aria-label', 'Order of the cards');
-  for (const [bySet, label] of [
-    [false, 'By Pokémon'],
-    [true, 'By set'],
-  ]) {
-    const b = button('view-opt', label, () => {
-      if (state.tmsBySet === bySet) return;
-      state.tmsBySet = bySet;
-      saveBinderSort();
-      draw();
-      document.querySelector('.sort-switch .active')?.focus({ preventScroll: true });
-    });
-    const on = state.tmsBySet === bySet;
-    b.classList.toggle('active', on);
-    b.setAttribute('aria-pressed', String(on));
-    box.append(b);
-  }
-  return box;
+  return button(`${cls} binder-add`, '+ Add cards', openAdd);
 }
 
 /** What to do first, while nothing is chosen. */
@@ -340,7 +339,7 @@ function notice() {
   const close = () => {
     settleTmsOwned();
     box.remove();
-    focusOn('binder-add');
+    focusOnAdd();
   };
   const all = () => {
     bulkOwned(() => ownAll(binderBook()));
@@ -372,16 +371,61 @@ function groupBlock(g) {
 
 const placeList = () => JSON.stringify(binderPlaces(chosenBook, byPrint()).map(p => [p.cardId, p.key]));
 
-function drawBar(any) {
-  const bar = document.getElementById('tms-filter-bar');
-  bar.replaceChildren(backButton('‹ All binders'), el('strong', '', binderName(state.bdId)));
-  bar.classList.toggle('only-back', !any);
-  if (!any) return;
-  const track = el('div', 'dash-exp-track binder-track'),
-    fill = el('div', 'dash-exp-fill');
-  fill.id = 'binder-fill';
-  track.append(fill);
-  bar.append(addButton('bar-btn'), sortSwitch(), track);
+const tools = createListTools({
+  orders: [
+    ['Pokédex', 'poke', 'poke-'],
+    ['Set', 'set', 'set-'],
+    ['Card number', 'number', 'number-'],
+    ['Name', 'name', 'name-'],
+    ['Price', 'price', 'price-'],
+  ],
+  order: () => state.tmsSort,
+  setOrder(order) {
+    state.tmsSort = order;
+    saveBinderSort();
+    draw();
+  },
+  resort: () => placeInOrder(),
+  tiles: () => tiles(),
+  refilter() {
+    tiles().forEach(tickView.place);
+    syncGroups();
+  },
+});
+
+/** In an order of single cards: put the tiles on the page in it. */
+function placeInOrder() {
+  if (grouped()) return;
+  const dates = new Map(binderCards().map(c => [c.id, c]));
+  const cards = tiles().map(tile => {
+    const c = dates.get(cardIdOf(tile));
+    return { tile, name: c.pokeName || '', num: c.localId, date: Date.parse(c.releaseDate), price: tools.priceOfTile(tile) };
+  });
+  app()
+    .querySelector('.cards-grid')
+    ?.append(...sortCards(cards, state.tmsSort).map(c => c.tile));
+}
+
+/** The open binder, for the panel above its cards (list-tools.js). */
+function pricedBinder() {
+  const cards = binderCards();
+  const places = () =>
+    binderPlaces(chosenBook, byPrint()).map(p => ({ id: p.cardId, keys: p.key ? [p.key] : [], owned: p.state === 'owned' }));
+  return {
+    id: state.bdId,
+    name: binderName(state.bdId),
+    cards: cards.map(c => ({ id: c.id, keys: [] })),
+    count() {
+      const { owned, total } = countBinder();
+      return { have: owned, total };
+    },
+    missing: () => places().filter(p => !p.owned),
+    totals: prices => placeTotals(places(), prices),
+    meta(id) {
+      const card = cards.find(c => c.id === id);
+      return card ? metaOf(card) : null;
+    },
+  };
 }
 
 /** Draw the binder. */
@@ -391,39 +435,33 @@ function draw() {
   readLists();
   drawn = placeList();
   showViewSwitch(any);
-  drawBar(any);
   installTiles(root);
   if (!any) {
-    root.replaceChildren(phoneTitle(), emptyPanel());
-    document.getElementById('stats').textContent = '';
+    tools.show(null);
+    root.replaceChildren(emptyPanel());
     updateTmsPrintSelBtn();
     return;
   }
-  const count = el('span', 'phone-title-count');
-  count.id = 'binder-count';
-  const title = phoneTitle(el('h2', '', binderName(state.bdId)), count);
-  const line = el('p', 'binder-line');
-  line.id = 'binder-line';
+  const line = el('p', 'binder-line', state.listView ? 'Tick the cards you have.' : `${tapWord()} a card when you have it.`);
   const list = el('div', 'binder-groups');
-  list.append(...groups().map(groupBlock));
-  root.replaceChildren(title, ...(tmsOwnedKnown() ? [] : [notice()]), line, lostNote(), list);
+  tools.begin(state.bdId);
+  list.append(...(grouped() ? groups() : [{ title: 'All cards', cards: groups().flatMap(g => g.cards) }]).map(groupBlock));
+  root.replaceChildren(tools.el, ...(tmsOwnedKnown() ? [] : [notice()]), line, lostNote(), list);
   tiles().forEach(t => {
     syncPlace(t);
     tickView.place(t);
   });
+  tools.show(pricedBinder());
+  placeInOrder();
   renderStats();
   syncGroups();
   findLost();
 }
 
-/** The count in the bar, in the line above the cards and at each heading. */
+/** The count in the panel, in the switch and at each heading. */
 function renderStats() {
   const { owned, total } = countBinder();
-  document.getElementById('stats').replaceChildren(`${owned}/${total}`, el('span', 'sr-only', ' cards'));
-  document.getElementById('binder-count').textContent = `${owned}/${total}`;
-  document.getElementById('binder-fill').style.width = `${(owned / total) * 100}%`;
-  const what = keysOf.size ? 'cards and versions' : total === 1 ? 'card' : 'cards';
-  document.getElementById('binder-line').textContent = `You have ${owned} of ${total} ${what}. ${tapWord()} a card when you have it.`;
+  tools.sync();
   tickView.count({ all: total, missing: total - owned, owned });
   for (const block of app().querySelectorAll('.binder-group')) {
     const ids = new Set([...block.querySelectorAll('.card[data-id]')].map(cardIdOf));
@@ -442,7 +480,11 @@ function syncGroups() {
   }
   document.getElementById('binder-none')?.remove();
   if (any) return;
-  const why = tickView.view === 'owned' ? 'You have none of these cards yet.' : 'Nothing is missing: you have every card.';
+  const why = tools.filtering
+    ? 'No card fits these filters.'
+    : tickView.view === 'owned'
+      ? 'You have none of these cards yet.'
+      : 'Nothing is missing: you have every card.';
   const none = el('p', 'empty-note', why);
   none.id = 'binder-none';
   app().append(none);
@@ -452,7 +494,7 @@ function syncGroups() {
 function showViewSwitch(on) {
   const slot = document.getElementById('tms-view');
   if (!slot.firstChild) slot.append(tickView.el);
-  slot.hidden = !on;
+  document.getElementById('tms-filter').append(tools.button);
   document.body.classList.toggle('binder-open', on);
 }
 
@@ -517,6 +559,7 @@ let indexAsked = false;
 /** Show the binder. main.js calls it on every visit. @returns {Promise<void>|undefined} */
 export function renderBinder() {
   adding = false;
+  document.body.classList.remove('binder-adding');
   if (lost === 'failed') lost = null;
   if (indexAsked) {
     draw();
@@ -528,13 +571,15 @@ export function renderBinder() {
   });
 }
 
-function openAdd() {
+/** Inline-onclick target too. */
+export function openAdd() {
   adding = true;
+  document.body.classList.add('binder-adding');
   showViewSwitch(false);
   renderTMS(() => {
     renderBinder();
     window.scrollTo(0, 0);
-    focusOn('binder-add');
+    focusOnAdd();
   });
   window.scrollTo(0, 0);
   // On a phone the keyboard would cover half of the page.

@@ -16,13 +16,11 @@ import {
   msetPlace,
   msetTicks,
   rememberPlace,
-  saveFilter,
   loadCache,
   saveCache,
   clearCardCache,
   removeTmsCache,
 } from '../state.js';
-import { msetExists } from '../msets.js';
 import { LANGUAGES, BADGE_ORDER, CACHE_TTL } from '../config.js';
 import { limitlessJpUrl, tcgdexSymbolUrl } from '../api/images.js';
 import { tcgdexCardBase, standInBase, hostedEnKey } from '../api/card-image-model.js';
@@ -32,7 +30,7 @@ import { loadImageIndex, localImage } from '../api/local-images.js';
 import { getJpCards } from '../api/jp-source.js';
 import { jpImageKeyFor } from '../api/jp-model.js';
 import { printsOf, tracksPrints, printId, applyPrint, applyCard, writeTicks, printTotals, slotCount } from './prints-model.js';
-import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles, cardIdOf, JP_LANG } from './tile.js';
+import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles, cardIdOf, versionsSplit, JP_LANG } from './tile.js';
 import { openPreview } from './preview.js';
 import { clearImgFailures, imgMeta } from '../api/img-cache.js';
 import { escapeHtml, escapeUrl } from './html.js';
@@ -41,17 +39,18 @@ import { syncTickAll, el as mkEl } from './dom.js';
 import { estimateGridHeight } from './grid-height.js';
 import { seriesNames, eraKey, eraLabel } from './era-model.js';
 import { setNavReset, setNavRebuild, setNavSync, setNavFilter } from './setnav.js';
-import { bulkTicks, offerUndo } from './undo.js';
+import { bulkTicks } from './undo.js';
 import { createTickView } from './tick-view.js';
-import { gatherCards, loadOrder, renderOrderMenu } from './mset-order.js';
+import { createListTools } from './list-tools.js';
+import { setTotals } from './set-total-model.js';
+import { gatherCards, loadOrder } from './mset-order.js';
 import { toggleBlockCollapsed, applyCollapseState, resetCollapse } from './collapse.js';
 import { cacheAge } from './notify-model.js';
 import { record as recordNotice } from './notify.js';
 import { cardPlace, hasTile, mirrorTileId, mirrorLangs, cardListShare, mirrorNotice, ownSetLangs } from './mirror-model.js';
 import { getSetMeta as snapshotSetMeta } from '../api/providers/snapshot.js';
-import { inNumberOrder, isFlat, msetName, partLabel, samePart } from './mset-model.js';
+import { byOf, hasLook, inNumberOrder, isFlat, msetName, orderOf } from './mset-model.js';
 import { openMsetPicker as openMsetPickerModal } from './mset-picker.js';
-import { openLanguagePicker, renderLangSummary } from './pickers.js';
 
 // Running totals behind the "N / M collected" badge: countTicks walks the tiles once per
 // render or bulk change, and a single tick adjusts them by a delta.
@@ -86,19 +85,9 @@ function bumpBlock(block, delta) {
   }
 }
 
-// EXPLICIT ownership, not "not TMS". #stats is shared by every mode — TMS writes
-// 'N cards included' from _updateTmsStats, the dashboard doesn't use it at all — and
-// the old `appMode==='tms'` guard meant any mode that wasn't TMS got Master's numbers
-// stamped over whatever the mode actually owned.
 function renderStats() {
   if (state.appMode !== 'master') return;
-  const el = document.getElementById('stats');
-  if (el) {
-    el.textContent = `${statChecked}/${statVisible}`;
-    el.append(mkEl('span', 'sr-only', ' owned'));
-    if (state.printView !== 'off') el.append(mkEl('span', 'stats-prints', ` · ${statPrintsDone}/${statPrints} versions`));
-  }
-  renderTitle();
+  tools.sync();
   tickView.count({ all: statVisible, missing: statMissing, owned: statChecked, partly: statPartly });
   // With versions on, Print ticked prints one sheet cell per ticked print (print.js).
   const shown = new Set([...state.checked].filter(id => state._meta.has(id))); // the languages on the page
@@ -110,15 +99,47 @@ function renderStats() {
   syncTickAll('all', { allTicked: allDone, anyTicked: state.checked.size > 0, view: tickView.view });
 }
 
-/** A phone's title above the cards; on a wider screen the bar has the chips and the count. */
-function renderTitle() {
-  const back = mkEl('button', 'set-back', '‹ All');
-  back.type = 'button';
-  back.setAttribute('aria-label', 'All master sets');
-  back.addEventListener('click', () => document.dispatchEvent(new CustomEvent('tcg:close-mset')));
-  document
-    .getElementById('ms-title')
-    ?.replaceChildren(back, mkEl('h2', '', setName()), mkEl('span', 'phone-title-count', painted ? `${statChecked}/${statVisible}` : ''));
+const part = id => document.getElementById(id);
+
+const tools = createListTools({
+  orders: [
+    ['Set', 'new', 'old'],
+    ['Card number', 'number', 'number-'],
+    ['Pokédex', 'dex', 'dex-'],
+    ['Name', 'name', 'name-'],
+    ['Price', 'price', 'price-'],
+  ],
+  order: () => byOf(state.msOrder),
+  setOrder: by => setOrder(orderOf(by, hasLook(state.msOrder))),
+  resort: () => gather(part('dyn')),
+  tiles: () => [...document.querySelectorAll('#dyn .card[data-id]')],
+  langs: () => MASTER_LANGS.filter(b => state.activeLangs.has(b)),
+  refilter: showTickView,
+  extra: () => part('filter-more'),
+});
+
+/** Inline-onclick target: what is in Filters and leads away from it. */
+export function closeFilters() {
+  tools.closeFilters();
+}
+
+/** The cards on the page, for the panel above them (list-tools.js). */
+function pricedMaster() {
+  const cards = [...state._meta].map(([id, m]) => ({ id, keys: printsOf(m.variants).map(p => p.key) }));
+  return {
+    id: state.msId,
+    name: setName(),
+    cards,
+    count: () => ({
+      have: statChecked,
+      total: statVisible,
+      partly: statPartly,
+      versions: state.printView === 'off' ? null : [statPrintsDone, statPrints],
+    }),
+    missing: () => cards.filter(c => !state.checked.has(c.id)),
+    totals: prices => setTotals(cards, prices, state.checked, state.msPrints, { perPrint: state.printView !== 'off' }),
+    meta: id => state._meta.get(id) || null,
+  };
 }
 
 const setName = () => msetName(msetOf(state.msId));
@@ -135,7 +156,7 @@ async function resetAll() {
 }
 
 // ── ORDER ─────────────────────────────────────────────────────────────────────
-const newestFirst = () => state.msOrder !== 'old';
+const newestFirst = () => byOf(state.msOrder) !== 'old';
 
 /** Another order for the open set. main.js draws it again on 'tcg:msets-changed'. */
 async function setOrder(order) {
@@ -151,10 +172,7 @@ async function setOrder(order) {
  * of languages. A no-op before the first load, which draws them that way itself.
  */
 function rerenderMaster() {
-  if (!painted) {
-    renderLanguages();
-    return;
-  }
+  if (!painted) return;
   const y = window.scrollY,
     japanese = paintMaster(painted);
   window.scrollTo(0, y);
@@ -187,7 +205,9 @@ function paintMaster(data) {
     run = paintRun;
   // Saved languages this mode does not know would show an empty page for no reason.
   if (state.activeLangs.size && !MASTER_LANGS.some(b => state.activeLangs.has(b))) state.activeLangs = new Set(['EN']);
-  renderOrderMenu(state.msOrder, setOrder);
+  part('more-collapse-all').hidden = isFlat(state.msOrder); // one list has no sets
+  part('same-pictures').checked = hasLook(state.msOrder);
+  tools.begin(state.msId);
   renderBySet(data.cards, data.setNamesAll || {}, container, data.setMeta || { dates: {}, symbols: {} });
   const isCurrent = () => run === paintRun;
   // These go by Pokémon only.
@@ -195,7 +215,8 @@ function paintMaster(data) {
     add => add && state.pokemonList.length,
   );
   asianPending = parts.length > 0;
-  renderLanguages();
+  part('ms-view').append(tickView.el);
+  part('ms-filter').append(tools.button);
   gridChanged(container);
   if (!asianPending) return null;
   const all = parts.map(add => add(container, isCurrent).catch(e => console.warn('Asian cards failed:', e.message)));
@@ -206,12 +227,20 @@ function paintMaster(data) {
   });
 }
 
+/** In an order of single cards: every tile into one block. */
+function gather(container) {
+  if (!painted || !isFlat(state.msOrder)) return;
+  gatherCards(container, state.msOrder, () => mkSetBlock(setName(), setName(), null, 'c-green'), tools.priceOfTile);
+}
+
 /** The blocks on the page changed: the side panel, the collapse state and the totals follow. */
 function gridChanged(container) {
-  if (isFlat(state.msOrder)) gatherCards(container, state.msOrder, () => mkSetBlock(setName(), setName(), null, 'c-green'));
+  gather(container);
   applyCollapseState(container);
   setNavRebuild(container); // from the page: the Japanese sets land in between the others
   countTicks();
+  document.getElementById('ms-price')?.replaceChildren(tools.el);
+  tools.show(pricedMaster());
 }
 
 // Card interaction is DELEGATED: click, dblclick and change on #dyn for the whole grid,
@@ -271,7 +300,7 @@ const book = {
 // #dyn: Single set's tiles are .card too, and stay in the page (tests/pill-scope.test.mjs).
 const SHOWN_TILES = '#dyn .card[data-id]:not(.tile-out)';
 
-const tickView = createTickView(book, showTickView);
+const tickView = createTickView(book, showTickView, (tile, seen) => tools.fits(tile, seen));
 
 /** Open this mode on a view (Home's "Show missing cards"). */
 export function showMasterView(view) {
@@ -296,7 +325,7 @@ function showTickView() {
     // A new element: the browser keeps the height it last saw for the old one (--cv-h).
     const grid = old.cloneNode(false);
     grid.append(...old.childNodes);
-    setGridHeight(grid, tiles.filter(t => !t.classList.contains('tile-out')).length, gm);
+    setGridHeight(grid, gm);
     old.replaceWith(grid);
   }
   countTicks();
@@ -312,7 +341,7 @@ function showTickView() {
   stay?.scrollIntoView({ block: 'start' });
 }
 
-/** In the order by picture there is one block, so a card is what to stay at. */
+/** In an order of single cards there is one block, so a card is what to stay at. */
 const firstTileBelow = (container, top) =>
   [...container.querySelectorAll(SHOWN_TILES)].find(t => t.getBoundingClientRect().bottom > top + 8) || null;
 
@@ -320,7 +349,7 @@ const firstTileBelow = (container, top) =>
 function tilePrints(el) {
   if (el.dataset.print) return [1, state.msPrints.has(el.dataset.id) ? 1 : 0];
   const id = el.dataset.id;
-  return state.printView === 'chips' ? printTotals(state.checked, state.msPrints, id, book.keysOf(id)) : [1, state.checked.has(id) ? 1 : 0];
+  return state.printView !== 'off' ? printTotals(state.checked, state.msPrints, id, book.keysOf(id)) : [1, state.checked.has(id) ? 1 : 0];
 }
 
 /**
@@ -347,7 +376,7 @@ function installCardDelegation(container) {
       );
     },
     restore: (tile, cardId, ticks) => changeCard(tile, cardId, () => writeTicks(state.checked, state.msPrints, cardId, ticks)),
-    preview: (cardId, print) => openPreview(state._meta.get(cardId), { cardId, print, here: 'master' }),
+    preview: (cardId, print, ticks) => openPreview(state._meta.get(cardId), { cardId, print, here: 'master' }, null, ticks),
   });
 }
 
@@ -378,59 +407,8 @@ export function syncMasterTicks() {
 }
 
 // ── WHAT IS IN THE SET ───────────────────────────────────────────────────────
-// Master Set's chips ONLY. The h1 and the document title belong to main.js's
-// applyModeTitle (one table for every mode); this returns early anywhere but Master.
-function renderPokeChips() {
-  if (state.appMode !== 'master') return;
-  syncCameosUI();
-  const c = document.getElementById('poke-chips');
-  if (!c) return;
-  c.innerHTML = '';
-  const name = document.getElementById('ms-name');
-  if (name) name.textContent = state.msName; // without one the chips already say it
-  // Built as nodes, not markup: the names can come from a shared "#s=" link,
-  // which is attacker-controlled. Interpolating it into innerHTML here made a
-  // crafted share link run script in the victim's page — with access to their
-  // whole localStorage.
-  const chips = [
-    ...state.pokemonList.map(p => [p, () => removeFromSet('pokes', p, p)]),
-    ...state.msParts.map(p => [partLabel(p), () => removeFromSet('parts', p, partLabel(p))]),
-  ];
-  chips.forEach(([name, remove]) => {
-    const chip = document.createElement('span');
-    chip.className = 'poke-chip';
-    chip.appendChild(document.createTextNode(name));
-    const rm = document.createElement('button');
-    rm.className = 'poke-chip-remove';
-    rm.title = `Remove ${name}`;
-    rm.setAttribute('aria-label', rm.title);
-    rm.textContent = '×';
-    rm.addEventListener('click', remove);
-    chip.appendChild(rm);
-    c.appendChild(chip);
-  });
-  // The h1 stays STATIC rather than listing the Pokémon: every name is already a chip
-  // right below it, and a list there grows without bound. The document title does list
-  // them (main.js MODE_TITLE); a change fires 'tcg:settings-changed', which re-applies it.
-}
-
-// A change here goes through changeMset, whose 'tcg:msets-changed' makes main.js draw the set
-// again, the same as after a change from search or another tab.
-async function removeFromSet(kind, part, name) {
-  const id = state.msId,
-    same = x => (kind === 'pokes' ? x === part : samePart(x, part)),
-    at = msetOf(id)[kind].findIndex(same);
-  if (state.pokemonList.length + state.msParts.length === 1) {
-    const title = `Take out ${name}? “${setName()}” is then empty`;
-    if (!(await ask.confirm({ title, text: 'Your ticks stay.', act: 'Take out', danger: true }))) return;
-    if (state.msId !== id) return;
-  }
-  changeMset(id, { [kind]: msetOf(id)[kind].filter(x => !same(x)) });
-  offerUndo(`Removed ${name}`, () => {
-    const now = msetExists(id) ? msetOf(id)[kind] : null;
-    if (now && !now.some(same)) changeMset(id, { [kind]: [...now.slice(0, at), part, ...now.slice(at)] });
-  });
-}
+// A change goes through changeMset, whose 'tcg:msets-changed' makes main.js draw the set again,
+// the same as after a change from search or another tab.
 
 /** Inline-onclick target: add to the open set, or take out. */
 export function openMsetPicker() {
@@ -442,12 +420,20 @@ export function openMsetPicker() {
   });
 }
 
-/** Inline-onchange target (Sort and filter): the open set with or without its cameos. */
+/** Inline-onchange target (Filters): the open set with or without its cameos. */
 export function setCameos(on) {
   if (on !== state.msCameos) changeMset(state.msId, { cameos: on });
 }
 
-function syncCameosUI() {
+/** Inline-onchange target (Filters): the same pictures next to each other, whatever the order. */
+export async function setSamePictures(on) {
+  if (on !== hasLook(state.msOrder)) await setOrder(orderOf(byOf(state.msOrder), on));
+}
+
+/** The controls that follow what the set is made of. */
+function syncSetParts() {
+  const change = document.getElementById('btn-change-mset');
+  if (change) change.textContent = state.msParts.length ? 'Cards and languages' : 'Pokémon and languages';
   const row = document.getElementById('more-cameos');
   if (!row) return;
   row.hidden = !state.pokemonList.length; // an illustrator is in no picture
@@ -483,7 +469,7 @@ function noteMirrorLangs() {
 // tile in one real grid is laid out, read and thrown away again before anything is drawn.
 // Once per render, because the grids themselves are built outside the page.
 function gridMetrics(container) {
-  const FALLBACK = { cols: 7, tilePx: 280, gapPx: 10, padPx: 16 };
+  const FALLBACK = { cols: 7, tilePx: 280, gapPx: 10, padPx: 16, linePx: 48 };
   if (!container) return FALLBACK;
 
   const probe = document.createElement('div');
@@ -508,6 +494,7 @@ function gridMetrics(container) {
     art: wrap,
     label: 'M',
     variants: { normal: true },
+    list: state.listView,
   });
   probe.append(card);
   container.appendChild(probe);
@@ -521,6 +508,7 @@ function gridMetrics(container) {
     m = {
       cols: Math.max(1, tracks.length),
       tilePx: Math.round(card.getBoundingClientRect().height) || FALLBACK.tilePx,
+      linePx: card.querySelector('.prow')?.offsetHeight || 0,
       gapPx: Math.round(parseFloat(cs.rowGap) || 0),
       padPx: Math.round((parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)),
     };
@@ -645,13 +633,18 @@ function buildSetsMap(enCards, setNamesAll, setMeta = { dates: {}, symbols: {} }
 function fillSet(block, cards, gm, addCard) {
   const grid = block.querySelector('.cards-grid');
   const count = cards.reduce((n, c) => n + addCard(grid, c), 0);
-  setGridHeight(grid, count - grid.querySelectorAll('.tile-out').length, gm);
+  setGridHeight(grid, gm);
   return count;
 }
-const setGridHeight = (grid, tiles, gm) => grid.style.setProperty('--cv-h', estimateGridHeight({ cards: tiles, ...gm }) + 'px');
+function setGridHeight(grid, { linePx, ...gm }) {
+  const shown = [...grid.children].filter(t => !t.classList.contains('tile-out'));
+  // A card of the list is as high as its versions; the measured one has a single version.
+  const lines = state.listView ? shown.reduce((n, t) => n + t.querySelectorAll('.prow').length - 1, 0) : 0;
+  grid.style.setProperty('--cv-h', estimateGridHeight({ cards: shown.length, ...gm }) + lines * linePx + 'px');
+}
 
 /**
- * Add one card's tile, or in the tiles view one tile for each of its prints.
+ * Add one card's tile, or in Split one tile for each of its prints.
  * @param {object} c {cardId, name, native, names, setName, localId, badge, color, symSrc}
  * @param {{lo:(string|null)[], hi:(string|null)[]}} art image sources, best first
  * @param {{variants?:object, list?:object[]}} [prints] the card's prints, when they are known
@@ -677,7 +670,7 @@ function addTiles(grid, c, art, { variants = null, list = [] } = {}) {
       const m = state._meta.get(c.cardId);
       if (m) m.imgOk = src;
     });
-    const tile = mkTile({ ...c, art: pic, variants, label: c.name, labelTitle: c.names, ...extra });
+    const tile = mkTile({ ...c, art: pic, variants, label: c.name, labelTitle: c.names, list: state.listView, ...extra });
     syncTile(tile, book);
     tickView.place(tile);
     grid.appendChild(tile);
@@ -687,7 +680,7 @@ function addTiles(grid, c, art, { variants = null, list = [] } = {}) {
     add();
     return 1;
   }
-  if (state.printView === 'chips') {
+  if (!versionsSplit()) {
     add({ chips: list });
     return 1;
   }
@@ -805,28 +798,7 @@ function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, sym
 }
 
 // ── LANGUAGES ─────────────────────────────────────────────────────────────────
-// One summary button, not twelve pills: those were cut off on anything narrower than a
-// laptop, and 'TW' vs 'TH' vs 'SC' says little. The dialog has room for flags and names.
-function renderLanguages() {
-  const c = document.getElementById('filter-pills');
-  if (!c) return;
-  c.innerHTML = '';
-  renderLangSummary(c, {
-    available: MASTER_LANGS,
-    active: state.activeLangs,
-    onOpen: () =>
-      openLanguagePicker({
-        available: MASTER_LANGS,
-        active: state.activeLangs,
-        // Only the languages shown are built, so another choice draws the page again.
-        onChange: () => {
-          saveFilter();
-          rerenderMaster();
-        },
-      }),
-  });
-  document.getElementById('ms-view').append(tickView.el);
-}
+// Which languages the set has is chosen where the set is changed (mset-picker.js).
 
 // NEVER query the bare .filter-pill class document-wide. It is a shared STYLE class, also
 // worn by My binder's popup languages (#tms-popup-toolbar), so an unscoped
@@ -893,18 +865,19 @@ function syncEmptyNotice(container) {
   const note = document.createElement('div');
   note.id = 'ms-empty';
   note.className = 'empty-note';
-  if (statVisible)
+  if (statVisible && tools.filtering) note.textContent = 'No card fits these filters.';
+  else if (statVisible)
     note.textContent = tickView.view === 'owned' ? 'You have none of these cards yet.' : 'Nothing is missing: you have every card here.';
   else if (!state.pokemonList.length && !state.msParts.length) {
-    // On a phone the other + Add is inside Sort and filter.
+    // On a phone the other + Add is inside Filters.
     const add = mkEl('button', 'poke-add-btn', '+ Add');
     add.type = 'button';
     add.addEventListener('click', openMsetPicker);
     note.append(mkEl('p', '', 'This master set is empty.'), add);
-  } else if (!state.activeLangs.size) note.textContent = 'No language is shown. Choose one with the language button.';
+  } else if (!state.activeLangs.size) note.textContent = 'This master set has no language. Choose one under ••• → Pokémon and languages.';
   else
     note.textContent = state.pokemonList.length
-      ? 'No cards in these languages. Choose others with the language button.'
+      ? 'No cards in these languages. Choose others under ••• → Pokémon and languages.'
       : 'No cards in these languages. Illustrators and themes have no Asian cards.';
   container.appendChild(note);
 }
@@ -1130,6 +1103,7 @@ async function buildAll(forceRefresh) {
   const run = ++loadRun,
     isCurrent = () => run === loadRun;
   const container = clearGrid();
+  tools.show(null);
   painted = null;
   asianPending = false;
   resetCollapse(); // a new list starts open; the same list drawn again keeps its state
@@ -1210,4 +1184,4 @@ async function clearCache() {
 // ── PUBLIC API ────────────────────────────────────────────────────────────────
 // main.js calls the renders directly and publishes the inline-onclick handlers on
 // window (see main.js GLOBAL HANDLERS).
-export { buildAll, renderPokeChips, renderStats, rerenderMaster, clearCache, doRefresh, resetAll, selectAll };
+export { buildAll, syncSetParts, renderStats, rerenderMaster, clearCache, doRefresh, resetAll, selectAll };

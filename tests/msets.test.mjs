@@ -1,9 +1,22 @@
 // Several Master sets, with the real state.js: each keeps its own ticks, and the first one the
 // storage it always had.
+import { dexFinder } from '../js/api/match-model.js';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHKSTORE, CHKPRINTSTORE, POKESTORE, FILTERSTORE } from '../js/config.js';
-import { inNumberOrder, msetName, madeOf, readMset, sameContents, sortCards } from '../js/ui/mset-model.js';
+import {
+  ORDERS,
+  byOf,
+  hasLook,
+  inNumberOrder,
+  isFlat,
+  msetName,
+  madeOf,
+  orderOf,
+  readMset,
+  sameContents,
+  sortCards,
+} from '../js/ui/mset-model.js';
 
 const store = new Map();
 globalThis.localStorage = new Proxy(
@@ -167,6 +180,15 @@ test('each set has its own order, and one that never chose keeps the old choice 
   assert.equal(readMset({ order: 'random' }).order, '');
 });
 
+test('the same pictures can stand together in every order, and "look" from before still reads', () => {
+  for (const order of ORDERS) {
+    assert.equal(orderOf(byOf(order), hasLook(order)), order);
+    assert.equal(readMset({ order }).order, order);
+  }
+  assert.deepEqual([byOf('look'), hasLook('look'), isFlat('look')], ['new', true, true]);
+  assert.deepEqual([orderOf('name-', true), byOf('look:name-'), isFlat('new')], ['look:name-', 'name-', false]);
+});
+
 test('by name the numbers decide, and by number the names', () => {
   const card = (name, num, date = 1) => ({ name, num, date });
   const cards = [
@@ -181,6 +203,52 @@ test('by name the numbers decide, and by number the names', () => {
   const show = order => sortCards(cards, order).map(c => `${c.name} ${c.num} ${c.date}`);
   assert.deepEqual(show('name'), ['Abra  1', 'Mew 58 1', 'Mew 151 1', 'Mew TG05 1', 'Pikachu 5 1', 'Pikachu 58 9', 'Pikachu 58 1']);
   assert.deepEqual(show('number'), ['Pikachu 5 1', 'Mew 58 1', 'Pikachu 58 9', 'Pikachu 58 1', 'Mew 151 1', 'Mew TG05 1', 'Abra  1']);
+  // Turned around, a card without a number is still last, and two of one number stay by name.
+  assert.deepEqual(show('number-'), ['Mew TG05 1', 'Mew 151 1', 'Mew 58 1', 'Pikachu 58 9', 'Pikachu 58 1', 'Pikachu 5 1', 'Abra  1']);
+  assert.deepEqual(show('name-').slice(0, 2), ['Pikachu 5 1', 'Pikachu 58 9']);
+});
+
+test('by Pokédex number, newest first, and a card without a Pokémon last both ways', () => {
+  const dexOf = dexFinder(
+    [
+      { name: 'Mew', dex: 151 },
+      { name: 'Mewtwo', dex: 150 },
+      { name: 'Seedot', dex: 273 },
+      { name: 'Nuzleaf', dex: 274 },
+    ],
+    { Mew: 'ミュウ', Mewtwo: 'ミュウツー', Nuzleaf: 'Blanas' },
+  );
+  assert.deepEqual(
+    ['Mew ex', "Team Rocket's Mewtwo", 'Seedot & Nuzleaf-GX', 'ミュウツーex', 'Blanas', 'Rare Candy', undefined].map(dexOf),
+    [151, 150, 273, 150, 274, null, null],
+  );
+  const cards = [
+    { name: 'Rare Candy', num: '1', date: 1, dex: null },
+    { name: 'Seedot', num: '2', date: 1, dex: 273 },
+    { name: "Forina's Seedot", num: '3', date: 9, dex: 273 },
+    { name: 'Mew', num: '4', date: 1, dex: 151 },
+  ];
+  const show = order =>
+    sortCards(cards, order)
+      .map(c => c.num)
+      .join('');
+  assert.equal(show('dex'), '4321');
+  assert.equal(show('dex-'), '3241');
+});
+
+test('by price, a card without one is last both ways', () => {
+  const cards = [
+    { name: 'A', num: '1', price: 2 },
+    { name: 'B', num: '2', price: null },
+    { name: 'C', num: '3', price: 0.5 },
+    { name: 'D', num: '4', price: 2 },
+  ];
+  const show = order =>
+    sortCards(cards, order)
+      .map(c => c.name)
+      .join('');
+  assert.equal(show('price'), 'CADB');
+  assert.equal(show('price-'), 'ADCB');
 });
 
 test('the cards of one set are in number order, those without a number last', () => {

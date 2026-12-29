@@ -436,7 +436,7 @@ function demoCards() {
 function renderFirstRun(root) {
   const intro = panel(null, 'dash-first');
   const text = el('div');
-  const how = `${tapWord()} a card you have. It turns to colour. Each list keeps its own ticks.`;
+  const how = `${tapWord()} a card you have. It turns to colour. ${tapWord() === 'Click' ? 'Hold or double-click it' : 'Hold it'} to see it large. Each list keeps its own ticks.`;
   text.append(el('h2', 'dash-continue-name', 'Which cards do you own?'), el('p', '', how));
   intro.append(text, demoCards());
 

@@ -45,6 +45,22 @@ export function lookOf(cardId, files) {
 }
 
 /**
+ * Sorted cards with the same pictures together: each picture stands where its first card stood.
+ * @template {{look:string}} T
+ * @param {T[]} cards in their order
+ * @returns {T[]}
+ */
+export function samePictures(cards) {
+  const groups = new Map();
+  for (const c of cards) {
+    const group = groups.get(c.look);
+    if (group) group.push(c);
+    else groups.set(c.look, [c]);
+  }
+  return [...groups.values()].flat();
+}
+
+/**
  * Cards in the order of the view by picture: the same picture together, oldest card first, and
  * the pictures by when each first came out. Cards without a picture come after all others.
  * @template {{look:string, date:number, bare?:boolean}} T `date` in ms, NaN when it is not

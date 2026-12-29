@@ -62,8 +62,8 @@ test('the picker lives outside EVERY mode-switched container', () => {
 
 test('every mode prints from one menu that opens with Print selected, then Print checklist', () => {
   // The point is muscle memory: the two controls people reach for should be in the same
-  // place whichever mode they are in. The three groups share the Print menu.
-  const menu = html.slice(html.indexOf('id="print-items"'), html.indexOf('id="more-menu"'));
+  // place whichever mode they are in. The three groups share Print in More.
+  const menu = html.slice(html.indexOf('id="print-items"'), html.indexOf('id="more-master-end"'));
   for (const id of ['print-master', 'print-tms', 'print-set']) {
     assert.ok(menu.includes(`id="${id}"`), `#${id} must be in #print-items`);
     const open = html.indexOf(`id="${id}"`);

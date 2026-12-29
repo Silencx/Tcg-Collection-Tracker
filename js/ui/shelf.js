@@ -4,16 +4,11 @@
 // =============================================================================
 
 import { percentComplete } from './dashboard-model.js';
-import { el } from './dom.js';
+import { button, el } from './dom.js';
 
 export const FAN = 3; // pictures on a tile
 
-export function button(cls, text, run) {
-  const b = el('button', cls, text);
-  b.type = 'button';
-  b.addEventListener('click', run);
-  return b;
-}
+export { button };
 
 /** Only cards with a picture, or three empty ones while there is none. */
 function fan(srcs) {

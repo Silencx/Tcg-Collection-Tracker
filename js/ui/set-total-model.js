@@ -1,12 +1,12 @@
 // =============================================================================
-// ui/set-total-model.js — what a set adds up to, DOM-free.
+// ui/set-total-model.js — what a set, a master set or a binder adds up to, DOM-free.
 //
-// Same split as setmode-model.js: the sums here, the panel in set-total.js. The price of
+// Same split as setmode-model.js: the sums here, the panel in price-panel.js. The price of
 // each print is prices-model.js's; nothing is estimated. A card or print without a price
 // adds nothing and is counted, so the panel can say how much the total leaves out.
 // =============================================================================
 
-import { cardPrices } from '../api/prices-model.js';
+import { cardPrices, priceRefs } from '../api/prices-model.js';
 import { printId, tracksPrints } from './prints-model.js';
 
 /** One card's prices by print key. Two prints on one line cost the same each. */
@@ -28,6 +28,60 @@ function add(s, price) {
   s.priced++;
 }
 
+// Only prints the checklist has: a card without a print list is any print of it.
+function pricesOf({ id, keys }, prices) {
+  const by = prices.get(id) || new Map();
+  return keys.length ? keys.filter(k => by.has(k)).map(k => by.get(k)) : [...by.values()];
+}
+/** What a card costs, or null: the cheapest of the versions it stands for. */
+export function cheapestOf(card, prices) {
+  const found = pricesOf(card, prices);
+  return found.length ? Math.min(...found) : null;
+}
+
+/** The same for the most expensive of them. */
+export function dearestOf(card, prices) {
+  const found = pricesOf(card, prices);
+  return found.length ? Math.max(...found) : null;
+}
+
+/** How many cards TCGdex is asked for. A card and its translations are one there. */
+export function lookups(cards, { ownSet = false } = {}) {
+  const asked = new Set();
+  for (const { id } of cards) {
+    // Which code a Japanese set has there is not known here: it counts by itself.
+    const ref = id.startsWith('JP_') ? [id] : priceRefs(id, { ownSet })[0];
+    if (ref) asked.add(ref.join('/'));
+  }
+  return asked.size;
+}
+
+/** The `most` missing cards that cost most, each at its cheapest: [{id, amount}]. */
+export function dearest(missing, prices, most = 3) {
+  return missing
+    .map(card => ({ id: card.id, amount: cheapestOf(card, prices) }))
+    .filter(c => c.amount !== null)
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, most);
+}
+
+/**
+ * A binder, where each chosen version is a place of its own.
+ * @param {Array<{id:string, keys:string[], owned:boolean}>} places `keys`: the version, or none
+ * @returns the same as setTotals; `every` is null
+ */
+export function placeTotals(places, prices) {
+  const have = sum(),
+    missing = sum(),
+    one = sum();
+  for (const p of places) {
+    const price = cheapestOf(p, prices);
+    add(one, price);
+    add(p.owned ? have : missing, price);
+  }
+  return { have, missing, one, every: null };
+}
+
 /**
  * @param {Array<{id:string, keys:string[]}>} cards the set: checklist ids and print keys
  * @param {Map<string, Map<string, number>>} prices card id → pricesByPrint
@@ -47,9 +101,7 @@ export function setTotals(cards, prices, owned, ownedPrints, { perPrint = false 
     every = perPrint ? sum() : null;
   for (const { id, keys } of cards) {
     const by = prices.get(id) || new Map();
-    // Only prints the checklist has: a card without a print list is any print of it.
-    const found = keys.length ? keys.filter(k => by.has(k)).map(k => by.get(k)) : [...by.values()];
-    const cheapest = found.length ? Math.min(...found) : null;
+    const cheapest = cheapestOf({ id, keys }, prices);
     const tracked = perPrint && tracksPrints(keys);
     add(one, cheapest);
     if (every) {

@@ -103,6 +103,7 @@ test('a page from the saved copy gets no newer files with it', async () => {
 
 test('an update that breaks off leaves the version before it whole', async () => {
   const t = setup({ ...FILES });
+  t.run('Date.now = () => 1000'); // both in one millisecond, as on a fast computer
   await t.save();
   t.net.version = 'v2';
   t.net.files['index.html'] += ' ';

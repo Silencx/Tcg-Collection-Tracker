@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { pricesByPrint, setTotals } from '../js/ui/set-total-model.js';
+import { formatTotal } from '../js/api/prices-model.js';
+import { cheapestOf, dearest, dearestOf, lookups, placeTotals, pricesByPrint, setTotals } from '../js/ui/set-total-model.js';
 import { getSetPriceDetails } from '../js/api/prices.js';
 
 const cards = [
@@ -115,4 +116,52 @@ test('it stops when TCGdex keeps failing, and when told to', async () => {
   };
   await assert.rejects(getSetPriceDetails(ids, { signal: stop.signal, get }));
   assert.equal(m, 6);
+});
+
+test('the most expensive missing cards, each at its cheapest; one without a price is left out', () => {
+  assert.deepEqual(dearest(cards, prices, 2), [
+    { id: 'EN_x-2', amount: 10 },
+    { id: 'EN_x-3', amount: 5 },
+  ]);
+  assert.deepEqual(
+    dearest(cards, prices).map(c => c.id),
+    ['EN_x-2', 'EN_x-3', 'EN_x-1'],
+  );
+});
+
+test('a binder counts every chosen version as a place of its own', () => {
+  const places = [
+    { id: 'EN_x-1', keys: ['normal'], owned: true },
+    { id: 'EN_x-1', keys: ['reverse'], owned: false },
+    { id: 'EN_x-2', keys: [], owned: false },
+    { id: 'EN_x-4', keys: [], owned: false },
+  ];
+  assert.deepEqual(placeTotals(places, prices), { have: total(1, 1, 0), missing: total(13, 2, 1), one: total(14, 3, 1), every: null });
+});
+
+test('a card and its translations are one lookup, and one TCGdex cannot price is none', () => {
+  const ids = list => list.map(id => ({ id, keys: [] }));
+  assert.equal(lookups(ids(['EN_sv05-1', 'DE_sv05-1', 'FR_sv05-1', 'JP_wild-force_1'])), 2);
+  assert.equal(lookups(ids(['KR_sv05-1'])), 0); // an old tick on an English card
+  assert.equal(lookups(ids(['KR_sv05-1']), { ownSet: true }), 1);
+});
+
+test('a total is read at a glance: no cents from 100', () => {
+  assert.equal(formatTotal(4142.67, 'eur', 'en'), '€4,143');
+  assert.equal(formatTotal(0.08, 'eur', 'en'), '€0.08');
+});
+
+test('a card with several versions has a cheapest and a most expensive one', () => {
+  const prices = new Map([
+    [
+      'a',
+      new Map([
+        ['normal', 0.05],
+        ['reverse', 0.4],
+      ]),
+    ],
+  ]);
+  assert.equal(cheapestOf({ id: 'a', keys: ['normal', 'reverse'] }, prices), 0.05);
+  assert.equal(dearestOf({ id: 'a', keys: ['normal', 'reverse'] }, prices), 0.4);
+  assert.equal(dearestOf({ id: 'a', keys: ['holo'] }, prices), null);
 });

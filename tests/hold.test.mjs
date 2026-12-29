@@ -37,7 +37,7 @@ test('a finger that stays opens the card, and its lifting ticks nothing', () => 
   assert.equal(doc.contextmenu, undefined);
 });
 
-test('a tap, a scroll, a mouse, a second finger and a button on the tile do not', () => {
+test('a tap, a scroll, the right mouse button, a second finger and a button on the tile do not', () => {
   const { on, opened, down } = setup();
   down();
   on.pointerup();
@@ -45,11 +45,19 @@ test('a tap, a scroll, a mouse, a second finger and a button on the tile do not'
   on.pointermove({ clientX: 50, clientY: 70 });
   down();
   on.pointercancel();
-  down({ pointerType: 'mouse' });
+  down({ pointerType: 'mouse', button: 2 });
   down({ isPrimary: false });
   down({ target: { closest: () => ({}) } });
   mock.timers.tick(1000);
   assert.equal(opened.length, 0);
+});
+
+test('a mouse that stays opens the card too', () => {
+  const { opened, down } = setup();
+  down({ pointerType: 'mouse', button: 0 });
+  mock.timers.tick(450);
+  assert.equal(opened.length, 1);
+  doc.pointerup();
 });
 
 test('a finger that trembles still holds, and the menu of the phone stays away', () => {
