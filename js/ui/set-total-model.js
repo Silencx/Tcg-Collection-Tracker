@@ -10,9 +10,9 @@ import { cardPrices, priceRefs } from '../api/prices-model.js';
 import { printId, tracksPrints } from './prints-model.js';
 
 /** One card's prices by print key. Two prints on one line cost the same each. */
-export function pricesByPrint(detail, currency) {
+export function pricesByPrint(detail, currency, kind) {
   const out = new Map();
-  for (const r of cardPrices(detail, currency).rows) {
+  for (const r of cardPrices(detail, currency, kind).rows) {
     if (r.price !== null) for (const k of r.keys) out.set(k, r.price);
   }
   return out;

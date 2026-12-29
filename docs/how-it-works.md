@@ -120,8 +120,9 @@ why. What the button of a result does is in `js/ui/search-ticks.js`. After chang
 so switching currency costs nothing. It stays in memory for an hour and is stored nowhere.
 `js/api/prices-model.js` decides which figure belongs to which version:
 
-- Cardmarket's price is its trend, or the 30-day average without one. TCGplayer's is its market
-  price.
+- People choose the lowest offer, the trend or the 30-day average (`KINDS`). The trend is the
+  standard. When a card has only one of the last two, it stands in for the other. TCGplayer has the
+  lowest offer and its market price.
 - Cardmarket sells a normal card and its reverse holo as one product. The plain figures are the
   card's, the `-holo` ones the reverse's. A patterned reverse is a product of its own.
 - A version without a product has no price. It never gets the card's.

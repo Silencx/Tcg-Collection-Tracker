@@ -32,6 +32,8 @@ import {
   STANDINSTORE,
   CARDGLOWSTORE,
   PRICECURSTORE,
+  PRICEKINDSTORE,
+  PRICE_KINDS,
   LASTPLACESTORE,
   ALSOINSTORE,
   BADGE_ORDER,
@@ -161,6 +163,7 @@ export const state = {
   standInArt: storage.get(STANDINSTORE) !== 'off', // show another language's scan when there is none
   cardGlow: storage.get(CARDGLOWSTORE) === 'card', // the large card's own colours behind it (ui/preview.js)
   priceCur: (v => (isValidPriceCur(v) ? v : DEFAULT_PRICE_CUR))(storage.get(PRICECURSTORE)), // 'eur' | 'usd' | 'off'
+  priceKind: (v => (PRICE_KINDS.includes(v) ? v : PRICE_KINDS[0]))(storage.get(PRICEKINDSTORE)),
   showAlsoIn: readAlsoIn(storage.get(ALSOINSTORE)), // true | false | null = nobody has answered (ui/also-in.js)
   printView: (v => (isValidPrintView(v) ? v : DEFAULT_PRINT_VIEW))(storage.get(PRINTVIEWSTORE)),
 
@@ -661,6 +664,9 @@ export function saveAlsoIn() {
 }
 export function savePriceCur() {
   storage.set(PRICECURSTORE, state.priceCur);
+}
+export function savePriceKind() {
+  storage.set(PRICEKINDSTORE, state.priceKind);
 }
 /**
  * The user ticked or unticked cards in `place`. Each mode calls it where it saves its ticks,

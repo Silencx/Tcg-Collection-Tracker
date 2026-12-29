@@ -3,7 +3,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { cardPrices, formatPrice, priceRefs, rowsForPrint, uniqueSetCodes } from '../js/api/prices-model.js';
+import {
+  cardPrices,
+  formatPrice,
+  kindFor,
+  priceKinds,
+  priceName,
+  priceRefs,
+  rowsForPrint,
+  uniqueSetCodes,
+} from '../js/api/prices-model.js';
 
 const cm = (idProduct, trend, holo, more = {}) => ({
   updated: '2026-12-23T10:00:00.000Z',
@@ -145,4 +154,39 @@ test('Japanese cards go by their set code, unless two sets share it', () => {
 test('prices are written with their currency', () => {
   assert.equal(formatPrice(1019.67, 'usd', 'en-US'), '$1,019.67');
   assert.equal(formatPrice(0.5, 'eur', 'en-US'), '€0.50');
+});
+
+test('the lowest offer, the trend or the 30-day average', () => {
+  const eur = { ...cm(1, 10, 20), low: 3, 'low-holo': 4, avg30: 11, 'avg30-holo': 22 },
+    usd = {
+      unit: 'USD',
+      normal: { productId: 9, lowPrice: 2, marketPrice: 8 },
+      'reverse-holofoil': { productId: 9, lowPrice: 5, marketPrice: 9 },
+    };
+  const d = card('sv01', { normal: true, reverse: true }, { cardmarket: eur, tcgplayer: usd });
+  const both = (cur, kind) => cardPrices(d, cur, kind).rows.map(r => r.price);
+  assert.deepEqual(both('eur', 'low'), [3, 4]);
+  assert.deepEqual(both('eur', 'trend'), [10, 20]);
+  assert.deepEqual(both('eur'), [10, 20]);
+  assert.deepEqual(both('eur', 'avg'), [11, 22]);
+  assert.deepEqual(both('usd', 'low'), [2, 5]);
+  assert.deepEqual(both('usd', 'trend'), [8, 9]);
+  // TCGplayer has no average: its market price is shown, and named so.
+  assert.deepEqual(both('usd', 'avg'), [8, 9]);
+  assert.equal(kindFor('usd', 'avg'), 'trend');
+});
+
+test('trend and average stand in for each other, never for the lowest offer', () => {
+  const one = (more, kind) => cardPrices(card('sv01', { normal: true }, { cardmarket: cm(1, 0, 0, more) }), 'eur', kind).rows[0].price;
+  assert.equal(one({ avg30: 7 }, 'trend'), 7);
+  assert.equal(one({ trend: 6 }, 'avg'), 6);
+  assert.equal(one({ trend: 6, avg30: 7 }, 'low'), null);
+});
+
+test('a price is named by its market and kind', () => {
+  assert.equal(priceName('eur', 'trend'), 'Cardmarket trend');
+  assert.equal(priceName('eur', 'avg'), 'Cardmarket 30 days');
+  assert.equal(priceName('usd', 'avg'), 'TCGplayer market price');
+  assert.deepEqual(Object.keys(priceKinds('usd')), ['low', 'trend']);
+  assert.deepEqual(priceKinds('off'), {});
 });

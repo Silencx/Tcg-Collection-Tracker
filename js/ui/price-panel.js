@@ -6,7 +6,7 @@
 // The page that owns the list says what is in it (a `List`); the panel reads the prices and
 // draws. TCGdex has no price list per set, so a total reads every card once: a few at a time,
 // remembered for an hour (api/prices.js), and by itself only for a list of up to MAX_UNASKED.
-// Both markets come in the same answers, so a tick or another currency only adds up again.
+// Both markets come in the same answers, so a tick or another price only adds up again.
 // Nothing is stored.
 //
 // @typedef {object} List
@@ -22,7 +22,7 @@
 
 import { state } from '../state.js';
 import { metaSources } from '../api/img-cache.js';
-import { MARKETS, formatPrice, formatTotal } from '../api/prices-model.js';
+import { MARKETS, formatPrice, formatTotal, priceName } from '../api/prices-model.js';
 import { KEEP_MS, getSetPriceDetails } from '../api/prices.js';
 import { el } from './dom.js';
 import { showModal } from './pickers.js';
@@ -86,7 +86,7 @@ function createReader(onRead, onStep) {
     running = null, // AbortController while reading
     done = 0,
     asked = false, // a long list waits for a click
-    byCur = new Map(); // currency → Map(card id → pricesByPrint)
+    byCur = new Map(); // currency and kind → Map(card id → pricesByPrint)
 
   const canPrice = () => state.priceCur !== 'off' && size > 0;
 
@@ -141,11 +141,12 @@ function createReader(onRead, onStep) {
       running = null;
       loaded = null;
     },
-    /** @returns {Map} card id → its prices by print, in the currency of now */
+    /** @returns {Map} card id → its prices by print, in the currency and kind of now */
     prices() {
-      const cur = state.priceCur;
-      if (!byCur.has(cur)) byCur.set(cur, new Map([...loaded.details].map(([id, d]) => [id, pricesByPrint(d, cur)])));
-      return byCur.get(cur);
+      const key = `${state.priceCur}:${state.priceKind}`;
+      if (!byCur.has(key))
+        byCur.set(key, new Map([...loaded.details].map(([id, d]) => [id, pricesByPrint(d, state.priceCur, state.priceKind)])));
+      return byCur.get(key);
     },
     get loaded() {
       return loaded;
@@ -187,7 +188,7 @@ function windowNodes(list, reader) {
   }
   if (partly) out.push(textRow('Cards you have, but not in every version', String(partly)));
   if (dear.length) out.push(el('h3', 'dear-head', 'Most expensive missing cards'), dearCards(list, dear));
-  const notes = [`Prices from ${MARKETS[state.priceCur].name}`, languageNote(list.cards[0].id)];
+  const notes = [priceName(state.priceCur, state.priceKind), languageNote(list.cards[0].id)];
   out.push(el('p', 'set-total-note', notes.filter(Boolean).join(' · ')));
   if (reader.loaded.failed) {
     const p = el('p', 'set-total-note', `${count(reader.loaded.failed, 'card')} could not be loaded. `),

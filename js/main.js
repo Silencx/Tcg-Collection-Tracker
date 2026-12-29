@@ -70,7 +70,7 @@ import {
   showSetView,
 } from './ui/setmode.js';
 import { setPrintView, setStandInArt, syncPrintViewUI } from './ui/printview.js';
-import { initPrices, setPriceCur } from './ui/prices.js';
+import { initPrices, setPriceCur, setPriceKind } from './ui/prices.js';
 import { setAlsoIn, syncAlsoInUI } from './ui/also-in.js';
 import { initSearch } from './ui/search.js';
 import { forgetUndo, initUndo } from './ui/undo.js';
@@ -608,6 +608,7 @@ Object.assign(window, {
   setStandInArt,
   // prices (Settings and the preview)
   setPriceCur,
+  setPriceKind,
   // "Also in" (Settings)
   setAlsoIn,
   setCameos,

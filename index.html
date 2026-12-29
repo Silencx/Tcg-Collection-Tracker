@@ -353,6 +353,16 @@ colourBars();
         <button class="theme-opt cur-opt" data-cur="usd" aria-pressed="false" onclick="setPriceCur('usd')" title="TCGplayer prices, in dollars">$ Dollar</button>
         <button class="theme-opt cur-opt" data-cur="off" aria-pressed="false" onclick="setPriceCur('off')" title="Show no prices">Off</button>
       </div>
+      <!-- Names, and which of them a market has: js/api/prices-model.js. -->
+      <div id="price-kind">
+        <span class="settings-label">Which price</span>
+        <div class="theme-grid pv-grid" role="group" aria-label="Which price to show">
+          <button class="theme-opt kind-opt" data-kind="low" aria-pressed="false" onclick="setPriceKind('low')">Lowest</button>
+          <button class="theme-opt kind-opt" data-kind="trend" aria-pressed="true" onclick="setPriceKind('trend')">Trend</button>
+          <button class="theme-opt kind-opt" data-kind="avg" aria-pressed="false" onclick="setPriceKind('avg')">30 days</button>
+        </div>
+        <p class="settings-note" aria-live="polite"></p>
+      </div>
       <!-- js/ui/also-in.js. Hide until someone says yes; Home asks once. -->
       <span class="settings-label">Say when a card is in another list</span>
       <div class="theme-grid pv-grid sia-grid" role="group" aria-label="When a card is also in another collection">
