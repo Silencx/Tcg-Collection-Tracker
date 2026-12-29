@@ -124,11 +124,17 @@ colourBars();
       <div class="sheet-head"><span id="more-title">More</span><button type="button" class="sheet-close" aria-label="Close">&times;</button></div>
       <div class="menu-group" id="more-master">
         <button class="menu-item" id="btn-change-mset" onclick="openMsetPicker()">Pokémon and languages</button>
+        <!-- Hidden for a set without Pokémon (js/ui/masterset.js, syncSetParts). -->
+        <label class="menu-item menu-toggle" id="more-cameos" title="Also cards of others that have a Pokémon of this set in the picture">Include cameo cards<input type="checkbox" role="switch" class="toggle" onchange="setCameos(this.checked)"></label>
         <div id="set-nav-slot"></div>
         <button class="menu-item" onclick="renameMset()">Rename</button>
       </div>
       <div class="menu-group" id="more-tms">
         <button class="menu-item" onclick="renameBinder()">Rename</button>
+      </div>
+      <div class="menu-group" id="more-set-parts">
+        <!-- Only for a set that has a gallery (js/ui/setmode.js). -->
+        <label class="menu-item menu-toggle" id="set-gallery-row" hidden><span id="set-gallery-name"></span><input type="checkbox" role="switch" class="toggle" id="set-gallery" onchange="setGallery(this.checked)"></label>
       </div>
       <details class="more-sub" id="more-print">
         <summary class="menu-item">Print</summary>
@@ -196,8 +202,6 @@ colourBars();
   <div id="filter-more">
     <h3 class="filter-head">Show</h3>
     <label class="menu-item menu-toggle" title="Cards that look the same stand next to each other: other languages and reprints">Same pictures together<input type="checkbox" role="switch" class="toggle" id="same-pictures" onchange="setSamePictures(this.checked)"></label>
-    <!-- Hidden for a set without Pokémon (js/ui/masterset.js, syncCameosUI). -->
-    <label class="menu-item menu-toggle" id="more-cameos" title="Also cards of others that have a Pokémon of this set in the picture">Include cameo cards<input type="checkbox" role="switch" class="toggle" onchange="setCameos(this.checked)"></label>
     <button class="menu-item" id="more-collapse-all" onclick="closeFilters();toggleCollapseAll()" title="Hide every set&#8217;s cards. Collapsed sets are not reachable with Ctrl+F.">Collapse all sets</button>
   </div>
 </div>

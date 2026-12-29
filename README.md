@@ -25,6 +25,9 @@ reverse holo, and what you can collect. What you choose is set at once, also whe
 - **Master sets** — every card of what you choose, in every set, once per language: a
   Pokémon, an illustrator, or a theme such as Rocket or Radiant. Make as many as you like.
 - **Sets** — pick one set (and one language) and complete it card by card.
+  Nine sets have a part that the catalogue lists as a set of its own: the Trainer Galleries, the
+  Galarian Gallery, the Shiny Vaults and the Classic Collections. **•••** → **Include Trainer Gallery** in
+  the main set shows and counts it along. It is off at first; the ticks stay the same either way.
 - **My binders** — binders you curate, as many as you like. Choose the cards you want once, under **Add cards**:
   open a Pokémon and pick exactly which of its cards, in which languages, belong in it.
   After that the page shows only those, and a click means "I have it": 12 of 40.
@@ -37,7 +40,7 @@ An open set, master set or binder has the same top: its name, and one row of but
 you scroll. **All**, **Missing** and **Owned** choose which cards you see. The button beside them is how
 they look: **Stack**, **Split** or **List** (see *Tracking versions of a card*). **Filters** has the order
 of the cards and which versions and languages you see; a number on it says how many of those are chosen. **•••** at
-the end of the row is about the list itself: print, rename, tick or untick all, delete. What is about the whole
+the end of the row is about the list itself: what is in it, print, rename, tick or untick all, delete. What is about the whole
 app is behind the **gear** beside the search field: messages, backup, settings, a form to report a
 missing card, and who the data is from. Below, **Settings** is the one behind the gear.
 
@@ -126,8 +129,8 @@ the set does not have is grey there.
 **Cameo cards**: switch **Include cameo cards** on when you make a set, and the set also has
 the cards that show one of its Pokémon in the picture while the card is of another one:
 Seedot on Temporal Forces' Shiftry. They are marked **cameo**, and holding or opening the
-card says who is in it. It is off at first and set per master set: change it in
-**Filters**, or under **•••** → **Pokémon and languages**. Switching it off hides those cards and
+card says who is in it. It is off at first and set per master set: change it
+under **•••**. Switching it off hides those cards and
 keeps their ticks. The list has English cards (and so their European printings), 1,475 of
 them for 696 Pokémon in December 2026. Cards that only came out in Japanese are not in it.
 
@@ -137,8 +140,8 @@ be undone right after. The list you had before there could be several is your
 first set, with every tick as it was. For cards you pick one by one there are binders.
 
 **Filters** has the order of an open master set: **Set**, **Card number**, **Pokédex**, **Name**
-or **Price**. The two buttons under them say which way it goes, such as
-**Low to high** or **High to low**. In the order by price every card shows its price.
+or **Price**. Press the chosen one again to turn it around; its arrow says which way it
+goes. In the order by price every card shows its price.
 All but **Set** have no headings: every card has its set's name under it.
 
 **Same pictures together** is a switch below it, and works with each of those orders. Cards that look

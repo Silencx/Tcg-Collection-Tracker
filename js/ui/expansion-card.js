@@ -9,7 +9,7 @@ import { formatSetDate, plural } from './dashboard-model.js';
  * One expansion card: art, name, date, progress, "N of M".
  *
  * Always a <button>: on Home it opens the set, in the list of sets it chooses one.
- * `onPick` receives the row's set id.
+ * `plus` names the gallery that counts along. `onPick` receives the row's set id.
  */
 export function expansionCard(r, { onPick, inert = false } = {}) {
   const card = el('button', 'dash-exp' + (inert ? ' inert' : ''));
@@ -40,7 +40,9 @@ export function expansionCard(r, { onPick, inert = false } = {}) {
   card.appendChild(art);
 
   const body = el('div', 'dash-exp-body');
-  body.append(el('div', 'dash-exp-name', r.name), el('div', 'dash-exp-date', formatSetDate(r.date) || r.id));
+  const name = el('div', 'dash-exp-name', r.name);
+  if (r.plus) name.append(' ', el('span', 'dash-exp-plus', `+ ${r.plus}`));
+  body.append(name, el('div', 'dash-exp-date', formatSetDate(r.date) || r.id));
   const track = el('div', 'dash-exp-track');
   const fill = el('div', 'dash-exp-fill');
   fill.style.width = `${r.pct ?? 0}%`;
@@ -72,6 +74,6 @@ export function expansionCard(r, { onPick, inert = false } = {}) {
   // they are a footnote, not a column.
   const have = r.total ? `${r.owned} of ${plural(r.total, 'card')}` : plural(r.owned, 'card');
   const across = r.printings != null && r.printings !== r.owned ? ` across ${plural(r.printings, 'printing')}` : '';
-  card.title = `${r.name} — ${have}${across}${r.more ? `, ${r.more.title}` : ''}`;
+  card.title = `${r.name}${r.plus ? ` + ${r.plus}` : ''} — ${have}${across}${r.more ? `, ${r.more.title}` : ''}`;
   return card;
 }

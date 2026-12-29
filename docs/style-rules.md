@@ -36,7 +36,7 @@ came from; this file is about words, and about where things go.
 ## Where things go
 
 1. **Every control has one place.** A second way to the same thing is one too many.
-2. **More (•••) is about the open list**, beside its name: print, rename, tick, delete. What takes
+2. **More (•••) is about the open list**, beside its name: what is in it, print, rename, tick, delete. What takes
    something away stands apart, at the bottom.
 3. **The gear is about the whole app**: messages, backup, settings, credits. It is in the top
    bar, and More beside the name of the list: next to each other they look like two settings.

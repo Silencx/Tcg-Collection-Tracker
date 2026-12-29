@@ -16,6 +16,10 @@ import {
   dateFor,
   countFor,
   belongsToSet,
+  galleryOf,
+  shownSet,
+  startedSets,
+  sumTallies,
 } from '../js/ui/setmode-model.js';
 import { SETTARGETSTORE, SETCHKSTORE, SETPICKERSTORE, CHKSTORE, TMSSTORE } from '../js/config.js';
 import { overrideSetCards, mergeSetCards } from '../js/api/overrides-model.js';
@@ -426,4 +430,75 @@ test('the single-set checklist is a DIFFERENT key from the other two', () => {
   assert.notEqual(SETCHKSTORE, CHKSTORE);
   assert.notEqual(SETCHKSTORE, TMSSTORE);
   assert.equal(new Set([SETCHKSTORE, CHKSTORE, TMSSTORE]).size, 3);
+});
+
+// A gallery is a set of its own at TCGdex, and may count along with the set it came out of.
+const GALLERY_META = {
+  names: { en: { swsh9: 'Brilliant Stars', swsh9tg: 'Brilliant Stars Trainer Gallery', swsh8: 'Fusion Strike' }, th: { swsh9: 'x' } },
+  counts: { swsh9: { total: 186 }, swsh9tg: { total: 30 }, swsh8: { total: 284 } },
+};
+
+test('a joined gallery leaves the list of sets, and its set says so', () => {
+  const rows = joined => buildSetList(GALLERY_META, { joined: new Set(joined) });
+  assert.deepEqual(
+    rows([])
+      .map(r => r.id)
+      .sort(),
+    ['swsh8', 'swsh9', 'swsh9tg'],
+  );
+  const [row] = rows(['swsh9']).filter(r => r.id === 'swsh9');
+  assert.deepEqual(row.gallery, { id: 'swsh9tg', label: 'Trainer Gallery', count: { total: 30 } });
+  assert.equal(
+    rows(['swsh9']).some(r => r.id === 'swsh9tg'),
+    false,
+  );
+  assert.ok(matchesSetQuery(row, 'gallery') && matchesSetQuery(row, 'swsh9tg'), 'and is still found');
+  assert.equal(buildSetList(GALLERY_META, { lang: 'th', joined: new Set(['swsh9']) })[0].gallery, undefined, 'none in this language');
+});
+
+test('Home counts a joined gallery with its set, and apart again when it is not', () => {
+  const ids = ['EN_swsh9-1', 'EN_swsh9tg-TG01', 'EN_swsh9tg-TG02'];
+  const both = startedSets(ids, GALLERY_META, new Map(), new Set(['swsh9']));
+  assert.deepEqual(
+    both.map(r => [r.id, r.plus, r.owned, r.total]),
+    [['swsh9', 'Trainer Gallery', 3, 216]],
+  );
+  const apart = startedSets(ids, GALLERY_META).map(r => [r.id, r.plus, r.owned, r.total]);
+  assert.deepEqual(apart.sort(), [
+    ['swsh9', undefined, 1, 186],
+    ['swsh9tg', undefined, 2, 30],
+  ]);
+});
+
+test('where a gallery opens, and what two parts add up to', () => {
+  assert.equal(shownSet('swsh9tg', new Set(['swsh9'])), 'swsh9');
+  assert.equal(shownSet('swsh9tg', new Set()), 'swsh9tg');
+  assert.equal(shownSet(null, new Set(['swsh9'])), null);
+  assert.equal(galleryOf('constructor'), null);
+  assert.deepEqual(
+    sumTallies([
+      { cards: 1, total: 186 },
+      { cards: 30, total: 30 },
+    ]),
+    { cards: 31, total: 216, pct: 14 },
+  );
+  assert.equal(
+    sumTallies([
+      { cards: 1, total: null },
+      { cards: 1, total: 30 },
+    ]).total,
+    null,
+  );
+});
+
+test('every gallery written down is in the snapshot, beside its set', () => {
+  const meta = JSON.parse(readFileSync(new URL('../data/sets.json', import.meta.url), 'utf8'));
+  const mains = Object.keys(meta.names.en).filter(galleryOf);
+  assert.equal(mains.length, 9);
+  for (const id of mains) {
+    const g = galleryOf(id).id;
+    assert.ok(meta.names.en[g], g);
+    assert.equal(meta.dates[g], meta.dates[id], `${g} came out with ${id}`);
+    assert.equal(meta.setSeries[g], meta.setSeries[id]);
+  }
 });

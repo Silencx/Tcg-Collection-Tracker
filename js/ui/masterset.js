@@ -420,7 +420,7 @@ export function openMsetPicker() {
   });
 }
 
-/** Inline-onchange target (Filters): the open set with or without its cameos. */
+/** Inline-onchange target (More): the open set with or without its cameos. */
 export function setCameos(on) {
   if (on !== state.msCameos) changeMset(state.msId, { cameos: on });
 }

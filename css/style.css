@@ -761,6 +761,7 @@ label.dash-link:focus-within{outline:2px solid var(--c-accent-ink);outline-offse
 }
 .dash-exp-body{display:flex;flex-direction:column;justify-content:center;gap:2px;flex:1;min-width:0;}
 .dash-exp-name{font-size:var(--fs-md);font-weight:bold;color:var(--c-text,#1a1a1a);overflow-wrap:anywhere;}
+.dash-exp-plus{color:var(--c-accent-ink);}
 .dash-exp-date{font-size:var(--fs-sm);color:var(--c-text-muted);}
 .dash-exp-track{height:4px;border-radius:20px;background:var(--c-surface-3,#f5f5f5);overflow:hidden;margin-top:6px;border:1px solid var(--c-border);}
 /* No count in sets.json ⇒ no bar at all. An empty track reads as 0% collected, which is
@@ -973,6 +974,11 @@ body.on-shelf .header{border-radius:12px;}
 /* One grid, always on screen: skipping it saves nothing, and until it is laid out the page
    is too short to go back to where it was scrolled (main.js, restoreScroll). */
 #set-app .cards-grid{content-visibility:visible;}
+/* The set and its gallery, one after the other in one grid. */
+.part-head{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 2px;font-size:var(--fs-lg);}
+.part-head[hidden]{display:none;}
+.part-head:not(:first-child){margin-top:10px;}
+.part-count{font-size:var(--fs-md);color:var(--c-text-dim,#555);font-variant-numeric:tabular-nums;}
 @media print{#set-app{display:none!important;}}
 
 /* ── BANNERS ── */
@@ -1323,11 +1329,8 @@ body.list-view .cards-grid{grid-template-columns:minmax(0,1fr);}
 .card-price{width:100%;font-size:clamp(12px,6.6cqw,14px);font-weight:bold;font-variant-numeric:tabular-nums;}
 .filter-btn.on{color:var(--c-accent-ink);}
 .filter-head{margin:14px 0 8px;font-size:var(--fs-base);color:var(--c-text-dim,#555);}
-/* Which way the order goes: one control in two halves, under what it goes by. */
-.filter-ways{display:grid;grid-template-columns:1fr 1fr;margin-top:8px;border:1px solid var(--c-border-strong,#ccc);border-radius:10px;overflow:hidden;}
-.filter-ways>.filter-pill-btn{border:0;border-radius:0;background:none;color:var(--c-text-dim);}
-.filter-ways>[aria-pressed=true]{background:color-mix(in srgb,var(--c-accent-ink) 22%,transparent);color:var(--c-text);}
-.filter-ways>.filter-pill-btn:focus-visible{outline-offset:-3px;}
+/* Which way the order goes, in the chosen one. */
+.filter-way{font-size:var(--fs-lg);line-height:1;}
 #filter-more .menu-item{padding-inline:0;}
 #filter-more .menu-item:hover{background:none;color:var(--c-accent-ink);}
 .filter-pills-row{display:grid;gap:8px;}
@@ -1335,15 +1338,15 @@ body.list-view .cards-grid{grid-template-columns:minmax(0,1fr);}
 .filter-pills-row[data-n="2"]>.filter-pill-btn{justify-content:flex-start;padding-left:14px;}
 .filter-pills-row[data-n="2"]>:last-child:nth-child(odd){grid-column:1/-1;}
 .filter-pills-row[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr));}
-/* Five: three and two, both the full width. */
+/* Five: two and three, both the full width. Card number, the longest, is among the two. */
 .filter-pills-row[data-n="5"]{grid-template-columns:repeat(6,minmax(0,1fr));}
 .filter-pills-row[data-n="5"]>*{grid-column:span 2;}
-.filter-pills-row[data-n="5"]>:nth-child(n+4){grid-column:span 3;}
+.filter-pills-row[data-n="5"]>:nth-child(-n+2){grid-column:span 3;}
 .filters .picker-langs{margin-top:14px;padding:0;border:0;}
 .filters .picker-langs-head strong{color:inherit;font-size:inherit;}
 .filters .picker-lang{min-height:44px;}
 .filter-pill-btn{
-  display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:44px;padding:0 4px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:44px;padding:0 4px;border-radius:10px;
   border:1px solid var(--c-border-strong,#ccc);background:var(--c-surface-3);color:var(--c-text);font:inherit;font-size:var(--fs-md);cursor:pointer;
 }
 .filter-pill-btn[aria-pressed=true]{background:var(--c-accent-ink);border-color:var(--c-accent-ink);color:var(--c-surface,#fff);font-weight:bold;}

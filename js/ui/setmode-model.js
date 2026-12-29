@@ -37,6 +37,43 @@ export function setSize(count, extra = 0) {
   return n > 0 ? n + extra : null;
 }
 
+/**
+ * The part of a set that TCGdex lists as a set of its own, though its cards come out of the
+ * same packs. Written down, because nothing in the data says which belong together. A set
+ * counts its gallery along when you ask for it (state.ssGalleries); the ticks do not change.
+ */
+const GALLERIES = {
+  swsh9: ['swsh9tg', 'Trainer Gallery'],
+  swsh10: ['swsh10tg', 'Trainer Gallery'],
+  swsh11: ['swsh11tg', 'Trainer Gallery'],
+  swsh12: ['swsh12tg', 'Trainer Gallery'],
+  'swsh12.5': ['swsh12.5gg', 'Galarian Gallery'],
+  'swsh4.5': ['swsh4.5sv', 'Shiny Vault'],
+  sm115: ['sma', 'Shiny Vault'],
+  cel25: ['cel25cc', 'Classic Collection'],
+  '30th': ['30th-c', 'Classic Collection'],
+};
+const MAIN_OF = new Map(Object.entries(GALLERIES).map(([main, [id]]) => [id, main]));
+
+/** The gallery a set has, joined to it or not. @returns {{id:string, label:string}|null} */
+export function galleryOf(setId) {
+  const [id, label] = (Object.hasOwn(GALLERIES, setId ?? '') && GALLERIES[setId]) || [];
+  return id ? { id, label } : null;
+}
+
+/** The gallery that counts along with a set. @param {Set<string>} joined state.ssGalleries */
+const joinedGallery = (setId, joined) => (joined.has(setId) ? galleryOf(setId) : null);
+
+/** Where a set is shown: a gallery that is joined to its set has no page of its own. */
+export const shownSet = (setId, joined) => (joined.has(MAIN_OF.get(setId)) ? MAIN_OF.get(setId) : setId);
+
+/** Several setTally's as one. A size that is not known makes the whole unknown. */
+export function sumTallies(tallies) {
+  const cards = tallies.reduce((n, t) => n + t.cards, 0);
+  const total = tallies.some(t => t.total === null) ? null : tallies.reduce((n, t) => n + t.total, 0);
+  return { cards, total, pct: percentComplete(cards, total) };
+}
+
 const localIdOf = id => id.slice(id.lastIndexOf('-') + 1);
 
 /**
@@ -69,12 +106,15 @@ export function extraCards(overrides) {
 }
 
 /** One set in one language, for Home. `left` and `pct` are null when its size is not known. */
-export function setRow(meta, extra, setId, lang, owned = 0) {
-  const total = setSize(countFor(meta, lang, setId), extra.get(listKey(lang, setId)));
+export function setRow(meta, extra, setId, lang, owned = 0, joined = new Set()) {
+  const gallery = joinedGallery(setId, joined);
+  const sizes = [setId, ...(gallery ? [gallery.id] : [])].map(id => setSize(countFor(meta, lang, id), extra.get(listKey(lang, id))));
+  const total = sizes.includes(null) ? null : sizes.reduce((a, b) => a + b);
   return {
     id: setId,
     lang,
     name: setDisplayName(meta, setId, lang) || setId,
+    ...(gallery && { plus: gallery.label }),
     date: dateFor(meta, lang, setId),
     symbol: meta?.symbols?.[setId] || null,
     logo: logoFor(meta, setId, lang),
@@ -91,20 +131,22 @@ export function setRow(meta, extra, setId, lang, owned = 0) {
  * @param {Iterable<string>} ids state.ssChecked
  * @param {object} meta data/sets.json
  * @param {Map<string, number>} [extra] extraCards
+ * @param {Set<string>} [joined] state.ssGalleries
  * @returns {Array<object>} setRow's
  */
-export function startedSets(ids, meta = {}, extra = new Map()) {
-  const have = new Map(); // `${badge}_${setId}` → local ids
+export function startedSets(ids, meta = {}, extra = new Map(), joined = new Set()) {
+  const have = new Map(); // `${badge}_${setId}` → ids
   for (const id of ids) {
-    const { badge, setId } = parseCardId(id);
-    if (!setId) continue;
+    const { badge, setId: own } = parseCardId(id);
+    if (!own) continue;
+    const setId = shownSet(own, joined);
     const k = `${badge}_${setId}`;
     if (!have.has(k)) have.set(k, { badge, setId, cards: new Set() });
-    have.get(k).cards.add(localIdOf(id));
+    have.get(k).cards.add(id);
   }
   const rank = r => (r.left === null ? 2 : r.left === 0 ? 1 : 0);
   return [...have.values()]
-    .map(({ badge, setId, cards }) => setRow(meta, extra, setId, LANGUAGES.find(l => l.badge === badge)?.code || 'en', cards.size))
+    .map(({ badge, setId, cards }) => setRow(meta, extra, setId, LANGUAGES.find(l => l.badge === badge)?.code || 'en', cards.size, joined))
     .sort((a, b) => rank(a) - rank(b) || a.left - b.left || b.owned - a.owned || (a.name < b.name ? -1 : 1));
 }
 
@@ -126,10 +168,12 @@ export function setDisplayName(meta, setId, lang = 'en') {
  *   are returned, named in it.
  * @param {boolean} [opts.includeDigital] include TCG Pocket. Off: the picker is a tool
  *   for completing a PHYSICAL set.
+ * @param {Set<string>} [opts.joined] state.ssGalleries: those sets get their `gallery`, which
+ *   leaves the list itself
  * @param {object} [opts.copied] language code → ids of the sets with a copied card list
  *   (router.copiedSets)
  */
-export function buildSetList(meta = {}, { lang = 'en', includeDigital = false, copied = {} } = {}) {
+export function buildSetList(meta = {}, { lang = 'en', includeDigital = false, copied = {}, joined = new Set() } = {}) {
   const noCards = new Set(meta.lang?.[lang]?.noCards || []);
   const copies = new Set(copied[lang] || []);
   const names = meta.names?.[lang] || {};
@@ -137,6 +181,8 @@ export function buildSetList(meta = {}, { lang = 'en', includeDigital = false, c
   const rows = [];
   for (const id of Object.keys(names)) {
     if (!includeDigital && isDigitalOnly(id, setSeries)) continue;
+    if (names[shownSet(id, joined)] && shownSet(id, joined) !== id) continue;
+    const gallery = joinedGallery(id, joined);
     rows.push({
       id,
       name: names[id] || id,
@@ -150,6 +196,7 @@ export function buildSetList(meta = {}, { lang = 'en', includeDigital = false, c
       // would otherwise land on "no cards" with no way to have known. A set whose list we
       // copied from another language (data/cat/{lang}/copied.json) opens like any other.
       empty: noCards.has(id) && !copies.has(id),
+      ...(gallery && names[gallery.id] && { gallery: { ...gallery, count: countFor(meta, lang, gallery.id) } }),
       ...(noCards.has(id) && copies.has(id) && { copied: true }),
     });
   }
@@ -163,14 +210,15 @@ const VIA_LABEL = { en: 'English', ja: 'Japanese' };
  * on each tile. null for a set with its own list.
  * @param {Array<{via?:string}>} cards the open set's cards
  * @param {string} label the set's language ("Italian")
+ * @param {string} [what] whose list it is
  */
-export function copiedNote(cards, label) {
+export function copiedNote(cards, label, what = 'this set') {
   const via = (cards || []).find(c => c.via)?.via;
   if (!via) return null;
   const from = VIA_LABEL[via] || via;
   return {
     set:
-      `TCGdex has no ${label} card list for this set yet, so this one is copied from the ${from} set. ` +
+      `TCGdex has no ${label} card list for ${what} yet, so this one is copied from the ${from} set. ` +
       (via === 'ja' ? 'It covers the main numbered cards only, without secret rares. ' : '') +
       `Names that could not be translated are in ${from}. Your ticks stay when the real list arrives.`,
     card: `Copied from the ${from} set's list; not confirmed in ${label}`,
@@ -277,12 +325,9 @@ export function matchesSetQuery(row, query) {
     .trim()
     .toLowerCase();
   if (!q) return true;
-  return (
-    String(row.name || '')
+  return [row.name, row.id, row.gallery?.label, row.gallery?.id].some(text =>
+    String(text || '')
       .toLowerCase()
-      .includes(q) ||
-    String(row.id || '')
-      .toLowerCase()
-      .includes(q)
+      .includes(q),
   );
 }

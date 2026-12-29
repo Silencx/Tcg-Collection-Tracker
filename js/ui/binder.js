@@ -374,8 +374,8 @@ const placeList = () => JSON.stringify(binderPlaces(chosenBook, byPrint()).map(p
 const tools = createListTools({
   orders: [
     ['Pokédex', 'poke', 'poke-'],
-    ['Set', 'set', 'set-'],
     ['Card number', 'number', 'number-'],
+    ['Set', 'set', 'set-'],
     ['Name', 'name', 'name-'],
     ['Price', 'price', 'price-'],
   ],
