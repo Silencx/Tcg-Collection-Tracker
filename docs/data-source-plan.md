@@ -14,7 +14,7 @@ rejected or waiting for the owner.
 ## Finished phases
 
 How each was built, with its measurements, is in this file's git history before 2026-12-24
-(`git log -- docs/data-source-plan.md`) and in the README.
+(`git log -- docs/data-source-plan.md`) and in `docs/data.md`.
 
 - **Phase 0, gap audit** ✅ `npm run gap-report`. English print variants and card lists
   turned out nearly complete; the big gaps were lists and scans in other languages.

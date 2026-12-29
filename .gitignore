@@ -20,7 +20,7 @@ npm-debug.log*
 
 # Env/secrets
 # .env.local holds the local build key (POKEWALLET_IO_PROD_KEY, your dev key) — see
-# README "Build keys". CI supplies the production key as a repo secret instead, so it is
+# docs/data.md "Keys". CI supplies the production key as a repo secret instead, so it is
 # never committed either way. The wildcard covers .env.production and friends too.
 .env
 .env.*
@@ -45,7 +45,7 @@ tools/gap-report.md
 tools/conflicts.json
 
 # Hosted card images (img/ + data/img-index.json, tools/build-images.mjs) ARE committed:
-# GitHub Pages serves them. To withdraw them, see README "Hosted card images".
+# GitHub Pages serves them. To withdraw them, see docs/data.md "Removing a source".
 #
 # Japanese card catalogue (tools/build-jp-catalog.mjs). data/jp-cat/ — set names, card
 # numbers and card names — IS committed: the app serves it. Everything below stays local:

@@ -33,7 +33,7 @@
 //
 // PUBLISHED: img/ and data/img-index.json are committed and served by GitHub Pages, with
 // PokéWallet credited in the site footer. Every manifest entry names its `source`, so
-// their images can be withdrawn in one pass — see README "Hosted card images".
+// their images can be withdrawn in one pass — see docs/data.md "Removing a source".
 //
 // The key (POKEWALLET_IO_PROD_KEY, .env.local or the environment) is never logged or
 // written: the client never records headers. With no key, this exits 0 and does nothing.

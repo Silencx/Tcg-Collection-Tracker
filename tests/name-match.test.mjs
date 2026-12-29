@@ -30,7 +30,7 @@ const CASES = [
   ['Porygon2', 'Porygon', false],
   ['Nidoran♂', 'Nidoran♀', false],
 
-  // — cameos: two species on one card, both count (README calls this a feature) —
+  // — cameos: two species on one card, both count (docs/how-it-works.md) —
   ['Seedot & Nuzleaf-GX', 'Seedot', true],
   ['Seedot & Nuzleaf-GX', 'Nuzleaf', true],
   ['Mewtwo & Mew-GX', 'Mew', true],

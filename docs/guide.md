@@ -1,0 +1,110 @@
+# Guide for collectors
+
+Most of the app explains itself. This page is for the parts that don't.
+
+## Ticking
+
+Tap a card you have and it turns to colour. To see it large, hold it. On a computer a double click
+does the same.
+
+**All**, **Missing** and **Owned** choose what you see. A card you tick under Missing stays where it
+is, so you can take back a wrong tap. Press **Missing ↻** to refresh the list.
+
+**Undo** appears after anything that changes many cards at once. It is there until you open another
+page or list.
+
+A set is complete at its last secret card. All 165 main cards of 151 make 165 of 207.
+
+## Versions of a card
+
+At first the app only asks whether you have a card. To tick normal, reverse holo and the others
+separately, turn it on under the gear: **Settings** → **Card versions, such as reverse holo**. The
+button above your cards then has three views:
+
+- **Stack**: one tile per card with a small icon for each version. Tap the card to tick them.
+- **Split**: a tile for every version, like slots in a binder.
+- **List**: one row per card with all versions and prices.
+
+A gold star after the number means you have every version. Cards you ticked before you turned this on
+stay ticked, but you still have to say which version you have. Turn it off again and your
+choices are kept.
+
+With versions off, small badges on a card tell you which exist: **H** holo, **RH** reverse holo,
+**1ED** first edition, **SL** shadowless, **P** promo, and **+1** or more for rarer ones. Tap them
+for the full names. A dashed outline means the reverse holo is likely but not confirmed.
+
+## Sets
+
+Nine sets have a part that card lists count as a set of its own, such as the Trainer Gallery of
+Brilliant Stars. Turn on **Include Trainer Gallery** under **•••** in the main set to count both
+together. Your ticks don't change.
+
+## Master sets
+
+**+ New master set** opens one search for Pokémon, illustrators and themes. Pick as many as you
+like. A card that fits two of them is in the set once.
+
+- Pokémon can be found by name in several languages, or by Pokédex number.
+- "clay" finds Yuka Morii and "crochet" finds Asako Ito.
+- Illustrators and themes cover the English cards and their European printings. Japanese and other
+  Asian cards come with a Pokémon only.
+
+**Include cameo cards** adds cards that show your Pokémon in the picture while the card is of
+another one. Seedot, for example, is on Shiftry from Temporal Forces.
+
+**Same pictures together**, in **Filters**, puts reprints and other languages of one picture side
+by side.
+
+## Binders
+
+Press **Add cards**, open a Pokémon and pick the cards that belong in the binder. After that, a tick
+means you have the card. To take one out, open it large and choose **Remove from** with the binder's
+name.
+
+**•••** → **Untick all** keeps the cards in the binder. **Take out all cards** empties it.
+
+## Search
+
+The search at the top takes a name, a number, a set or a mix: `charizard 199`, `pikachu 151` or
+`199/165`. Above the results you choose which list a tick goes to. A brand-new card can take a week
+to show up in search, though it is on its own page sooner.
+
+## Prices
+
+Prices are Cardmarket's in euros or TCGplayer's in dollars. They are two different markets, so
+they can be far apart. A translated card shows the price of the English one.
+
+**Worth**, above your cards, adds up what you have. Press it to see what the missing cards cost and
+which are the most expensive. If you ticked a card without its version, the cheapest one counts.
+A version without a price is left out of the total, and the window says how many there are.
+
+## Languages
+
+A card without a picture borrows the same card's picture from another language, marked **EN art**
+or **JP art**. You can turn that off under **Settings** → **Cards without a picture**.
+
+Some sets have a card list copied from the English or Japanese set, because nobody has published
+the real one yet. The set says so at the top. Your ticks stay when the real list arrives.
+
+Japanese cards are in master sets and binders. **Sets** doesn't have them.
+
+## Printing
+
+**•••** → **Print** makes sheets with the cards at nine to a page, a checklist, or a checklist of only
+the missing cards. A binder can also print the cards you miss, to fill the empty slots.
+
+## Without internet
+
+Open the app once with internet and wait about a minute. From then on your lists, all card lists
+and the search work offline. You get pictures you have looked at before, but no prices.
+**Settings** says when it is ready.
+
+**Settings** → **Install app** puts it on your home screen. On an iPhone the installed app has its
+own ticks, separate from Safari, so move them with a backup.
+
+## Backup and sharing
+
+**Restore a backup** replaces everything on that device. It first shows what is in the file and
+what you have now.
+
+**Share view** makes a link to what you are looking at. Your ticks are not in it.

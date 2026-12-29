@@ -25,7 +25,7 @@
 // carries its `source`, so all of one source's images can be removed in one pass.
 //
 // Pure apart from loadImageIndex(), which is the one fetch, and is safe to call when the
-// manifest does not exist (a fork or local checkout without images — see README).
+// manifest does not exist (a fork or local checkout without images — see docs/data.md).
 // =============================================================================
 
 export const IMAGE_SIZES = ['low', 'high'];

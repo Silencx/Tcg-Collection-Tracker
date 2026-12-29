@@ -7,8 +7,9 @@ the cards of the few Pokémon in `data/prebuilt.json`. Written to be handed to C
 ## How to work through this file
 
 - Do the phases in order. Each one is a separate branch and PR, with its own tests.
-- Before starting a phase, read the files it names. The README is the source of truth for
-  how data flows today; keep it updated in the same PR as the code.
+- Before starting a phase, read the files it names. `docs/how-it-works.md` and
+  `docs/data.md` are the source of truth for
+  how data flows today; keep them updated in the same PR as the code.
 - When a phase is done, cut it to one line under "Finished phases" in the same PR.
 - Phases marked 🔑 OWNER need a decision, a key or a terms check from the owner first.
   Prepare the probe or the plan, then stop and ask. Do not ship them on your own.
@@ -34,15 +35,15 @@ the cards of the few Pokémon in `data/prebuilt.json`. Written to be handed to C
 - Keys are read only by `tools/`, never shipped in `js/`, never printed or written to a
   report. The assistant cannot read `.env.local`; if a step needs a key, write the
   script and let the owner run it.
-- Every source that feeds published data gets a footer credit and a "Withdrawing it"
-  note in the README.
+- Every source that feeds published data gets a footer credit and a row under
+  "Removing a source" in `docs/data.md`.
 - All app state stays on the shared `state` object; the app must still work with any
   new data file missing.
 
 ## Finished phases
 
 How each was built, with its measurements, is in this file's git history before 2026-12-24
-(`git log -- docs/card-coverage-plan.md`) and in the README.
+(`git log -- docs/card-coverage-plan.md`) and in `docs/data.md`.
 
 - **Phase 1, gap report against set counts** ✅ The weekly build log names every set that
   lists fewer cards than it has, per language (`tools/lib/coverage.mjs`).
