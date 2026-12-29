@@ -25,6 +25,7 @@ import {
   TMSCACHESTORE,
   SETTARGETSTORE,
   SETCHKSTORE,
+  SETGALLERYSTORE,
   SETPICKERSTORE,
   SETCHKPRINTSTORE,
   PRINTVIEWSTORE,
@@ -145,6 +146,7 @@ export const state = {
   ssCardCounts: {}, // setId → {official,total}, from data/sets.json (runtime)
   // Picker chrome. Device-local, like SETNAVSTORE and for the same reason — a link
   // shared from a desktop should not reorder the recipient's list.
+  ssGalleries: new Set(persistedArray(SETGALLERYSTORE, [])), // set ids whose gallery counts along (setmode-model GALLERIES)
   ssPickerLang: pickerPrefs.lang || 'en',
   ssPickerAsc: !!pickerPrefs.asc, // false = newest first
 
@@ -697,6 +699,9 @@ export function saveSetChk() {
 // shareable session hash. Same call as SETNAVSTORE's open/closed state.
 export function saveSetPicker() {
   storage.setJSON(SETPICKERSTORE, { lang: state.ssPickerLang, asc: state.ssPickerAsc });
+}
+export function saveSetGalleries() {
+  storage.setJSON(SETGALLERYSTORE, [...state.ssGalleries]);
 }
 export function saveTmsCache() {
   saveTmsCacheInner();

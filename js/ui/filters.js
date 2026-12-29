@@ -21,31 +21,31 @@ function pill(id, text, on, press) {
 }
 
 const heading = text => el('h3', 'filter-head', text);
-const UP = '↑ Low to high',
-  DOWN = '↓ High to low';
 /** What the two ways of an order are called: its first, and that turned around. */
-const WAYS = { Set: ['↓ Newest first', '↑ Oldest first'], Name: ['↑ A to Z', '↓ Z to A'] };
+const WAYS = { Set: ['newest first', 'oldest first'], Name: ['A to Z', 'Z to A'] };
+const NUMBERS = ['low to high', 'high to low'];
 
-/** The order part. @param {(order:string) => void} pick */
+/** The order part: the chosen one turns around when it is pressed again. @param {(order:string) => void} pick */
 function sortPart(page, canPrice, pick) {
   const now = page.order(),
-    pills = el('div', 'filter-pills-row'),
-    ways = el('div', 'filter-ways');
+    pills = el('div', 'filter-pills-row');
   const orders = page.orders.filter(([label]) => label !== 'Price' || canPrice());
   pills.dataset.n = orders.length;
   for (const [label, first, second] of orders) {
     const on = now === first || now === second;
-    pills.append(pill(label, label, on, () => on || pick(first)));
-    if (!on) continue;
-    const [one, other] = WAYS[label] || [UP, DOWN];
-    ways.append(
-      pill('first', one, now === first, () => pick(first)),
-      pill('second', other, now === second, () => pick(second)),
-    );
+    const b = pill(label, label, on, () => pick(now === first ? second : first));
+    if (on) {
+      const [one, other] = WAYS[label] || NUMBERS;
+      const down = label === 'Set' ? now === first : now === second;
+      const arrow = el('span', 'filter-way', down ? '↓' : '↑');
+      arrow.setAttribute('aria-hidden', 'true');
+      b.append(arrow);
+      b.setAttribute('aria-label', `${label}, ${now === first ? one : other}`);
+      b.title = `${now === first ? one : other}. Press again to turn it around`.replace(/^./, c => c.toUpperCase());
+    }
+    pills.append(b);
   }
-  ways.setAttribute('role', 'group');
-  ways.setAttribute('aria-label', 'Which way');
-  return [heading('Sort by'), pills, ways];
+  return [heading('Sort by'), pills];
 }
 
 /** The versions part, when there is something to choose. @param {Set<string>} kinds the chosen ones */

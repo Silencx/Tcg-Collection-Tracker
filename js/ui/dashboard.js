@@ -27,7 +27,7 @@ import { router } from '../api/router.js';
 import { loadOverrides } from '../api/overrides.js';
 import { listedImageBase } from '../api/card-image-model.js';
 import { summarise, languageBars, plural, expansionRows, trackedOfCatalog, percentComplete } from './dashboard-model.js';
-import { startedSets, extraCards } from './setmode-model.js';
+import { startedSets, extraCards, galleryOf, shownSet } from './setmode-model.js';
 import { listKey, msetName } from './mset-model.js';
 import { loadProgress, msetCards, msetGoals, msetProgress } from './mset-progress.js';
 import { newBinder } from './binder-shelf.js';
@@ -159,13 +159,19 @@ const NEXT = 5; // "Next missing" cards
 
 const setLists = new Map(); // `${lang} ${set}` → its cards, for as long as the page is open
 
-/** The first cards of a set that are not ticked: [{name, num, image}]. */
-async function missingOfSet({ id, lang }) {
+/** The cards of a set, in an array of your own. */
+async function listOfSet(id, lang) {
   const at = `${lang} ${id}`;
   if (!setLists.has(at)) setLists.set(at, (await router.getSetCards(id, { lang })).cards || []);
+  return [...setLists.get(at)];
+}
+
+/** The first cards of a set that are not ticked: [{name, num, image}]. */
+async function missingOfSet({ id, lang, plus }) {
+  const cards = await listOfSet(id, lang);
+  if (plus) cards.push(...(await listOfSet(galleryOf(id).id, lang)));
   const badge = LANGUAGES.find(l => l.code === lang)?.badge || 'EN';
-  return setLists
-    .get(at)
+  return cards
     .filter(c => !state.ssChecked.has(`${badge}_${c.id}`))
     .slice(0, NEXT)
     .map(c => ({ name: c.name, num: c.localId, image: listedImageBase(c.image) }));
@@ -537,13 +543,15 @@ export function renderDashboard() {
     });
 
   const { meta, extra } = known;
-  const sets = startedSets(state.ssChecked, meta || {}, extra);
+  const sets = startedSets(state.ssChecked, meta || {}, extra, state.ssGalleries);
   const masters = all.map(id => ({ ...masterPlace(id), only: all.length === 1 })),
     master = masters.find(m => m.id === last),
     binders = binderAll.map(binderPlace);
   const ticks = new Map(masters.map(m => [m.id, m.ticks]));
-  const at = continuePlace(state.lastPlaces, {
-    target: state.ssTarget,
+  const shown = id => shownSet(id, state.ssGalleries);
+  const places = state.lastPlaces.map(p => (p.mode === 'set' ? { ...p, set: shown(p.set) } : p));
+  const at = continuePlace(places, {
+    target: shown(state.ssTarget),
     sets,
     masters: ticks,
     binders: new Map(binders.map(b => [b.id, b.total])),

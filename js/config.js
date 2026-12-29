@@ -78,6 +78,7 @@ export const SETCHKSTORE = 'tcgSetChk_v1'; // its checklist, SEPARATE from CHKST
 // (No SETFILTERSTORE: single-set mode has no language filter — the language is chosen in
 // the picker, before the set. tcgSetFilter_v1 may still exist in an older profile; it is
 // simply unread, and storage.keys('tcg') will carry it through an export harmlessly.)
+export const SETGALLERYSTORE = 'tcgSetGalleries_v1'; // the sets that count their gallery along (GALLERIES)
 export const SETPICKERSTORE = 'tcgSetPicker_v1'; // picker chrome: {lang, asc}
 export const PALETTE_KEY = 'tcgPalette_v1';
 export const IMGFAILSTORE = 'tcgImgFail_v1'; // negative cache of image URLs that 404/403

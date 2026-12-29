@@ -58,7 +58,17 @@ import { initNotify, record as recordNotice } from './ui/notify.js';
 import { renderDashboard, setHomeView, syncHomeView } from './ui/dashboard.js';
 import { initMenus } from './ui/menus.js';
 import { initAppPage } from './ui/app-page.js';
-import { changeSet, openSetInfo, renderSetMode, selectAllSet, resetSet, openSetName, syncSetTicks, showSetView } from './ui/setmode.js';
+import {
+  changeSet,
+  openSetInfo,
+  renderSetMode,
+  selectAllSet,
+  resetSet,
+  openSetName,
+  setGallery,
+  syncSetTicks,
+  showSetView,
+} from './ui/setmode.js';
 import { setPrintView, setStandInArt, syncPrintViewUI } from './ui/printview.js';
 import { initPrices, setPriceCur } from './ui/prices.js';
 import { setAlsoIn, syncAlsoInUI } from './ui/also-in.js';
@@ -169,6 +179,7 @@ const MODE_PANELS = {
   'print-set': '',
   'more-master': '',
   'more-master-end': '',
+  'more-set-parts': '',
   'more-set': '',
   'more-tms': '',
   'more-tms-end': '',
@@ -184,7 +195,7 @@ const MODE_VISIBLE = {
   binders: ['bd-shelf'],
   master: ['ms-view', 'ms-filter', 'ms-price', 'dyn', 'print-master', 'more-master', 'more-master-end', 'btn-refresh'],
   tms: ['tms-filter-bar', 'stats', 'tms-view', 'tms-filter', 'tms-app', 'print-tms', 'more-tms', 'more-tms-end'],
-  set: ['set-bar', 'set-view', 'set-filter', 'set-app', 'print-set', 'more-set'],
+  set: ['set-bar', 'set-view', 'set-filter', 'set-app', 'print-set', 'more-set-parts', 'more-set'],
 };
 
 /** Mode-switch button id → the mode it selects. */
@@ -601,4 +612,5 @@ Object.assign(window, {
   setAlsoIn,
   setCameos,
   setSamePictures,
+  setGallery,
 });
