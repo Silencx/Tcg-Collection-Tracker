@@ -1,4 +1,4 @@
-# 🌰 Pokémon TCG Collection Tracker
+# Pokémon TCG Collection Tracker
 
 Keep track of the Pokémon cards you own: one set, every card of your favourite Pokémon, or a
 binder you put together yourself. It's free, it runs in your browser and there is no account.
