@@ -16,6 +16,7 @@ import { PRICE_KINDS, isValidPriceCur } from '../config.js';
 import { MARKETS, cardPrices, formatPrice, kindFor, priceKinds, priceName, priceRefs, rowsForPrint } from '../api/prices-model.js';
 import { getPriceDetail } from '../api/prices.js';
 import { el } from './dom.js';
+import { mkPriceButton } from './price-check.js';
 
 const TILE = '.card[data-id],.tms-popup-card[data-id]';
 // Long enough that crossing the grid to tick a card asks for nothing.
@@ -32,7 +33,7 @@ export function languageNote(cardId) {
   return state.priceCur === 'usd' ? 'Price of the English card' : 'Same for all languages';
 }
 
-function priceNodes(detail, { cardId, print = null, max = Infinity }) {
+function priceNodes(detail, { cardId, print = null, max = Infinity, words = '' }) {
   const market = MARKETS[state.priceCur];
   const { rows, updated } = cardPrices(detail, state.priceCur, state.priceKind);
   const mine = rowsForPrint(rows, print);
@@ -42,11 +43,11 @@ function priceNodes(detail, { cardId, print = null, max = Infinity }) {
   const out = [];
   const shown = mine.length > max ? priced.slice(0, max) : mine;
   for (const r of shown) {
-    const row = el('div', 'price-row');
-    row.append(
-      el('span', 'price-print', r.labels.join(' / ')),
-      el('span', 'price-amount', r.price === null ? 'no price' : formatPrice(r.price, state.priceCur)),
-    );
+    const row = el('div', 'price-row'),
+      label = r.labels.join(' / '),
+      text = r.price === null ? 'no price' : formatPrice(r.price, state.priceCur);
+    const btn = words && mkPriceButton(text, { detail, key: r.keys[0], label, cardId, words }, panel => row.after(panel));
+    row.append(el('span', 'price-print', label), btn || el('span', 'price-amount', text));
     out.push(row);
     if (r.price !== null && r.sharedWith?.length) {
       out.push(el('div', 'price-note', `${market.name} has one price for this and ${r.sharedWith.join(', ')}`));
@@ -72,7 +73,7 @@ async function fill(box, target, current) {
 /**
  * The same where the versions have lines of their own: the amounts go there, and `box` says
  * whose prices they are.
- * @param {(textOf:(key:string)=>string)=>void} amounts puts each version's price on its line
+ * @param {(textOf:(key:string)=>string, about?:object)=>void} amounts puts each version's price on its line
  */
 async function fillVersions(box, amounts, target, current) {
   amounts(() => 'not loaded');
@@ -92,10 +93,11 @@ async function fillVersions(box, amounts, target, current) {
     box.replaceChildren(el('div', 'price-none', `No ${name} price`));
     return;
   }
+  const about = { detail, cardId: target.cardId, words: target.words };
   amounts(key => {
     const price = rowsForPrint(rows, key)[0]?.price ?? null;
     return price === null ? 'no price' : formatPrice(price, state.priceCur);
-  });
+  }, about);
   const shared = rows.filter(r => r.price !== null && r.labels.length > 1);
   box.replaceChildren(
     ...shared.map(r => el('div', 'price-note', `${name} has one price for ${r.labels.join(' and ')}`)),
@@ -269,7 +271,8 @@ let previewTarget = null,
 
 /**
  * Show a card's prices under the preview.
- * @param {{cardId:string, ownSet?:boolean, print?:string}|null} target `print`: only that one
+ * @param {{cardId:string, ownSet?:boolean, print?:string, words:string}|null} target `print`: only
+ *   that one; `words`: name, number and set, to look further with
  * @param {function} [amounts] puts the prices on the versions' own lines (versions.js)
  */
 export function showPreviewPrice(target, amounts = null) {

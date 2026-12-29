@@ -129,6 +129,9 @@ so switching currency costs nothing. It stays in memory for an hour and is store
 - A Japanese card is found by set code and number, only when one set has that code. On 2026-12-23
   that was about 10,300 of 31,600 cards. In a sample of 240, 169 had a Pokédex number to check and
   168 agreed.
+- TCGdex has no price per condition or grade, so the app estimates none. Pressing a price in the large
+  card (`js/ui/price-check.js`) shows the other figures and links to Cardmarket, TCGplayer and eBay.
+  The rules are in `js/api/price-check-model.js`. Nothing of it is stored.
 - Chinese, Korean, Thai and Indonesian cards are looked up in their own set. Only some have prices.
 
 The total above a list (`js/ui/price-panel.js`) reads every card of it, six at a time, because TCGdex

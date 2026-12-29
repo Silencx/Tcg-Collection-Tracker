@@ -108,15 +108,16 @@ export function priceRefs(cardId, { ownSet = false, jpCodes = null } = {}) {
 const amount = n => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : null);
 
 // One TCGdex `pricing` object per market → {product, figures}. `product` only tells two
-// prints of one listing apart; it stays in memory.
+// prints of one listing apart, and is the number in a link to it; it stays in memory.
 const cardmarketOf = p => (p?.cardmarket ? { product: p.cardmarket.idProduct ?? null, f: p.cardmarket } : null);
+const USD_FIELDS = { low: 'lowPrice', mid: 'midPrice' };
 function tcgplayerOf(p, kind) {
   if (!p?.tcgplayer) return null;
   const f = {};
   let product = null;
   for (const [finish, v] of Object.entries(p.tcgplayer)) {
     if (!v || typeof v !== 'object') continue;
-    f[finish] = amount(kind === 'low' ? v.lowPrice : v.marketPrice);
+    f[finish] = amount(v[USD_FIELDS[kind] || 'marketPrice']);
     product ??= v.productId ?? null;
   }
   return Object.keys(f).length ? { product, f } : null;
@@ -124,7 +125,8 @@ function tcgplayerOf(p, kind) {
 
 // The trend and the 30-day average stand in for each other on a card that sells too rarely
 // to have both. The lowest offer is another kind of figure: nothing stands in for it.
-const EUR_FIELDS = { low: ['low'], trend: ['trend', 'avg30'], avg: ['avg30', 'trend'] };
+// 'week' and 'month' are only for the price check (price-check-model.js): what they say, or nothing.
+const EUR_FIELDS = { low: ['low'], trend: ['trend', 'avg30'], avg: ['avg30', 'trend'], week: ['avg7'], month: ['avg30'] };
 
 function eurFor(print, src, sharedWithOther, kind) {
   const first = end => EUR_FIELDS[kind].map(k => amount(src.f[k + end])).find(n => n !== null) ?? null;
@@ -149,6 +151,24 @@ function usdFor(print, src, shared) {
   return !shared && priced.length === 1 ? [src.f[priced[0]], priced[0]] : [null, null];
 }
 
+/**
+ * The market's number for a version, for a link to its page. Null when the version has none:
+ * the card's would open another card.
+ * @param {string|null} [id] print key; null: the card itself
+ */
+export function productFor(detail, currency, id = null) {
+  const read = p => (currency === 'eur' ? cardmarketOf(p) : tcgplayerOf(p))?.product ?? null;
+  const base = read(detail?.pricing);
+  if (!id || !Array.isArray(detail?.variants_detailed)) return base;
+  const known = detail.variants_detailed.find(v => {
+    const print = readPrint(v, detail.set?.id);
+    return print && printKey(print) === id;
+  });
+  if (known?.pricing) return read(known.pricing);
+  const anyLinked = detail.variants_detailed.some(v => v.pricing);
+  return ['normal', 'holo', 'reverse'].includes(id) && !(known && anyLinked) ? base : null;
+}
+
 /** Lines with the same figure from the same listing are one line: "Holo / Holo · 1st …". */
 function mergeRows(rows) {
   const out = [],
@@ -171,7 +191,7 @@ function mergeRows(rows) {
  * A card's prices on one market, one row per print, in the order the checklist shows them.
  * @param {object|null} detail TCGdex's REST card detail
  * @param {'eur'|'usd'} currency
- * @param {'trend'|'low'|'avg'} [kind]
+ * @param {'trend'|'low'|'avg'|'week'|'month'|'mid'} [kind] the last three for the price check
  * @returns {{rows:Array<{keys:string[], labels:string[], price:number|null}>, updated:string|null}}
  *   `labels` go with `keys`; more than one when the market has one price for them.
  *   `price` null: that print has no price there. `updated`: when TCGdex read the market.
@@ -212,7 +232,7 @@ export function cardPrices(detail, currency, kind = 'trend') {
             e.print,
             e.src,
             mates.some(o => (o.print.type === 'reverse') !== (e.print.type === 'reverse')),
-            kindFor('eur', kind),
+            EUR_FIELDS[kind] ? kind : 'trend',
           )
         : usdFor(e.print, e.src, mates.length > 0 || e.src === base);
     return { keys: [e.id], label: e.label, price, source: price === null ? null : `${e.src.product}:${field}` };

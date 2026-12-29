@@ -74,6 +74,11 @@ to show up in search, though it is on its own page sooner.
 Prices are Cardmarket's in euros or TCGplayer's in dollars. They are two different markets, so
 they can be far apart. A translated card shows the price of the English one.
 
+Press the price in the large card to check what a card is worth, also one you don't have. You see
+the average of the last 7 and 30 days and the cheapest offer. These are for every condition
+together. With one link you see the offers in the condition you choose, with another what graded
+ones sold for on eBay.
+
 Under the gear, **Settings** → **Which price** has three choices: the lowest offer, the trend, or the
 average of 30 days. The lowest offer can be for a damaged card, so it makes your cards look worth
 less than they are.

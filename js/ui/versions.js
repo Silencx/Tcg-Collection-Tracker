@@ -8,6 +8,7 @@
 // =============================================================================
 
 import { button, el } from './dom.js';
+import { mkPriceButton } from './price-check.js';
 import { iconNodes, markPrint, mkPrintRow, printsOn, showRowPrice } from './prints-ui.js';
 
 /**
@@ -20,7 +21,8 @@ import { iconNodes, markPrint, mkPrintRow, printsOn, showRowPrice } from './prin
 
 /**
  * @param {Ticks} ticks
- * @returns {{nodes:Element[], foot:Element, paint:()=>void, price:(textOf:(key:string)=>string)=>void}}
+ * @returns {{nodes:Element[], foot:Element, paint:()=>void, price:(textOf:(key:string)=>string, about?:object)=>void}}
+ *   `about`: once the prices are read, what price-check.js needs of the card
  */
 export function mkVersions({ tile, ask = 'Which ones do you have?', any = false, toggle }) {
   const prints = printsOn(tile());
@@ -63,15 +65,28 @@ export function mkVersions({ tile, ask = 'Which ones do you have?', any = false,
     foot = el('div', 'preview-foot');
   box.setAttribute('role', 'group');
   box.setAttribute('aria-label', ask);
-  box.append(...rows);
+  // The price is a button of its own, and a button can't be in a button: it lies on the line.
+  const lines = rows.map(row => {
+    const node = el('div', 'price-line');
+    node.append(row);
+    return node;
+  });
+  box.append(...lines);
   if (any) box.append(card);
   foot.append(every);
   return {
     nodes: [box],
     foot,
     paint,
-    price(textOf) {
-      for (const row of rows) showRowPrice(row.querySelector('.prow-price'), textOf(row.dataset.key));
+    price(textOf, about = null) {
+      rows.forEach((row, i) => {
+        const { key, label } = prints[i],
+          text = textOf(key);
+        lines[i].replaceChildren(row);
+        showRowPrice(row.querySelector('.prow-price'), text);
+        const btn = about && mkPriceButton(text, { ...about, key, label }, panel => lines[i].append(panel));
+        if (btn) row.after(btn);
+      });
     },
   };
 }
