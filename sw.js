@@ -160,7 +160,9 @@ async function saveShell() {
   const old = await shellName(),
     now = versionOf(await fresh('index.html'));
   if (old && now && versionOf(await (await caches.open(old)).match(url('index.html'))) === now) return;
-  const name = SHELL + String(Date.now()).padStart(15, '0'),
+  // Never the name of the one before: a save that breaks off throws its own cache away.
+  const after = old ? Number(old.slice(SHELL.length)) + 1 : 0;
+  const name = SHELL + String(Math.max(Date.now(), after)).padStart(15, '0'),
     cache = await caches.open(name);
   try {
     const files = new Set(['index.html']);
