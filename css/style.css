@@ -1302,6 +1302,30 @@ body.on-shelf .header{border-radius:12px;}
 .prow-tick{display:grid;place-items:center;flex:none;width:24px;height:24px;border:2px solid var(--c-text-muted,#777);border-radius:6px;}
 .prow.on .prow-tick{background:var(--c-accent-ink);border-color:var(--c-accent-ink);}
 .prow.on .prow-tick::before{content:'';width:12px;height:6px;margin-top:-4px;border:solid var(--c-surface,#fff);border-width:0 0 3px 3px;transform:rotate(-45deg);}
+/* A price in the large card (js/ui/price-check.js): it lies on its line, over the same amount. */
+.price-line{display:grid;grid-template-columns:minmax(0,1fr) auto;border-top:1px solid var(--c-border-soft);}
+.price-line:first-child{border-top:0;}
+.price-line>.prow{grid-area:1/1/2/3;border-top:0;}
+.price-line:has(>.price-btn) .prow-price{visibility:hidden;margin-right:18px;}
+.price-line>.price-btn{grid-area:1/2;margin-right:46px;}
+.price-line>.price-check{grid-column:1/-1;}
+.price-btn{
+  z-index:1;min-height:44px;padding:0 0 0 12px;border:0;background:none;color:inherit;font:inherit;font-size:var(--fs-md);
+  font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;
+}
+.price-btn::after{content:'';display:inline-block;width:6px;height:6px;margin:0 2px 3px 10px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);}
+.price-btn[aria-expanded=true]::after{margin-bottom:-1px;transform:rotate(225deg);}
+.price-row:has(.price-btn){align-items:center;font-size:var(--fs-md);}
+.price-check{padding:4px 12px;background:rgba(17,12,25,.5);font-size:var(--fs-md);text-align:left;}
+.price-row+.price-check{padding-inline:0;background:none;}
+.price-figures{display:flex;gap:6px;margin:0;padding:6px 0 10px;text-align:center;}
+.price-figures>*{flex:1;min-width:0;}
+.price-figures dt{font-size:var(--fs-sm);color:var(--c-text-dim);}
+.price-figures dd{margin:0;font-size:var(--fs-lg);font-weight:bold;font-variant-numeric:tabular-nums;}
+.price-check-line{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;border-top:1px solid var(--c-border-soft);}
+.price-check select{min-width:0;height:38px;padding:0 6px;border:1px solid var(--c-border-strong);border-radius:8px;background:var(--c-surface);color:var(--c-text);font:inherit;font-size:1rem;}
+.price-link{padding:10px 0;color:var(--c-accent-ink);white-space:nowrap;}
+@media (hover:hover){.price-btn:hover{color:var(--c-accent-ink);}}
 /* The mouse and the keyboard show on the tick, not as a box: a line can be all but empty. */
 .prow:focus-visible{outline:0;}
 .prow:focus-visible .prow-tick{outline:2px solid var(--c-accent-ink);outline-offset:3px;}

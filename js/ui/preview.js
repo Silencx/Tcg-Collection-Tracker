@@ -100,7 +100,7 @@ export async function openPreview(m, price = null, action = null, ticks = null) 
 
   overlay().classList.add('open');
   enterDialog(box(), closePreview);
-  showPreviewPrice(price, versions?.price);
+  showPreviewPrice(price && { ...price, words: `${en} ${m.num.replace('#', '')} ${m.setName}` }, versions?.price);
   showPreviewAlsoIn(price);
   showCardDetails(m, price);
   if (!sources.length) return;
