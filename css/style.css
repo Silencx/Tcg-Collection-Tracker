@@ -251,6 +251,17 @@ body.palette-dark-mono{
 /* color-scheme has to reach the ROOT element to flip the page canvas and the native
    scrollbar; the palette class only ever lands on <body>. */
 :root:has(body[class*="palette-dark"]){color-scheme:dark;}
+/* A long page has a scrollbar and a short one has not: keep its room, so nothing moves sideways
+   between the tabs. A phone draws it over the page and keeps no room. */
+:root{scrollbar-gutter:stable;}
+/* A dialog's dark cannot lie over that room, so on a short page it would be a bright strip. The
+   room has the colour of the root: dark too, while one is open. */
+@media screen{
+  :root:has(:is(.picker-overlay,.tms-overlay,.preview-overlay).open){background:rgba(0,0,0,.72);}
+  :root:has(:is(.picker-overlay,.tms-overlay,.preview-overlay).open) body{min-height:100vh;}
+  :root:has(body.sb-open){background:rgba(0,0,0,.55);}
+  body.sb-open{min-height:100vh;}
+}
 
 body{background:var(--c-body-bg);}
 /* Room for the phone's own bar at the bottom. Not in Firefox: on Android it asks for that
