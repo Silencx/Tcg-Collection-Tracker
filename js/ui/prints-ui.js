@@ -40,7 +40,7 @@ const TYPES = ['normal', 'holo', 'reverse'];
 // Stamps that are common enough to know by their picture.
 const STAMPS = { 'set-logo': 'flag', 'player-rewards-program': 'cup', snowflake: 'snow' };
 
-/** The letter of a version, or the name of its icon: where it shines, or what is special about it. */
+/** The icon of a version (css, --icon), some of them a drawn letter: where it shines, or what is special about it. */
 function lookOf({ key = '', label = '' }) {
   const parts = key.split('.'),
     of = names => parts.map(p => names[p]).find(Boolean);
@@ -50,11 +50,10 @@ function lookOf({ key = '', label = '' }) {
   return key && (of(STAMPS) || (label.includes('pattern') ? 'spark' : 'star'));
 }
 
-/** Put it on a node (css, [data-icon] and [data-letter]). */
+/** Put it on a node (css): [data-icon] is drawn, [data-letter] is a number, as text. */
 export function markIcon(node, p) {
   const look = lookOf(p);
-  if (look.length === 1) node.dataset.letter = look;
-  else if (p.nth > 1) node.dataset.letter = String(p.nth);
+  if (look.length > 1 && p.nth > 1) node.dataset.letter = String(p.nth);
   else if (look) node.dataset.icon = look;
 }
 

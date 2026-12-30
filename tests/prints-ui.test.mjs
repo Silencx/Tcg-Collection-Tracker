@@ -40,6 +40,14 @@ test('each icon has its picture in the stylesheet', () => {
   const css = readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
   for (const icon of ['normal', 'holo', 'reverse', 'ball', 'spark', 'star', 'flag', 'cup', 'snow'])
     assert.ok(css.includes(`[data-icon=${icon}]{--icon:`), icon);
+  // The letters are drawn as well; CSS wants quotes around a 1.
+  const letters = ['masterball', 'duskball', 'loveball', 'friendball', 'quickball', 'team-rocket', '1st-edition', 'shadowless', 'jumbo'];
+  for (const key of letters) {
+    const node = { dataset: {} };
+    markIcon(node, { key: `holo.${key}` });
+    const icon = node.dataset.icon;
+    assert.ok(css.includes(`[data-icon=${icon === '1' ? '"1"' : icon}]{--icon:`), key);
+  }
 });
 
 test('two versions of a card never look the same', () => {
