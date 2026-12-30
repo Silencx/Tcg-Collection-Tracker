@@ -280,7 +280,8 @@ node tools/en-images.mjs
 
 ## Pokémon, themes, cameos and looks
 
-**`data/species.json`** has every Pokémon with its number, generation and names, from PokéAPI. Answers
+**`data/species.json`** has every Pokémon with its number, generation and names, from PokéAPI. It has no
+Portuguese, so those names come from TCGdex's cards (`cardNames` in `tools/lib/species.mjs`). Answers
 are cached, so a rerun fetches only new ones (`--refresh` for all). If one fails, nothing is written.
 Names use a straight apostrophe, as TCGdex does.
 

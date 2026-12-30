@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // =============================================================================
 // tools/build-species.mjs — every Pokémon species, from PokéAPI, into data/species.json.
+// The Portuguese names, which PokéAPI lacks, are those on TCGdex's cards.
 //
 // The app's Pokémon catalogue (picker, first-run modal, True master set browser,
 // dashboard "N of M") and the native names on placeholder tiles both come from this
 // file; without it they fall back to POKEMON_CATALOG / NATIVE_NAMES in js/config.js.
 //
 // A one-off, not part of the weekly job: rerun it when a new generation (or a new
-// species) is added. Keyless. Costs one list request plus one per species not yet in
+// species) is added. Keyless. Costs three list requests plus one per species not yet in
 // the local cache (tools/.cache/pokeapi/species/, gitignored), so the first run is
 // ~1,026 requests and a rerun only fetches what is new.
 //
@@ -23,12 +24,13 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { pooledForEach } from '../js/api/providers/tcgdex.js';
 import { stampBuiltAt } from './lib/built-at.mjs';
-import { speciesRow, speciesFile, POKEAPI_LANGS } from './lib/species.mjs';
+import { cardNames, speciesRow, speciesFile, POKEAPI_LANGS } from './lib/species.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = resolve(ROOT, 'data', 'species.json');
 const CACHE = resolve(ROOT, 'tools', '.cache', 'pokeapi', 'species');
 const API = 'https://pokeapi.co/api/v2';
+const TCGDEX = 'https://api.tcgdex.net/v2';
 const CONCURRENCY = 4;
 const REFRESH = process.argv.includes('--refresh');
 
@@ -68,6 +70,18 @@ async function loadSpecies(id) {
   return raw;
 }
 
+/** Portuguese names for the rows PokéAPI has none for. */
+async function addPortuguese(rows) {
+  const [english, cards] = await Promise.all(['en', 'pt'].map(lang => getJSON(`${TCGDEX}/${lang}/cards`)));
+  const found = cardNames(
+    english,
+    cards,
+    rows.map(r => r.name),
+  );
+  if (!found.size) throw new Error('TCGdex gave no Portuguese names; nothing written');
+  for (const r of rows) if (!r.native.PT && found.has(r.name)) r.native.PT = found.get(r.name);
+}
+
 async function main() {
   mkdirSync(CACHE, { recursive: true });
   const list = await getJSON(`${API}/pokemon-species?limit=100000`);
@@ -97,6 +111,7 @@ async function main() {
     throw new Error(`${failed.length} species failed, so data/species.json is left as it was: ` + failed.slice(0, 8).join(', '));
   }
 
+  await addPortuguese(rows);
   const body = speciesFile(rows);
   const dexes = body.species.map(s => s[0]);
   const gaps = dexes.filter((d, i) => d !== i + 1);

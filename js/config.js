@@ -107,6 +107,7 @@ export function isValidPrintView(v) {
 export const LISTVIEWSTORE = 'tcgListView_v1'; // 'list', or absent = a grid. This device's own: not in #s=
 // Whether a card with no scan shows another language's (api/card-image-model.js, rule 3).
 // On unless switched off. Like the picker's chrome it belongs to this device: not in #s=.
+export const POKENAMESTORE = 'tcgPokeNames_v1'; // a badge of NAME_LANGS (api/species-model.js), or absent = English
 export const CARDGLOWSTORE = 'tcgCardGlow_v1'; // 'card', or absent
 export const STANDINSTORE = 'tcgStandInArt_v1'; // 'off', or absent
 // Prices on hover and in the preview (ui/prices.js): Cardmarket's in euros, TCGplayer's in

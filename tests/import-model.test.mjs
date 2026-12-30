@@ -93,6 +93,11 @@ test('a backup from before owned marks brings the chosen cards, and marks none a
   assert.ok(r.clear.includes(config.TMSOWNEDSTORE) && r.clear.includes(config.TMSOWNEDPRINTSTORE));
 });
 
+test('the language of the Pokémon names travels in a backup', () => {
+  const r = readBackup(backup({ [config.TMSSTORE]: chosen, [config.POKENAMESTORE]: 'FR' }));
+  assert.ok(r.writes.some(([k, v]) => k === config.POKENAMESTORE && v === 'FR'));
+});
+
 test('the "Also in" answer travels in a backup, and an older backup leaves yours alone', () => {
   const r = readBackup(backup({ [config.TMSSTORE]: chosen, [config.ALSOINSTORE]: 'on', [config.CARDGLOWSTORE]: 'card' }));
   assert.ok(r.writes.some(([k, v]) => k === config.ALSOINSTORE && v === 'on'));

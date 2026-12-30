@@ -72,6 +72,7 @@ import {
 import { setPrintView, setStandInArt, syncPrintViewUI } from './ui/printview.js';
 import { initPrices, setPriceCur, setPriceKind } from './ui/prices.js';
 import { setAlsoIn, syncAlsoInUI } from './ui/also-in.js';
+import { setPokeNames, syncPokeNamesUI } from './ui/poke-names.js';
 import { initSearch } from './ui/search.js';
 import { forgetUndo, initUndo } from './ui/undo.js';
 import { PALETTES, paletteOf, readPalette } from './ui/palette-model.js';
@@ -464,6 +465,7 @@ initUndo(); // the bar that takes a bulk tick back
 initInstall(); // the Install app line in Settings
 initOffline(); // saves the app on the device once the page has loaded
 syncAlsoInUI();
+syncPokeNamesUI();
 syncCardGlowUI();
 initPrices(); // prices on hover; listeners only, no request until a card is pointed at
 installSymbolFallback(); // before the first render, so no set symbol fails unseen
@@ -606,6 +608,8 @@ Object.assign(window, {
   // per-print tracking (Settings)
   setPrintView,
   setStandInArt,
+  // the language of the Pokémon search (Settings)
+  setPokeNames,
   // prices (Settings and the preview)
   setPriceCur,
   setPriceKind,

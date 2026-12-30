@@ -8,7 +8,8 @@
  * App badge → PokéAPI language names, first one that has a name wins. Japanese is the
  * katakana name (タネボー), as printed on the cards; PokéAPI's plain "ja" is the
  * fallback. Thai and Indonesian are absent: PokéAPI has no Thai names, and Indonesian
- * cards print the English ones.
+ * cards print the English ones. PokéAPI knows of Brazilian Portuguese but has no names
+ * in it yet: until then they come from the cards (cardNames).
  */
 export const POKEAPI_LANGS = {
   JP: ['ja-hrkt', 'ja'],
@@ -69,6 +70,33 @@ export function speciesRow(raw) {
     if (hit && hit !== name) native[badge] = hit;
   }
   return { dex, gen, name, native };
+}
+
+const KIND = /[\s-]+(?:ex|GX|V|VMAX|VSTAR|V-ASTRO|V-UNION|BREAK)$/i; // "Presa Grande ex" is a kind of card
+
+/**
+ * What the cards of another language call each Pokémon, where that is not the English name.
+ * A card has the same id in both lists; the name most of its cards have wins.
+ * @param {Array<{id,name}>} enCards  TCGdex's English card list
+ * @param {Array<{id,name}>} cards  the same list in the other language
+ * @param {string[]} species  the English names to look for
+ * @returns {Map<string,string>} English name → the other name
+ */
+export function cardNames(enCards, cards, species) {
+  const bare = c => cleanName(c?.name).replace(KIND, '');
+  const counts = new Map(species.map(name => [name, new Map()]));
+  const english = new Map(enCards.map(c => [c.id, bare(c)]));
+  for (const c of cards) {
+    const seen = counts.get(english.get(c.id)),
+      name = bare(c);
+    if (seen && name) seen.set(name, (seen.get(name) || 0) + 1);
+  }
+  const out = new Map();
+  for (const [name, seen] of counts) {
+    const most = [...seen].sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (most && most !== name) out.set(name, most);
+  }
+  return out;
 }
 
 /**
