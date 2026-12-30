@@ -246,6 +246,12 @@ function renderTmsGrid() {
     nameEl.textContent = p.name;
     tile.appendChild(dexEl);
     tile.appendChild(nameEl);
+    if (p.via) {
+      const viaEl = document.createElement('div');
+      viaEl.className = 'tms-poke-via';
+      viaEl.textContent = `(${p.via})`; // the name that was found, in another language
+      tile.appendChild(viaEl);
+    }
     if (cnt > 0) {
       const cntEl = document.createElement('div');
       cntEl.className = 'tms-poke-count';

@@ -23,13 +23,14 @@ const ENGLISH_ONLY = 'Illustrators and themes have no Japanese or other Asian ca
 
 let english = null; // every English card, for counting the names with a word
 
-function tile({ key, label, note, on, press, tall = false }) {
+function tile({ key, label, note, via, on, press, tall = false }) {
   const b = el('button', ['picker-tile', on && 'selected', tall && 'picker-tall'].filter(Boolean).join(' '));
   b.type = 'button';
   b.dataset.key = key;
   b.setAttribute('aria-pressed', String(on));
   b.title = on ? `Take ${label} out` : `Add ${label}`;
   b.append(el('span', 'picker-tile-name', label), el('span', 'picker-tile-meta', on && !tall ? '✓' : note)); // text: names come from links too
+  if (via) b.append(el('span', 'picker-tile-via', `(${via})`));
   b.addEventListener('click', press);
   return b;
 }
@@ -143,10 +144,10 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
     if (key) [...modal.list.querySelectorAll('[data-key]')].find(t => t.dataset.key === key)?.focus({ preventScroll: true });
   }
 
-  const pokeTile = (name, note = '') => {
+  const pokeTile = (name, note = '', via = '') => {
     const on = pokes.includes(name);
     const next = on ? pokes.filter(p => p !== name) : [...pokes, name];
-    return tile({ key: `poke:${name}`, label: name, note, on, press: () => changed({ pokes: next }) });
+    return tile({ key: `poke:${name}`, label: name, note, via, on, press: () => changed({ pokes: next }) });
   };
   const partTile = (part, note = '') => {
     const on = parts.some(p => samePart(p, part));
@@ -163,7 +164,7 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
     const group = (name, tiles) => tiles.length && list.append(sectionLabel(name), foundGrid(tiles));
     group(
       'Pokémon',
-      species.slice(0, MOST_POKES).map(p => pokeTile(p.name, `#${String(p.dex).padStart(3, '0')}`)),
+      species.slice(0, MOST_POKES).map(p => pokeTile(p.name, `#${String(p.dex).padStart(3, '0')}`, p.via)),
     );
     group(
       'Illustrators',
