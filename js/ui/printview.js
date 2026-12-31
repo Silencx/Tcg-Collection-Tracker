@@ -4,7 +4,7 @@
 //
 // One setting for all three checklist modes (state.printView, a shareable setting that
 // rides #s=). Settings holds the three-way choice; the View menu above the
-// cards has Stack (chips), Split (tiles) and List.
+// cards has the same three by the same names, and List.
 //
 // Lives in its own module because it re-renders all three modes, and each of them
 // importing the others' render functions would be a cycle. The switch for stand-in art
@@ -40,8 +40,8 @@ export function setStandInArt(on) {
 }
 
 /**
- * View, above the cards: Stack, Split or List, and Grid instead of the first two while versions are
- * not shown. `show`: 'list' or a print view.
+ * View, above the cards. `show`: a print view, or 'list'. A list shows and counts the versions as
+ * the view it was chosen from does.
  */
 function showAs(show) {
   const list = show === 'list',
@@ -71,12 +71,10 @@ function rerenderAll() {
 }
 
 function syncViewMenu() {
-  const now = state.listView ? 'list' : state.printView,
-    off = state.printView === 'off';
+  const now = state.listView ? 'list' : state.printView;
   for (const item of document.querySelectorAll('.view-item')) {
     const { show } = item.dataset,
       on = show === now;
-    item.hidden = show !== 'list' && off !== (show === 'off');
     item.setAttribute('aria-pressed', String(on));
     if (!on) continue;
     const word = item.querySelector('b').textContent;

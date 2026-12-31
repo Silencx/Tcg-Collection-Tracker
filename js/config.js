@@ -95,8 +95,8 @@ export const CHKPRINTSTORE = 'tcgChkPrints_v1'; // Master Set
 export const SETCHKPRINTSTORE = 'tcgSetChkPrints_v1'; // Single set
 export const TMSPRINTSTORE = 'tcgTMSPrints_v1'; // My binder, chosen
 export const TMSOWNEDPRINTSTORE = 'tcgTMSOwnedPrints_v1'; // My binder, owned
-// How prints are shown: not at all (the plain checklist, and the default), as an icon each
-// on their card ('chips', called Stack), or as one tile per print ('tiles', called Split). A shareable SETTING — it rides #s=.
+// How prints are shown: not at all ('off', called Just the card, and the default), as an icon each
+// on their card ('chips', called Stacked), or as one tile per print ('tiles', called Split). A shareable SETTING — it rides #s=.
 export const PRINTVIEWSTORE = 'tcgPrintView_v1';
 export const PRINT_VIEWS = ['off', 'chips', 'tiles'];
 export const DEFAULT_PRINT_VIEW = 'off';

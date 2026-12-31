@@ -41,7 +41,7 @@ came from; this file is about words, and about where things go.
 3. **The gear is about the whole app**: messages, backup, settings, credits. It is in the top
    bar, and More beside the name of the list: next to each other they look like two settings.
 4. **Filters holds how cards are ordered, and what hides or shows them.** All, Missing and
-   Owned stay in the row, and so does the button for Stack, Split or List. A menu with
+   Owned stay in the row, and so does the button for the view (Stacked, Split). A menu with
    one line in it looks like a mistake: put that line elsewhere.
 5. **What decides which cards a master set has is chosen when it is made**, in sight in the
    New master set window: languages and cameo cards, for example. It can be changed later.

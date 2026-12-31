@@ -105,7 +105,7 @@ test('card internals use container units so they track the tile', () => {
     .filter(m => !inPrint(m.index)) // print keeps physical px, by design
     .map(m => ({ sel: m[1].trim().split('\n').pop().trim(), body: m[2] }));
 
-  for (const sel of ['.card-num', '.lang', '.vbadge', '.cp-name', '.cp-set', '.preview-btn']) {
+  for (const sel of ['.card-num', '.lang', '.ptag', '.cp-name', '.cp-set', '.preview-btn']) {
     // EXACT selector only. `.preview-placeholder .cp-name` deliberately uses vw clamps —
     // the modal is not inside a card, so it has no container to measure against.
     // A class can also appear in several rules (the palette block re-declares .cp-* for

@@ -9,6 +9,7 @@
 // =============================================================================
 
 import { logoFor, parseCardId, percentComplete } from './dashboard-model.js';
+import { printTotals, printUnset } from './prints-model.js';
 import { addedSet } from '../api/added-sets.js';
 import { LANGUAGES, DIGITAL_SERIES, OTHER_SERIES_ID, OTHER_SERIES_NAME } from '../config.js';
 
@@ -93,6 +94,27 @@ export function setTally(ids, setId, badge, size, listed = null) {
   for (const id of ids) if (belongsToSet(id, setId, badge)) have.add(localIdOf(id));
   const total = listed?.length ? Math.max(size || 0, new Set([...listed, ...have]).size) : size;
   return { cards: have.size, total, pct: percentComplete(have.size, total) };
+}
+
+/**
+ * The same tally in versions, as Stacked and Split count (prints-model.printTotals). What of it is
+ * not in the list, such as a card TCGdex counts but does not list yet, stays one each.
+ * @param {{cards:number, total:number|null}} tally setTally
+ * @param {{id:string, keys:string[]}[]} listed the set's cards, with their print keys
+ * @param {{cards:Set<string>, prints:Set<string>}} ticks
+ * @returns {{have:number, total:number|null, unnamed:number}} `unnamed`: owned without a version
+ */
+export function versionTally(tally, listed, { cards, prints }) {
+  let have = tally.cards,
+    total = tally.total,
+    unnamed = 0;
+  for (const { id, keys } of listed) {
+    const [all, done] = printTotals(cards, prints, id, keys);
+    if (total !== null) total += all - 1;
+    have += done - (cards.has(id) ? 1 : 0);
+    if (printUnset(cards, prints, id, keys)) unnamed++;
+  }
+  return { have, total, unnamed };
 }
 
 /** One set in one language, as a Map key. */

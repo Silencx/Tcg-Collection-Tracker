@@ -67,18 +67,24 @@ export function dearest(missing, prices, most = 3) {
 
 /**
  * A binder, where each chosen version is a place of its own.
- * @param {Array<{id:string, keys:string[], owned:boolean}>} places `keys`: the version, or none
+ * @param {Array<{id:string, keys:string[], owned:boolean, unnamed?:boolean, named?:string[]}>} places
+ *   `keys`: the version, or none; `named`: where the card is one place, the versions of it you have;
+ *   `unnamed`: you have the card without a version. As in setTotals it is worth its cheapest, once.
  * @returns the same as setTotals; `every` is null
  */
 export function placeTotals(places, prices) {
   const have = sum(),
     missing = sum(),
-    one = sum();
+    one = sum(),
+    unnamed = new Map();
   for (const p of places) {
     const price = cheapestOf(p, prices);
     add(one, price);
-    add(p.owned ? have : missing, price);
+    if (p.owned && p.named?.length) for (const key of p.named) add(have, cheapestOf({ id: p.id, keys: [key] }, prices));
+    else add(p.owned ? have : missing, price);
+    if (p.unnamed) unnamed.set(p.id, [...(unnamed.get(p.id) || []), ...p.keys]);
   }
+  for (const [id, keys] of unnamed) add(have, cheapestOf({ id, keys }, prices));
   return { have, missing, one, every: null };
 }
 
@@ -87,9 +93,9 @@ export function placeTotals(places, prices) {
  * @param {Map<string, Map<string, number>>} prices card id → pricesByPrint
  * @param {Set<string>} owned ticked cards
  * @param {Set<string>} ownedPrints ticked prints
- * @param {{perPrint?:boolean}} [o] prints are tracked: ticked prints count one by one
+ * @param {{perPrint?:boolean}} [o] versions are counted: then there is a price for every one
  * @returns {{have, missing, one, every}} each {amount, priced, unpriced}:
- *   have     what is ticked; a card with no print named counts as its cheapest
+ *   have     what is ticked: the prints named, in every view; a card with none named as its cheapest
  *   missing  the cheapest print of each card not ticked
  *   one      the cheapest print of every card
  *   every    every print of every card, or null when prints are not tracked
@@ -102,7 +108,7 @@ export function setTotals(cards, prices, owned, ownedPrints, { perPrint = false 
   for (const { id, keys } of cards) {
     const by = prices.get(id) || new Map();
     const cheapest = cheapestOf({ id, keys }, prices);
-    const tracked = perPrint && tracksPrints(keys);
+    const tracked = tracksPrints(keys);
     add(one, cheapest);
     if (every) {
       if (tracked) keys.forEach(k => add(every, by.get(k)));

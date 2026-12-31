@@ -4,8 +4,8 @@ Most of the app explains itself. This page is for the parts that don't.
 
 ## Ticking
 
-Tap a card you have and it turns to colour. To see it large, hold it. On a computer a double click
-does the same.
+Tap a card you have and it turns to colour. To see it large, hold it. On a computer, right-click it.
+With a keyboard, use the menu key or Shift+F10.
 
 **All**, **Missing** and **Owned** choose what you see. A card you tick under Missing stays where it
 is, so you can take back a wrong tap. Press **Missing ↻** to refresh the list.
@@ -18,20 +18,21 @@ A set is complete at its last secret card. All 165 main cards of 151 make 165 of
 ## Versions of a card
 
 At first the app only asks whether you have a card. To tick normal, reverse holo and the others
-separately, turn it on under the gear: **Settings** → **Card versions, such as reverse holo**. The
-button above your cards then has three views:
+separately, choose another view with the button above your cards:
 
-- **Stack**: one tile per card with a small icon for each version. Tap the card to tick them.
-- **Split**: a tile for every version, like slots in a binder.
+- **Just the card**: tap a card to tick it. Open it if you want to say which version you have. Untick
+  the card and its versions are cleared too; **Undo** brings them back.
+- **Stacked**: one card with a small icon for each version. Tap the card to open it, and tick there.
+- **Split**: every version is a card of its own, like slots in a binder. Tap the one you have.
 - **List**: one row per card with all versions and prices.
 
-A gold star after the number means you have every version. Cards you ticked before you turned this on
-stay ticked, but you still have to say which version you have. Turn it off again and your
-choices are kept.
+Changing the view never changes your ticks. The number above the cards does change: **Just the card**
+counts cards, **Stacked** and **Split** count versions. List counts like the view you used before it.
+Home always counts cards.
 
-With versions off, small badges on a card tell you which exist: **H** holo, **RH** reverse holo,
-**1ED** first edition, **SL** shadowless, **P** promo, and **+1** or more for rarer ones. Tap them
-for the full names. A dashed outline means the reverse holo is likely but not confirmed.
+A gold star after the number means you have every version. If you ticked a card without its version,
+the app doesn't guess. It says "3 cards without a version" above your cards. Press that to see only
+those. A dashed outline on an icon means the reverse holo is likely but not confirmed.
 
 ## Sets
 

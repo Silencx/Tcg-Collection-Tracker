@@ -67,7 +67,7 @@ export function renderBinderShelf() {
   const list = el('div', 'mset-shelf');
   for (const id of ids) {
     const tile = mkShelfTile(binderName(id), { open: () => open(id), rename: () => renameBinder(id), remove: () => removeBinder(id) });
-    const { owned, total } = countBinder(id);
+    const { owned, total } = countBinder(id, true);
     const is = { owned, total, count: total ? `${owned} of ${plural(total, 'card')}` : 'No cards yet' };
     tile.fill({ ...is, srcs: [] });
     list.append(tile.box);

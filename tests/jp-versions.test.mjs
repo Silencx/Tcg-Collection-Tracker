@@ -117,7 +117,7 @@ test('a tick from before stays, as "version not said"', () => {
     prints = new Set(prunePrints([], cards));
   assert.equal(printUnset(cards, prints, EEVEE, all), true);
   assert.deepEqual(printTotals(cards, prints, EEVEE, all), [3, 0]);
-  assert.equal(inTickView('missing', cards, prints, EEVEE, undefined, all), false);
+  assert.equal(inTickView('missing', cards, prints, EEVEE, undefined, all), true);
   assert.equal(checklistRows({}, EEVEE, list, cards, prints).length, 1);
   applyPrint(cards, prints, EEVEE, 'reverse.masterball', true, all);
   assert.ok(cards.has(EEVEE));

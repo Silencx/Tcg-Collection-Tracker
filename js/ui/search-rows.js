@@ -14,7 +14,7 @@ import { hasOwnSets } from '../api/printed-model.js';
 import { el } from './dom.js';
 import { openPreview } from './preview.js';
 import { priceSummary } from './prices.js';
-import { mkPrintIcons, setPrintsOn } from './prints-ui.js';
+import { iconNodes, mkPrintIcons, setPrintsOn } from './prints-ui.js';
 import { actionFor, languageName, statusOf } from './search-ticks.js';
 import { langColor, mkArt } from './tile.js';
 
@@ -63,11 +63,15 @@ function ticksFor({ prints, sync, toggle }, done) {
   const tile = el('div');
   setPrintsOn(tile, prints);
   tile.append(mkPrintIcons(prints));
+  const icons = iconNodes(tile);
+  const isOn = key => {
+    sync(tile);
+    return icons.some(n => n.dataset.key === key && n.classList.contains('on'));
+  };
   return {
-    tile() {
-      sync(tile);
-      return tile;
-    },
+    prints,
+    isOn,
+    owned: () => prints.some(p => isOn(p.key)) || tile.classList.contains('prints-unset'),
     toggle(key, off) {
       toggle(key, off);
       done();

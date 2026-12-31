@@ -239,15 +239,11 @@ export function applyCard(cards, prints, cardId, on) {
   clearPrintsOf(prints, new Set([cardId]));
 }
 
-/** One card's ticks as they are now, for writeTicks to put back (a double-click). */
-export function readTicks(cards, prints, cardId) {
-  return { on: cards.has(cardId), prints: [...prints].filter(id => splitPrintId(id).cardId === cardId) };
-}
-
-export function writeTicks(cards, prints, cardId, ticks) {
-  applyCard(cards, prints, cardId, false);
-  if (ticks.on) cards.add(cardId);
-  for (const id of ticks.prints) prints.add(id);
+/** Does unticking this card clear versions that were picked for it? Then the page offers an undo. */
+export function clearsPrints(cards, prints, cardId) {
+  if (!cards.has(cardId)) return false;
+  for (const id of prints) if (splitPrintId(id).cardId === cardId) return true;
+  return false;
 }
 
 /**
@@ -279,9 +275,10 @@ export function forgetPlaces({ cards, prints }, goneCards, gonePrints) {
 }
 
 /**
- * [total, done] for one card, for the "P / Q prints" figure. A card that is not tracked
- * per print counts as one print, done when the card is ticked. An owned card with no
- * print recorded counts 0 done: the prints figure is about prints you have NAMED.
+ * [total, done] for one card where versions are counted (Stacked and Split). A card that is
+ * not tracked per print counts as one, done when the card is ticked. An owned card with no
+ * print recorded counts 0 done: which one it is, is not known. The page says how many of
+ * those there are (price-panel.js). Without `keys`, as in Just the card, it counts the card.
  */
 export function printTotals(cards, prints, cardId, keys) {
   if (!tracksPrints(keys)) return [1, cards.has(cardId) ? 1 : 0];
@@ -321,19 +318,20 @@ export function expandMeta(meta, cardId, list, prints) {
 }
 
 /**
- * Does a tile belong in the 'all' / 'missing' / 'owned' view? The same idea of missing as
- * checklistRows: a card owned without a print named is owned, and so are its print tiles.
- * A card with only some of its prints is in both views, since one of them is missing.
+ * Does a tile belong in the 'all' / 'missing' / 'owned' view, or among the 'unnamed' cards? The
+ * same idea of missing as printTotals, or the number at Missing would not be what it shows.
+ * A card with only some of its prints is in both views, since one of them is missing. So is
+ * a card owned without a print named.
  * @param {string|undefined} key the print the tile stands for; none for a card's tile
  * @param {string[]} keys the card's prints, when they are tracked
  */
 export function inTickView(view, cards, prints, cardId, key, keys) {
   if (view === 'all') return true;
+  if (view === 'unnamed') return printUnset(cards, prints, cardId, keys);
+  if (key) return prints.has(printId(cardId, key)) === (view === 'owned');
   const owned = cards.has(cardId);
-  const unset = printUnset(cards, prints, cardId, keys);
-  if (key) return (unset || prints.has(printId(cardId, key))) === (view === 'owned');
   if (view === 'owned') return owned;
-  return !owned || (!unset && tracksPrints(keys) && ticked(prints, cardId, keys) < keys.length);
+  return !owned || (tracksPrints(keys) && ticked(prints, cardId, keys) < keys.length);
 }
 
 // ── IMPORT ────────────────────────────────────────────────────────────────────

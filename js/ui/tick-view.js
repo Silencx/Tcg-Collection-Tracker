@@ -7,6 +7,9 @@
 // A card ticked while Missing is on stays where it is, so a wrong click can be put right.
 // The switch then shows ↻, and pressing it again leaves out what no longer belongs. The
 // choice is not saved: a page that opens with cards hidden looks like a page with cards lost.
+//
+// A fourth view has no button here: 'unnamed', the cards you have without a version. The line
+// about them above the cards turns it on and off (price-panel.js).
 // =============================================================================
 
 import { state } from '../state.js';
@@ -31,30 +34,35 @@ const VIEWS = [
 export function createTickView(book, onPick, fits = (tile, seen) => seen(tile.dataset.print)) {
   let view = 'all',
     stale = false,
-    counts = null; // {all, missing, owned}, in cards
+    left = null; // how many are missing, in what the page counts
   const box = el('div', 'view-switch');
   box.setAttribute('role', 'group');
   box.setAttribute('aria-label', 'Which cards to show');
   const buttons = VIEWS.map(([id, label, title]) => {
     const b = el('button', 'view-opt');
     b.type = 'button';
-    b.addEventListener('click', () => {
-      view = id;
-      stale = false;
-      paint();
-      onPick();
-    });
+    b.addEventListener('click', () => pick(id));
     box.append(b);
     return { b, id, label, title };
   });
 
+  /** Just the card knows no versions, and so no cards without one. */
+  const now = () => (view === 'unnamed' && state.printView === 'off' ? 'all' : view);
+
+  function pick(next) {
+    view = next;
+    stale = false;
+    paint();
+    onPick();
+  }
+
   function paint() {
     for (const { b, id, label, title } of buttons) {
-      const on = id === view;
+      const on = id === now();
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', String(on));
       b.textContent = on && stale ? `${label} ↻` : label;
-      if (id === 'missing' && counts) b.append(' ', el('small', '', String(counts.missing - (counts.partly || 0))));
+      if (id === 'missing' && left !== null) b.append(' ', el('small', '', String(left)));
       b.title = on && stale ? 'You changed ticks since. Press again to update the list.' : title;
     }
   }
@@ -64,12 +72,12 @@ export function createTickView(book, onPick, fits = (tile, seen) => seen(tile.da
 
   // Without per-print tracking a card is one thing, whatever prints were ticked before.
   const inView = book.inView || ((v, cardId, key) => inTickView(v, book.cards, book.prints, cardId, key, keysOf(cardId)));
-  const belongs = tile => fits(tile, key => inView(view, cardIdOf(tile), key));
+  const belongs = tile => fits(tile, key => inView(now(), cardIdOf(tile), key));
 
   return {
     el: box,
     get view() {
-      return view;
+      return now();
     },
     /** Choose a view from elsewhere (Home). The tiles follow when they are drawn or placed. */
     set(next) {
@@ -77,13 +85,14 @@ export function createTickView(book, onPick, fits = (tile, seen) => seen(tile.da
       stale = false;
       paint();
     },
-    /** For the number at Missing. `partly`: cards you have, but not in every version. They are shown
-     *  there too, but not counted: "7 of 62" counts them as yours. */
-    count(next) {
-      counts = next;
+    /** Only the cards without a version, or all again. */
+    toggleUnnamed: () => pick(now() === 'unnamed' ? 'all' : 'unnamed'),
+    /** For the number at Missing: what the panel above the cards counts. */
+    count({ have, total }) {
+      left = total - have;
       paint();
     },
-    isMissing: cardId => inView('missing', cardId),
+    isOwned: cardId => inView('owned', cardId),
     /** Owned, with a version of it missing. */
     isPartly: cardId => inView('missing', cardId) && inView('owned', cardId),
     /** Show or hide a tile by the view: a new one, or all of them after a choice. */
@@ -99,7 +108,7 @@ export function createTickView(book, onPick, fits = (tile, seen) => seen(tile.da
     },
     /** A tick changed while the tiles stay where they are. */
     touched() {
-      if (view === 'all' || stale) return;
+      if (now() === 'all' || stale) return;
       stale = true;
       paint();
     },

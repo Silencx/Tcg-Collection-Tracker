@@ -167,6 +167,7 @@ export function createFilters(page, { canPrice, wantPrices, change }) {
     /** How many are chosen. */
     count: () => (byKind() ? kinds.size : 0) + langs.size,
     filtering,
+    byKind,
     /**
      * Is the tile, or one of its versions, both chosen here and in the page's view?
      * @param {(key?:string) => boolean} seen is this version in the view? Without a key: the card

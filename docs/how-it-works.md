@@ -23,6 +23,12 @@ tests/                node:test, plus tests that scan the source for mistakes
 Start with `js/main.js`, `js/api/router.js` (where data comes from) and `js/ui/masterset.js` (the
 largest page). A card in a list is `js/ui/tile.js` everywhere.
 
+`state.printView` is the view: `off` (Just the card), `chips` (Stacked) or `tiles` (Split). It
+decides what a click does (`onTiles` in `tile.js`) and what a page counts: cards in `off`, versions
+in the other two (`printTotals` in `js/ui/prints-model.js`). `js/ui/hold.js` opens a card, by
+right-click, menu key or hold. List is a separate switch, `state.listView`, and counts like the view
+it is combined with. Home and the pages with all lists don't load versions, so they count cards.
+
 All state is on one exported object, `state`, because a module can't reassign another module's
 bindings. The markup calls functions with inline `onclick="fn()"`; `main.js` puts those on `window`.
 `npm run check` finds a state key used without `state.` in front, which would only fail when that

@@ -11,6 +11,7 @@
 // @prop {(order:string) => any} setOrder  draws the page in it
 // @prop {() => void} resort  the prices are here, and the order is by price
 // @prop {() => Element[]} tiles
+// @prop {() => object} view  its All / Missing / Owned switch (tick-view.js)
 // @prop {() => string[]} [langs]  the languages it has, when Filters is to offer them
 // @prop {() => void} refilter  another filter: place every tile again
 // @prop {() => Element} [extra]  the page's own controls in Filters
@@ -29,11 +30,14 @@ const FUNNEL = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M
 export function createListTools(page) {
   let listId = null;
 
-  const panel = createPricePanel(() => {
-    if (page.order().startsWith('price')) page.resort();
-    fillPrices();
-    filters.repaint();
-  });
+  const panel = createPricePanel(
+    () => {
+      if (page.order().startsWith('price')) page.resort();
+      fillPrices();
+      filters.repaint();
+    },
+    { on: () => page.view().view === 'unnamed', toggle: () => page.view().toggleUnnamed() },
+  );
   const filters = createFilters(page, { canPrice: panel.canPrice, wantPrices: panel.ask, change: changed });
   const open = button('tool-btn filter-btn', null, filters.open);
   const badge = el('span', 'filter-n');
@@ -107,6 +111,8 @@ export function createListTools(page) {
     },
     /** Does a tile pass Filters? */
     fits: filters.fits,
+    /** For Tick all: the versions a card's tile is about while some are chosen in Filters; else null. */
+    about: () => (filters.byKind() ? filters.keysOf : null),
     /** For the order: a card at the cheapest of the versions chosen in Filters. @returns {number|null} */
     priceOfTile: tile => panel.priceOf(cardIdOf(tile), tile.dataset.print, filters.keysOf(tile)),
   };

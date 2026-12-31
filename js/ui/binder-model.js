@@ -56,8 +56,17 @@ export function binderCount(lists, byPrint) {
   return { owned: places.filter(p => p.state === 'owned').length, total: places.length };
 }
 
-/** Is a place in the 'all' / 'missing' / 'owned' view? An unnamed one is still to be done: missing. */
-export const inBinderView = (view, state) => view === 'all' || (state === 'owned') === (view === 'owned');
+/**
+ * Is a place in the 'all' / 'missing' / 'owned' / 'unnamed' view? An unnamed one is still to be
+ * done: missing. The card it is on is owned all the same, so a tile that is about the whole card
+ * (`ofCard`) is in both.
+ */
+export function inBinderView(view, state, ofCard = false) {
+  if (view === 'all') return true;
+  if (view === 'unnamed') return state === 'unnamed';
+  if (view === 'missing') return state !== 'owned';
+  return state === 'owned' || (ofCard && state === 'unnamed');
+}
 
 /**
  * Tick or untick places of one card: "I have it". Unticking the last print unticks the card.

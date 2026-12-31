@@ -38,9 +38,9 @@ test('prints tracked: ticked prints one by one, the cheapest where none is named
   assert.deepEqual(t, { have: total(9, 3, 0), missing: total(10, 1, 1), one: total(16, 3, 1), every: total(19, 4, 2) });
 });
 
-test('prints not tracked: one print a card, and no total of prints', () => {
+test('versions not counted: the ones named still have their price, and there is no total of all versions', () => {
   const t = setTotals(cards, prices, new Set(['EN_x-1']), new Set(['EN_x-1#reverse']));
-  assert.deepEqual(t.have, total(1, 1, 0));
+  assert.deepEqual(t.have, total(3, 1, 0));
   assert.deepEqual(t.missing, total(15, 2, 1));
   assert.equal(t.every, null);
 });
@@ -143,6 +143,13 @@ test('a binder counts every chosen version as a place of its own', () => {
     { id: 'EN_x-4', keys: [], owned: false },
   ];
   assert.deepEqual(placeTotals(places, prices), { have: total(1, 1, 0), missing: total(13, 2, 1), one: total(14, 3, 1), every: null });
+});
+
+test('a binder card you have without a version is worth its cheapest one, once', () => {
+  const place = key => ({ id: 'EN_x-1', keys: [key], owned: false, unnamed: true });
+  const t = placeTotals([place('normal'), place('reverse')], prices);
+  assert.deepEqual(t.have, total(1, 1, 0));
+  assert.deepEqual(t.missing, total(4, 2, 0)); // both versions are still to be picked
 });
 
 test('a card and its translations are one lookup, and one TCGdex cannot price is none', () => {

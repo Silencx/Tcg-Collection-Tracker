@@ -44,7 +44,7 @@ test('Select all, Deselect all, and undo twice', () => {
 test('prints ticked on a card that was owned without one go back to none named', () => {
   const b = book(['a']);
   const c = change(b, x => ['a#normal', 'a#reverse'].forEach(p => x.prints.add(p)));
-  assert.equal(changeLabel(c), 'Ticked 2 prints');
+  assert.equal(changeLabel(c), 'Ticked 2 versions');
   revertTicks(b, c);
   assert.deepEqual(shown(b), [['a'], []]);
 });

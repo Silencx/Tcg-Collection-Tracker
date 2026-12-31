@@ -1,35 +1,43 @@
 // =============================================================================
-// ui/versions.js — the versions of a stacked card, by name, in the large card window
-// (preview.js): each with its price and a tick. The small icons on the card only say which
-// there are.
+// ui/versions.js — the versions of a card, by name, in the large card window (preview.js):
+// each with its price and a tick. A card with one version, or none that is known, has one
+// line, which is the card's own tick.
 //
-// The tile keeps the truth: a tick here goes through the page's own `toggle`, and the lines
-// are read back from the tile after it.
+// The page keeps the truth: a tick here goes through the page's own `toggle`, and the lines
+// are read again after it.
 // =============================================================================
 
 import { button, el } from './dom.js';
 import { mkPriceButton } from './price-check.js';
-import { iconNodes, markPrint, mkPrintRow, printsOn, showRowPrice } from './prints-ui.js';
+import { markPrint, mkPrintRow, showRowPrice } from './prints-ui.js';
 
 /**
  * @typedef {object} Ticks
- * @property {() => Element} tile the card's tile as it is on the page now
+ * @property {object[]} prints the versions to tick one by one; empty: only the card itself
+ * @property {{key?:string, label:string}|null} [sole] what the one line says then
+ * @property {(key:string) => boolean} isOn is this version ticked
+ * @property {() => boolean} owned is the card ticked
  * @property {string} [ask] what the ticks mean, for a screen reader: the lines speak for themselves
  * @property {boolean} [any] the card can also be chosen without naming a version
  * @property {(key:string|null, off?:boolean) => void} toggle a version, or the card itself
  */
 
+/** Without a known version the line can only say what its tick means. */
+const UNKNOWN = { key: '', label: 'I have it' };
+
 /**
  * @param {Ticks} ticks
- * @returns {{nodes:Element[], foot:Element, paint:()=>void, price:(textOf:(key:string)=>string, about?:object)=>void}}
- *   `about`: once the prices are read, what price-check.js needs of the card
+ * @returns {{nodes:Element[], foot:Element|null, paint:()=>void, price:((textOf:(key:string)=>string, about?:object)=>void)|null}}
+ *   `foot`: null when there is one line; `price`: null when no version is known. Its `about`: once
+ *   the prices are read, what price-check.js needs of the card
  */
-export function mkVersions({ tile, ask = 'Which ones do you have?', any = false, toggle }) {
-  const prints = printsOn(tile());
-  const isOn = p => iconNodes(tile()).some(n => n.dataset.key === p.key && n.classList.contains('on'));
+export function mkVersions({ prints: several, sole, isOn: keyOn, owned, ask = 'Which ones do you have?', any = false, toggle }) {
+  const whole = !several.length,
+    prints = whole ? [sole || UNKNOWN] : several;
+  const isOn = p => (whole ? owned() : keyOn(p.key));
   const all = () => prints.every(isOn);
-  /** The card is chosen and no version named: what a binder can want, and else a tick from before versions. */
-  const unnamed = () => tile().classList.contains('prints-unset');
+  /** The card is chosen and no version named: what a binder can want, and else a tick for just the card. */
+  const unnamed = () => owned() && !prints.some(isOn);
 
   const line = (row, change) => {
     row.addEventListener('click', () => {
@@ -38,7 +46,7 @@ export function mkVersions({ tile, ask = 'Which ones do you have?', any = false,
     });
     return row;
   };
-  const rows = prints.map(p => line(mkPrintRow(p), () => toggle(p.key)));
+  const rows = prints.map(p => line(mkPrintRow(p, '', whole), () => toggle(whole ? null : p.key)));
   const card = line(mkPrintRow({ key: '', label: 'Any version' }, '', true), () => {
     if (unnamed()) toggle(null, true);
     else {
@@ -62,7 +70,7 @@ export function mkVersions({ tile, ask = 'Which ones do you have?', any = false,
   paint();
 
   const box = el('div', 'prows'),
-    foot = el('div', 'preview-foot');
+    foot = prints.length > 1 ? el('div', 'preview-foot') : null;
   box.setAttribute('role', 'group');
   box.setAttribute('aria-label', ask);
   // The price is a button of its own, and a button can't be in a button: it lies on the line.
@@ -73,20 +81,17 @@ export function mkVersions({ tile, ask = 'Which ones do you have?', any = false,
   });
   box.append(...lines);
   if (any) box.append(card);
-  foot.append(every);
-  return {
-    nodes: [box],
-    foot,
-    paint,
-    price(textOf, about = null) {
-      rows.forEach((row, i) => {
-        const { key, label } = prints[i],
-          text = textOf(key);
-        lines[i].replaceChildren(row);
-        showRowPrice(row.querySelector('.prow-price'), text);
-        const btn = about && mkPriceButton(text, { ...about, key, label }, panel => lines[i].append(panel));
-        if (btn) row.after(btn);
-      });
-    },
-  };
+  foot?.append(every);
+
+  function price(textOf, about = null) {
+    rows.forEach((row, i) => {
+      const { key, label } = prints[i],
+        text = textOf(key);
+      lines[i].replaceChildren(row);
+      showRowPrice(row.querySelector('.prow-price'), text);
+      const btn = about && mkPriceButton(text, { ...about, key, label }, panel => lines[i].append(panel));
+      if (btn) row.after(btn);
+    });
+  }
+  return { nodes: [box], foot, paint, price: prints[0].key ? price : null };
 }

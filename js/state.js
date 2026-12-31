@@ -737,12 +737,8 @@ export function savePriceKind() {
  * so ticks that come from another tab or a migration do not count.
  */
 export function rememberPlace(place) {
-  restorePlaces(tickedIn(state.lastPlaces, place));
-}
-/** Go back to an earlier `state.lastPlaces`: the tick since was not meant as one. */
-export function restorePlaces(places) {
-  state.lastPlaces = places;
-  storage.setJSON(LASTPLACESTORE, places);
+  state.lastPlaces = tickedIn(state.lastPlaces, place);
+  storage.setJSON(LASTPLACESTORE, state.lastPlaces);
 }
 /** Hold on to the place Home chose itself, or opening another set would change it. */
 export function settlePlace(place) {

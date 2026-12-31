@@ -68,9 +68,9 @@ export function revertTicks({ cards, prints, owned }, change) {
 
 const count = (n, one) => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`;
 
-/** "Ticked 205 cards", or prints when the change touched no whole card. `words`: for a list you choose from. */
+/** "Ticked 205 cards", or versions when the change touched no whole card. `words`: for a list you choose from. */
 export function changeLabel({ cards, prints }, words = ['Ticked', 'Unticked']) {
-  const [d, unit] = cards.added.length || cards.removed.length ? [cards, 'card'] : [prints, 'print'];
+  const [d, unit] = cards.added.length || cards.removed.length ? [cards, 'card'] : [prints, 'version'];
   const parts = [
     d.added.length && `${words[0]} ${count(d.added.length, unit)}`,
     d.removed.length && `${words[1]} ${count(d.removed.length, unit)}`,

@@ -1,45 +1,45 @@
-// What a click, a double click and a key do to a tile, and bulk ticks: ui/tile.js, which
+// What a click, a right click and a key do to a tile, and bulk ticks: ui/tile.js, which
 // all three modes use. The elements are small stand-ins with only what those paths touch.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
-const { onTiles, tickTiles } = await import('../js/ui/tile.js');
-const { state, rememberPlace } = await import('../js/state.js');
-const { applyCard, applyPrint, printId, writeTicks } = await import('../js/ui/prints-model.js');
+// The tip about opening a card was read: it needs a page to stand on.
+globalThis.localStorage = { getItem: k => (k.endsWith('Tip_v1') ? '1' : null), setItem() {}, removeItem() {} };
+const { isWhole, onTiles, tickTiles } = await import('../js/ui/tile.js');
+const { state } = await import('../js/state.js');
+const { applyCard, applyPrint, clearsPrints, printId } = await import('../js/ui/prints-model.js');
+const { copyTicks, revertTicks, ticksChanged } = await import('../js/ticks-model.js');
+globalThis.window = { matchMedia: () => ({ matches: false }) };
+Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
 
-const KEYS = { a: ['normal', 'reverse'], b: [] };
+const KEYS = { a: ['normal', 'reverse'], b: [], one: [] };
 const newBook = () => ({ cards: new Set(), prints: new Set(), keysOf: id => KEYS[id] || [], on: 'done' });
-const cardTile = id => ({ dataset: { id } });
-const printTile = (card, print) => ({ dataset: { id: printId(card, print), card, print } });
+const cardTile = id => ({ dataset: { id }, isConnected: true });
+const stackTile = id => ({ dataset: { id, versions: 'stack' }, isConnected: true });
+const rowTile = id => ({ dataset: { id, versions: 'rows' }, isConnected: true });
+const printTile = (card, print) => ({ dataset: { id: printId(card, print), card, print }, isConnected: true });
+const stored = book => [[...book.cards].sort(), [...book.prints].sort()];
 
 /** A container with one tile, and the events a browser sends for each gesture. */
-function setup(tile, saved = () => {}) {
+function setup(tile) {
   const book = newBook(),
     handlers = {},
-    previews = [];
-  onTiles(
-    {
-      addEventListener: (type, fn) => {
-        handlers[type] = fn;
-      },
-      contains: () => true,
+    opened = [],
+    undos = []; // what the undo bar would offer
+  const container = { addEventListener: (type, fn) => (handlers[type] = fn), contains: () => true };
+  onTiles(container, '.card', {
+    book,
+    // As the pages do it: unticking a card with versions goes through the undo bar.
+    toggle(t, id, key, off) {
+      const before = copyTicks(book),
+        undoable = !key && clearsPrints(book.cards, book.prints, id);
+      if (key) applyPrint(book.cards, book.prints, id, key, !off && !book.prints.has(printId(id, key)), book.keysOf(id));
+      else applyCard(book.cards, book.prints, id, !off && !book.cards.has(id));
+      if (undoable) undos.push(ticksChanged(before, book));
     },
-    '.card',
-    {
-      book,
-      toggle(t, id, key) {
-        if (key) applyPrint(book.cards, book.prints, id, key, !book.prints.has(printId(id, key)), book.keysOf(id));
-        else applyCard(book.cards, book.prints, id, !book.cards.has(id));
-        saved();
-      },
-      restore(t, id, ticks) {
-        writeTicks(book.cards, book.prints, id, ticks);
-        saved();
-      },
-      preview: (id, print, ticks) => previews.push(ticks ? [id, print, ticks] : [id, print]),
-    },
-  );
+    versionsOf: id => ({ prints: KEYS[id].map(k => ({ ['key']: k, label: k })), sole: id === 'one' ? { label: 'Holo' } : null }),
+    preview: (id, print, ticks) => opened.push({ id, print, ticks }),
+  });
   // `on`: the part of the tile under the mouse, by its class.
   const target = (on, dataset = {}) => ({
     dataset,
@@ -47,85 +47,93 @@ function setup(tile, saved = () => {}) {
     matches: sel => sel === '.card' && !on,
   });
   const send = (type, t, more) => handlers[type]({ target: t, preventDefault() {}, ...more });
+  const click = (on, dataset) => send('click', target(on, dataset), { detail: 1 });
   return {
     book,
-    previews,
-    click: (on, dataset) => send('click', target(on, dataset), { detail: 1 }),
-    double(on, dataset) {
-      const t = target(on, dataset);
-      send('click', t, { detail: 1 });
-      send('click', t, { detail: 2 });
-      send('dblclick', t, { detail: 2 });
+    opened,
+    undo: () => revertTicks(book, undos.pop()),
+    undos,
+    click,
+    twice(on, dataset) {
+      click(on, dataset);
+      send('click', target(on, dataset), { detail: 2 });
+      handlers.dblclick?.({ target: target(on, dataset) });
     },
+    rightClick: more => send('contextmenu', target(), { button: 2, pointerType: 'mouse', ...more }),
+    menuKey: () => send('contextmenu', target(), { button: 0, pointerType: '', shiftKey: true }),
     press: (name, on) => send('keydown', target(on, on ? {} : tile.dataset), { ['key']: name }),
   };
 }
 
-test('a click ticks the card, a second one unticks it', () => {
-  const s = setup(cardTile('b'));
-  s.click();
-  assert.deepEqual([...s.book.cards], ['b']);
-  s.click();
-  assert.equal(s.book.cards.size, 0);
-  assert.equal(s.previews.length, 0);
-});
-
-test('a double click opens the preview and leaves the ticks as they were', () => {
+// ── what each view does ───────────────────────────────────────────────────────
+test('Just the card: a click ticks the card, a second one unticks it, and none opens it', () => {
   const s = setup(cardTile('a'));
-  s.book.cards.add('a');
-  s.book.prints.add(printId('a', 'reverse'));
-  s.double();
-  assert.deepEqual(s.previews, [['a', undefined]]);
-  assert.deepEqual([...s.book.cards], ['a']);
-  assert.deepEqual([...s.book.prints], [printId('a', 'reverse')]);
+  s.click();
+  assert.deepEqual(stored(s.book), [['a'], []], 'no version is guessed');
+  s.click();
+  assert.deepEqual(stored(s.book), [[], []]);
+  assert.equal(s.opened.length, 0);
 });
 
-test('a print tile ticks its print, and its preview is of that print', () => {
+test('two quick clicks are two clicks: a tick and an untick', () => {
+  for (const tile of [cardTile('a'), printTile('a', 'reverse')]) {
+    const s = setup(tile);
+    s.twice();
+    assert.deepEqual(stored(s.book), [[], []]);
+    assert.equal(s.opened.length, 0);
+  }
+});
+
+test('Stacked: a click opens every card, also one with one version, without known versions, or owned', () => {
+  for (const id of ['a', 'one', 'b'])
+    for (const owned of [false, true]) {
+      const s = setup(stackTile(id));
+      if (owned) s.book.cards.add(id);
+      const before = stored(s.book);
+      s.click();
+      assert.equal(s.opened.length, 1);
+      assert.deepEqual(stored(s.book), before, 'and ticks nothing');
+    }
+});
+
+test('Split: a click ticks that version, and opening it is about that version', () => {
   const s = setup(printTile('a', 'reverse'));
   s.click();
-  assert.deepEqual([...s.book.prints], [printId('a', 'reverse')]);
-  assert.ok(s.book.cards.has('a'), 'owning a print is owning the card');
-  s.double();
-  assert.deepEqual(s.previews, [['a', 'reverse']]);
-  assert.deepEqual([...s.book.prints], [printId('a', 'reverse')]);
+  assert.deepEqual(stored(s.book), [['a'], ['a#reverse']], 'owning a version is owning the card');
+  s.rightClick();
+  assert.deepEqual([s.opened[0].id, s.opened[0].print], ['a', 'reverse']);
+  s.click();
+  assert.deepEqual(stored(s.book), [[], []]);
 });
 
-test('the magnifier opens the preview and never ticks', () => {
+test('the list: a line ticks its own version, and the rest of the row opens the card', () => {
+  const s = setup(rowTile('a'));
+  s.click('.prow', { ['key']: 'reverse' });
+  assert.deepEqual(stored(s.book), [['a'], ['a#reverse']]);
+  s.click();
+  assert.equal(s.opened.length, 1);
+  const plain = setup(rowTile('b'));
+  plain.click('.prow');
+  assert.deepEqual(stored(plain.book), [['b'], []]);
+});
+
+test('right click, the menu key and the button each open the card once, in every view, and tick nothing', () => {
+  for (const tile of [cardTile('a'), stackTile('a'), printTile('a', 'normal'), rowTile('a')])
+    for (const how of ['rightClick', 'menuKey']) {
+      const s = setup(tile);
+      s[how]();
+      assert.equal(s.opened.length, 1);
+      assert.deepEqual(stored(s.book), [[], []]);
+    }
   const s = setup(cardTile('a'));
   s.click('.preview-btn');
-  assert.equal(s.previews.length, 1);
+  assert.equal(s.opened.length, 1);
   assert.equal(s.book.cards.size, 0);
+  s.rightClick({ shiftKey: true });
+  assert.equal(s.opened.length, 1, 'Shift and the right button: the menu of the browser');
 });
 
-const rowOf = id => ({ dataset: { id, versions: 'rows' }, querySelectorAll: () => [] });
-
-test('a line of the list ticks its own print, and a double tap on it is one tick', () => {
-  const s = setup(rowOf('a'));
-  s.double('.prow', { ['key']: 'reverse' });
-  assert.deepEqual([...s.book.prints], [printId('a', 'reverse')]);
-  assert.equal(s.previews.length, 0);
-});
-
-test('a stacked card opens large, and its versions are ticked there', () => {
-  const icon = { dataset: { ['key']: 'normal' } };
-  const s = setup({ dataset: { id: 'a', versions: 'stack' }, isConnected: true, querySelectorAll: () => [icon, icon] });
-  s.double();
-  assert.equal(s.book.cards.size, 0, 'a click only opens it');
-  assert.equal(s.previews.length, 1);
-  s.previews[0][2].toggle('reverse');
-  assert.deepEqual([...s.book.prints], [printId('a', 'reverse')]);
-});
-
-test('the line of a card with one version ticks the card, and the rest of the row opens it', () => {
-  const s = setup(rowOf('b'));
-  s.click('.prow');
-  assert.deepEqual([...s.book.cards], ['b']);
-  s.click();
-  assert.deepEqual([...s.book.cards], ['b']);
-  assert.deepEqual(s.previews, [['b', undefined]]);
-});
-
-test('Space and Enter tick the tile, but not from a button on it', () => {
+test('Space and Enter do what a click does, but not from a button on the tile', () => {
   const s = setup(cardTile('b'));
   s.press(' ');
   assert.ok(s.book.cards.has('b'));
@@ -134,23 +142,132 @@ test('Space and Enter tick the tile, but not from a button on it', () => {
   s.press(' ', '.preview-btn');
   s.press('Tab');
   assert.equal(s.book.cards.size, 0);
+  const stack = setup(stackTile('b'));
+  stack.press('Enter');
+  assert.equal(stack.opened.length, 1);
 });
 
-test('bulk ticks: cards, prints, and unticked cards lose their prints', () => {
+// ── the open card ─────────────────────────────────────────────────────────────
+test('in the open card a version ticks the card, and the last one unticks it', () => {
+  const s = setup(cardTile('a'));
+  s.rightClick();
+  const { ticks } = s.opened[0];
+  ticks.toggle('reverse');
+  assert.deepEqual(stored(s.book), [['a'], ['a#reverse']]);
+  assert.equal(ticks.isOn('reverse'), true);
+  assert.equal(ticks.owned(), true);
+  ticks.toggle('reverse');
+  assert.deepEqual(stored(s.book), [[], []]);
+});
+
+test('a card with one version, or none that is known, can be ticked there too', () => {
+  for (const id of ['one', 'b']) {
+    const s = setup(stackTile(id));
+    s.click();
+    const { ticks } = s.opened[0];
+    assert.equal(ticks.prints.length, 0);
+    ticks.toggle(null);
+    assert.deepEqual(stored(s.book), [[id], []]);
+    ticks.toggle(null, true);
+    assert.deepEqual(stored(s.book), [[], []]);
+  }
+});
+
+// ── unticking ─────────────────────────────────────────────────────────────────
+test('unticking a card clears its versions, ticking it again starts without, and undo has them back', () => {
+  const s = setup(cardTile('a'));
+  s.book.cards.add('a').add('b');
+  s.book.prints.add('a#normal').add('a#reverse');
+  s.click();
+  assert.deepEqual(stored(s.book), [['b'], []]);
+  assert.equal(s.undos.length, 1);
+  s.undo();
+  assert.deepEqual(stored(s.book), [
+    ['a', 'b'],
+    ['a#normal', 'a#reverse'],
+  ]);
+  s.click();
+  s.click();
+  assert.deepEqual(stored(s.book), [['a', 'b'], []], 'ticked again without versions');
+  s.undo();
+  assert.deepEqual(stored(s.book), [
+    ['a', 'b'],
+    ['a#normal', 'a#reverse'],
+  ]);
+});
+
+test('unticking a card without versions offers no undo: the next click is one', () => {
+  const s = setup(cardTile('a'));
+  s.twice();
+  assert.equal(s.undos.length, 0);
+});
+
+// ── Tick all ──────────────────────────────────────────────────────────────────
+const tickAll = (book, tiles, on = true, about = null) => {
+  const before = copyTicks(book);
+  tickTiles(tiles, on, book, about);
+  return ticksChanged(before, book);
+};
+
+test('Tick all: every version in Stacked and Split alike, only the cards in Just the card; undo has all back', () => {
+  const start = () => Object.assign(newBook(), { cards: new Set(['a']), prints: new Set(['a#normal']) });
+  const all = [
+    ['a', 'b'],
+    ['a#normal', 'a#reverse'],
+  ];
+  for (const [view, tiles, want] of [
+    ['off', [cardTile('a'), cardTile('b')], [['a', 'b'], ['a#normal']]],
+    ['chips', [stackTile('a'), stackTile('b')], all],
+    ['tiles', [printTile('a', 'normal'), printTile('a', 'reverse'), cardTile('b')], all],
+  ]) {
+    state.printView = view;
+    const book = start();
+    const change = tickAll(book, tiles);
+    assert.deepEqual(stored(book), want, view);
+    assert.ok(
+      tiles.every(t => isWhole(t, book)),
+      'nothing left to tick',
+    );
+    revertTicks(book, change);
+    assert.deepEqual(stored(book), stored(start()), view);
+  }
+  state.printView = 'off';
+});
+
+test('Untick all takes the versions along, and undo has them back', () => {
+  state.printView = 'chips';
   const book = newBook();
-  tickTiles([printTile('a', 'normal'), printTile('a', 'reverse'), cardTile('b')], true, book);
-  assert.deepEqual([...book.cards].sort(), ['a', 'b']);
-  assert.equal(book.prints.size, 2);
-  tickTiles([cardTile('a')], false, book);
-  assert.deepEqual([...book.cards], ['b']);
-  assert.equal(book.prints.size, 0);
+  tickAll(book, [stackTile('a'), stackTile('b')]);
+  const change = tickAll(book, [stackTile('a')], false);
+  assert.deepEqual(stored(book), [['b'], []]);
+  revertTicks(book, change);
+  assert.deepEqual(stored(book), [
+    ['a', 'b'],
+    ['a#normal', 'a#reverse'],
+  ]);
+  state.printView = 'off';
 });
 
-test('a double click looks at a card, so Home still continues where a card was ticked before', () => {
-  rememberPlace({ mode: 'master' });
-  const t = cardTile('a');
-  const { double, book } = setup(t, () => rememberPlace({ mode: 'tms' }));
-  double();
-  assert.equal(book.cards.size, 0);
-  assert.deepEqual(state.lastPlaces, [{ mode: 'master' }]);
+test('with versions chosen in Filters, Tick all is about those only', () => {
+  state.printView = 'chips';
+  const book = newBook(),
+    tile = stackTile('a'),
+    about = () => ['reverse'];
+  tickAll(book, [tile], true, about);
+  assert.deepEqual(stored(book), [['a'], ['a#reverse']]);
+  assert.equal(isWhole(tile, book, about), true);
+  assert.equal(isWhole(tile, book), false);
+  book.prints.add('a#normal');
+  tickAll(book, [tile], false, about);
+  assert.deepEqual(stored(book), [['a'], ['a#normal']]);
+  state.printView = 'off';
+});
+
+test('a card owned without a version is not whole where versions are counted', () => {
+  const book = newBook();
+  book.cards.add('a');
+  assert.equal(isWhole(cardTile('a'), book), true);
+  state.printView = 'chips';
+  assert.equal(isWhole(cardTile('a'), book), false);
+  state.printView = 'off';
 });

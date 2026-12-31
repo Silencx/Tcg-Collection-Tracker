@@ -16,12 +16,14 @@ import { startGoal } from './dashboard.js';
 import { DEMO_VERSIONS, demoScan, demoTiles } from './demo-cards.js';
 import { enterDialog, leaveDialog } from './dialog.js';
 import { el, tapWord } from './dom.js';
+import { openWord } from './hold.js';
 import { importData } from './io.js';
 import { setPrintView, syncPrintViewUI } from './printview.js';
 
-const SEEDOT = { name: 'Seedot', num: '003', setName: 'Temporal Forces', at: 'sv/sv05/003' },
-  NUZLEAF = { name: 'Nuzleaf', num: '004', setName: 'Temporal Forces', at: 'sv/sv05/004' },
-  SHIFTRY = { name: 'Shiftry', num: '005', setName: 'Temporal Forces', at: 'sv/sv05/005' };
+const IN_SET = { setName: 'Temporal Forces', versions: DEMO_VERSIONS };
+const SEEDOT = { ...IN_SET, name: 'Seedot', num: '003', at: 'sv/sv05/003' },
+  NUZLEAF = { ...IN_SET, name: 'Nuzleaf', num: '004', at: 'sv/sv05/004' },
+  SHIFTRY = { ...IN_SET, name: 'Shiftry', num: '005', at: 'sv/sv05/005' };
 
 function button(cls, text, onClick) {
   const b = el('button', cls, text);
@@ -34,11 +36,10 @@ function button(cls, text, onClick) {
 
 /** The two things to do with a card. The examples above it do both. */
 function howTo() {
-  const mouse = tapWord() === 'Click',
-    box = el('div', 'setup-how');
+  const box = el('div', 'setup-how');
   for (const [what, then] of [
     [`${tapWord()} a card`, 'It turns to colour: you have it.'],
-    [mouse ? 'Hold or double-click a card' : 'Hold a card', 'It opens large, with its prices.'],
+    [`${openWord()} a card`, 'It opens large, with its versions and prices.'],
   ]) {
     const line = el('p');
     line.append(el('strong', '', what), el('span', '', then));
@@ -51,7 +52,7 @@ function lookStep() {
   const demo = el('div', 'setup-demo'),
     shades = el('div', 'setup-two'),
     grid = el('div', 'setup-three');
-  demoTiles(demo, [SEEDOT, NUZLEAF, SHIFTRY], [SEEDOT.at]);
+  demoTiles(demo, [SEEDOT, NUZLEAF, SHIFTRY], 'off', [SEEDOT.at]);
   const copies = what => [...document.querySelectorAll(`#settings-menu [${what}]`)].map(b => b.cloneNode(true));
   shades.append(...copies('data-shade'));
   grid.append(...copies('data-colour'));
@@ -68,14 +69,14 @@ const WAYS = [
   ['off', 'Just the card', 'One tick, whichever version you have.', [SEEDOT, NUZLEAF], [SEEDOT.at]],
   [
     'chips',
-    'Stacked on one card',
+    'Stacked',
     'One card, with a small icon for each version.',
     [{ ...SEEDOT, more: { chips: DEMO_VERSIONS } }],
     [`${SEEDOT.at}#normal`],
   ],
   [
     'tiles',
-    'Split into cards',
+    'Split',
     'Each version has its own place in the list.',
     DEMO_VERSIONS.map(print => ({ ...SEEDOT, more: { print } })),
     [`${SEEDOT.at}#normal`],
@@ -89,7 +90,7 @@ function versionStep() {
       demo = el('div', 'setup-way-cards');
     pick.dataset.pv = view;
     pick.append(el('strong', '', title), el('span', '', text));
-    demoTiles(demo, cards, ticked);
+    demoTiles(demo, cards, view, ticked);
     way.append(pick, demo);
     // Trying a card of an option chooses that option too.
     way.addEventListener('click', () => setPrintView(view));

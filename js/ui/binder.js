@@ -21,11 +21,22 @@ import { button, el, tapWord } from './dom.js';
 import { createListTools } from './list-tools.js';
 import { sortCards } from './mset-model.js';
 import { openPreview } from './preview.js';
-import { applyCard, applyPrint, printOfKey, printsOf, writeTicks } from './prints-model.js';
-import { markPrint, markUnset, syncPrints } from './prints-ui.js';
+import { applyCard, applyPrint, clearsPrints, printId, printOfKey, printsOf, soleVersion } from './prints-model.js';
+import { markPrint, markUnset, sayOwned, syncPicks, syncPrints } from './prints-ui.js';
 import { placeTotals } from './set-total-model.js';
 import { createTickView } from './tick-view.js';
-import { cardIdOf, langColor, mkArt, mkTile, onTiles, setChecked, tilesOfCard, versionsSplit, markComplete } from './tile.js';
+import {
+  cardIdOf,
+  langColor,
+  mkArt,
+  mkTile,
+  onTiles,
+  setChecked,
+  tilesOfCard,
+  versionsSplit,
+  versionsStacked,
+  markComplete,
+} from './tile.js';
 import {
   binderBook,
   binderLabel,
@@ -46,15 +57,19 @@ import { keepPlace } from './versions-notice.js';
 
 const app = () => document.getElementById('tms-app');
 const byPrint = () => state.printView !== 'off';
+/** What the binder counts now. */
+const unit = () => (byPrint() ? 'version' : 'card');
 
 let adding = false; // "Add cards" is open
 let drawn = ''; // the places on the page, to see whether another tab changed them
 
 // The rules for the lists as they are now. Worked out once after every change, not per tile.
-let keysOf = new Map();
+let chosen = new Map(); // card id → the versions chosen for it, in every view
+let keysOf = new Map(); // the same where versions are counted; empty in Just the card
 let stateOf = () => 'missing';
 function readLists() {
-  keysOf = byPrint() ? chosenKeys(chosenBook) : new Map();
+  chosen = chosenKeys(chosenBook);
+  keysOf = byPrint() ? chosen : new Map();
   stateOf = placeStates(chosenBook, byPrint());
 }
 const onPage = () => state.appMode === 'tms' && state.bdOpen && !adding;
@@ -70,7 +85,7 @@ const book = {
     return ownedLists.prints;
   },
   keysOf: placesOf,
-  inView: (view, cardId, key) => statesOf(cardId, key).some(s => inBinderView(view, s)),
+  inView: (view, cardId, key) => statesOf(cardId, key).some(s => inBinderView(view, s, !key)),
 };
 
 function saveOwned(id = state.bdId) {
@@ -93,6 +108,9 @@ const tickView = createTickView(
   (tile, seen) => tools.fits(tile, seen),
 );
 
+/** Which version you have is not known: the cards the line above them counts. */
+const unnamedCards = () => [...state.tmsIncluded].filter(id => statesOf(id).includes('unnamed')).length;
+
 /** Open the binder on a view (Home's "Show missing cards"). */
 export const showBinderView = view => tickView.set(view);
 
@@ -105,8 +123,8 @@ function plainCard(id) {
 }
 
 /** Every chosen card, with its data or as a plain card. */
-function binderCards(chosen = state.tmsIncluded) {
-  return [...chosen].map(id => {
+function binderCards(ids = state.tmsIncluded) {
+  return [...ids].map(id => {
     const { c, poke } = tmsCard(id);
     return c ? { ...c, pokeName: poke } : plainCard(id);
   });
@@ -163,13 +181,13 @@ export function binderMetas(sort) {
 /** How many chosen cards have no data. */
 export const cardsWithoutData = () => [...state.tmsIncluded].filter(id => !tmsCard(id).c).length;
 
-/** The first cards you still miss, of those with data: [{name, num, src}], for Home. */
+/** The first cards you still miss, of those with data: [{name, num, src}], for Home, which counts cards. */
 export async function nextInBinder(n, id) {
   await loadImageIndex();
-  const statesIn = statesOfBinder(id);
-  return groups(undefined, binderTicks(id).cards)
+  const { cards, owned } = binderTicks(id);
+  return groups(undefined, cards)
     .flatMap(g => g.cards)
-    .filter(c => c.pokeName && statesIn(c.id).some(s => s !== 'owned'))
+    .filter(c => c.pokeName && !owned.cards.has(c.id))
     .slice(0, n)
     .map(c => ({ name: c.pokeName, num: c.localId, src: metaOf(c).imgSources[0] || null }));
 }
@@ -192,10 +210,13 @@ export async function binderFaces(id, n) {
 
 const tiles = () => [...app().querySelectorAll('.card[data-id]')];
 
+/** The versions chosen for a card; undefined when it is there without saying which. */
+const chosenPrints = c => chosen.get(c.id)?.map(k => printOf(c, k));
+
 function mkCardTiles(c) {
   const meta = metaOf(c),
     byPoke = state.tmsSort.startsWith('poke'),
-    prints = keysOf.get(c.id)?.map(k => printOf(c, k));
+    prints = chosenPrints(c);
   const shown = {
     cardId: c.id,
     name: meta.name.en,
@@ -208,9 +229,11 @@ function mkCardTiles(c) {
     label: byPoke || !c.pokeName ? c.setName : c.pokeName,
     under: grouped() || !c.pokeName ? null : c.setName,
     list: state.listView,
+    versions: prints,
+    opens: versionsStacked(),
   };
   const one = more => mkTile({ ...shown, art: mkArt(shown, meta.imgSources), variants: c.variants, ...more });
-  return prints && versionsSplit() ? prints.map(print => one({ print })) : [one({ chips: prints })];
+  return prints && versionsSplit() ? prints.map(print => one({ print })) : [one({ chips: byPrint() ? prints : undefined })];
 }
 
 /** Show on a tile what you have of it. */
@@ -219,17 +242,23 @@ function syncPlace(tile) {
     states = statesOf(cardId, tile.dataset.print);
   const some = states.includes('owned'),
     unnamed = states.includes('unnamed');
-  tile.classList.toggle('done', some);
+  // Its picture is in colour when you have the card, also while its versions are not said.
+  tile.classList.toggle('done', some || (unnamed && !tile.dataset.print));
   setChecked(tile, states.every(s => s === 'owned') ? 'true' : some ? 'mixed' : 'false');
   const own = tile.querySelector('.prow-card');
   if (own) markPrint(own, some);
   markUnset(tile, unnamed);
-  syncPrints(tile, key => stateOf(cardId, key) === 'owned');
+  // The one version of a card that is there without a choice is the card itself.
+  syncPrints(tile, key => stateOf(cardId, keysOf.has(cardId) ? key : null) === 'owned');
+  syncPicks(tile, key => book.prints.has(printId(cardId, key)));
+  sayOwned(tile, some);
   markComplete(tile, some);
 }
 
-function changeCard(tile, mutate) {
-  mutate();
+/** @param {boolean} undoable it clears more than what was clicked, so the bar offers it back */
+function changeCard(tile, mutate, undoable) {
+  if (undoable) bulkOwned(mutate);
+  else mutate();
   readLists();
   tilesOfCard(tile).forEach(syncPlace);
   tickView.touched();
@@ -240,8 +269,10 @@ function changeCard(tile, mutate) {
 /** Without a key it is about every chosen print of the card. `off`: only ever untick. */
 function toggle(tile, cardId, key, off = false) {
   const keys = key ? [key] : placesOf(cardId);
-  const on = !off && !keys.every(k => stateOf(cardId, k) === 'owned');
-  changeCard(tile, () => tickPlaces(chosenBook, cardId, keys, on));
+  // By version also in Just the card, where the open card has a line for each.
+  const has = key ? book.prints.has(printId(cardId, key)) : keys.every(k => stateOf(cardId, k) === 'owned');
+  const on = !off && !has;
+  changeCard(tile, () => tickPlaces(chosenBook, cardId, keys, on), !key && !on && clearsPrints(book.cards, book.prints, cardId));
 }
 
 /** cardId → the state of each of its places in a binder that need not be the open one. */
@@ -306,11 +337,16 @@ function takeOut(cardId, key) {
   if (document.activeElement === document.body) focusOnAdd();
 }
 
+/** What to tick in the open card: the versions you chose, or the card. */
+function versionsOf(cardId) {
+  const [card] = binderCards([cardId]);
+  return { prints: chosenPrints(card) || [], sole: soleVersion(card.variants) };
+}
+
 function installTiles(root) {
   if (root.dataset.delegated) return;
   root.dataset.delegated = '1';
-  const restore = (tile, cardId, ticks) => changeCard(tile, () => writeTicks(book.cards, book.prints, cardId, ticks));
-  onTiles(root, '.card[data-id]', { book, toggle, restore, preview });
+  onTiles(root, '.card[data-id]', { book, toggle, preview, versionsOf });
 }
 
 // ── THE PAGE ──────────────────────────────────────────────────────────────────
@@ -323,11 +359,16 @@ function addButton(cls) {
   return button(`${cls} binder-add`, '+ Add cards', openAdd);
 }
 
+const howToTick = () => {
+  if (state.listView) return 'Tick the cards you have.';
+  return versionsStacked() ? `${tapWord()} a card to tick the versions you have.` : `${tapWord()} a card when you have it.`;
+};
+
 /** What to do first, while nothing is chosen. */
 function emptyPanel() {
   const p = el('section', 'dash-panel binder-empty');
   const steps = el('ol');
-  steps.append(el('li', '', 'Add the cards you want.'), el('li', '', `${tapWord()} a card when you have it.`));
+  steps.append(el('li', '', 'Add the cards you want.'), el('li', '', howToTick()));
   p.append(el('h2', 'dash-continue-name', 'This binder is empty'), steps, addButton('btn-main'));
   return p;
 }
@@ -370,7 +411,7 @@ function groupBlock(g) {
   return block;
 }
 
-const placeList = () => JSON.stringify(binderPlaces(chosenBook, byPrint()).map(p => [p.cardId, p.key]));
+const placeList = () => JSON.stringify(binderPlaces(chosenBook, true).map(p => [p.cardId, p.key]));
 
 const tools = createListTools({
   orders: [
@@ -388,6 +429,7 @@ const tools = createListTools({
   },
   resort: () => placeInOrder(),
   tiles: () => tiles(),
+  view: () => tickView,
   refilter() {
     tiles().forEach(tickView.place);
     syncGroups();
@@ -411,15 +453,25 @@ function placeInOrder() {
 function pricedBinder() {
   const cards = binderCards();
   const places = () =>
-    binderPlaces(chosenBook, byPrint()).map(p => ({ id: p.cardId, keys: p.key ? [p.key] : [], owned: p.state === 'owned' }));
+    binderPlaces(chosenBook, byPrint()).map(({ cardId: id, key, state: is }) => {
+      const wanted = chosen.get(id) || [];
+      const named = key ? [] : wanted.filter(k => book.prints.has(printId(id, k)));
+      return { id, keys: key ? [key] : wanted, owned: is === 'owned', unnamed: is === 'unnamed', named };
+    });
   return {
     id: state.bdId,
     name: binderName(state.bdId),
     cards: cards.map(c => ({ id: c.id, keys: [] })),
     count() {
       const { owned, total } = countBinder();
-      return { have: owned, total };
+      return { have: owned, total, unit: unit(), unnamed: unnamedCards() };
     },
+    ofCards: () => ({
+      have: cards.filter(c => tickView.isOwned(c.id)).length,
+      total: cards.length,
+      partly: cards.filter(c => tickView.isPartly(c.id)).length,
+    }),
+    byPlace: true,
     missing: () => places().filter(p => !p.owned),
     totals: prices => placeTotals(places(), prices),
     meta(id) {
@@ -443,7 +495,7 @@ function draw() {
     updateTmsPrintSelBtn();
     return;
   }
-  const line = el('p', 'binder-line', state.listView ? 'Tick the cards you have.' : `${tapWord()} a card when you have it.`);
+  const line = el('p', 'binder-line', howToTick());
   const list = el('div', 'binder-groups');
   tools.begin(state.bdId);
   list.append(...(grouped() ? groups() : [{ title: 'All cards', cards: groups().flatMap(g => g.cards) }]).map(groupBlock));
@@ -463,14 +515,22 @@ function draw() {
 function renderStats() {
   const { owned, total } = countBinder();
   tools.sync();
-  tickView.count({ all: total, missing: total - owned, owned });
+  tickView.count({ have: owned, total });
   for (const block of app().querySelectorAll('.binder-group')) {
     const ids = new Set([...block.querySelectorAll('.card[data-id]')].map(cardIdOf));
     const states = [...ids].flatMap(id => statesOf(id));
-    block.querySelector('.binder-count').textContent = `${states.filter(s => s === 'owned').length}/${states.length}`;
+    const out = block.querySelector('.binder-count');
+    out.textContent = `${states.filter(s => s === 'owned').length}/${states.length}`;
+    out.append(el('span', 'sr-only', ` ${unit()}s owned`)); // no room for it, as in Master sets
   }
   updateTmsPrintSelBtn();
 }
+
+const emptyView = {
+  owned: 'You have none of these cards yet.',
+  missing: 'Nothing is missing: you have every card.',
+  unnamed: 'Every card you have has a version.',
+};
 
 /** Leave out a heading without cards in this view, and say so when nothing is left. */
 function syncGroups() {
@@ -481,11 +541,7 @@ function syncGroups() {
   }
   document.getElementById('binder-none')?.remove();
   if (any) return;
-  const why = tools.filtering
-    ? 'No card fits these filters.'
-    : tickView.view === 'owned'
-      ? 'You have none of these cards yet.'
-      : 'Nothing is missing: you have every card.';
+  const why = tools.filtering ? 'No card fits these filters.' : emptyView[tickView.view];
   const none = el('p', 'empty-note', why);
   none.id = 'binder-none';
   app().append(none);
@@ -629,7 +685,7 @@ export function rerenderBinder() {
 
 /** Inline-onclick target (More): nothing is owned any more; the chosen cards stay. */
 export async function untickBinder() {
-  const { owned } = countBinder();
+  const { owned } = countBinder(state.bdId, true);
   if (!state.tmsOwned.size) {
     ask.tell(`Nothing is ticked in “${binderName(state.bdId)}”`);
     return;
