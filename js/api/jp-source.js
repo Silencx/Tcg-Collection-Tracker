@@ -15,8 +15,11 @@
 // Last, the Japanese overrides (data/overrides.json) add cards no source lists, for sets
 // the catalogue knows (overrides-model.js).
 //
-// @returns {{ rows: JpRow[], sets: Map<setKey, JpSet>, source: 'catalogue'|'bulbapedia' }}
-//   JpRow { id, setKey, number, numKey, cardName, pokemonName }
+// The versions of a card, where they are certain, come from data/jp-versions.json (jp-versions.js).
+//
+// @returns {{ rows: JpRow[], sets: Map<setKey, JpSet>, source: 'catalogue'|'bulbapedia', noVersions?: true }}
+//   JpRow { id, setKey, number, numKey, cardName, pokemonName, variants? }
+//   noVersions: the file with the versions could not be loaded
 //   JpSet { key, name, code, date, era, limitless, sym }
 // =============================================================================
 
@@ -26,6 +29,7 @@ import { snapshot } from './providers/snapshot.js';
 import { jsonFiles } from './json-files.js';
 import { loadOverrides } from './overrides.js';
 import { overrideJpRows } from './overrides-model.js';
+import { loadJpVersions } from './jp-versions.js';
 import { namesSpecies } from './providers/tcgdex.js';
 import { setSlug } from './local-images.js';
 import { jpCardId, jpCardRows, jpNumKey, readJpExtra, speciesShardLetter } from './jp-model.js';
@@ -101,8 +105,18 @@ function addBulbaRows(raw, rows, sets, seen) {
  * @param {{live?:boolean}} [opts]  `live:false` never reaches Bulbapedia over the
  *   network (used by the boot migration, which must stay quick)
  * @param {Set<string>} [opts.keep] the ticked cards: a ticked sealed product stays listed
+ * @param {boolean} [opts.variants] false: without the versions, for a caller that only counts
  */
-export async function getJpCards(names, { live = true, keep } = {}) {
+export async function getJpCards(names, { live = true, keep, variants = true } = {}) {
+  const [found, versions] = await Promise.all([jpCardsOf(names, { live, keep }), variants ? loadJpVersions() : new Map()]);
+  for (const r of found.rows) if (versions?.has(r.id)) r.variants = versions.get(r.id);
+  return versions ? found : { ...found, noVersions: true };
+}
+
+/** A card's versions (variants.js), or null when none are known. */
+export const jpVariants = async id => (await loadJpVersions())?.get(id) || null;
+
+async function jpCardsOf(names, { live, keep }) {
   const rows = [],
     seen = new Set(),
     sets = new Map();
@@ -140,7 +154,7 @@ export async function hasJpCard(id, names) {
   const letters = [...new Set(names.map(speciesShardLetter).filter(Boolean))];
   const parts = await Promise.all([catalogueSets(), ...letters.map(l => loadCat(`cards-${l}.json`))]);
   if (parts.some(p => !p)) return null;
-  return (await getJpCards(names, { live: false })).rows.some(r => r.id === id);
+  return (await getJpCards(names, { live: false, variants: false })).rows.some(r => r.id === id);
 }
 
 /**

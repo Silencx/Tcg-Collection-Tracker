@@ -26,7 +26,7 @@ async function load(set, ticked) {
     router.getMasterCards(set, { variants: false }),
     getSetMeta([]),
     // A ticked sealed product stays listed, so its page has it too.
-    set.langs.includes(JP_LANG.badge) && set.pokes.length ? getJpCards(set.pokes, { keep: ticked }) : null,
+    set.langs.includes(JP_LANG.badge) && set.pokes.length ? getJpCards(set.pokes, { keep: ticked, variants: false }) : null,
     badges.length && set.pokes.length ? getAsianCards(set.pokes, badges) : null,
   ]);
   if (missing?.length || asian?.failed.length) throw new Error('a part of the cards could not be loaded');

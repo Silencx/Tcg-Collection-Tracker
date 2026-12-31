@@ -10,6 +10,7 @@ steps are in the [coverage plan](card-coverage-plan.md) and the [source plan](da
 - [Card lists from TCGdex](#card-lists-from-tcgdex)
 - [Copied card lists](#copied-card-lists)
 - [Japanese cards](#japanese-cards)
+- [Versions of Japanese cards](#versions-of-japanese-cards)
 - [Missing cards](#missing-cards)
 - [Versions TCGdex lacks](#versions-tcgdex-lacks)
 - [Pictures](#pictures)
@@ -27,7 +28,7 @@ be told apart from what a source says.
 
 - **Every day**: the Japanese list, new Japanese pictures, dropping hand-added cards a source now has,
   and the list of files for offline use.
-- **Mondays, and when started by hand**: also everything from TCGdex, themes, cameos, the TCGplayer
+- **Mondays, and when started by hand**: also everything from TCGdex, versions of Japanese cards, themes, cameos, the TCGplayer
   check, search files and picture comparison.
 
 A file whose contents did not change is written back byte for byte, with its old `builtAt`
@@ -52,6 +53,7 @@ Run them with `node`, for example `node tools/build-images.mjs --all`. PowerShel
 | `build-cameos` | RotomAmiti's sheet, TCGdex | `data/cameos.json` |
 | `tcgcsv-probe` | TCGplayer via TCGCSV, `data/cat/en/` | log and report |
 | `build-jp-catalog` | PokéWallet (key) | `data/jp-cat/`, and `data/jp-catalog/` locally |
+| `build-jp-versions` | TCGdex, `data/jp-cat/` | `data/jp-versions.json` |
 | `build-images` | PokéWallet (key), `data/jp-catalog/` | `img/jp/`, `data/img-index.json` |
 | `prune-overrides` | the card lists | `data/overrides.json` |
 | `build-search` | the card lists | `data/search/` |
@@ -174,6 +176,29 @@ A whole set PokéWallet lacks goes in `data/jp-extra.json`, with its name, key a
 MP1, MEE, MEM, MEZ and MG from Limitless. When PokéWallet adds one with the same code it gets
 the same key (`withExtraKeys`). If the code differs, set the key by hand first or the ticks are
 lost from view.
+
+## Versions of Japanese cards
+
+`data/jp-versions.json` (6 KB) has the versions of 1,364 cards in 21 sets (2026-12-31). TCGdex's GraphQL
+knows no Japanese cards, so `tools/build-jp-versions.mjs` asks for each card that may have versions, and
+only for those not in the file yet: about 630 a week. The rules are in `tools/lib/jp-versions.mjs`.
+
+A card gets versions only when two sources agree:
+
+- **Reverse holos and patterns** (11 sets, from 2021 on): TCGdex's list equals the version rows PokéWallet
+  has for that number, which are TCGplayer's products.
+- **1st Edition and Unlimited** (10 sets, 2003 to 2006): TCGdex lists both, and TCGplayer sells both in that
+  set. That was checked by hand, so the sets are named in `EDITION_SETS`.
+
+The Pokémon has to be the same too. Every other card keeps one box. On 2026-12-31 these were left out:
+
+- 111 holo rares from 2004 to 2006 that TCGdex has as normal cards.
+- 30 cards of MEGA Dream ex where TCGdex doesn't name the pattern, or names another one.
+- Sets where only TCGplayer has reverse holos, such as GX Ultra Shiny, Tag All Stars and Shiny Star V.
+- The e-Card, VS and web sets, where the two disagree about Unlimited.
+
+Ticks name a version, so a published card never loses one. `--all` asks for every card again and lists
+those that differ now; change those by hand.
 
 ## Missing cards
 
@@ -342,6 +367,7 @@ git's history unless that is rewritten.
 | TCGdex's lists | `data/cat/`, the workflow step | Run `npm run build-search`; Sets loses its fallback |
 | Korean or Simplified Chinese | its folder in `data/cat/` | Set `hasSetsApi: false` for it in `js/config.js` |
 | Copied lists | every `data/cat/*/copied.json` | Empty `COPY_FROM` in `tools/lib/copied.mjs`, and remove `copied` from `data/cat/index.json` |
+| Versions of Japanese cards | `data/jp-versions.json`, the workflow step | Ticks are kept, and the cards have one box |
 | Extra Japanese sets | `data/jp-extra.json` | Ticks are kept but not shown |
 | Hand-added cards | `data/overrides.json`, the form, `missing-card.yml`, the prune steps | |
 | Jumbo and stamped versions | `data/print-overrides.json` | Ticks are kept but not shown |
