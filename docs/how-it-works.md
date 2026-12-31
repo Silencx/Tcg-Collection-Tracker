@@ -47,6 +47,12 @@ Each kind of data has a first choice and a fallback:
 Cards and versions we add ourselves (`data/overrides.json`, `data/print-overrides.json`) are merged
 in last. **Check for new cards** skips the English files and asks TCGdex.
 
+When TCGdex can't be asked for the versions, the cards are shown without them, a message says so, and
+the list is marked: `noVersions` in the router's answer and in the saved list names the Pokémon. Every
+visit shows such a list at once and asks again behind it. It keeps the versions an older list had, and
+never replaces the whole list of another master set. A card TCGdex has no versions for is not marked.
+The rules are in `js/api/versions-model.js`.
+
 Sets asks TCGdex first because that is one request and includes the versions, while the
 files would mean loading a whole language.
 

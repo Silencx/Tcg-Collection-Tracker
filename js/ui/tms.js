@@ -42,6 +42,8 @@ import { tapWord } from './dom.js';
 import { bulkTicks, takeBack } from './undo.js';
 import { binderCount, changeChosen } from './binder-model.js';
 import { catalogGens } from '../api/species-model.js';
+import { countVersions } from '../api/versions-model.js';
+import { noteVersions } from './versions-notice.js';
 import { OTHER_LANGUAGE, findPokes, tileNames } from './poke-names.js';
 import { printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, writeTicks } from './prints-model.js';
 
@@ -280,6 +282,14 @@ function startLanguages() {
   state.tmsActiveLangs = new Set([picked, ...msetIds().flatMap(id => msetOf(id).langs)]);
 }
 
+function showTmsPopup(pokeName, cards) {
+  const body = document.getElementById('tms-popup-body'),
+    y = body.scrollTop;
+  state._tmsPopupAllCards = cards;
+  renderTmsPopup(pokeName);
+  body.scrollTop = y;
+}
+
 // ── TMS: Open popup for a Pokémon ─────────────────────────────────────────────
 async function openTmsPopup(pokeName) {
   state._tmsOpenPoke = pokeName;
@@ -298,10 +308,16 @@ async function openTmsPopup(pokeName) {
   try {
     // The hosted-image manifest never rejects; it is read at RENDER time (see
     // renderTmsPopupCards) so entries already in the persisted TMS cache pick it up too.
-    const [cards] = await Promise.all([fetchTmsCardsForPoke(pokeName), loadImageIndex()]);
+    // A saved list that only lacks versions is shown at once, while they are asked again.
+    const saved = state.tmsNoVersions.has(pokeName) && state.tmsPokeCache.get(pokeName);
+    const loading = fetchTmsCardsForPoke(pokeName);
+    loading.catch(() => {}); // it is awaited below, after the pictures
+    await loadImageIndex();
+    if (saved && state._tmsOpenPoke === pokeName) showTmsPopup(pokeName, saved);
+    const cards = await loading;
     if (state._tmsOpenPoke !== pokeName) return; // closed, or another Pokémon opened meanwhile
-    state._tmsPopupAllCards = cards;
-    renderTmsPopup(pokeName);
+    if (saved && countVersions(cards) === countVersions(saved)) return; // nothing new to draw
+    showTmsPopup(pokeName, cards);
   } catch (e) {
     if (state._tmsOpenPoke !== pokeName) return;
     console.warn('[tms] card list failed:', e.message);
@@ -409,6 +425,13 @@ function jpCards(jp, pokeName) {
   });
 }
 
+const unread = new Set(); // the Pokémon whose versions could not be loaded, since the app opened
+
+function noteGap(pokeName, open) {
+  for (const names of [state.tmsNoVersions, unread]) names[open ? 'add' : 'delete'](pokeName);
+  noteVersions('binder', [...unread]);
+}
+
 export async function fetchTmsCardsForPoke(pokeName) {
   // A cached list is read again after a while (new cards come out), and when a source
   // failed the last time. It is also rebuilt, once, when it predates any of these fixes:
@@ -418,8 +441,9 @@ export async function fetchTmsCardsForPoke(pokeName) {
   //     from the id-slicing guess, which 404s for a large minority of sets;
   //   • the zh-tw image folder (a TW URL under /zh-Hant/, which is always a 404);
   //   • LIST_RULES.
+  // And when TCGdex did not answer for the versions the last time.
   const cached = state.tmsPokeCache.get(pokeName);
-  if (cached && Date.now() - (state.tmsCacheTimes.get(pokeName) || 0) < TMS_CACHE_TTL) {
+  if (cached && !state.tmsNoVersions.has(pokeName) && Date.now() - (state.tmsCacheTimes.get(pokeName) || 0) < TMS_CACHE_TTL) {
     const stale = c =>
       c && (c.lang === 'JP' ? !c.imgKey : c.rules !== LIST_RULES || !c.serie || DIGITAL_SERIES.has(c.serie) || isMisfiledCdnUrl(c.imgSrc));
     if (!cached.some(stale)) return cached;
@@ -443,6 +467,9 @@ export async function fetchTmsCardsForPoke(pokeName) {
   // The prints are best effort (router.js), so a list without them keeps the ones it had.
   const had = new Map((cached || []).map(c => [c.id, c.variants]));
   for (const c of cards) if (!c.variants && had.get(c.id)) c.variants = had.get(c.id);
+  // Still a gap: a card without them that an earlier, whole list did not have.
+  const whole = !state.tmsNoVersions.has(pokeName);
+  noteGap(pokeName, !!cardRes.noVersions && cards.some(c => c.variants === null && !(whole && had.has(c.id))));
 
   // A list never gets shorter under your ticks: a card you included stays.
   const listed = new Set(cards.map(c => c.id));

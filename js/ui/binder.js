@@ -42,6 +42,7 @@ import {
   updateTmsPrintSelBtn,
 } from './tms.js';
 import { bulkTicks } from './undo.js';
+import { keepPlace } from './versions-notice.js';
 
 const app = () => document.getElementById('tms-app');
 const byPrint = () => state.printView !== 'off';
@@ -551,6 +552,19 @@ async function findLost() {
   if (onPage()) draw();
 }
 
+let retrying = false;
+
+/** The lists of these cards that lack versions are asked for again on every visit, behind the page. */
+async function retryVersions() {
+  const before = state.tmsNoVersions.size;
+  const ids = [...state.tmsIncluded].filter(id => state.tmsNoVersions.has(state._tmsCardPokemon.get(id)));
+  if (!ids.length || retrying) return;
+  retrying = true;
+  await loadLists(ids).catch(() => {});
+  retrying = false;
+  if (state.tmsNoVersions.size < before && onPage()) keepPlace('#tms-app .card[data-id]', draw);
+}
+
 // ── ENTRY POINTS ──────────────────────────────────────────────────────────────
 
 const INDEX_WAIT_MS = 1000; // the list of scans we host; without it those show a placeholder
@@ -561,6 +575,7 @@ export function renderBinder() {
   adding = false;
   document.body.classList.remove('binder-adding');
   if (lost === 'failed') lost = null;
+  retryVersions();
   if (indexAsked) {
     draw();
     return;

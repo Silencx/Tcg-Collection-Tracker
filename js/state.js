@@ -48,6 +48,7 @@ import {
   NATIVE_NAMES,
 } from './config.js';
 import { NAME_LANGS } from './api/species-model.js';
+import { gapsOf, looksUnread } from './api/versions-model.js';
 import { readAlsoIn } from './ui/also-in-model.js';
 import { prunePrints } from './ui/prints-model.js';
 import { lastResort, readPlaces, tickedIn } from './ui/home-model.js';
@@ -136,6 +137,7 @@ export const state = {
   tmsActiveLangs: new Set(tmsFilter), // TMS sticky lang filter
   tmsPokeCache: new Map(), // pokeName → card[] (restored below)
   tmsCacheTimes: new Map(), // pokeName → when that list was read; 0 or absent = read it again
+  tmsNoVersions: new Set(), // the names whose list lacks versions, as TCGdex did not answer: read it again
 
   // — Single set, persisted —
   // NAMING: every key on this object becomes a reserved bare identifier across js/**
@@ -196,7 +198,7 @@ export const state = {
 // on a card that is not.
 state.ssPrints = new Set(prunePrints(storedTicks(SETCHKPRINTSTORE) || [], state.ssChecked));
 
-// Restore the persisted TMS per-Pokémon card cache (array of [pokeName, card[], readAt]),
+// Restore the persisted TMS per-Pokémon card cache (array of [pokeName, card[], readAt, whole]),
 // rebuilding the reverse cardId → pokeName index as we go.
 (function restoreTmsCache() {
   const pc = storage.getJSON(TMSCACHESTORE, null);
@@ -206,11 +208,13 @@ state.ssPrints = new Set(prunePrints(storedTicks(SETCHKPRINTSTORE) || [], state.
   // takes the whole app down before it can render. Skip malformed entries.
   for (const pair of pc) {
     if (!Array.isArray(pair)) continue;
-    const [k, v, readAt] = pair;
+    const [k, v, readAt, whole] = pair;
     if (typeof k !== 'string' || !Array.isArray(v)) continue;
     const cards = v.filter(c => typeof c?.id === 'string'); // boot reads every id
     state.tmsPokeCache.set(k, cards);
     state.tmsCacheTimes.set(k, Number(readAt) || 0);
+    // `whole` says whether the versions are in it. An older cache has none.
+    if (whole === undefined ? looksUnread(cards) : !whole) state.tmsNoVersions.add(k);
     cards.forEach(c => state._tmsCardPokemon.set(c.id, k));
   }
 })();
@@ -597,7 +601,7 @@ export const chosenAnywhere = { has: id => [...binderLists.values()].some(b => b
 // Same treatment, same reason: saveTmsCache re-stringified the entire multi-Pokémon card cache — the
 // biggest blob the app writes — on every popup fetch.
 const [saveTmsCacheInner, flushTmsCache, cancelTmsCache] = debouncedWrite(TMSCACHESTORE, () =>
-  [...state.tmsPokeCache].map(([k, v]) => [k, v, state.tmsCacheTimes.get(k) || 0]),
+  [...state.tmsPokeCache].map(([k, v]) => [k, v, state.tmsCacheTimes.get(k) || 0, !state.tmsNoVersions.has(k)]),
 );
 // Same treatment as the other two checklists: one write per burst of ticks, not one per tick.
 const [saveSetChkInner, flushSetChk] = tickList(SETCHKSTORE, () => state.ssChecked);
@@ -759,7 +763,10 @@ export function loadCache() {
   const d = storage.getJSON(CACHESTORE, null);
   return d && d.ts && d.cards && d.of === cacheOf() ? d : null;
 }
+/** Not over the whole list of another set when this one lacks versions: it is read again anyway. */
 export function saveCache(d) {
+  const other = gapsOf(d).length ? storage.getJSON(CACHESTORE, null) : null;
+  if (Array.isArray(other?.cards) && other.of !== cacheOf() && !gapsOf(other).length) return;
   // A CACHESTORE bump orphans the previous version's blob, which is the single largest
   // value in localStorage — drop it before writing, or the quota banner pays for it.
   storage

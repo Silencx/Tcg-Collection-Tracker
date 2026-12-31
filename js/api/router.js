@@ -18,8 +18,10 @@
 //   • try primary with an ~8s timeout (AbortController);
 //   • on timeout / HTTP error / empty result → fall back where a fallback exists,
 //     otherwise throw so the caller shows its failure banner with Retry;
-//   • remember per-source health for the SESSION so we don't re-timeout on every
-//     call; a forced refresh resets health to re-attempt the primary;
+//   • after a failure, leave the primary alone for a minute so we don't re-timeout on
+//     every call; a forced refresh re-attempts it at once;
+//   • name the Pokémon whose print variants TCGdex could not be asked for (`noVersions`,
+//     versions-model.js), so no caller keeps such a list as if it were whole;
 //   • report the source used so the caller can tag the cache and re-try later.
 // =============================================================================
 
@@ -33,6 +35,8 @@ import * as bulbaJp from './bulba-jp.js';
 import { mergeCardSets, mergeSource } from './merge.js';
 import { loadSpecies } from './species.js';
 import { dexByNameFrom } from './match-model.js';
+import { hasOwnSets } from './printed-model.js';
+import { namesOf } from './versions-model.js';
 import { loadOverrides } from './overrides.js';
 import { addedSet, withAddedSets } from './added-sets.js';
 import { overrideCards, overrideSetCards, mergeSetCards } from './overrides-model.js';
@@ -53,12 +57,14 @@ export function dexByName() {
   return dexMemo;
 }
 
-// Session health for the primary (TCGdex). Once it fails, later calls in the
-// same session skip straight to the fallback (or, for cards, straight to failing)
-// until a forced refresh resets it.
-let primaryHealthy = true;
+// Health of the primary (TCGdex). Once it fails, calls in the next minute skip straight to
+// the fallback (or, for cards, straight to failing), unless a forced refresh resets it. Not
+// for longer: an installed app can stay open for days.
+const REST_MS = 60 * 1000;
+let failedAt = -Infinity;
+const primaryHealthy = () => Date.now() - failedAt >= REST_MS;
 export function resetHealth() {
-  primaryHealthy = true;
+  failedAt = -Infinity;
 }
 
 // Run an abortable async op with a hard timeout. `factory` receives the signal.
@@ -68,21 +74,42 @@ function withTimeout(factory) {
   return Promise.resolve(factory(ctrl.signal)).finally(() => clearTimeout(timer));
 }
 
+/**
+ * Ask TCGdex for the versions of `cards`, in place. Never rejects.
+ * @param {(opts:{signal:AbortSignal, unread:Set<string>}) => Promise} ask
+ * @returns {Promise<Set<string>>} the ids of the cards it could not be asked about
+ */
+async function askVersions(cards, ask) {
+  const unread = new Set();
+  const failed = () => cards.forEach(c => c.variants || unread.add(c.id));
+  if (!cards.length) return unread;
+  if (primaryHealthy()) await withTimeout(signal => ask({ signal, unread })).catch(failed);
+  else failed();
+  return unread;
+}
+
+/** `noVersions` for an answer, when there are any. */
+function gaps(cards, unread) {
+  const noVersions = namesOf(cards, unread);
+  return noVersions.length ? { noVersions } : {};
+}
+
 /** The live half of the chain: TCGdex (8s timeout), and nothing after it. Factored out
  *  so a PARTIAL snapshot hit can run it for just the uncovered names. */
 async function liveCards(names) {
-  if (!primaryHealthy) throw new Error('TCGdex unavailable this session');
+  if (!primaryHealthy()) throw new Error('TCGdex unavailable a moment ago');
   // The snapshot's series map, for the image URL of a card TCGdex lists without one.
   // sets.json is memoised and read for set meta straight after anyway.
   const { setSeries } = await snapshot.getSeries();
   const dex = await dexByName();
+  const unread = new Set();
   try {
-    const cards = await withTimeout(signal => tcgdex.getCards(names, { signal, setSeries, dexByName: dex }));
-    if (cards && cards.length) return { cards, source: 'tcgdex' };
+    const cards = await withTimeout(signal => tcgdex.getCards(names, { signal, setSeries, dexByName: dex, unread }));
+    if (cards && cards.length) return { cards, source: 'tcgdex', unread };
     throw new Error('empty result');
   } catch (err) {
     console.warn('[router] TCGdex card index unavailable:', err.message);
-    primaryHealthy = false;
+    failedAt = Date.now();
     throw err;
   }
 }
@@ -91,7 +118,7 @@ async function liveCards(names) {
  * The catalogue's answer for `names` (data/cat/: every English card, any Pokémon), with
  * print variants added — from the per-Pokémon shards where a Pokémon is pre-built, from
  * TCGdex GraphQL for the rest. The variants are best effort: a slow or failed answer
- * costs the badges, never the list. null when there is no catalogue, or it has no card
+ * costs the badges, never the list, and those cards are in `unread`. null when there is no catalogue, or it has no card
  * of any of these Pokémon; the caller then goes on as if it did not exist.
  */
 async function catalogueCards(names, variants) {
@@ -117,12 +144,10 @@ async function catalogueCards(names, variants) {
 
   const covered = new Set(shardHit?.covered || []);
   const liveNames = names.filter(n => !covered.has(n) && !cat.empty.includes(n));
-  if (variants && liveNames.length && primaryHealthy) {
-    const want = new Set(liveNames);
-    const need = cards.filter(c => !c.variants && want.has(c.species));
-    await withTimeout(signal => tcgdex.getVariants(need, liveNames, { signal, dexByName: dex })).catch(() => {});
-  }
-  return { cards, source: 'catalogue' };
+  const want = new Set(variants ? liveNames : []);
+  const need = cards.filter(c => !c.variants && want.has(c.species));
+  const unread = await askVersions(need, opts => tcgdex.getVariants(need, liveNames, { ...opts, dexByName: dex }));
+  return { cards, source: 'catalogue', unread };
 }
 
 /**
@@ -138,11 +163,15 @@ async function catalogueCards(names, variants) {
  * Whichever source answers, the English overrides (data/overrides.json) are merged in
  * last: a card a source lists keeps that source's entry. Then the English print
  * overrides (data/print-overrides.json) join the cards' print lists.
- * @returns {Promise<{cards:Array, source:'catalogue'|'snapshot'|'tcgdex', missing?:string[]}>}
+ *
+ * `noVersions` names the Pokémon with cards whose print variants could not be asked for. A
+ * card TCGdex has no variants for is not such a card.
+ * @returns {Promise<{cards:Array, source:'catalogue'|'snapshot'|'tcgdex', missing?:string[], noVersions?:string[]}>}
  */
 export async function getCards(names, opts = {}) {
-  const res = await withOverrides(names, await cardsFromSources(names, opts));
-  return withPrints(await withoutDigital(res), 'en');
+  const { unread, ...found } = await cardsFromSources(names, opts);
+  const res = await withPrints(await withoutDigital(await withOverrides(names, found)), 'en');
+  return { ...res, ...gaps(res.cards, unread) };
 }
 
 /**
@@ -169,10 +198,11 @@ export async function getMasterCards(set, opts = {}) {
   }
   const have = new Set(byPoke.cards.map(c => c.id));
   const cards = found.filter(c => !have.has(c.id));
-  if (opts.variants !== false && primaryHealthy)
-    await withTimeout(signal => tcgdex.getPartVariants(cards, parts, { signal })).catch(() => {});
+  const need = opts.variants === false ? [] : cards.filter(c => !c.cameo);
+  const unread = await askVersions(need, ask => tcgdex.getPartVariants(need, parts, ask));
   const { cards: own } = await withPrints({ cards }, 'en');
-  return { ...byPoke, cards: [...byPoke.cards, ...own] };
+  const noVersions = [...new Set([...(byPoke.noVersions || []), ...namesOf(own, unread)])];
+  return { ...byPoke, cards: [...byPoke.cards, ...own], ...(noVersions.length && { noVersions }) };
 }
 
 // TCG Pocket cards cannot be owned, so no source's answer keeps them. The series comes
@@ -204,7 +234,7 @@ async function withOverrides(names, res) {
 }
 
 async function cardsFromSources(names, { forceRefresh = false, variants = true } = {}) {
-  if (forceRefresh) primaryHealthy = true;
+  if (forceRefresh) resetHealth();
   if (!forceRefresh) {
     const cat = await catalogueCards(names, variants);
     if (cat) return cat;
@@ -219,7 +249,11 @@ async function cardsFromSources(names, { forceRefresh = false, variants = true }
       // Partial: the whole point of sharding — fetch ONLY what the snapshot lacks.
       try {
         const live = await liveCards(hit.missing);
-        return { cards: mergeCardSets(names, [hit.cards, live.cards]), source: mergeSource(['snapshot', live.source]) };
+        return {
+          cards: mergeCardSets(names, [hit.cards, live.cards]),
+          source: mergeSource(['snapshot', live.source]),
+          unread: live.unread,
+        };
       } catch {
         // With no fallback left behind TCGdex, failing here would discard the
         // snapshot's cards too and show an empty page for a mostly-covered list.
@@ -295,23 +329,28 @@ function setMetaShape(meta = {}) {
  * The set's overrides for that language (data/overrides.json) are added to either answer,
  * in number order; they never make a set out of nothing when both sources fail, unless it
  * is one we added ourselves (added-sets.js).
- * @returns {Promise<{cards:Array, set:Object, source:'tcgdex'|'catalogue'}>}
+ * `noVersions` as in getCards, also when TCGdex failed and the catalogue answered.
+ * @returns {Promise<{cards:Array, set:Object, source:'tcgdex'|'catalogue', noVersions?:string[]}>}
  */
 export async function getSetCards(setId, { forceRefresh = false, lang = 'en' } = {}) {
-  if (forceRefresh) primaryHealthy = true;
+  if (forceRefresh) resetHealth();
+  const unread = new Set();
   let res;
   try {
-    const live = await withTimeout(signal => tcgdex.getSetCards(setId, { signal, lang }));
+    const live = await withTimeout(signal => tcgdex.getSetCards(setId, { signal, lang, unread }));
     res = { ...live, source: 'tcgdex' };
   } catch (err) {
     const fromCat = (await addedSetCards(setId, lang)) || (await catalogueSetCards(setId, lang).catch(() => null));
     if (!fromCat) throw err;
     console.warn(`[router] TCGdex set ${setId} unavailable (${err.message}); using the catalogue`);
     res = fromCat;
+    // TCGdex saying it has no such list is an answer, and it names no versions of Asian sets.
+    if (!err.answered && err.status !== 404 && !hasOwnSets(lang)) for (const c of res.cards) if (!c.via) unread.add(c.id);
   }
   const code = LANGUAGES.find(l => l.code === lang)?.code || 'en';
   const extra = overrideSetCards(await loadOverrides(), setId, code);
-  return withPrints(extra.length ? { ...res, cards: mergeSetCards(res.cards, extra) } : res, code);
+  const out = await withPrints(extra.length ? { ...res, cards: mergeSetCards(res.cards, extra) } : res, code);
+  return { ...out, ...gaps(out.cards, unread) };
 }
 
 /** A set only we list: no cards of its own here, as they are all overrides. */

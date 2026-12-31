@@ -47,9 +47,11 @@ import { gatherCards, loadOrder } from './mset-order.js';
 import { toggleBlockCollapsed, applyCollapseState, resetCollapse } from './collapse.js';
 import { cacheAge } from './notify-model.js';
 import { record as recordNotice } from './notify.js';
+import { keepPlace, noteVersions } from './versions-notice.js';
+import { countVersions, gapsOf, keepVersions } from '../api/versions-model.js';
 import { cardPlace, hasTile, mirrorTileId, mirrorLangs, cardListShare, mirrorNotice, ownSetLangs } from './mirror-model.js';
 import { getSetMeta as snapshotSetMeta } from '../api/providers/snapshot.js';
-import { byOf, hasLook, inNumberOrder, isFlat, msetName, orderOf } from './mset-model.js';
+import { byOf, hasLook, inNumberOrder, isFlat, listKey, msetName, orderOf } from './mset-model.js';
 import { openMsetPicker as openMsetPickerModal } from './mset-picker.js';
 
 // Running totals behind the "N / M collected" badge: countTicks walks the tiles once per
@@ -180,6 +182,7 @@ function rerenderMaster() {
   if (window.scrollY < y) japanese?.then(() => window.scrollTo(0, y));
 }
 let painted = null; // what paintMaster drew last; null while a list is loading
+let outdated = false; // `painted` got its versions while another page was open: draw it on the next visit
 let asianPending = false; // the Japanese and other Asian sets are still on their way
 
 // Every load and every paint takes a number. An answer that arrives when a newer one has
@@ -201,6 +204,7 @@ function clearGrid() {
 /** Draw a card list from scratch. Returns a promise for the Asian sets when they are shown. */
 function paintMaster(data) {
   painted = data;
+  outdated = false;
   const container = clearGrid(),
     run = paintRun;
   // Saved languages this mode does not know would show an empty page for no reason.
@@ -1064,13 +1068,15 @@ async function fetchMasterData(forceRefresh, isCurrent) {
     cards: res.cards,
     source: res.source,
     missing: res.missing || [],
+    noVersions: res.noVersions || [],
     setNamesAll: meta.names,
     setMeta: { dates: meta.dates || {}, symbols: meta.symbols || {}, setSeries: meta.setSeries || {}, series: meta.series || {} },
   };
 }
 
 /** Record what a fetch brought. @param {object|null} before the list it replaces, after a Refresh */
-function noteFetched({ cards, missing }, before) {
+function noteFetched({ cards, missing, noVersions }, before) {
+  noteVersions(`master ${state.msId}`, noVersions);
   if (before) {
     const added = detectNew(before.cards, cards),
       names = [...new Set(added.map(c => c.name))];
@@ -1134,11 +1140,13 @@ async function buildAll(forceRefresh) {
       loadBanner.querySelector('.banner-body').textContent = 'Fetching cards, set names and translations…';
       data = await fetchMasterData(forceRefresh, isCurrent);
       if (!data) return;
+      data = keepVersions(data, cached);
       loadBanner.remove();
       noteFetched(data, forceRefresh && cached);
       // A list with Pokémon missing is not cached: a day's cache would hide them long
-      // after TCGdex is back.
-      if (!data.missing.length) saveCache({ cards: data.cards, setNamesAll: data.setNamesAll, setMeta: data.setMeta, source: data.source });
+      // after TCGdex is back. One that only lacks versions is, with its gaps: the next visit
+      // shows it at once and asks for them again (retryVersions).
+      if (!data.missing.length) saveList(data);
     }
 
     // The hosted scans must be known before a tile picks its image. Never rejects.
@@ -1146,6 +1154,7 @@ async function buildAll(forceRefresh) {
     if (!isCurrent()) return;
     paintMaster(data);
     updRefreshBtn(loadCache()?.ts);
+    if (!fresh) retryVersions();
   } catch (err) {
     if (!isCurrent()) return;
     console.error('[masterset] buildAll failed:', err);
@@ -1160,6 +1169,36 @@ async function buildAll(forceRefresh) {
       btn.textContent = CHECK_NEW;
     }
   }
+}
+
+const saveList = ({ cards, setNamesAll, setMeta, source, noVersions }) => saveCache({ cards, setNamesAll, setMeta, source, noVersions });
+
+let retrying = null; // the list retryVersions is busy with
+const listNow = () => `${state.msId} ${listKey({ pokes: state.pokemonList, parts: state.msParts, cameos: state.msCameos })}`;
+
+/** On every visit: when the list on the page lacks versions, ask again behind it, and draw it
+ *  again when they come. */
+async function retryVersions() {
+  if (outdated) rerenderMaster();
+  const shown = painted,
+    run = loadRun,
+    of = listNow();
+  if (!shown || retrying === shown || !gapsOf(shown).length) return;
+  retrying = shown;
+  // It may be drawn again in another order meanwhile, but not be another list.
+  const isCurrent = () => run === loadRun && painted === shown && listNow() === of;
+  const got = await fetchMasterData(false, isCurrent).catch(() => null);
+  if (retrying === shown) retrying = null;
+  if (!isCurrent()) return;
+  const data = got && !got.missing.length ? keepVersions(got, shown) : { ...shown, noVersions: gapsOf(shown) },
+    more = countVersions(data.cards) > countVersions(shown.cards);
+  noteVersions(`master ${state.msId}`, data.noVersions);
+  if (!more && data.noVersions.length) return;
+  saveList(data);
+  painted = data;
+  if (!more) return;
+  if (state.appMode === 'master' && state.msOpen) keepPlace(SHOWN_TILES, rerenderMaster);
+  else outdated = true;
 }
 
 /** Cards in `newCards` whose id was not in `oldCards` — the Refresh notice's "N new". */
@@ -1184,4 +1223,4 @@ async function clearCache() {
 // ── PUBLIC API ────────────────────────────────────────────────────────────────
 // main.js calls the renders directly and publishes the inline-onclick handlers on
 // window (see main.js GLOBAL HANDLERS).
-export { buildAll, syncSetParts, renderStats, rerenderMaster, clearCache, doRefresh, resetAll, selectAll };
+export { buildAll, retryVersions, syncSetParts, renderStats, rerenderMaster, clearCache, doRefresh, resetAll, selectAll };

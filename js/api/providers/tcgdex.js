@@ -27,6 +27,7 @@ import { tcgdexAssetBase, tcgdexSerieSegment } from '../images.js';
 import { listedImageBase } from '../card-image-model.js';
 import { SET_LIST_QUIRKS, setListFor, setNameFor } from '../set-list-model.js';
 import { namesSpecies, cardIsSpecies, readDexIds } from '../match-model.js';
+import { hasOwnSets } from '../printed-model.js';
 import { normalizeVariants } from '../variants.js';
 
 // The name rule moved to match-model.js with the Pokédex-number rule; re-exported for
@@ -57,7 +58,7 @@ function imageBaseFromId(id, setSeries) {
 
 async function getJSON(url, signal) {
   const r = await fetch(url, { signal });
-  if (!r.ok) throw new Error(`HTTP ${r.status} — ${url}`);
+  if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status} — ${url}`), { status: r.status });
   return r.json();
 }
 
@@ -113,8 +114,10 @@ function budgetSignal(signal) {
   return signal ? AbortSignal.any([signal, t]) : t;
 }
 
+/** @returns {Promise<{cards:object[], whole:boolean}>} `whole` false: errors came with the cards */
 async function gqlCards(filters, signal) {
   const out = [];
+  let whole = true;
   for (let page = 1; page <= GQL_MAX_PAGES; page++) {
     const r = await fetch(GQL, {
       method: 'POST',
@@ -126,10 +129,11 @@ async function gqlCards(filters, signal) {
     const j = await r.json();
     const list = j?.data?.cards;
     if (!Array.isArray(list)) throw new Error(`TCGdex GraphQL: ${j?.errors?.[0]?.message || 'no data'}`);
+    if (j.errors?.length) whole = false;
     out.push(...list.filter(Boolean));
     if (list.length < GQL_PAGE) break;
   }
-  return out;
+  return { cards: out, whole };
 }
 
 // A whole-GraphQL outage must not turn into the old one-request-per-card storm: that is
@@ -141,21 +145,29 @@ const REST_VARIANT_FALLBACK_MAX = 30;
  * Attach `variants` (see variants.normalizeVariants) to `cards` in place. GraphQL first,
  * one query per filter; then REST detail for the few cards it did not return. Best
  * effort: a card with no data keeps no `variants` and is never dropped.
- * @param {Map<string, number[]>} [dexOut] filled with the Pokédex numbers of every card
+ * @param {object} [out] filled in, when given
+ * @param {Map<string, number[]>} [out.dexIds] filled with the Pokédex numbers of every card
  *   an answer covered ([] for a card that has none); a card missing from it is unknown
+ * @param {Set<string>} [out.unread] the ids of the cards TCGdex could not be asked about. A
+ *   card it answered for without versions, or does not have, is not one of them
+ * @param {string} [apiCode] the language of the cards, for REST
  */
-async function attachVariants(cards, filters, signal, apiCode = 'en', dexOut = null) {
+async function attachVariants(cards, filters, signal, { dexIds: dexOut = null, unread = null } = {}, apiCode = 'en') {
   if (!cards.length) return;
   const sig = budgetSignal(signal);
   const byId = new Map(cards.map(c => [c.id, c]));
   const note = d => {
     if (dexOut && byId.has(d.id) && !dexOut.has(d.id)) dexOut.set(d.id, readDexIds(d.dexId));
   };
+  const answered = new Set();
   const results = await Promise.allSettled(filters.map(f => gqlCards(f, sig)));
+  // GraphQL knows the English ids only: for a set of an Asian language its answer says nothing.
+  const broken = !hasOwnSets(apiCode) && results.some(r => r.status !== 'fulfilled' || !r.value.whole);
   for (const r of results) {
     if (r.status !== 'fulfilled') continue;
-    for (const d of r.value) {
+    for (const d of r.value.cards) {
       note(d);
+      answered.add(d.id);
       const c = byId.get(d.id);
       if (!c || c.variants) continue;
       const v = normalizeVariants(d);
@@ -163,15 +175,21 @@ async function attachVariants(cards, filters, signal, apiCode = 'en', dexOut = n
     }
   }
   const rest = cards.filter(c => !c.variants);
-  if (!rest.length || rest.length > REST_VARIANT_FALLBACK_MAX) return;
+  const miss = c => !answered.has(c.id) && unread?.add(c.id);
+  if (rest.length > REST_VARIANT_FALLBACK_MAX) {
+    if (broken) rest.forEach(miss);
+    return;
+  }
   await pooledForEach(rest, DETAIL_CONCURRENCY, async c => {
     try {
       const d = await getJSON(`${API}/${apiCode}/cards/${c.id}`, sig);
       if (d?.id) note(d);
       const v = normalizeVariants(d);
       if (v) c.variants = v;
-    } catch {
-      /* no variant data for this card — leave it absent */
+    } catch (err) {
+      // 404: TCGdex does not have the card. Another refusal counts only when GraphQL failed as
+      // well, or a card TCGdex always fails on would be asked for on every visit.
+      if (err.status !== 404 && (broken || !err.status)) miss(c);
     }
   });
 }
@@ -189,9 +207,10 @@ const pokemonFilters = (names, dexByName) =>
  * Print variants for cards that came from somewhere else (the catalogue, data/cat/),
  * looked up by Pokémon like getCards does. In place, best effort, never throws.
  * @param {Map<string, number>} [opts.dexByName] Pokémon name → National Dex number
+ * @param {Set<string>} [opts.unread] see attachVariants; the same in the functions below
  */
-export async function getVariants(cards, names, { signal, dexByName = null } = {}) {
-  await attachVariants(cards, pokemonFilters(names, dexByName), signal);
+export async function getVariants(cards, names, { signal, dexByName = null, unread = null } = {}) {
+  await attachVariants(cards, pokemonFilters(names, dexByName), signal, { unread });
 }
 
 // TCGdex's filter for each kind of part (api/themes-model.js). It may find more than was asked
@@ -199,10 +218,10 @@ export async function getVariants(cards, names, { signal, dexByName = null } = {
 const PART_FILTERS = { artist: 'illustrator', rarity: 'rarity', word: 'name' };
 
 /** The same for cards found by illustrator, rarity or a word in the name; a cameo has its own (themes.js). */
-export async function getPartVariants(cards, parts, { signal } = {}) {
+export async function getPartVariants(cards, parts, { signal, unread = null } = {}) {
   const asked = cards.filter(c => !c.cameo),
     filters = parts.filter(([kind]) => PART_FILTERS[kind]).map(([kind, value]) => ({ [PART_FILTERS[kind]]: value }));
-  await attachVariants(asked, filters, signal);
+  await attachVariants(asked, filters, signal, { unread });
 }
 
 const asList = data => (Array.isArray(data) ? data : data?.data || []);
@@ -223,7 +242,7 @@ const asList = data => (Array.isArray(data) ? data : data?.data || []);
  *   (match-model.js, cardIsSpecies), and a second search by number finds the ones the
  *   name search cannot ("Nidoran ♀", "Farfetch’d"). Without it, the name rule alone.
  */
-export async function getCards(names, { signal, withVariants = true, setSeries = null, dexByName = null } = {}) {
+export async function getCards(names, { signal, withVariants = true, setSeries = null, dexByName = null, unread = null } = {}) {
   // Per name, in parallel — they are independent, and awaiting them in sequence made a
   // multi-Pokémon list take the SUM of its round trips: the name search, and the exact
   // number search when the number is known. A failed number search costs only what it
@@ -281,7 +300,7 @@ export async function getCards(names, { signal, withVariants = true, setSeries =
   // the one remaining hole — BW/XY/SM reverse holos — is filled in normalizeVariants.
   // The same answers carry each card's Pokédex numbers.
   const dexIds = new Map();
-  if (withVariants) await attachVariants([...pool.values()], pokemonFilters(names, dexByName), signal, 'en', dexIds);
+  if (withVariants) await attachVariants([...pool.values()], pokemonFilters(names, dexByName), signal, { dexIds, unread });
 
   // Consumed in the original order, so a shared cameo card resolves to the first-listed
   // Pokémon deterministically.
@@ -598,7 +617,7 @@ export function readCardCount(raw) {
 // in ONE request, so the set view gets its badges too. The print facts come from the EN
 // namespace, which shares set ids with every Latin-script language; zh-Hant/th/id ids
 // are absent there, so those sets simply get no badges.
-export async function getSetCards(setId, { signal, withVariants = true, lang = 'en' } = {}) {
+export async function getSetCards(setId, { signal, withVariants = true, lang = 'en', unread = null } = {}) {
   const def = LANGUAGES.find(l => l.code === lang);
   const apiCode = def?.apiCode || 'en';
   const appLang = def?.code || 'en';
@@ -607,7 +626,7 @@ export async function getSetCards(setId, { signal, withVariants = true, lang = '
   // An empty `cards` array is a legitimate TCGdex answer, not a transport failure — it
   // is what 60% of Thai and 70% of Indonesian sets return. Name the cause so the caller
   // can say something truthful.
-  if (!list.length) throw new Error(`TCGdex has no card list for ${setId} in ${apiCode}`);
+  if (!list.length) throw Object.assign(new Error(`TCGdex has no card list for ${setId} in ${apiCode}`), { answered: true });
 
   // The response knows its own serie; that beats guessing from the id, which is wrong
   // for 48 of the sets that carry art (see tcgdexSerieSegment).
@@ -626,7 +645,7 @@ export async function getSetCards(setId, { signal, withVariants = true, lang = '
       localId: c.localId != null ? String(c.localId) : splitId(c.id).localId,
     }));
 
-  if (withVariants) await attachVariants(cards, [{ id: `${setId}-` }], signal, apiCode);
+  if (withVariants) await attachVariants(cards, [{ id: `${setId}-` }], signal, { unread }, apiCode);
 
   return {
     cards,

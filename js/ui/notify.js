@@ -128,7 +128,7 @@ export function record(html, cls, { once = null } = {}) {
   }
   const text = toPlainText(html);
   if (!text) return;
-  log = pushNotice(log, { id: nextNoticeId(), ts: Date.now(), text, level: levelFor(cls) }, CAP);
+  log = pushNotice(log, { id: nextNoticeId(), ts: Date.now(), text, level: levelFor(cls), once }, CAP);
   renderBadge();
   renderList();
 
@@ -137,6 +137,14 @@ export function record(html, cls, { once = null } = {}) {
   // small dedicated node instead — never on #dyn itself, which would try to announce
   // a 776-tile render.
   if (live) live.textContent = text;
+}
+
+/** Take back what was recorded under `once`, as it is no longer true. It may be said again. */
+export function withdraw(once) {
+  if (!seenKeys.delete(once)) return;
+  log = log.filter(n => n.once !== once);
+  renderBadge();
+  renderList();
 }
 
 /** Wire the messages. Safe to call once at boot; no-op if the markup is absent. */
