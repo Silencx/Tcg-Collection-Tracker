@@ -136,9 +136,59 @@ test('picker search: English name, native name, accents and case ignored', () =>
   assert.equal(foldName('ダーテング'), 'ダーテング', 'kana keep their voicing marks');
 });
 
+const FULL = readSpeciesFile(JSON.parse(readFileSync(resolve(ROOT, 'data/species.json'), 'utf8')));
+const find = q => searchSpecies(FULL.catalog, q, { native: FULL.native });
+
+test('picker search: one or two Latin letters only find the start of a word', () => {
+  assert.ok(!names(find('a')).includes('Beedrill'), 'Dardargnan has an a, but does not start with it');
+  assert.ok(names(find('mi')).includes('Mr. Mime'), 'a later word counts');
+  assert.ok(!names(find('mi')).includes('Magnemite'), 'nor the middle of a word');
+  assert.ok(!names(find('d')).includes("Farfetch'd"), 'what follows an apostrophe is no word');
+  assert.ok(names(find('oh')).includes('Ho-Oh'));
+  assert.deepEqual(names(searchSpecies(CATALOG, 'カ', { native: NATIVE })), ['Pikachu'], 'one kana is enough, anywhere');
+  assert.ok(names(find('츄')).includes('Pikachu'), 'and one Hangul syllable');
+  assert.ok(names(find('龍')).length > 0, 'and one Chinese character');
+});
+
+test('picker search: English names that start with it, then other English ones, then other languages', () => {
+  const list = [
+    { name: 'Beedrill', dex: 15, gen: 1 },
+    { name: 'Mr. Mime', dex: 122, gen: 1 },
+    { name: 'Miltank', dex: 241, gen: 2 },
+    { name: 'Minun', dex: 312, gen: 3 },
+  ];
+  const native = { FR: { Beedrill: 'Mirador', Miltank: 'Écrémeuh' } };
+  assert.deepEqual(names(searchSpecies(list, 'mi', { native })), ['Miltank', 'Minun', 'Mr. Mime', 'Beedrill']);
+  assert.deepEqual(names(searchSpecies(list, '', { native })), names(list), 'no text: Pokédex order');
+  const dex = find('a').map(p => p.dex);
+  const from = dex.findIndex((d, i) => d < dex[i - 1]);
+  assert.ok(from > 0, 'the other groups start again at the front of the Pokédex');
+  assert.ok(
+    find('a')
+      .slice(0, from)
+      .every(p => foldName(p.name).startsWith('a')),
+  );
+});
+
+test('picker search: a match in another language only says which name it was', () => {
+  assert.deepEqual(
+    find('dardar').map(p => [p.name, p.via]),
+    [['Beedrill', 'Dardargnan']],
+  );
+  assert.equal(find('pika')[0].via, undefined, 'the English name matched');
+  assert.equal(find('ピカ').find(p => p.name === 'Pikachu').via, 'ピカチュウ');
+  assert.equal(find('25')[0].via, undefined);
+  assert.ok(
+    FULL.catalog.every(p => !('via' in p)),
+    'the catalogue itself is not changed',
+  );
+});
+
 test('picker search: a number finds that dex entry', () => {
   assert.deepEqual(names(searchSpecies(CATALOG, '25')), ['Pikachu']);
   assert.deepEqual(names(searchSpecies(CATALOG, '#151')), ['Mew']);
+  const mews = [{ name: 'Mewtwo', dex: 150, gen: 1 }, { name: 'Mew', dex: 151, gen: 1 }]; // prettier-ignore
+  assert.deepEqual(names(searchSpecies(mews, 'mew')), ['Mew', 'Mewtwo'], 'the name itself comes first');
 });
 
 test('picker search: tracked Pokémon and other generations are left out', () => {
