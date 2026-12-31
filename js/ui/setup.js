@@ -11,6 +11,7 @@ import * as storage from '../storage.js';
 import { hasNoLists } from '../state.js';
 import { SETUPSTORE } from '../config.js';
 import { closeApp } from './app-page.js';
+import { whereSaved } from './banners.js';
 import { startGoal } from './dashboard.js';
 import { DEMO_VERSIONS, demoScan, demoTiles } from './demo-cards.js';
 import { enterDialog, leaveDialog } from './dialog.js';
@@ -135,7 +136,7 @@ function goalStep(run) {
   return [
     el('p', 'setup-lead', 'Each list has its own ticks. A tick in one never shows in another.'),
     ...goals,
-    el('p', 'setup-hint', 'Your ticks are saved in this browser only. Back up with the gear at the top.'),
+    el('p', 'setup-hint', `${whereSaved()[0]}. Back up with the gear at the top.`),
   ];
 }
 

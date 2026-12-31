@@ -25,7 +25,8 @@ import { LANGUAGES, BADGE_ORDER, CACHE_TTL } from '../config.js';
 import { limitlessJpUrl, tcgdexSymbolUrl } from '../api/images.js';
 import { tcgdexCardBase, standInBase, hostedEnKey } from '../api/card-image-model.js';
 import { ASIAN_LANGS, asianArt, getAsianCards } from '../api/asian-source.js';
-import { router } from '../api/router.js';
+import { resetHealth, router } from '../api/router.js';
+import { newerList, sameCards } from '../api/refresh-model.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
 import { getJpCards } from '../api/jp-source.js';
 import { loadJpVersions } from '../api/jp-versions.js';
@@ -47,7 +48,7 @@ import { setTotals } from './set-total-model.js';
 import { gatherCards, loadOrder } from './mset-order.js';
 import { toggleBlockCollapsed, applyCollapseState, resetCollapse } from './collapse.js';
 import { cacheAge } from './notify-model.js';
-import { record as recordNotice } from './notify.js';
+import { record as recordNotice, withdraw } from './notify.js';
 import { keepPlace, noteVersions } from './versions-notice.js';
 import { countVersions, gapsOf, keepVersions } from '../api/versions-model.js';
 import { cardPlace, hasTile, mirrorTileId, mirrorLangs, cardListShare, mirrorNotice, ownSetLangs } from './mirror-model.js';
@@ -224,7 +225,12 @@ function paintMaster(data) {
   part('ms-filter').append(tools.button);
   gridChanged(container);
   if (!asianPending) return null;
-  const all = parts.map(add => add(container, isCurrent).catch(e => console.warn('Asian cards failed:', e.message)));
+  const all = parts.map(add =>
+    add(container, isCurrent).catch(e => {
+      console.warn('Asian cards failed:', e.message);
+      if (add === fetchAndInjectJPCards) noteJpFailed();
+    }),
+  );
   return Promise.all(all).then(() => {
     if (!isCurrent()) return;
     asianPending = false;
@@ -969,6 +975,9 @@ function jpSetsInOrder(jp) {
   });
 }
 
+const noteJpFailed = () =>
+  recordNotice("Couldn't load the Japanese cards. To retry: reload the page.", 'banner-amber', { once: 'jp-failed' });
+
 let jpGap = false; // the Japanese cards on the page lack their versions: the file did not load
 
 async function fetchAndInjectJPCards(container, isCurrent) {
@@ -977,6 +986,7 @@ async function fetchAndInjectJPCards(container, isCurrent) {
   // rejects: a missing file is an empty list.
   const [jp] = await Promise.all([getJpCards(state.pokemonList, { keep: state.checked }), loadImageIndex()]);
   if (!isCurrent()) return;
+  if (jp.failed) noteJpFailed();
   jpGap = !!jp.noVersions;
   noteVersions(`master ${state.msId} jp`, jpGap ? ['the Japanese cards'] : []);
 
@@ -1089,13 +1099,18 @@ function noteFetched({ cards, missing, noVersions }, before) {
       recordNotice(`🆕 <strong>${added.length} new card(s) found</strong>: ${names.map(escapeHtml).join(', ')}`, 'banner-new');
     else recordNotice('No new cards since last check.', 'banner-green');
   }
+  const once = `src-partial ${state.msId}`;
+  withdraw(once);
   if (missing.length)
     recordNotice(
       `Couldn't load ${escapeHtml(missing.join(', '))} (TCGdex unavailable). To retry: Settings, ${CHECK_NEW}.`,
       'banner-amber',
-      { once: 'src-partial' },
+      { once },
     );
 }
+
+/** The list there was is still on the page. */
+const noteKept = () => recordNotice("Couldn't check for new cards (TCGdex unavailable). Your list is as it was.", 'banner-amber');
 
 function showLoadError(container, err) {
   const msg = `Failed: ${err.message} `;
@@ -1110,7 +1125,15 @@ function showLoadError(container, err) {
   body.appendChild(retry);
 }
 
-async function buildAll(forceRefresh) {
+function setRefreshBusy() {
+  const btn = document.getElementById('btn-refresh');
+  if (!btn) return;
+  btn.disabled = true;
+  btn.textContent = 'Loading…';
+}
+
+/** Load the open set and draw it. A saved list is used for a day; an older one when loading fails. */
+async function buildAll() {
   const run = ++loadRun,
     isCurrent = () => run === loadRun;
   const container = clearGrid();
@@ -1124,18 +1147,14 @@ async function buildAll(forceRefresh) {
   // partial results, the placeholder-language notes — is status, so it goes to Messages
   // rather than pushing the grid down.
   const loadBanner = mkBanner(container, 'Loading…', 'banner-load');
-  const btn = document.getElementById('btn-refresh');
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = 'Loading…';
-  }
+  setRefreshBusy();
 
   loadImageIndex(); // alongside the cards; awaited before they render
   try {
     const cached = loadCache();
     // A cache saved before setMeta carried setSeries would put its sets back under the
     // guessed CDN segments (raw "cel", "2024sv" headings), so it is refetched instead.
-    const fresh = forceRefresh || !cached || Date.now() - cached.ts > CACHE_TTL || !cached.setMeta?.setSeries;
+    const fresh = !cached || Date.now() - cached.ts > CACHE_TTL || !cached.setMeta?.setSeries;
     let data = cached;
     if (!fresh) {
       loadBanner.remove();
@@ -1143,15 +1162,9 @@ async function buildAll(forceRefresh) {
       recordNotice(`Loaded from cache (${cacheAge(cached.ts)}). To look again: Settings, ${CHECK_NEW}.`, 'banner-blue');
     } else {
       loadBanner.querySelector('.banner-body').textContent = 'Fetching cards, set names and translations…';
-      data = await fetchMasterData(forceRefresh, isCurrent);
+      data = await loadList(false, isCurrent, cached);
       if (!data) return;
-      data = keepVersions(data, cached);
       loadBanner.remove();
-      noteFetched(data, forceRefresh && cached);
-      // A list with Pokémon missing is not cached: a day's cache would hide them long
-      // after TCGdex is back. One that only lacks versions is, with its gaps: the next visit
-      // shows it at once and asks for them again (retryVersions).
-      if (!data.missing.length) saveList(data);
     }
 
     // The hosted scans must be known before a tile picks its image. Never rejects.
@@ -1169,11 +1182,33 @@ async function buildAll(forceRefresh) {
     // failure, and its Retry button, invisible.
     loadBanner?.remove();
     showLoadError(container, err);
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = CHECK_NEW;
-    }
+    updRefreshBtn();
   }
+}
+
+/**
+ * Fetch the open set's list, save it and say what it brought. `old` is what comes back instead
+ * when the new one is not whole (api/refresh-model.js); without an `old` a failure throws.
+ * @returns {Promise<object|null>} null when another load has started
+ */
+async function loadList(forceRefresh, isCurrent, old) {
+  const got = await fetchMasterData(forceRefresh, isCurrent).catch(err => {
+    if (!old) throw err;
+    console.warn('[masterset] kept the list there was:', err.message);
+    return null;
+  });
+  if (!isCurrent()) return null;
+  const data = newerList(got, old);
+  if (data === old) {
+    noteKept();
+    return old;
+  }
+  noteFetched(data, forceRefresh && old);
+  // A list with Pokémon missing is not cached: a day's cache would hide them long
+  // after TCGdex is back. One that only lacks versions is, with its gaps: the next visit
+  // shows it at once and asks for them again (retryVersions).
+  if (!data.missing.length) saveList(data);
+  return data;
 }
 
 const saveList = ({ cards, setNamesAll, setMeta, source, noVersions }) => saveCache({ cards, setNamesAll, setMeta, source, noVersions });
@@ -1201,10 +1236,8 @@ async function retryVersions() {
   noteVersions(`master ${state.msId}`, data.noVersions);
   if (!more && data.noVersions.length) return;
   saveList(data);
-  painted = data;
-  if (!more) return;
-  if (state.appMode === 'master' && state.msOpen) keepPlace(SHOWN_TILES, rerenderMaster);
-  else outdated = true;
+  if (more) replaceList(data);
+  else painted = data;
 }
 
 async function retryJpVersions() {
@@ -1218,8 +1251,28 @@ function detectNew(oldCards, newCards) {
   return newCards.filter(c => !old.has(c.id));
 }
 
-function doRefresh() {
-  buildAll(true);
+/** Put a newer list of the open set in place, with the page where it was. */
+function replaceList(data) {
+  painted = data;
+  if (state.appMode === 'master' && state.msOpen) keepPlace(SHOWN_TILES, rerenderMaster);
+  else outdated = true;
+}
+
+/** Inline-onclick target: look for new cards. The list on the page stays until they are there. */
+async function doRefresh() {
+  const shown = painted;
+  resetHealth();
+  if (!shown) return buildAll(); // nothing to keep: the first load failed
+  const run = ++loadRun,
+    of = listNow();
+  const isCurrent = () => run === loadRun && listNow() === of;
+  setRefreshBusy();
+  const data = await loadList(true, isCurrent, shown);
+  if (run !== loadRun) return; // the newer load has the button
+  updRefreshBtn(loadCache()?.ts);
+  if (!data || data === shown) return;
+  if (sameCards(data, shown)) painted = data;
+  else replaceList(data);
 }
 /** Inline-onclick target (Settings): the lists of your Master sets, and those of your binders. */
 async function clearCache() {

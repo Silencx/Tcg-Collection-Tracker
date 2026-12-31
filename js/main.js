@@ -37,7 +37,7 @@ import { closePreview, setCardGlow, syncCardGlowUI } from './ui/preview.js';
 import { closeTmsPopup } from './ui/tms.js';
 import { openAdd, rerenderBinder, renderBinder, syncBinder, showBinderView, untickBinder, resetTms } from './ui/binder.js';
 import { printSelected, printChecklist, printTmsSelected, printTmsChecklist, printSetSelected, printSetChecklist } from './ui/print.js';
-import { installStorageQuotaHandler } from './ui/banners.js';
+import { installStorageQuotaHandler, tellBlocked } from './ui/banners.js';
 import { installSymbolFallback } from './ui/symbol-fallback.js';
 import {
   exportData,
@@ -45,6 +45,7 @@ import {
   shareSession,
   openSharedView,
   takeSessionFromUrl,
+  tellBadLink,
   acceptsSession,
   applySession,
   migrateCheckedOnBoot,
@@ -321,7 +322,7 @@ function enterMaster() {
     return;
   }
   drawn = { id: state.msId, key: listKey(msetOf(state.msId)) };
-  buildAll(false);
+  buildAll();
 }
 
 /** The page changed between all sets and one of them, without leaving Master sets. */
@@ -524,7 +525,9 @@ function finishBoot() {
     const btn = document.getElementById('more-collapse-all');
     if (btn) btn.textContent = collapseButtonLabel(!!e.detail?.allCollapsed);
   });
-  if (!urlSession) initSetup(); // for someone new
+  if (storage.isBlocked()) tellBlocked();
+  else if (!urlSession) initSetup(); // for someone new
+  if (urlSession === false) tellBadLink();
   console.info('[boot] dashboard + 3-mode shell | mode:', state.appMode, '| pokémon:', state.pokemonList.join(', '));
 }
 

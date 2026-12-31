@@ -102,10 +102,11 @@ async function liveCards(names) {
   // sets.json is memoised and read for set meta straight after anyway.
   const { setSeries } = await snapshot.getSeries();
   const dex = await dexByName();
-  const unread = new Set();
+  const unread = new Set(),
+    short = new Set();
   try {
-    const cards = await withTimeout(signal => tcgdex.getCards(names, { signal, setSeries, dexByName: dex, unread }));
-    if (cards && cards.length) return { cards, source: 'tcgdex', unread };
+    const cards = await withTimeout(signal => tcgdex.getCards(names, { signal, setSeries, dexByName: dex, unread, short }));
+    if (cards && cards.length) return { cards, source: 'tcgdex', unread, ...(short.size && { missing: [...short] }) };
     throw new Error('empty result');
   } catch (err) {
     console.warn('[router] TCGdex card index unavailable:', err.message);
@@ -157,9 +158,10 @@ async function catalogueCards(names, variants) {
  * A forced refresh skips both to fetch live: it is how a card TCGdex added after this
  * week's build shows up.
  *
- * `missing` is set only when a PARTIAL snapshot hit could not be completed live: the
- * snapshot's cards are served rather than thrown away, and the caller must neither
- * cache the result as complete nor stay silent about the names it lacks.
+ * `missing` is set only when a PARTIAL snapshot hit could not be completed live (the
+ * snapshot's cards are served rather than thrown away), or when one of TCGdex's searches for
+ * a name failed. The caller must neither cache the result as complete, nor replace a whole
+ * list with it, nor stay silent about the names it lacks.
  * Whichever source answers, the English overrides (data/overrides.json) are merged in
  * last: a card a source lists keeps that source's entry. Then the English print
  * overrides (data/print-overrides.json) join the cards' print lists.
@@ -253,6 +255,7 @@ async function cardsFromSources(names, { forceRefresh = false, variants = true }
           cards: mergeCardSets(names, [hit.cards, live.cards]),
           source: mergeSource(['snapshot', live.source]),
           unread: live.unread,
+          ...(live.missing && { missing: live.missing }),
         };
       } catch {
         // With no fallback left behind TCGdex, failing here would discard the

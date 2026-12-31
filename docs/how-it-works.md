@@ -46,7 +46,9 @@ Each kind of data has a first choice and a fallback:
 | Prices | TCGdex live, when a card is looked at | none |
 
 Cards and versions we add ourselves (`data/overrides.json`, `data/print-overrides.json`) are merged
-in last. **Check for new cards** skips the English files and asks TCGdex.
+in last. **Check for new cards** skips the English files and asks TCGdex. The list on the page and in
+the cache stays until a whole new one is there: `js/api/refresh-model.js` decides that. A list that
+lacks a Pokémon, or came without any set names, doesn't replace a whole one.
 
 When TCGdex can't be asked for the versions, the cards are shown without them, a message says so, and
 the list is marked: `noVersions` in the router's answer and in the saved list names the Pokémon. Every
@@ -104,8 +106,17 @@ A card's id is language, set and number: `EN_sv03.5-006`. Japanese ones are `JP_
 that can't be placed for certain is kept.
 
 A backup holds every list and setting; one with binders is version 4. Restoring an older backup
-removes the lists it doesn't have, and says so first. A shared link to a master set adds it
-beside your own.
+removes the lists it doesn't have, and says so first. If one list in it is damaged, that whole
+collection is left out and stays as it is on the device. A device that has nothing of it gets the
+part that can be read. `js/ui/import-model.js` has the rules.
+
+A tick list that doesn't fit in storage stays in memory, and is saved again after the next change that
+is saved, when a list is deleted, when another tab changes something, and when the page is hidden or
+closed. A backup has those ticks too. If the browser blocks storage from the start, the app runs in
+memory and says that nothing is saved (`isBlocked` in `js/storage.js`).
+
+A shared link to a master set adds it beside your own. It holds 250 Pokémon at most (`LINK_POKES`),
+because each one costs two requests when the link is opened.
 
 ## Galleries
 

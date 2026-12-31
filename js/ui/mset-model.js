@@ -71,6 +71,12 @@ export function sortCards(cards, order) {
 
 export const NAME_MAX = 40;
 const MAX_POKES = 2000;
+/**
+ * The most Pokémon in a shared link. A whole generation has 156 at most. Each one is two
+ * requests to TCGdex when the link is opened, all at once, and with 250 the link has some
+ * 3,700 characters: still one message in a chat.
+ */
+export const LINK_POKES = 250;
 const MAX_PARTS = 200;
 // Names come from shared links and backups too. They are only ever put on the page as text;
 // this keeps out what no name has. foldName and the TCGdex filters take the rest as it is.

@@ -163,3 +163,94 @@ test('a shared link is used once, and asks before it adds a Master set to yours'
   io.applySession({ ...p, parts: [['artist', 'Yuka Morii']] });
   assert.equal(state.msId, id, 'the same set again is not added twice');
 });
+
+test('a link with more Pokémon than the limit says how many are left out, before it is opened', async () => {
+  const { encodeSessionPayload } = await import('../js/ui/session-codec.js');
+  const { LINK_POKES } = await import('../js/ui/mset-model.js');
+  const names = Array.from({ length: LINK_POKES + 30 }, (_, i) => `Mon ${i}`);
+  let asked = null;
+  ask.confirm = async q => {
+    asked = q;
+    return true;
+  };
+  store.clear();
+  const old = { v: 1, mode: 'master', msf: ['EN'], pokes: names };
+  assert.equal(await io.acceptsSession(old), true);
+  assert.match(asked.text.join(' '), /30 more Pokémon did not fit/, 'also for someone without sets');
+
+  asked = null;
+  await io.acceptsSession({ ...old, pokes: names.slice(0, LINK_POKES) });
+  assert.equal(asked, null, 'all of it fits: nothing to say');
+  for (const more of ['5', -1, 1e9, {}]) await io.acceptsSession({ ...old, pokes: ['Mew'], more });
+  assert.equal(asked, null, 'a strange number is not shown');
+
+  // Sharing: the link has the first ones and the number of the others, and says so at once.
+  Object.assign(state, { appMode: 'master', msOpen: true, pokemonList: names, msParts: [] });
+  const told = [];
+  ask.text = async q => void told.push(q);
+  await io.shareSession();
+  const p = io.decodeSession(told[0].value.split('#s=')[1]);
+  assert.deepEqual([p.pokes.length, p.more], [LINK_POKES, 30]);
+  assert.match(told[0].text.join(), /first 250 of your 280 Pokémon/);
+  assert.ok(encodeSessionPayload(p).length < 5000);
+  state.msOpen = false;
+});
+
+test('a link that was cut off is told apart from no link, and leaves the address', async () => {
+  const { encodeSessionPayload } = await import('../js/ui/session-codec.js');
+  const code = encodeSessionPayload({ v: 1, mode: 'master', msf: ['EN'], pokes: ['Pikachu', 'Flabébé'] });
+  location.hash = '';
+  assert.equal(io.takeSessionFromUrl(), null);
+  for (const cut of ['', code.slice(0, 1), code.slice(0, 30), code.slice(0, -1), code.slice(0, -2), 'NQ']) {
+    location.hash = `#s=${cut}`;
+    const p = io.takeSessionFromUrl();
+    assert.equal(p, false, cut);
+    assert.equal(location.hash, '');
+    assert.equal(await io.acceptsSession(p), false);
+  }
+});
+
+const damagedFile = keys => new Blob([JSON.stringify({ tool: 'pokemon-master-set-tool', keys })]);
+
+test('a backup with one damaged list leaves that list on this device alone, and names it', async () => {
+  store.clear();
+  store.set(SETCHKSTORE, '["EN_sv05-001"]');
+  store.set('tcgSetChkPrints_v1', '["EN_sv05-001#holo"]');
+  store.set(CHKSTORE, '["EN_sv05-007"]');
+  let asked = null;
+  ask.confirm = async q => {
+    asked = q;
+    return true;
+  };
+  await pick(damagedFile({ [CHKSTORE]: '["EN_sv05-009"]', [SETCHKSTORE]: '["EN_sv05-002"]', tcgSetChkPrints_v1: '["EN_' }));
+  assert.match(asked.title, /the rest/);
+  assert.match(asked.text[0], /^Damaged, so not restored: Sets\. What you have of that stays as it is\.$/);
+  assert.equal(store.get(SETCHKSTORE), '["EN_sv05-001"]');
+  assert.equal(store.get('tcgSetChkPrints_v1'), '["EN_sv05-001#holo"]');
+  assert.equal(store.get(CHKSTORE), '["EN_sv05-009"]');
+});
+
+test('with a full storage, a backup has the ticks that are not saved, and restoring does not bring them back', async () => {
+  store.clear();
+  const { flushAll, unsavedTicks } = await import('../js/state.js');
+  store.set(CHKSTORE, '["EN_sv05-001"]');
+  state.msId = 'main';
+  const { msetTicks } = await import('../js/state.js');
+  const { cards, saveCards } = msetTicks('main');
+  cards.clear();
+  cards.add('EN_sv05-001').add('EN_sv05-055');
+  room = 0;
+  saveCards();
+  flushAll();
+  assert.ok(unsavedTicks().has(CHKSTORE));
+  io.exportData();
+  const file = JSON.parse(await exported.text());
+  assert.match(file.keys[CHKSTORE], /EN_sv05-055/);
+  ask.confirm = async () => {
+    room = Infinity; // only now: the list is still waiting when the backup is written
+    return true;
+  };
+  await pick(damagedFile({ [CHKSTORE]: '["EN_sv05-009"]' }));
+  flushAll(); // the page is closed for the reload
+  assert.equal(store.get(CHKSTORE), '["EN_sv05-009"]');
+});
