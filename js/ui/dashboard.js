@@ -37,6 +37,7 @@ import { expansionCard } from './expansion-card.js';
 import { exportData, importData } from './io.js';
 import { alsoInQuestion } from './also-in.js';
 import { nextInBinder } from './binder.js';
+import { whereSaved } from './banners.js';
 import { countBinder } from './tms.js';
 import { demoTiles } from './demo-cards.js';
 import { langColor } from './tile.js';
@@ -261,7 +262,8 @@ function newCard(title, blurb, run) {
 function backupPanel() {
   const p = panel(null, 'dash-backup');
   const text = el('div');
-  text.append(el('strong', '', 'Your ticks are saved in this browser only'), el('p', '', backupLine(storage.get(BACKUPSTORE))));
+  const [where, allow] = whereSaved();
+  text.append(el('strong', '', where), el('p', '', allow || backupLine(storage.get(BACKUPSTORE))));
   const b = button('btn-plain', 'Back up', exportData);
   b.title = 'Download all your data as one file';
   p.append(text, b);
@@ -462,8 +464,9 @@ function renderFirstRun(root) {
   file.accept = 'application/json,.json';
   file.addEventListener('change', () => importData(file));
   restore.append(file);
-  const note = el('p', 'dash-note', 'Your ticks are saved in this browser only. Have a backup, also from another device? ');
-  note.append(restore);
+  const [where, allow] = whereSaved();
+  const note = el('p', 'dash-note', allow ? `${where}. ${allow}` : `${where}. Have a backup, also from another device? `);
+  if (!allow) note.append(restore);
   root.append(intro, goals, note);
 }
 

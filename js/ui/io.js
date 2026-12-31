@@ -12,6 +12,8 @@ import {
   state,
   addMset,
   binderTicks,
+  dropUnsaved,
+  unsavedTicks,
   changeMset,
   msetOf,
   msetTicks,
@@ -42,9 +44,10 @@ import {
 } from '../config.js';
 import { migrateIdToken } from '../api/id-migration.js';
 import { ask, historySettled } from './ask.js';
+import { tellBlocked } from './banners.js';
 import { migratePrintId } from './prints-model.js';
 import { EXPORT_TOOL, backupVersion, describeLists, readBackup } from './import-model.js';
-import { madeOf, msetName, readMset, sameContents } from './mset-model.js';
+import { LINK_POKES, madeOf, msetName, readMset, sameContents } from './mset-model.js';
 import { encodeSessionPayload, decodeSession, safeSetId } from './session-codec.js';
 
 // ─────────────────────────── EXPORT ───────────────────────────
@@ -63,6 +66,7 @@ export function exportData() {
     const v = storage.get(k);
     if (v != null) keys[k] = v;
   });
+  for (const [key, ids] of unsavedTicks()) keys[key] = JSON.stringify(ids); // the storage is full
   const payload = { tool: EXPORT_TOOL, schemaVersion: backupVersion(keys), exportedAt, keys };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -173,7 +177,15 @@ function writeBackup({ writes, clear, extra }) {
     restoreKeys(before);
     return false;
   }
+  dropUnsaved(touched);
+  flushAll(); // a list the backup leaves alone may fit now
   return true;
+}
+
+/** Is there something of the user's under this key, to be left alone when a backup is damaged? */
+function isHere(key) {
+  const raw = storage.get(key);
+  return (raw !== null && raw !== '[]') || !!unsavedTicks().get(key)?.length;
 }
 
 /** `input` is the <input type="file">. Reloads so the restored state takes effect. */
@@ -184,6 +196,11 @@ export async function importData(input) {
     ask.tell('Could not restore', `${why[0].toUpperCase()}${why.slice(1)}`);
     input.value = '';
   };
+  if (storage.isBlocked()) {
+    input.value = '';
+    tellBlocked();
+    return;
+  }
 
   let text;
   try {
@@ -192,26 +209,35 @@ export async function importData(input) {
     fail('could not read the file.');
     return;
   }
-  const backup = readBackup(text);
+  flushAll(); // or a tick made just now would be written over the backup
+  const backup = readBackup(text, isHere);
   if (backup.error) {
     fail(backup.error);
     return;
   }
 
-  flushAll(); // or a tick made just now would be written over the backup
   const stored = key => {
-    const list = storage.getJSON(key, null);
+    const list = unsavedTicks().get(key) || storage.getJSON(key, null);
     return Array.isArray(list) ? list : [];
   };
   const msets = msetIds().map(id => ({ id, name: msetName(msetOf(id)) }));
   const binders = binderIds().map(id => ({ id, name: binderName(id) }));
   const now = describeLists(stored, state.printView !== 'off', msets, binders);
-  const holds = `In the backup: ${backup.holds}`;
+  const bad = backup.damaged;
+  const holds = [
+    ...(bad ? [`Damaged, so not restored: ${bad.names.join(', ')}.${bad.stays ? ' What you have of that stays as it is.' : ''}`] : []),
+    `${bad ? 'What can be restored' : 'In the backup'}: ${backup.holds}`,
+  ];
   // Someone new, on a second device, has nothing to replace.
   const sure = await ask.confirm(
     hasNoLists()
-      ? { title: 'Restore this backup?', text: holds, act: 'Restore' }
-      : { title: 'Replace everything with this backup?', text: [holds, `You have now: ${now}`], act: 'Replace', danger: true },
+      ? { title: bad ? 'Restore the rest of this backup?' : 'Restore this backup?', text: holds, act: 'Restore' }
+      : {
+          title: bad ? 'Replace the rest with this backup?' : 'Replace everything with this backup?',
+          text: [...holds, `You have now: ${now}`],
+          act: 'Replace',
+          danger: true,
+        },
   );
   if (!sure) {
     input.value = '';
@@ -235,6 +261,9 @@ function currentPalette() {
   return m ? m[0] : '';
 }
 
+/** How many Pokémon of the open Master set do not go in a link. */
+const leftOut = () => (state.appMode === 'master' && state.msOpen ? Math.max(0, state.pokemonList.length - LINK_POKES) : 0);
+
 export function encodeSession() {
   return encodeSessionPayload({
     v: SCHEMA_VERSION,
@@ -243,7 +272,8 @@ export function encodeSession() {
     ...(state.appMode === 'master' && state.msOpen
       ? {
           msf: [...state.activeLangs],
-          pokes: state.pokemonList,
+          pokes: state.pokemonList.slice(0, LINK_POKES),
+          ...(leftOut() && { more: leftOut() }),
           parts: state.msParts,
           name: state.msName,
           ...(state.msCameos && { cam: true }),
@@ -268,9 +298,11 @@ export { decodeSession };
 // attacker-controlled: anyone can hand a victim a "#s=…" link. The names in it end up in
 // the page title, the chips, the set dividers and the print heading, so they are checked here
 // (readMset leaves out what no name has, "<" for one) as well as escaped at each sink.
-const MAX_POKES = 50;
 
-/** The Master set a link brings, or null. A link to another page has none, or an old one's list. */
+/**
+ * The Master set a link brings, or null. A link to another page has none, or an old one's list.
+ * `left`: how many Pokémon it had besides those, as the link says, or as they are cut off here.
+ */
 function sharedMset(p) {
   if (!p || (p.mode && p.mode !== 'master')) return null;
   const set = readMset({
@@ -281,8 +313,9 @@ function sharedMset(p) {
     cameos: p.cam === true,
     order: p.ord ?? (p.sort === 'a' ? 'old' : ''),
   });
-  set.pokes = set.pokes.slice(0, MAX_POKES);
-  return set.pokes.length || set.parts.length ? set : null;
+  const pokes = set.pokes.slice(0, LINK_POKES),
+    said = Number.isInteger(p.more) && p.more > 0 && p.more < 10000 ? p.more : 0;
+  return pokes.length || set.parts.length ? { ...set, pokes, left: said + set.pokes.length - pokes.length } : null;
 }
 
 const mineLike = set => msetIds().find(id => sameContents(msetOf(id), set));
@@ -345,22 +378,32 @@ export function applySession(p) {
 
 const linkCode = text => text.match(/[#&?]s=([^&\s]+)/)?.[1];
 
-/** Take the view out of the address (#s=…). Used once: left there, every reload would apply it again. */
+/**
+ * Take the view out of the address (#s=…). Used once: left there, every reload would apply it again.
+ * @returns {object|false|null} null without one, false for one that cannot be read
+ */
 export function takeSessionFromUrl() {
-  const code = linkCode(location.hash || '');
-  if (!code) return null;
+  if (!/[#&]s=/.test(location.hash || '')) return null;
+  const code = linkCode(location.hash);
   history.replaceState(null, '', location.pathname + location.search);
-  return decodeSession(code);
+  return (code && decodeSession(code)) || false;
 }
+
+export const tellBadLink = () =>
+  ask.tell('This link cannot be read', 'A part of it is missing. Ask for the link again, or copy all of it.');
 
 /** A link may bring a Master set, and has filters and a theme: ask before it adds one to yours. */
 export async function acceptsSession(p) {
   const set = sharedMset(p);
-  if (!set || !msetIds().length || mineLike(set)) return !!p;
+  if (!set || mineLike(set) || (!set.left && !msetIds().length)) return !!p;
   const name = set.name ? `“${set.name}” (${madeOf(set)})` : `“${msetName(set)}”`;
   return ask.confirm({
     title: 'Open this shared view?',
-    text: [`It adds the master set ${name}, and changes your filters and theme.`, 'Your own lists and ticks do not change.'],
+    text: [
+      `It adds the master set ${name}, and changes your filters and theme.`,
+      ...(set.left ? [`${set.left} more Pokémon did not fit in the link.`] : []),
+      'Your own lists and ticks do not change.',
+    ],
     act: 'Open',
   });
 }
@@ -372,7 +415,8 @@ export async function openSharedView() {
   if (!pasted) return;
   const code = linkCode(pasted) || pasted;
   if (!decodeSession(code)) {
-    ask.tell('This is not a link of a shared view');
+    if (linkCode(pasted)) tellBadLink();
+    else ask.tell('This is not a link of a shared view');
     return;
   }
   await historySettled();
@@ -382,7 +426,12 @@ export async function openSharedView() {
 /** Copy a shareable link (current view settings in #s=) to the clipboard. */
 export function shareSession() {
   const link = `${location.origin}${location.pathname}#s=${encodeSession()}`;
-  const byHand = () => ask.text({ title: 'Copy this link', value: link, readOnly: true });
+  // Said here too: who gets the link may not know what should be in it.
+  const n = state.pokemonList.length,
+    short = leftOut() ? [`Only the first ${LINK_POKES} of your ${n} Pokémon fit in it.`] : [];
+  const byHand = () => ask.text({ title: 'Copy this link', text: short, value: link, readOnly: true });
   if (!navigator.clipboard?.writeText) return byHand();
-  return navigator.clipboard.writeText(link).then(() => ask.tell('Link copied', 'It opens this view. Your ticks are not in it.'), byHand);
+  return navigator.clipboard
+    .writeText(link)
+    .then(() => ask.tell('Link copied', [...short, 'It opens this view. Your ticks are not in it.']), byHand);
 }

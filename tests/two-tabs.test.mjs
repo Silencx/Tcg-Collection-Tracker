@@ -34,7 +34,7 @@ globalThis.CustomEvent = class {
     this.type = type;
   }
 };
-globalThis.document = { dispatchEvent: e => events.push(e.type), addEventListener() {}, getElementById: () => ({}) };
+globalThis.document = { dispatchEvent: e => events.push(e.type), addEventListener() {}, getElementById: () => ({ remove() {} }) };
 
 let n = 0;
 const openTab = () => import(`../js/state.js?tab=${++n}`);
@@ -148,6 +148,116 @@ test('ticks push the caches out when space runs out', async () => {
   assert.equal(stored().length, 2);
   assert.deepEqual(stored(CHKPRINTSTORE), ['a#holo']);
   assert.equal(store.has('tcgData_v24'), false);
+});
+
+/** Storage in which the tick lists do not fit any more. */
+const full = () => (room = [...store.values()].reduce((n, v) => n + v.length, 0));
+const roomAgain = () => (room = Infinity);
+
+test('a save that did not fit is tried again, and keeps what another tab did in between', async () => {
+  store.clear();
+  store.set(CHKSTORE, '["a","b"]');
+  const one = await openTab(),
+    two = await openTab();
+  full();
+  one.state.checked.add('mine');
+  one.saveChk();
+  one.flushAll();
+  assert.deepEqual(stored(), ['a', 'b']);
+  assert.deepEqual([...one.unsavedTicks().get(CHKSTORE)].sort(), ['a', 'b', 'mine'], 'a backup can have it');
+  roomAgain();
+  tick(two, 'theirs');
+  one.flushAll(); // the page is hidden or closed
+  assert.deepEqual(stored(), ['a', 'b', 'mine', 'theirs']);
+  assert.equal(one.unsavedTicks().size, 0);
+});
+
+test('what another tab unticked after a failed save does not come back', async () => {
+  store.clear();
+  store.set(CHKSTORE, '["a"]');
+  const one = await openTab(),
+    two = await openTab();
+  tick(two, 'theirs');
+  full();
+  tick(one, 'mine');
+  assert.ok(one.state.checked.has('theirs'));
+  roomAgain();
+  two.state.checked.delete('theirs');
+  two.saveChk();
+  two.flushAll();
+  one.flushAll();
+  assert.deepEqual(stored(), ['a', 'mine']);
+});
+
+test('a failed list is saved after the next change in another list, and when another tab makes room', async () => {
+  store.clear();
+  store.set(CHKSTORE, '["a"]');
+  heard.length = 0;
+  const one = await openTab();
+  full();
+  tick(one, 'b');
+  roomAgain();
+  one.state.ssChecked.add('s');
+  one.saveSetChk();
+  one.flushSetChk();
+  assert.deepEqual(stored(), ['a', 'b']);
+  full();
+  tick(one, 'c');
+  roomAgain();
+  heard[0]({ key: 'tcgOther', newValue: null });
+  assert.deepEqual(stored(), ['a', 'b', 'c']);
+});
+
+test('the warning comes once, and goes when everything is saved', async () => {
+  const storage = await import('../js/storage.js');
+  store.clear();
+  store.set(CHKSTORE, '["a"]');
+  const said = [];
+  storage.setQuotaErrorHandler(
+    key => said.push(key),
+    () => said.push('saved'),
+  );
+  const one = await openTab();
+  full();
+  tick(one, 'b');
+  tick(one, 'c');
+  tick(one, 'd');
+  assert.deepEqual(said, [CHKSTORE]);
+  roomAgain();
+  one.flushAll();
+  assert.deepEqual(said, [CHKSTORE, 'saved']);
+  one.flushAll();
+  assert.equal(said.length, 2);
+  full();
+  tick(one, 'e');
+  assert.equal(said.length, 3, 'a new failure is said again');
+  roomAgain();
+  one.flushAll();
+});
+
+test('deleting a Master set makes room for a failed save; one deleted itself is not written back', async () => {
+  store.clear();
+  store.set(CHKSTORE, '["a"]');
+  const one = await openTab();
+  const id = one.addMset({ name: 'Big', pokes: ['Mew'], parts: [], langs: ['EN'] });
+  one.msetTicks(id).cards.add('x'.repeat(50));
+  one.msetTicks(id).save();
+  one.flushAll();
+  full();
+  tick(one, 'b');
+  assert.deepEqual(stored(), ['a']);
+  one.deleteMset(id);
+  assert.deepEqual(stored(), ['a', 'b']);
+  roomAgain();
+  const gone = one.addMset({ name: 'Gone', pokes: ['Mew'], parts: [], langs: ['EN'] });
+  full();
+  one.msetTicks(gone).cards.add('z');
+  one.msetTicks(gone).save();
+  one.flushAll();
+  one.deleteMset(gone);
+  roomAgain();
+  one.flushAll();
+  assert.ok(![...store.keys()].some(k => k.endsWith(gone)));
 });
 
 test('the last place is where THIS tab ticked, and the next page starts with the newest', async () => {

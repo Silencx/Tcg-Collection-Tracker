@@ -35,7 +35,7 @@ async function loadJSON(file) {
     // permanently disable the snapshot layer for the rest of the session.
     hit = (async () => {
       const res = await fetch(new URL(file, DATA_BASE), { cache: 'no-cache' });
-      if (!res.ok) throw new Error(`snapshot ${file}: HTTP ${res.status}`);
+      if (!res.ok) throw Object.assign(new Error(`snapshot ${file}: HTTP ${res.status}`), { status: res.status });
       return res.json();
     })();
     hit.catch(() => {
@@ -120,13 +120,17 @@ export async function getSeries() {
 
 // Memoizes the ABSENCE of the index too. loadJSON deliberately does not cache
 // rejections, so without this every call would re-request a 404 on a deployment
-// that ships no snapshot. No index means no snapshot: the router goes live.
+// that ships no snapshot. No index means no snapshot: the router goes live. No answer at
+// all says nothing about that, and is asked again.
 let indexProbe = null;
 function loadIndex() {
   if (!indexProbe)
     indexProbe = loadJSON('index.json').then(
       i => (i?.pokemon ? i : null),
-      () => null,
+      err => {
+        if (err.status !== 404) indexProbe = null;
+        return null;
+      },
     );
   return indexProbe;
 }

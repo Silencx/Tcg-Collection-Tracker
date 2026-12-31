@@ -17,9 +17,10 @@
 //
 // The versions of a card, where they are certain, come from data/jp-versions.json (jp-versions.js).
 //
-// @returns {{ rows: JpRow[], sets: Map<setKey, JpSet>, source: 'catalogue'|'bulbapedia', noVersions?: true }}
+// @returns {{ rows: JpRow[], sets: Map<setKey, JpSet>, source: 'catalogue'|'bulbapedia', noVersions?: true, failed?: true }}
 //   JpRow { id, setKey, number, numKey, cardName, pokemonName, variants? }
 //   noVersions: the file with the versions could not be loaded
+//   failed: a part of the catalogue could not be loaded, so cards can be missing
 //   JpSet { key, name, code, date, era, limitless, sym }
 // =============================================================================
 
@@ -125,7 +126,8 @@ async function jpCardsOf(names, { live, keep }) {
   if (catSets) {
     for (const s of catSets) sets.set(s.key, s);
     const letters = [...new Set(names.map(speciesShardLetter).filter(Boolean))];
-    const shards = new Map(await Promise.all(letters.map(async l => [l, jpCardRows((await loadCat(`cards-${l}.json`))?.rows, keep)])));
+    const files = await Promise.all(letters.map(l => loadCat(`cards-${l}.json`)));
+    const shards = new Map(letters.map((l, i) => [l, jpCardRows(files[i]?.rows, keep)]));
     for (const name of names) {
       // Cards only (jpCardRows): no sealed products, and a separately-listed print is a
       // variant of its base card, which is what the checklist shows.
@@ -136,7 +138,7 @@ async function jpCardsOf(names, { live, keep }) {
     addBulbaRows(snap?.data, rows, sets, seen);
     await addExtraRows(names, rows, sets, seen);
     await addOverrideRows(names, rows, sets, seen);
-    return { rows, sets, source: 'catalogue' };
+    return { rows, sets, source: 'catalogue', ...(files.some(f => !f) && { failed: true }) };
   }
 
   const raw = live ? await router.getJpRaw(names) : (await snapshot.getJpRawPartial(names).catch(() => null))?.data || [];

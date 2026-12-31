@@ -475,13 +475,16 @@ export async function fetchTmsCardsForPoke(pokeName) {
   const open = !!cardRes.noVersions && cards.some(c => c.variants === null && !(whole && had.has(c.id)));
   noteGap(pokeName, open || (!!jp.noVersions && jp.rows.length > 0));
 
-  // A list never gets shorter under your ticks: a card you included stays.
+  // A list never gets shorter under your ticks: a card you included stays. Nor when a language
+  // could not be loaded: all its cards stay.
   const listed = new Set(cards.map(c => c.id));
-  for (const c of cached || []) if (chosenAnywhere.has(c.id) && !listed.has(c.id)) cards.push({ ...c, rules: LIST_RULES });
+  const noJp = jp.error || jp.failed || jp.source !== 'catalogue',
+    down = c => (c.lang === JP_LANG.badge ? noJp : c.ownSet && ['all', c.lang].some(l => asian.failed.includes(l)));
+  for (const c of cached || []) if ((chosenAnywhere.has(c.id) || down(c)) && !listed.has(c.id)) cards.push({ ...c, rules: LIST_RULES });
 
   state.tmsPokeCache.set(pokeName, cards);
   // Without the Japanese or an Asian list this one is short, so it is read again next time.
-  state.tmsCacheTimes.set(pokeName, jp.source === 'catalogue' && !asian.failed.length ? Date.now() : 0);
+  state.tmsCacheTimes.set(pokeName, !noJp && !asian.failed.length ? Date.now() : 0);
   saveTmsCache();
   return cards;
 }

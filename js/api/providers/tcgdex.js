@@ -241,8 +241,13 @@ const asList = data => (Array.isArray(data) ? data : data?.data || []);
  *   number. With it, a card numbered for the Pokémon counts as well as one named for it
  *   (match-model.js, cardIsSpecies), and a second search by number finds the ones the
  *   name search cannot ("Nidoran ♀", "Farfetch’d"). Without it, the name rule alone.
+ * @param {Set<string>} [opts.short] filled with the names whose number search failed: their
+ *   list may lack cards
  */
-export async function getCards(names, { signal, withVariants = true, setSeries = null, dexByName = null, unread = null } = {}) {
+export async function getCards(
+  names,
+  { signal, withVariants = true, setSeries = null, dexByName = null, unread = null, short = null } = {},
+) {
   // Per name, in parallel — they are independent, and awaiting them in sequence made a
   // multi-Pokémon list take the SUM of its round trips: the name search, and the exact
   // number search when the number is known. A failed number search costs only what it
@@ -253,7 +258,7 @@ export async function getCards(names, { signal, withVariants = true, setSeries =
       const dex = Number.isInteger(n) ? n : undefined;
       const [byName, byDex] = await Promise.all([
         getJSON(`${API}/en/cards?name=${encodeURIComponent(name)}`, signal),
-        dex ? getJSON(`${API}/en/cards?dexId=eq:${dex}`, signal).catch(() => null) : null,
+        dex ? getJSON(`${API}/en/cards?dexId=eq:${dex}`, signal).catch(() => void short?.add(name)) : null,
       ]);
       return { name, dex, byName: asList(byName), byDex: byDex ? asList(byDex) : [] };
     }),

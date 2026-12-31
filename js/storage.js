@@ -17,12 +17,29 @@ import { TMSCACHESTORE, IMGFAILSTORE } from './config.js';
  */
 let onQuotaError = (key, err) => {
   console.error('[storage] write failed for key:', key, err);
-  showFallbackBanner(`Storage is full — "${key}" could not be saved. ` + `Use "Export data" to back up, then clear space.`);
+  showFallbackBanner(FULL);
 };
+let onSaved = () => document.getElementById('storage-quota-banner')?.remove();
 
-/** Replace the default quota/write-error handler (called by banners.js). */
-export function setQuotaErrorHandler(fn) {
+export const FULL = 'Storage is full: your last changes are not saved. Back up, then delete a list you no longer need.';
+
+/**
+ * Replace the default quota/write-error handler (called by banners.js).
+ * @param {(key: string, err: unknown) => void} fn called once for a key, until it is saved
+ * @param {() => void} saved called when nothing is waiting to be saved any more
+ */
+export function setQuotaErrorHandler(fn, saved) {
   onQuotaError = fn;
+  onSaved = saved;
+}
+
+const failed = new Set(); // the keys the last write of which did not fit
+
+/** What could not be saved is saved, or no longer matters: the warning goes. */
+export function forgetFailures() {
+  if (!failed.size) return;
+  failed.clear();
+  onSaved();
 }
 
 /** Bare-bones fixed banner so write failures are visible even before banners.js loads. */
@@ -38,11 +55,34 @@ function showFallbackBanner(msg) {
   el.textContent = msg;
 }
 
+// ── BLOCKED ───────────────────────────────────────────────────────────────────
+// A browser that blocks cookies and site data throws on every use of localStorage. The app
+// then keeps everything in memory, until the page closes, and main.js says so. Decided once,
+// at the first read: what is stored is not known, so nothing may be written over it later.
+let memory; // Map: blocked. null: not blocked. undefined: not looked yet
+
+export function isBlocked() {
+  if (memory === undefined) {
+    try {
+      localStorage.getItem('tcg');
+      Object.keys(localStorage);
+      memory = null;
+    } catch (err) {
+      console.warn('[storage] blocked, nothing is saved:', err.message);
+      memory = new Map();
+    }
+  }
+  return memory !== null;
+}
+
+const read = key => (isBlocked() ? (memory.get(key) ?? null) : localStorage.getItem(key));
+const write = (key, value) => (isBlocked() ? void memory.set(key, String(value)) : localStorage.setItem(key, value));
+
 // ── RAW STRING ACCESS ─────────────────────────────────────────────────────────
 
 /** @returns {string|null} */
 export function get(key) {
-  return localStorage.getItem(key);
+  return read(key);
 }
 
 // Downloaded again when needed, so they make room for what cannot be.
@@ -50,35 +90,53 @@ const isCache = key => key.startsWith('tcgData') || key === TMSCACHESTORE || key
 
 /** @returns {boolean} true on success, false if the write was rejected. */
 export function set(key, value) {
+  if (tryWrite(key, value)) return true;
   try {
-    localStorage.setItem(key, value);
-    return true;
-  } catch {
-    /* full: make room below */
-  }
-  keys('tcg').filter(isCache).forEach(remove);
-  try {
-    localStorage.setItem(key, value);
-    return true;
+    keys('tcg').filter(isCache).forEach(remove); // full: make room
+    write(key, value);
   } catch (err) {
     if (isCache(key))
       console.warn('[storage] no room to cache', key); // nothing of the user's is lost
-    else onQuotaError(key, err);
+    else fail(key, err);
     return false;
   }
+  saved(key);
+  return true;
+}
+
+/** Something of the user's is not saved: say so, once until it is. */
+export function fail(key, err) {
+  if (failed.has(key)) return;
+  failed.add(key);
+  onQuotaError(key, err);
+}
+
+function tryWrite(key, value) {
+  try {
+    write(key, value);
+  } catch {
+    return false;
+  }
+  saved(key);
+  return true;
+}
+
+function saved(key) {
+  if (failed.delete(key) && !failed.size) onSaved();
 }
 
 export function remove(key) {
-  localStorage.removeItem(key);
+  if (isBlocked()) memory.delete(key);
+  else localStorage.removeItem(key);
 }
 
 export function has(key) {
-  return localStorage.getItem(key) !== null;
+  return read(key) !== null;
 }
 
 /** All keys, optionally filtered by prefix (e.g. 'tcg' for the export feature). */
 export function keys(prefix) {
-  const all = Object.keys(localStorage);
+  const all = isBlocked() ? [...memory.keys()] : Object.keys(localStorage);
   return prefix ? all.filter(k => k.startsWith(prefix)) : all;
 }
 
@@ -87,7 +145,7 @@ export function keys(prefix) {
 /** Parse a JSON value; on missing key or parse error, return `fallback`. */
 export function getJSON(key, fallback) {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = read(key);
     return raw == null ? fallback : JSON.parse(raw);
   } catch {
     return fallback;

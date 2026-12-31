@@ -233,16 +233,16 @@ function settingsChanged() {
 const WRITE_DEBOUNCE_MS = 250;
 
 /**
- * Coalesce repeated writes of one key into a single one, `WRITE_DEBOUNCE_MS` after
- * the last change. Returns [save, flush, cancel]; `flush` writes any pending change
+ * Coalesce repeated calls of `put`, which writes one key, into a single one,
+ * `WRITE_DEBOUNCE_MS` after the last change. Returns [save, flush, cancel]; `flush` writes any pending change
  * out NOW and must be called before anything reads the key back (exportData does),
  * `cancel` drops it — needed when the key is about to be removed outright.
  *
- * `serialize` is called at WRITE time, not at save time, so the value written is
+ * `put` serializes at WRITE time, not at save time, so the value written is
  * always the latest state — the point of coalescing is to stringify once, not
  * once per click.
  */
-function debouncedWrite(key, serialize, put = () => storage.setJSON(key, serialize())) {
+function debouncedWrite(put) {
   let timer = null;
   const write = () => {
     timer = null;
@@ -268,6 +268,24 @@ function debouncedWrite(key, serialize, put = () => storage.setJSON(key, seriali
 
 const tickLists = new Map(); // storage key → take over a value another tab wrote
 const ticksSynced = () => document.dispatchEvent(new CustomEvent('tcg:ticks-synced'));
+
+// The tick lists that did not fit in storage the last time, and are only in memory:
+// key → {write, listOf}. Tried again after the next change that is saved, when a list was
+// deleted here or something changed in another tab, and when the page is hidden or closed.
+const unsaved = new Map();
+
+function retryUnsaved() {
+  for (const { write } of [...unsaved.values()]) write();
+}
+
+/** The ticks that are not in storage, by the key they belong under: a backup needs them too. */
+export const unsavedTicks = () => new Map([...unsaved].map(([key, { listOf }]) => [key, [...listOf()]]));
+
+/** A backup has taken the place of the lists under these keys: they must not be written over it. */
+export function dropUnsaved(keys) {
+  for (const key of keys) unsaved.delete(key);
+  if (!unsaved.size) storage.forgetFailures();
+}
 
 /**
  * The debounced write of one tick list, `listOf()`. Another open tab may have changed
@@ -297,13 +315,42 @@ function tickList(key, listOf, exists = () => true) {
     base = new Set(stored);
     return changed;
   });
-  return debouncedWrite(key, null, () => {
-    if (!exists()) return;
+  let changed = false;
+  const tryWrite = () => {
+    if (!exists()) return true;
     // Nothing stored any more: keep what this tab has, never empty a list by accident.
-    const changed = take(storedTicks(key) || base);
-    if (storage.setJSON(key, [...listOf()])) base = new Set(listOf());
+    const stored = storedTicks(key);
+    changed = take(stored || base);
+    // Also when the write fails: what another tab added is not this tab's own tick.
+    if (stored) base = new Set(stored);
+    if (!storage.setJSON(key, [...listOf()])) return false;
+    base = new Set(listOf());
+    return true;
+  };
+  const write = () => {
+    let done = false;
+    changed = false;
+    try {
+      done = tryWrite();
+    } catch (err) {
+      storage.fail(key, err); // storage was taken away while the app was open
+    }
+    if (!done) unsaved.set(key, { write, listOf });
+    else if (unsaved.delete(key) && !unsaved.size) storage.forgetFailures();
     if (changed) ticksSynced();
+    return done;
+  };
+  const [save, flush, cancel] = debouncedWrite(() => {
+    if (write()) retryUnsaved(); // there is room again
   });
+  return [
+    save,
+    flush,
+    () => {
+      cancel();
+      unsaved.delete(key);
+    },
+  ];
 }
 
 /**
@@ -435,6 +482,7 @@ export function deleteMset(id) {
   const was = { set: msetOf(id), cards: [...ticks.cards], prints: [...ticks.prints] };
   for (const key of keysOfMset(id)) storage.remove(key);
   forgetMset(id);
+  retryUnsaved(); // there may be room now
   msetsChanged(id, 'gone');
   return was;
 }
@@ -539,6 +587,7 @@ export function deleteBinder(id) {
   };
   for (const key of keysOfBinder(id)) storage.remove(key);
   forgetBinder(id);
+  retryUnsaved();
   bindersChanged(id, 'gone');
   return was;
 }
@@ -600,8 +649,11 @@ export const chosenAnywhere = { has: id => [...binderLists.values()].some(b => b
 
 // Same treatment, same reason: saveTmsCache re-stringified the entire multi-Pokémon card cache — the
 // biggest blob the app writes — on every popup fetch.
-const [saveTmsCacheInner, flushTmsCache, cancelTmsCache] = debouncedWrite(TMSCACHESTORE, () =>
-  [...state.tmsPokeCache].map(([k, v]) => [k, v, state.tmsCacheTimes.get(k) || 0, !state.tmsNoVersions.has(k)]),
+const [saveTmsCacheInner, flushTmsCache, cancelTmsCache] = debouncedWrite(() =>
+  storage.setJSON(
+    TMSCACHESTORE,
+    [...state.tmsPokeCache].map(([k, v]) => [k, v, state.tmsCacheTimes.get(k) || 0, !state.tmsNoVersions.has(k)]),
+  ),
 );
 // Same treatment as the other two checklists: one write per burst of ticks, not one per tick.
 const [saveSetChkInner, flushSetChk] = tickList(SETCHKSTORE, () => state.ssChecked);
@@ -623,7 +675,7 @@ export function saveSsPrints() {
   saveSsPrintsInner();
 }
 
-/** Write every pending debounced blob out. */
+/** Write every pending debounced blob out, and try again what did not fit before. */
 export function flushAll() {
   for (const ticks of msetLists.values()) ticks.flush();
   for (const { flush, owned } of binderLists.values()) {
@@ -633,6 +685,7 @@ export function flushAll() {
   flushTmsCache();
   flushSetChk();
   flushSsPrints();
+  retryUnsaved();
 }
 
 if (typeof window !== 'undefined') {
@@ -647,6 +700,7 @@ if (typeof window !== 'undefined') {
     // The first binder may have no record: its list going is what says it was deleted.
     const binder = idOfBinder(e.key) || (e.key === TMSSTORE && !binderExists(MAIN) && MAIN);
     if (binder) binderFromElsewhere(binder);
+    retryUnsaved(); // it may have made room
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushAll();

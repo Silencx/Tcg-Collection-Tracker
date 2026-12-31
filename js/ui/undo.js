@@ -44,7 +44,7 @@ export function bulkTicks(book, where, save, mutate) {
   });
 }
 
-/** Offer the way back of something that is no list of ticks: a deleted Master set. */
+/** Offer the way back of something that is no list of ticks: a deleted Master set. `back` gives null when it could not. */
 export const offerUndo = (text, back) => keep({ text, back });
 
 function keep(entry) {
@@ -75,7 +75,7 @@ export function takeBack(entry) {
 function undo() {
   const last = changes.pop();
   if (!last) return;
-  last.back();
+  if (last.back() === null) changes.push(last); // no room to put it back: it can still be tried again
   show();
   // The mode on screen repaints itself; the others do when they are opened (main.js).
   document.dispatchEvent(new CustomEvent('tcg:ticks-synced'));

@@ -45,9 +45,11 @@ export function encodeSessionPayload(payload) {
   return b64urlEncode(JSON.stringify(payload));
 }
 
+/** @returns {object|null} null when it cannot be read, as when a part of it is missing */
 export function decodeSession(hash) {
   try {
-    return JSON.parse(b64urlDecode(hash));
+    const p = JSON.parse(b64urlDecode(hash));
+    return p && typeof p === 'object' && !Array.isArray(p) ? p : null;
   } catch {
     return null;
   }

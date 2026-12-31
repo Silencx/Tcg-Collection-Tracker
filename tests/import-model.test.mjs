@@ -125,8 +125,42 @@ test('a backup brings every Master set, each with its own ticks, and names them'
   assert.match(r.holds, /Master set “Mew” 1, Master set “Clay” 2, Sets 0/);
 });
 
-test('a damaged list of any Master set refuses the whole file; a strange record is made readable', () => {
-  assert.match(readBackup(backup({ ...several, tcgMsetChk_clay: '["EN_' })).error, /damaged/);
+test('one damaged list: the others come, and nothing of its Master set is written or cleared', () => {
+  for (const bad of ['tcgMsetChk_clay', 'tcgMsetPrints_clay', 'tcgMset_clay']) {
+    const r = readBackup(backup({ ...several, [bad]: '["EN_' }), () => true);
+    assert.deepEqual([r.damaged.names.length, r.damaged.stays], [1, true], bad);
+    assert.ok(![...r.writes.map(([k]) => k), ...r.clear].some(k => k.endsWith('_clay')), bad);
+    assert.deepEqual(r.extra.msets, ['clay'], 'it is not taken for one the backup does not have');
+    assert.deepEqual(written(r, config.CHKSTORE), ['EN_sv05-001']);
+    assert.doesNotMatch(r.holds, /Clay/);
+  }
+});
+
+test('the first Master set damaged: its Pokémon and languages stay with its ticks', () => {
+  const file = { ...several, [config.FILTERSTORE]: '["DE"]', [config.CHKSTORE]: '["EN_' };
+  const r = readBackup(backup(file), () => true);
+  const touched = [...r.writes.map(([k]) => k), ...r.clear];
+  for (const key of [config.CHKSTORE, config.CHKPRINTSTORE, config.POKESTORE, config.FILTERSTORE, 'tcgMset_main']) {
+    assert.ok(!touched.includes(key), key);
+  }
+  assert.deepEqual(r.damaged.names, ['Master set “Mew”']);
+  assert.equal(written(r, 'tcgMsetChk_clay').length, 2);
+});
+
+test('on a device without that collection, the part of it that can be read comes', () => {
+  const r = readBackup(backup({ ...several, tcgMsetPrints_clay: '["EN_' }));
+  assert.deepEqual(written(r, 'tcgMsetChk_clay'), ['EN_swsh7-5', 'EN_base1-1']);
+  assert.ok(!r.writes.some(([k]) => k === 'tcgMsetPrints_clay'));
+  assert.deepEqual(r.damaged, { names: ['part of Master set “Clay”'], stays: false });
+  const lost = readBackup(backup({ ...several, tcgMset_clay: '{"name":"Cl' }));
+  assert.equal(written(lost, 'tcgMset_clay').name, '', 'without a record its ticks would belong to nothing');
+  assert.equal(written(lost, 'tcgMsetChk_clay').length, 2);
+  const none = readBackup(backup({ ...several, tcgMsetChk_clay: '["EN_' }));
+  assert.ok(!none.writes.some(([k]) => k.endsWith('_clay')));
+  assert.deepEqual(none.damaged.names, ['Master set “Clay”']);
+});
+
+test('a strange record is made readable', () => {
   const r = readBackup(backup({ ...several, tcgMset_clay: '{"name":"<b>x</b>","parts":[["evil","x"],["word","Rocket"]],"pokes":7}' }));
   const set = written(r, 'tcgMset_clay');
   assert.ok(!set.name.includes('<'));
@@ -152,7 +186,15 @@ test('a backup brings every binder, with what you chose and what you have', () =
   assert.deepEqual(written(r, 'tcgBinderPrints_trade'), ['EN_swsh7-5#holo']);
   assert.equal(written(r, 'tcgBinder_trade').name, 'Trade');
   assert.match(r.holds, /Binder “My binder” 1 of 2, Binder “Trade” 1 of 3$/);
-  assert.match(readBackup(backup({ ...binders, tcgBinderChk_trade: '["EN_' })).error, /damaged/);
+});
+
+test('a binder of which one list is damaged stays whole: what you chose and what you have', () => {
+  for (const bad of ['tcgBinderPick_trade', 'tcgBinderChk_trade', 'tcgBinderPickPrints_trade', 'tcgBinderPrints_trade']) {
+    const r = readBackup(backup({ ...binders, [bad]: '["EN_' }), () => true);
+    assert.ok(![...r.writes.map(([k]) => k), ...r.clear].some(k => k.endsWith('_trade')), bad);
+    assert.deepEqual(r.damaged.names, ['Binder “Trade”']);
+    assert.deepEqual(written(r, config.TMSOWNEDSTORE), ['EN_sv05-001']);
+  }
 });
 
 test('only a backup with owned marks needs the new version', () => {

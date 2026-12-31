@@ -119,6 +119,7 @@ own ticks, separate from Safari, so move them with a backup.
 ## Backup and sharing
 
 **Restore a backup** replaces everything on that device. It first shows what is in the file and
-what you have now.
+what you have now. If a list in the file is damaged, it says which one, and leaves yours alone.
 
-**Share view** makes a link to what you are looking at. Your ticks are not in it.
+**Share view** makes a link to what you are looking at. Your ticks are not in it. Of a master set, at
+most 250 Pokémon fit in a link.

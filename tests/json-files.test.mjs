@@ -26,6 +26,13 @@ test('a missing file is null and asked for once', async () => {
   assert.equal(calls, 1);
 });
 
+test('a server that is down for a moment is asked again', async () => {
+  answer(() => ({ ok: false, status: 503 }));
+  assert.equal(await load('d.json'), null);
+  answer(() => ({ ok: true, json: async () => 6 }));
+  assert.equal(await load('d.json'), 6);
+});
+
 test('no connection is null for now, and asked again', async () => {
   answer(() => {
     throw new Error('offline');
