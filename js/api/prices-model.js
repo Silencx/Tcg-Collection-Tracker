@@ -16,6 +16,12 @@
 //   · Cardmarket does not split 1st Edition from Unlimited in most sets, so those prints
 //     have the same figure and are shown on one line (mergeRows).
 //   · 0 means no price, never "free".
+//   · Some Cardmarket trends are wrong: exactly 0.02 on a card that sells for far more
+//     (Expedition's Charizard, sold for 120 to 399). Measured 2026-12-31 on 3,048 trends of
+//     34 sets: 26 were at least 10 times below each of the averages over 1, 7 and 30 days,
+//     all of them 0.02. No trend above 0.02 was more than 4.4 times below. So such a trend
+//     counts as no price (trendOf). The lowest offer is no judge: one offer of 2,000 on a
+//     card of 8 is enough, and it missed 7 of the 26. No trend was too high in that way.
 //   · A print TCGdex links to no product has no price. It is never given the card's: a
 //     stamped or Jumbo card is worth something else.
 // =============================================================================
@@ -45,8 +51,15 @@ const KINDS = {
 export const priceKinds = currency => KINDS[currency] || {};
 /** The one shown for the choice `kind`. */
 export const kindFor = (currency, kind) => (KINDS[currency]?.[kind] ? kind : 'trend');
-/** "Cardmarket trend": whose price it is, and which. */
-export const priceName = (currency, kind) => `${MARKETS[currency].name} ${KINDS[currency][kindFor(currency, kind)].word}`;
+/**
+ * "Cardmarket trend": whose price it is, and which. With `rows` (cardPrices) it names what
+ * those show: "Cardmarket 7 days" when that stood in for the trend.
+ */
+export function priceName(currency, kind, rows = []) {
+  const chosen = KINDS[currency][kindFor(currency, kind)].word;
+  const words = new Set(rows.filter(r => r.price !== null).map(r => r.standIn || chosen));
+  return `${MARKETS[currency].name} ${[...words].join(' and ') || chosen}`;
+}
 
 // ── WHICH CARD TO ASK FOR ─────────────────────────────────────────────────────
 
@@ -123,18 +136,43 @@ function tcgplayerOf(p, kind) {
   return Object.keys(f).length ? { product, f } : null;
 }
 
-// The trend and the 30-day average stand in for each other on a card that sells too rarely
-// to have both. The lowest offer is another kind of figure: nothing stands in for it.
-// 'week' and 'month' are only for the price check (price-check-model.js): what they say, or nothing.
-const EUR_FIELDS = { low: ['low'], trend: ['trend', 'avg30'], avg: ['avg30', 'trend'], week: ['avg7'], month: ['avg30'] };
+// An average stands in for a missing or wrong trend, and the trend for a missing average.
+// 7 days before 30: it is the closer one to a trend that is right (1,097 of 1,813 prices, measured
+// as above). The lowest offer is another kind of figure: nothing stands in for it.
+// 'now', 'week' and 'month' are only for the price check (price-check-model.js): what they say, or nothing.
+const EUR_FIELDS = {
+  low: ['low'],
+  trend: ['trend', 'avg7', 'avg30'],
+  avg: ['avg30', 'trend'],
+  now: ['trend'],
+  week: ['avg7'],
+  month: ['avg30'],
+};
+const STAND_INS = { trend: 'trend', avg7: '7 days', avg30: '30 days' };
+
+// Far above what differs between right figures, so cents on a cheap card never count.
+const WRONG_TREND = 10;
+/** The trend, or null when every average says it is wrong. `end`: '' or '-holo'. */
+function trendOf(f, end) {
+  const trend = amount(f['trend' + end]);
+  const averages = ['avg1', 'avg7', 'avg30'].map(k => amount(f[k + end])).filter(n => n !== null);
+  return trend !== null && averages.length && averages.every(n => n >= trend * WRONG_TREND) ? null : trend;
+}
 
 function eurFor(print, src, sharedWithOther, kind) {
-  const first = end => EUR_FIELDS[kind].map(k => amount(src.f[k + end])).find(n => n !== null) ?? null;
-  const plain = [first(''), 'plain'];
-  const holo = [first('-holo'), 'holo'];
+  const fields = EUR_FIELDS[kind];
+  const first = (end, half) => {
+    const prices = fields.map(k => (k === 'trend' ? trendOf(src.f, end) : amount(src.f[k + end])));
+    const i = prices.findIndex(n => n !== null);
+    if (i >= 0) return [prices[i], half, i ? STAND_INS[fields[i]] : undefined];
+    // A wrong trend still says which half is this print's: the other one is not asked.
+    return [null, fields.includes('trend') && amount(src.f['trend' + end]) !== null ? half : null];
+  };
+  const plain = first('', 'plain');
+  const holo = first('-holo', 'holo');
   const order = print.type === 'reverse' ? [holo, plain] : [plain, holo];
   // The other half of a shared listing is the other print's price.
-  return (sharedWithOther ? order.slice(0, 1) : order).find(([n]) => n !== null) || [null, null];
+  return (sharedWithOther ? order.slice(0, 1) : order).find(([, half]) => half) || [null, null];
 }
 
 const FINISHES = { reverse: ['reverse-holofoil'], holo: ['holofoil', 'unlimited-holofoil'], normal: ['normal', 'unlimited'] };
@@ -180,7 +218,7 @@ function mergeRows(rows) {
       same.labels.push(r.label);
       continue;
     }
-    const line = { keys: r.keys, labels: [r.label], price: r.price };
+    const line = { keys: r.keys, labels: [r.label], price: r.price, ...(r.standIn && { standIn: r.standIn }) };
     if (source) by.set(source, line);
     out.push(line);
   }
@@ -191,10 +229,11 @@ function mergeRows(rows) {
  * A card's prices on one market, one row per print, in the order the checklist shows them.
  * @param {object|null} detail TCGdex's REST card detail
  * @param {'eur'|'usd'} currency
- * @param {'trend'|'low'|'avg'|'week'|'month'|'mid'} [kind] the last three for the price check
- * @returns {{rows:Array<{keys:string[], labels:string[], price:number|null}>, updated:string|null}}
+ * @param {'trend'|'low'|'avg'|'now'|'week'|'month'|'mid'} [kind] the last four for the price check
+ * @returns {{rows:Array<{keys:string[], labels:string[], price:number|null, standIn?:string}>, updated:string|null}}
  *   `labels` go with `keys`; more than one when the market has one price for them.
- *   `price` null: that print has no price there. `updated`: when TCGdex read the market.
+ *   `price` null: that print has no price there. `standIn`: the figure shown is not the chosen
+ *   one but this one, such as '7 days'. `updated`: when TCGdex read the market.
  */
 export function cardPrices(detail, currency, kind = 'trend') {
   const market = MARKETS[currency];
@@ -226,7 +265,7 @@ export function cardPrices(detail, currency, kind = 'trend') {
   const rows = entries.map(e => {
     if (!e.src) return { keys: [e.id], label: e.label, price: null, source: null };
     const mates = entries.filter(o => o !== e && o.src && o.src.product === e.src.product);
-    const [price, field] =
+    const [price, field, standIn] =
       currency === 'eur'
         ? eurFor(
             e.print,
@@ -235,7 +274,7 @@ export function cardPrices(detail, currency, kind = 'trend') {
             EUR_FIELDS[kind] ? kind : 'trend',
           )
         : usdFor(e.print, e.src, mates.length > 0 || e.src === base);
-    return { keys: [e.id], label: e.label, price, source: price === null ? null : `${e.src.product}:${field}` };
+    return { keys: [e.id], label: e.label, price, standIn, source: price === null ? null : `${e.src.product}:${field}` };
   });
   const updated = detail.pricing?.[market.field]?.updated;
   return { rows: mergeRows(rows), updated: typeof updated === 'string' ? updated : null };
@@ -251,7 +290,7 @@ export function rowsForPrint(rows, id) {
     .filter(r => r.keys.includes(id))
     .map(r => {
       const i = r.keys.indexOf(id);
-      return { keys: [id], labels: [r.labels[i]], price: r.price, sharedWith: r.labels.filter((_, j) => j !== i) };
+      return { ...r, keys: [id], labels: [r.labels[i]], sharedWith: r.labels.filter((_, j) => j !== i) };
     });
 }
 

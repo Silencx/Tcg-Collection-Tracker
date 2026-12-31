@@ -71,6 +71,12 @@ test('two prints on one price line cost that much each', () => {
   assert.equal(pricesByPrint(null, 'eur').size, 0);
 });
 
+test('a wrong trend does not make a set worth less', () => {
+  const p = { cardmarket: { idProduct: 1, trend: 0.02, low: 27, avg1: 120, avg7: 205.53, avg30: 398.72 } };
+  const d = { set: { id: 'ecard1' }, variants: { holo: true }, pricing: p, variants_detailed: [{ type: 'holo', pricing: p }] };
+  assert.deepEqual([...pricesByPrint(d, 'eur', 'trend')], [['holo', 205.53]]);
+});
+
 const ids = Array.from({ length: 40 }, (_, i) => `EN_x-${i}`);
 const tick = () => new Promise(r => setTimeout(r, 1));
 

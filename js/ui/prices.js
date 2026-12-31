@@ -54,7 +54,7 @@ function priceNodes(detail, { cardId, print = null, max = Infinity, words = '' }
     }
   }
   if (shown.length < mine.length) out.push(el('div', 'price-note', `+${mine.length - shown.length} more`));
-  out.push(sourceNote(updated, cardId));
+  out.push(sourceNote(updated, cardId, mine));
   return out;
 }
 
@@ -101,15 +101,15 @@ async function fillVersions(box, amounts, target, current) {
   const shared = rows.filter(r => r.price !== null && r.labels.length > 1);
   box.replaceChildren(
     ...shared.map(r => el('div', 'price-note', `${name} has one price for ${r.labels.join(' and ')}`)),
-    sourceNote(updated, target.cardId),
+    sourceNote(updated, target.cardId, rows),
   );
 }
 
 /** Whose price it is, which one, and of which day. */
-function sourceNote(updated, cardId) {
+function sourceNote(updated, cardId, rows) {
   const when = updated ? new Date(updated) : null;
   const day = when && !Number.isNaN(when.getTime()) ? when.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
-  const note = el('div', 'price-note', [priceName(state.priceCur, state.priceKind), day].filter(Boolean).join(' · ')),
+  const note = el('div', 'price-note', [priceName(state.priceCur, state.priceKind, rows), day].filter(Boolean).join(' · ')),
     language = languageNote(cardId);
   if (language) note.append(el('div', '', language));
   return note;
@@ -130,7 +130,7 @@ export async function priceSummary(cardId, { ownSet = false } = {}) {
     const low = formatPrice(Math.min(...prices), cur);
     return {
       text: prices.length > 1 ? `from ${low}` : low,
-      title: [priceName(cur, state.priceKind), languageNote(cardId)].filter(Boolean).join(' · '),
+      title: [priceName(cur, state.priceKind, rows), languageNote(cardId)].filter(Boolean).join(' · '),
     };
   } catch {
     return { text: 'Price not loaded', title: '' };
