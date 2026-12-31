@@ -1,11 +1,12 @@
 // =============================================================================
 // ui/prints-ui.js — how the versions of a card are shown, the same in every list.
 //
-//   Stack  a small round icon for each version, on the picture. A click on the card opens
-//          the window with their names (versions.js)
-//   Split  the version's name on the picture (mkPrintTag)
-//   List   a line for each version, with its price and a tick (mkPrintRows), and a small card
-//          that shows where it shines. The window has the same lines
+//   Just the card  the icons of the versions picked for it, and none before that (syncPicks)
+//   Stacked        a small round icon for each version, on the picture. A click on the card
+//                  opens the window with their names (versions.js)
+//   Split          the version's name on the picture (mkPrintTag)
+//   List           a line for each version, with its price and a tick (mkPrintRows), and a small
+//                  card that shows where it shines. The window has the same lines
 //
 // The rules themselves are in prints-model.js; nothing here decides what a click means.
 // =============================================================================
@@ -89,7 +90,7 @@ function mkMiniCard(p) {
 
 const FIT = 6; // icons in one row on a phone
 
-/** Stack: an icon for each print. Their state comes from syncPrints. */
+/** Stacked: an icon for each print. Their state comes from syncPrints. */
 export function mkPrintIcons(list) {
   const row = el('div', 'pchips picons');
   const fit = list.length > FIT ? FIT - 1 : list.length;
@@ -105,6 +106,27 @@ export function mkPrintIcons(list) {
     row.append(more);
   }
   return row;
+}
+
+/** Just the card: the icons of the versions picked for it, in colour. They come and go with the ticks. */
+export function syncPicks(tile, isOn) {
+  if (tile.dataset.picks === undefined) return;
+  const picked = printsOn(tile).filter(p => isOn(p.key)),
+    now = picked.map(p => p.key).join(' ');
+  if (now === tile.dataset.picks) return;
+  tile.dataset.picks = now;
+  tile.querySelector('.picons')?.remove();
+  if (!picked.length) {
+    tile.removeAttribute('aria-description');
+    return;
+  }
+  const row = mkPrintIcons(picked);
+  for (const icon of row.children) {
+    icon.classList.add('on');
+    delete icon.dataset.key; // it is not there to tick (iconNodes)
+  }
+  tile.querySelector('.card-pic').append(row);
+  tile.setAttribute('aria-description', picked.map(p => p.label).join(', '));
 }
 
 /**
@@ -159,7 +181,12 @@ export function syncPrints(tile, isOn) {
     markPrint(node, on);
   }
   tile.classList.toggle('prints-part', n < nodes.length); // see markComplete in tile.js
-  tile.setAttribute('aria-description', `${n} of ${nodes.length} versions`);
+  if (nodes.length > 1) tile.setAttribute('aria-description', `${n} of ${nodes.length} versions`);
+}
+
+/** A stacked card is a button, so its tick is not read out. With several versions syncPrints says it. */
+export function sayOwned(tile, owned) {
+  if (tile.dataset.versions === 'stack' && iconNodes(tile).length < 2) tile.setAttribute('aria-description', owned ? 'Owned' : 'Missing');
 }
 
 /** The versions a tile lets you tick one by one; none on a card with one, or that is one. */
@@ -174,14 +201,18 @@ export const versionKeys = tile => (iconNodes(tile).length > 1 ? printsOn(tile).
 export function syncChips(tile, prints, cardId, keys, owned) {
   const own = tile.querySelector('.prow-card');
   if (own) markPrint(own, owned);
+  sayOwned(tile, owned);
+  syncPicks(tile, key => prints.has(printId(cardId, key)));
   if (!iconNodes(tile).length) return;
-  syncPrints(tile, key => prints.has(printId(cardId, key)));
+  // The only version of a card has no tick of its own: it is the card's.
+  syncPrints(tile, key => (keys.length >= 2 ? prints.has(printId(cardId, key)) : owned));
   markUnset(tile, owned && keys.length >= 2 && ticked(prints, cardId, keys) === 0);
 }
 
 /**
  * Owned, but no print recorded — the state every checklist saved before this feature
- * is in. The tile only says so when you point at it, never as an error.
+ * is in. The tile only says so when you point at it, never as an error. How many there are is
+ * said once, above the cards (price-panel.js).
  */
 export function markUnset(tile, unset) {
   tile.classList.toggle('prints-unset', unset);

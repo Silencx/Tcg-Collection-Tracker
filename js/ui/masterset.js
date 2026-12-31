@@ -31,8 +31,32 @@ import { loadImageIndex, localImage } from '../api/local-images.js';
 import { getJpCards } from '../api/jp-source.js';
 import { loadJpVersions } from '../api/jp-versions.js';
 import { jpImageKeyFor } from '../api/jp-model.js';
-import { printsOf, tracksPrints, printId, applyPrint, applyCard, writeTicks, printTotals, slotCount } from './prints-model.js';
-import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles, cardIdOf, versionsSplit, JP_LANG } from './tile.js';
+import {
+  printsOf,
+  tracksPrints,
+  printId,
+  applyPrint,
+  applyCard,
+  clearsPrints,
+  printTotals,
+  printUnset,
+  slotCount,
+  soleVersion,
+} from './prints-model.js';
+import {
+  mkTile,
+  mkArt,
+  syncTile,
+  tickTiles,
+  tilesOfCard,
+  onTiles,
+  cardIdOf,
+  isWhole,
+  versionsSplit,
+  versionsStacked,
+  JP_LANG,
+  NOT_WHOLE,
+} from './tile.js';
 import { openPreview } from './preview.js';
 import { clearImgFailures, imgMeta } from '../api/img-cache.js';
 import { escapeHtml, escapeUrl } from './html.js';
@@ -56,27 +80,19 @@ import { getSetMeta as snapshotSetMeta } from '../api/providers/snapshot.js';
 import { byOf, hasLook, inNumberOrder, isFlat, listKey, msetName, orderOf } from './mset-model.js';
 import { openMsetPicker as openMsetPickerModal } from './mset-picker.js';
 
-// Running totals behind the "N / M collected" badge: countTicks walks the tiles once per
-// render or bulk change, and a single tick adjusts them by a delta.
-let statVisible = 0,
-  statChecked = 0;
-// The "P / Q prints" figure, kept the same way.
-// Only shown while per-print tracking is on (state.printView !== 'off').
-let statPrints = 0,
-  statPrintsDone = 0;
-let statMissing = 0; // cards with something left to get, for the switch
-let statPartly = 0; // of those, the ones you have in another version
+// Running totals behind "84 of 207 cards", in cards or in versions (unit): countTicks walks the
+// tiles once per render or bulk change, and a single tick adjusts them by a delta.
+let statTotal = 0,
+  statDone = 0;
+let statUnnamed = 0; // the cards you have without a version
 let statShown = 0; // cards the All / Missing / Owned view shows
+
+/** What this page counts now. */
+const unit = () => (state.printView === 'off' ? 'card' : 'version');
 
 // Per-set tallies from the last countTicks: block → {vis, done}, for the side panel.
 // A WeakMap: every render throws its set blocks away, and a Map would keep them all.
 const blockTallies = new WeakMap();
-
-/** Adjust the running totals for one card whose checked state just changed. */
-function bumpStats(delta) {
-  statChecked += delta;
-  renderStats();
-}
 
 /** Adjust one block's tally alongside the global one, and tell the sidebar. */
 function bumpBlock(block, delta) {
@@ -92,15 +108,20 @@ function bumpBlock(block, delta) {
 function renderStats() {
   if (state.appMode !== 'master') return;
   tools.sync();
-  tickView.count({ all: statVisible, missing: statMissing, owned: statChecked, partly: statPartly });
+  tickView.count({ have: statDone, total: statTotal });
   // With versions on, Print ticked prints one sheet cell per ticked print (print.js).
   const shown = new Set([...state.checked].filter(id => state._meta.has(id))); // the languages on the page
   const n = state.printView !== 'off' ? slotCount(shown, state.msPrints) : shown.size;
   const b = document.getElementById('btn-print-sel');
   if (b) b.textContent = `Print ticked cards (${n})`;
-  // .done is a tile's own unit: its card, or in the tiles view its print.
-  const allDone = !!document.querySelector(SHOWN_TILES) && !document.querySelector(`${SHOWN_TILES}:not(.done)`);
+  const allDone = !!document.querySelector(SHOWN_TILES) && !hasLeft(document, SHOWN_TILES);
   syncTickAll('all', { allTicked: allDone, anyTicked: state.checked.size > 0, view: tickView.view });
+}
+
+/** Is there something for Tick all among these tiles? */
+function hasLeft(root, selector) {
+  const about = tools.about();
+  return about ? [...root.querySelectorAll(selector)].some(t => !isWhole(t, book, about)) : !!root.querySelector(selector + NOT_WHOLE);
 }
 
 const part = id => document.getElementById(id);
@@ -117,6 +138,7 @@ const tools = createListTools({
   setOrder: by => setOrder(orderOf(by, hasLook(state.msOrder))),
   resort: () => gather(part('dyn')),
   tiles: () => [...document.querySelectorAll('#dyn .card[data-id]')],
+  view: () => tickView,
   langs: () => MASTER_LANGS.filter(b => state.activeLangs.has(b)),
   refilter: showTickView,
   extra: () => part('filter-more'),
@@ -134,11 +156,11 @@ function pricedMaster() {
     id: state.msId,
     name: setName(),
     cards,
-    count: () => ({
-      have: statChecked,
-      total: statVisible,
-      partly: statPartly,
-      versions: state.printView === 'off' ? null : [statPrintsDone, statPrints],
+    count: () => ({ have: statDone, total: statTotal, unit: unit(), unnamed: statUnnamed }),
+    ofCards: () => ({
+      have: cards.filter(c => state.checked.has(c.id)).length,
+      total: cards.length,
+      partly: cards.filter(c => tickView.isPartly(c.id)).length,
     }),
     missing: () => cards.filter(c => !state.checked.has(c.id)),
     totals: prices => setTotals(cards, prices, state.checked, state.msPrints, { perPrint: state.printView !== 'off' }),
@@ -254,8 +276,8 @@ function gridChanged(container) {
   tools.show(pricedMaster());
 }
 
-// Card interaction is DELEGATED: click, dblclick and change on #dyn for the whole grid,
-// rather than three per card. The demo set alone renders 776 cards (~2,300
+// Card interaction is DELEGATED: a few listeners on #dyn for the whole grid, rather than
+// some per card. The demo set alone renders 776 cards (~2,300
 // listeners); a popular Pokémon renders tens of thousands. Cards are identified
 // by their data-id, which renderBySet already sets, so nothing has to be
 // re-bound when the grid re-renders.
@@ -263,23 +285,22 @@ function gridChanged(container) {
 /**
  * Change one card's ticks through `mutate`, then bring its tiles, the header totals and
  * the set's sidebar tally in line by delta. Every single-card tick goes through here.
+ * @param {boolean} undoable it clears more than what was clicked, so the bar offers it back
  */
-function changeCard(el, cardId, mutate) {
+function changeCard(el, cardId, mutate, undoable) {
   const tiles = tilesOfCard(el);
-  const prints = () => tiles.reduce((n, t) => n + tilePrints(t)[1], 0);
-  const wasCard = state.checked.has(cardId),
-    wasMissing = tickView.isMissing(cardId),
-    wasPartly = tickView.isPartly(cardId),
-    before = prints();
-  mutate();
+  const done = () => tiles.reduce((n, t) => n + tilePrints(t)[1], 0);
+  const before = done(),
+    wasUnnamed = isUnnamed(cardId);
+  if (undoable) bulkMaster(setName(), mutate);
+  else mutate();
   tiles.forEach(t => syncTile(t, book));
-  const delta = (state.checked.has(cardId) ? 1 : 0) - (wasCard ? 1 : 0);
-  statPrintsDone += prints() - before;
-  statMissing += tickView.isMissing(cardId) - wasMissing;
-  statPartly += tickView.isPartly(cardId) - wasPartly;
+  const delta = done() - before;
+  statDone += delta;
+  statUnnamed += isUnnamed(cardId) - wasUnnamed;
   tickView.touched();
-  bumpStats(delta);
-  if (delta) bumpBlock(el.closest('.set-block'), delta);
+  bumpBlock(el.closest('.set-block'), delta);
+  renderStats();
   saveTicks();
 }
 
@@ -356,11 +377,14 @@ function showTickView() {
 const firstTileBelow = (container, top) =>
   [...container.querySelectorAll(SHOWN_TILES)].find(t => t.getBoundingClientRect().bottom > top + 8) || null;
 
-/** [total, done] prints for one tile — see printTotals. */
+/** You have it, but which version is not known: what the line above the cards counts. */
+const isUnnamed = cardId => state.printView !== 'off' && printUnset(state.checked, state.msPrints, cardId, book.keysOf(cardId));
+
+/** [total, done] for one tile, in what the page counts — see printTotals. */
 function tilePrints(el) {
   if (el.dataset.print) return [1, state.msPrints.has(el.dataset.id) ? 1 : 0];
   const id = el.dataset.id;
-  return state.printView !== 'off' ? printTotals(state.checked, state.msPrints, id, book.keysOf(id)) : [1, state.checked.has(id) ? 1 : 0];
+  return printTotals(state.checked, state.msPrints, id, state.printView === 'off' ? [] : book.keysOf(id));
 }
 
 /**
@@ -379,14 +403,17 @@ function installCardDelegation(container) {
   });
   onTiles(container, '.card[data-id]', {
     book,
-    toggle(tile, cardId, key) {
-      changeCard(tile, cardId, () =>
+    toggle(tile, cardId, key, off) {
+      const change = () =>
         key
-          ? applyPrint(state.checked, state.msPrints, cardId, key, !state.msPrints.has(printId(cardId, key)), book.keysOf(cardId))
-          : applyCard(state.checked, state.msPrints, cardId, !state.checked.has(cardId)),
-      );
+          ? applyPrint(state.checked, state.msPrints, cardId, key, !off && !state.msPrints.has(printId(cardId, key)), book.keysOf(cardId))
+          : applyCard(state.checked, state.msPrints, cardId, !off && !state.checked.has(cardId));
+      changeCard(tile, cardId, change, !key && clearsPrints(state.checked, state.msPrints, cardId));
     },
-    restore: (tile, cardId, ticks) => changeCard(tile, cardId, () => writeTicks(state.checked, state.msPrints, cardId, ticks)),
+    versionsOf(cardId) {
+      const m = state._meta.get(cardId);
+      return m ? { prints: m.printList || [], sole: soleVersion(m.variants) } : null;
+    },
     preview: (cardId, print, ticks) => openPreview(state._meta.get(cardId), { cardId, print, here: 'master' }, null, ticks),
   });
 }
@@ -395,8 +422,9 @@ function installCardDelegation(container) {
 /** Tick all `tiles`, or untick them when all are ticked. `where` names them for the undo bar. */
 function toggleTiles(nodes, where) {
   const tiles = [...nodes],
-    on = tiles.some(t => !t.classList.contains('done'));
-  bulkMaster(where, () => tickTiles(tiles, on, book));
+    about = tools.about(),
+    on = tiles.some(t => !isWhole(t, book, about));
+  bulkMaster(where, () => tickTiles(tiles, on, book, about));
   tiles.forEach(t => syncTile(t, book));
   tickView.touched();
   countTicks();
@@ -584,13 +612,12 @@ function mkSetBlock(name, nameText, symSrc, headClass) {
   }
   return block;
 }
-/** "1/3" in a set's heading, and what its button would do. */
+/** "1/3" in a set's heading, and what its button would do. There is no room for the unit. */
 function updCount(block, vis, done) {
   const e = block.querySelector('.set-count');
   e.textContent = `${done}/${vis}`;
-  e.append(mkEl('span', 'sr-only', ' owned'));
-  const left = block.querySelector('.card[data-id]:not(.tile-out):not(.done)');
-  block.querySelector('.set-select-btn').textContent = left ? 'Tick all' : 'Untick all';
+  e.append(mkEl('span', 'sr-only', ` ${unit()}s owned`));
+  block.querySelector('.set-select-btn').textContent = hasLeft(block, '.card[data-id]:not(.tile-out)') ? 'Tick all' : 'Untick all';
 }
 
 // ── BUILD SETS MAP ────────────────────────────────────────────────────────────
@@ -681,7 +708,16 @@ function addTiles(grid, c, art, { variants = null, list = [] } = {}) {
       const m = state._meta.get(c.cardId);
       if (m) m.imgOk = src;
     });
-    const tile = mkTile({ ...c, art: pic, variants, label: c.name, labelTitle: c.names, list: state.listView, ...extra });
+    const tile = mkTile({
+      ...c,
+      art: pic,
+      variants,
+      label: c.name,
+      labelTitle: c.names,
+      list: state.listView,
+      opens: versionsStacked(),
+      ...extra,
+    });
     syncTile(tile, book);
     tickView.place(tile);
     grid.appendChild(tile);
@@ -696,7 +732,7 @@ function addTiles(grid, c, art, { variants = null, list = [] } = {}) {
     return 1;
   }
   const tiles = list.map(print => add({ print }));
-  tiles[0].dataset.pc = '1'; // stands for the card in the card totals (countTicks)
+  tiles[0].dataset.pc = '1'; // stands for the card where cards are counted (countTicks)
   return tiles.length;
 }
 
@@ -821,12 +857,9 @@ function renderBySet(enCards, setNamesAll, container, setMeta = { dates: {}, sym
  */
 function countTicks() {
   const container = document.getElementById('dyn');
-  statVisible = 0;
-  statChecked = 0;
-  statPrints = 0;
-  statPrintsDone = 0;
-  statMissing = 0;
-  statPartly = 0;
+  statTotal = 0;
+  statDone = 0;
+  statUnnamed = 0;
   statShown = 0;
   let era = null,
     eraSets = 0;
@@ -843,18 +876,15 @@ function countTicks() {
       done = 0;
     const shown = new Set();
     for (const tile of node.querySelectorAll('.card')) {
-      const [prints, printsDone] = tilePrints(tile);
-      statPrints += prints;
-      statPrintsDone += printsDone;
-      if (!tile.classList.contains('tile-out')) shown.add(cardIdOf(tile));
-      if (tile.dataset.print && !tile.dataset.pc) continue; // the card's other prints
-      vis++;
-      if (state.checked.has(cardIdOf(tile))) done++;
-      if (tickView.isMissing(cardIdOf(tile))) statMissing++;
-      if (tickView.isPartly(cardIdOf(tile))) statPartly++;
+      const [all, have] = tilePrints(tile),
+        cardId = cardIdOf(tile);
+      vis += all;
+      done += have;
+      if (!tile.classList.contains('tile-out')) shown.add(cardId);
+      if ((!tile.dataset.print || tile.dataset.pc) && isUnnamed(cardId)) statUnnamed++;
     }
-    statVisible += vis;
-    statChecked += done;
+    statTotal += vis;
+    statDone += done;
     blockTallies.set(node, { vis, done });
     updCount(node, vis, done);
     setNavSync(node, vis, done);
@@ -870,15 +900,19 @@ function countTicks() {
 
 // No language chosen, none with a card, or a view with nothing in it is a blank page: say
 // why. Inside #dyn, so it goes with the grid.
+const emptyView = {
+  owned: 'You have none of these cards yet.',
+  missing: 'Nothing is missing: you have every card here.',
+  unnamed: 'Every card you have has a version.',
+};
 function syncEmptyNotice(container) {
   document.getElementById('ms-empty')?.remove();
   if (!painted || asianPending || statShown) return;
   const note = document.createElement('div');
   note.id = 'ms-empty';
   note.className = 'empty-note';
-  if (statVisible && tools.filtering) note.textContent = 'No card fits these filters.';
-  else if (statVisible)
-    note.textContent = tickView.view === 'owned' ? 'You have none of these cards yet.' : 'Nothing is missing: you have every card here.';
+  if (statTotal && tools.filtering) note.textContent = 'No card fits these filters.';
+  else if (statTotal) note.textContent = emptyView[tickView.view];
   else if (!state.pokemonList.length && !state.msParts.length) {
     // On a phone the other + Add is inside Filters.
     const add = mkEl('button', 'poke-add-btn', '+ Add');

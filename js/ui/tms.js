@@ -39,13 +39,13 @@ import { JP_LANG, langColor, mkTile, mkArt, syncTile, tilesOfCard, onTiles } fro
 import { openPreview } from './preview.js';
 import { enterDialog, leaveDialog } from './dialog.js';
 import { tapWord } from './dom.js';
-import { bulkTicks, takeBack } from './undo.js';
+import { bulkTicks } from './undo.js';
 import { binderCount, changeChosen } from './binder-model.js';
 import { catalogGens } from '../api/species-model.js';
 import { countVersions } from '../api/versions-model.js';
 import { noteVersions } from './versions-notice.js';
 import { OTHER_LANGUAGE, findPokes, tileNames } from './poke-names.js';
-import { printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, writeTicks } from './prints-model.js';
+import { printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, clearsPrints } from './prints-model.js';
 
 // Which languages' tiles on an English card get art, and which a placeholder.
 const TILE_LANGS = mirrorLangs();
@@ -100,7 +100,7 @@ function choose(mutate, id = state.bdId) {
   if (wasEmpty && lists.cards.size && !tmsOwnedKnown(id)) settleTmsOwned(id);
 }
 
-/** The same with an undo, for many cards or for one you had. @returns {object|null} for takeBack */
+/** The same with an undo, for many cards or for one whose ticks or versions go too. */
 export const chooseWithUndo = (mutate, id = state.bdId) =>
   bulkTicks(
     binderBook(id),
@@ -634,7 +634,7 @@ export function tmsMeta(c, pokeName) {
   };
 }
 
-/** One popup tile: a card, or (Split) one `print` of it. `chips`: its prints (Stack). */
+/** One popup tile: a card, or (Split) one `print` of it. `chips`: its prints (Stacked). */
 function tmsPopupTile(c, pokeName, print, chips) {
   const meta = tmsMeta(c, pokeName);
   const shown = {
@@ -659,31 +659,19 @@ function repaintCard(tile, cardId) {
   showCounts();
 }
 
-let undoable = null; // what the last click took out, if you had it: a double click puts it back
-
-function toggleCard(tile, cardId, key) {
-  const on = !(key ? state.tmsPrints.has(printId(cardId, key)) : state.tmsIncluded.has(cardId));
+function toggleCard(tile, cardId, key, off) {
+  const on = !off && !(key ? state.tmsPrints.has(printId(cardId, key)) : state.tmsIncluded.has(cardId));
   const change = () =>
     key
       ? applyPrint(state.tmsIncluded, state.tmsPrints, cardId, key, on, popupKeys(cardId))
       : applyCard(state.tmsIncluded, state.tmsPrints, cardId, on);
-  undoable = null;
-  // Taking out a card you have forgets that too, which a second click does not bring back.
-  if (!on && state.tmsOwned.has(cardId)) undoable = chooseWithUndo(change);
+  // That you have it goes too, and which versions you chose: a second click does not bring those back.
+  const forgets = state.tmsOwned.has(cardId) || (!key && clearsPrints(state.tmsIncluded, state.tmsPrints, cardId));
+  if (!on && forgets) chooseWithUndo(change);
   else {
     choose(change);
     saveChosen();
   }
-  repaintCard(tile, cardId);
-}
-
-function restoreCard(tile, cardId, ticks) {
-  if (undoable) takeBack(undoable);
-  else {
-    choose(() => writeTicks(state.tmsIncluded, state.tmsPrints, cardId, ticks));
-    saveChosen();
-  }
-  undoable = null;
   repaintCard(tile, cardId);
 }
 
@@ -695,7 +683,10 @@ function installTiles(body) {
     toggle: toggleCard,
     ask: 'Which ones do you want?',
     any: true,
-    restore: restoreCard,
+    versionsOf(cardId) {
+      const prints = state.printView === 'chips' && popupPrints.get(cardId);
+      return prints ? { prints } : null;
+    },
     preview(cardId, print, ticks) {
       const c = state._tmsPopupAllCards.find(x => x.id === cardId);
       if (c) openPreview(tmsMeta(c, state._tmsOpenPoke), { cardId, print, here: 'tms' }, null, ticks);
@@ -775,8 +766,8 @@ function _updateTmsTile(pokeName) {
 }
 
 const byPrint = () => state.printView !== 'off';
-/** "12 of 40" as numbers, counted the way the prints are shown now. */
-export const countBinder = (id = state.bdId) => binderCount(binderBook(id), byPrint());
+/** "12 of 40" as numbers, counted the way the prints are shown now, or in cards. */
+export const countBinder = (id = state.bdId, inCards = false) => binderCount(binderBook(id), !inCards && byPrint());
 
 function _updateTmsStats() {
   const el = document.getElementById('stats');

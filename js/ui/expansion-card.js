@@ -52,7 +52,7 @@ export function expansionCard(r, { onPick, inert = false } = {}) {
   body.appendChild(track);
 
   const foot = el('div', 'dash-exp-foot');
-  foot.appendChild(el('span', 'dash-exp-count', r.total ? `${r.owned} of ${r.total}` : plural(r.owned, 'card')));
+  foot.appendChild(el('span', 'dash-exp-count', r.total ? `${r.owned} of ${plural(r.total, 'card')}` : plural(r.owned, 'card')));
   if (r.more) foot.appendChild(el('span', 'dash-exp-more', r.more.text));
   // The symbol goes here rather than in the art box when the logo already occupies it —
   // the two are different marks and the set is identified by both.

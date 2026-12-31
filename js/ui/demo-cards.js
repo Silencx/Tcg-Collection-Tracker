@@ -4,7 +4,7 @@
 // =============================================================================
 
 import { openPreview } from './preview.js';
-import { applyCard, applyPrint, printId, writeTicks } from './prints-model.js';
+import { applyCard, applyPrint, printId } from './prints-model.js';
 import { langColor, mkArt, mkTile, onTiles, syncTile, tilesOfCard } from './tile.js';
 
 /** The versions the examples have. */
@@ -31,33 +31,31 @@ function openDemo({ name, num, setName, at }, print, ticks) {
 /**
  * Fill `box` with example tiles.
  * @param {HTMLElement} box
- * @param {{name:string, num:string, setName:string, at:string, more?:object}[]} cards
+ * @param {{name:string, num:string, setName:string, at:string, versions?:object[], more?:object}[]} cards
  *   `more`: what mkTile takes besides, such as `chips` or `print`. Two with the same `at` are one card
+ * @param {string} view the print view it is an example of, whichever is chosen
  * @param {string[]} [ticked] ids of the tiles that are ticked to begin with: `at`, or `at#version`
  */
-export function demoTiles(box, cards, ticked = []) {
+export function demoTiles(box, cards, view, ticked = []) {
   const book = { cards: new Set(), prints: new Set(), keysOf: () => DEMO_VERSIONS.map(v => v.key), on: 'done' };
   for (const id of ticked) {
     book.cards.add(id.split('#')[0]);
     if (id.includes('#')) book.prints.add(id);
   }
-  for (const { name, num, setName, at, more } of cards) {
+  for (const { name, num, setName, at, versions, more } of cards) {
     const shown = { cardId: at, name, native: null, setName, localId: num, badge: 'EN', color: langColor('EN') };
-    const tile = mkTile({ ...shown, art: mkArt(shown, [demoScan(at)]), label: name, ...more });
+    const tile = mkTile({ ...shown, art: mkArt(shown, [demoScan(at)]), label: name, view, versions, ...more });
     syncTile(tile, book);
     box.append(tile);
   }
   onTiles(box, '.card', {
     book,
-    toggle(tile, id, key) {
-      if (key) applyPrint(book.cards, book.prints, id, key, !book.prints.has(printId(id, key)), book.keysOf(id));
-      else applyCard(book.cards, book.prints, id, !book.cards.has(id));
+    toggle(tile, id, key, off) {
+      if (key) applyPrint(book.cards, book.prints, id, key, !off && !book.prints.has(printId(id, key)), book.keysOf(id));
+      else applyCard(book.cards, book.prints, id, !off && !book.cards.has(id));
       tilesOfCard(tile).forEach(t => syncTile(t, book));
     },
-    restore: (tile, id, ticks) => {
-      writeTicks(book.cards, book.prints, id, ticks);
-      tilesOfCard(tile).forEach(t => syncTile(t, book));
-    },
+    versionsOf: id => ({ prints: cards.find(c => c.at === id).versions || [] }),
     preview: (id, print, ticks) =>
       openDemo(
         cards.find(c => c.at === id),

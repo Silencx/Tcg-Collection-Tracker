@@ -22,7 +22,7 @@ import { router } from '../api/router.js';
 import { hostedEnKey, listedImageBase, standInBase } from '../api/card-image-model.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
 import { loadOverrides } from '../api/overrides.js';
-import { cardIdOf, mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles, versionsSplit } from './tile.js';
+import { cardIdOf, isWhole, mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles, versionsSplit, versionsStacked } from './tile.js';
 import { openPreview } from './preview.js';
 import { expansionCard } from './expansion-card.js';
 import { imgMeta } from '../api/img-cache.js';
@@ -43,6 +43,7 @@ import {
   galleryOf,
   shownSet,
   sumTallies,
+  versionTally,
 } from './setmode-model.js';
 import { formatSetDate } from './dashboard-model.js';
 import {
@@ -52,8 +53,9 @@ import {
   applyPrint,
   applyCard,
   clearPrintsOf,
-  printTotals,
-  writeTicks,
+  clearsPrints,
+  slotCount,
+  soleVersion,
   expandMeta,
   checklistRows,
 } from './prints-model.js';
@@ -178,8 +180,16 @@ const localIds = cards => cards.map(c => String(c.localId));
 const partTally = ({ id, set, cards }) =>
   setTally(state.ssChecked, id, openBadge(), setSize(set?.count || state.ssCardCounts[id]), localIds(cards));
 
-/** The open set's progress, its gallery's cards included when they count along. */
+/** The open set's progress in cards, its gallery's included when they count along. */
 const openTally = () => sumTallies((openParts.length ? openParts : [{ id: state.ssTarget, cards: [] }]).map(partTally));
+
+/** What the page counts now: cards, or in Stacked and Split their versions. */
+function countOf(tally, cards) {
+  if (state.printView === 'off') return { have: tally.cards, total: tally.total, unnamed: 0 };
+  const listed = cards.map(c => `${openBadge()}_${c.id}`).map(id => ({ id, keys: keysFor(id) }));
+  return versionTally(tally, listed, book);
+}
+const unit = () => (state.printView === 'off' ? 'card' : 'version');
 
 function paintPickerList(list) {
   list.textContent = '';
@@ -365,6 +375,7 @@ function cardTile(card, def, print = null) {
     art: mkArt(shown, meta.imgSources),
     print,
     chips: !print && state.printView !== 'off' ? openPrints.get(cardId) : null,
+    opens: versionsStacked(),
     list: state.listView,
     variants: card.variants,
     note: card.via ? openNote?.card || 'Copied from another set' : null,
@@ -374,9 +385,13 @@ function cardTile(card, def, print = null) {
   return tile;
 }
 
-/** Change one card's ticks through `mutate`, then repaint, save and recount. */
-function changeCard(tile, mutate) {
-  mutate();
+/**
+ * Change one card's ticks through `mutate`, then repaint, save and recount.
+ * @param {boolean} undoable it clears more than what was clicked, so the bar offers it back
+ */
+function changeCard(tile, mutate, undoable) {
+  if (undoable) bulkTicks(book, openSetName(), saveTicksHere(), mutate);
+  else mutate();
   tilesOfCard(tile).forEach(t => syncTile(t, book));
   tickView.touched();
   saveTicks();
@@ -418,61 +433,41 @@ export function showSetView(view) {
   askedView = view;
 }
 
+const emptyView = {
+  owned: 'You have no card of this set yet.',
+  missing: 'Nothing is missing: you have every card.',
+  unnamed: 'Every card you have has a version.',
+};
+
 /** Say why the grid is empty when the view leaves nothing. */
 function syncEmptyView() {
   document.getElementById('set-empty')?.remove();
   if (!openCards.length || shownTiles().length) return;
-  const note = el(
-    'p',
-    'empty-note',
-    tools.filtering
-      ? 'No card fits these filters.'
-      : tickView.view === 'owned'
-        ? 'You have no card of this set yet.'
-        : 'Nothing is missing: you have every card.',
-  );
+  const note = el('p', 'empty-note', tools.filtering ? 'No card fits these filters.' : emptyView[tickView.view]);
   note.id = 'set-empty';
   app().append(note);
 }
+
+const cardOf = cardId => openCards.find(c => `${openBadge()}_${c.id}` === cardId);
 
 function installTiles(root) {
   if (root.dataset.delegated) return;
   root.dataset.delegated = '1';
   onTiles(root, '.card[data-id]', {
     book,
-    toggle: (tile, cardId, key) =>
-      changeCard(tile, () =>
+    toggle(tile, cardId, key, off) {
+      const change = () =>
         key
-          ? applyPrint(state.ssChecked, state.ssPrints, cardId, key, !state.ssPrints.has(printId(cardId, key)), keysFor(cardId))
-          : applyCard(state.ssChecked, state.ssPrints, cardId, !state.ssChecked.has(cardId)),
-      ),
-    restore: (tile, cardId, ticks) => changeCard(tile, () => writeTicks(state.ssChecked, state.ssPrints, cardId, ticks)),
+          ? applyPrint(state.ssChecked, state.ssPrints, cardId, key, !off && !state.ssPrints.has(printId(cardId, key)), keysFor(cardId))
+          : applyCard(state.ssChecked, state.ssPrints, cardId, !off && !state.ssChecked.has(cardId));
+      changeCard(tile, change, !key && clearsPrints(state.ssChecked, state.ssPrints, cardId));
+    },
+    versionsOf: cardId => ({ prints: openPrints.get(cardId) || [], sole: soleVersion(cardOf(cardId)?.variants) }),
     preview(cardId, print, ticks) {
-      const def = openLanguage();
-      const card = openCards.find(c => `${def.badge}_${c.id}` === cardId);
-      if (card) openPreview(cardMeta(card, def), { cardId, ownSet: true, print, here: 'set' }, null, ticks);
+      const card = cardOf(cardId);
+      if (card) openPreview(cardMeta(card, openLanguage()), { cardId, ownSet: true, print, here: 'set' }, null, ticks);
     },
   });
-}
-
-/**
- * The open set's "P / Q prints" and its print-sheet size, in its own language.
- * Q counts every card (min one print each); P the prints ticked; `slots` is one per
- * ticked print plus one per owned card with no print recorded — what Print ticked prints.
- */
-function setPrintStats(badge) {
-  let total = 0,
-    done = 0,
-    slots = 0;
-  for (const card of openCards) {
-    const id = `${badge}_${card.id}`;
-    const keys = keysFor(id);
-    const [t, d] = printTotals(state.ssChecked, state.ssPrints, id, keys);
-    total += t;
-    done += d;
-    if (state.ssChecked.has(id)) slots += tracksPrints(keys) ? Math.max(1, d) : 1;
-  }
-  return { total, done, slots };
 }
 
 // The order of an open set; another set starts by number again.
@@ -492,6 +487,7 @@ const tools = createListTools({
   },
   resort: () => placeInOrder(),
   tiles: () => tiles(),
+  view: () => tickView,
   refilter() {
     tiles().forEach(tickView.place);
     syncEmptyView();
@@ -559,8 +555,8 @@ function countParts() {
     badge = openBadge();
   for (const head of heads) {
     const part = openParts.find(p => p.id === head.dataset.part),
-      { cards, total } = partTally(part);
-    head.lastChild.textContent = `${cards} of ${total}`;
+      { have, total } = countOf(partTally(part), part.cards);
+    head.lastChild.textContent = `${have} of ${total} ${unit()}s`;
     head.hidden = !part.cards.some(c => shown.has(`${badge}_${c.id}`));
   }
 }
@@ -591,10 +587,12 @@ function pricedSet(def) {
     cards,
     ownSet: true,
     count() {
-      const { cards: have, total } = openTally(),
-        pr = state.printView === 'off' ? null : setPrintStats(def.badge);
-      const partly = openCards.filter(c => tickView.isPartly(`${def.badge}_${c.id}`)).length;
-      return { have, total: total ?? cards.length, partly, versions: pr && [pr.done, pr.total] };
+      const { have, total, unnamed } = countOf(openTally(), openCards);
+      return { have, total: total ?? cards.length, unit: unit(), unnamed };
+    },
+    ofCards() {
+      const { cards: have, total } = openTally();
+      return { have, total: total ?? cards.length, partly: cards.filter(c => tickView.isPartly(c.id)).length };
     },
     missing: () => cards.filter(c => !state.ssChecked.has(c.id)),
     totals: prices => setTotals(cards, prices, state.ssChecked, state.ssPrints, { perPrint: state.printView !== 'off' }),
@@ -607,20 +605,16 @@ function pricedSet(def) {
 
 /** The one place that recomputes the header numbers, from the checklist. */
 function renderSetStats() {
-  const badge = openBadge();
   const prog = openTally();
-
-  const pr = state.printView !== 'off' && openSet?.id === state.ssTarget ? setPrintStats(badge) : null;
-  tickView.count({
-    all: prog.total ?? openCards.length,
-    missing: openCards.filter(c => tickView.isMissing(`${badge}_${c.id}`)).length,
-    partly: openCards.filter(c => tickView.isPartly(`${badge}_${c.id}`)).length,
-    owned: prog.cards,
-  });
+  const { have, total } = countOf(prog, openCards);
+  tickView.count({ have, total: total ?? openCards.length });
+  // Where versions are counted, Print ticked prints each ticked one (print.js).
+  const mine = new Set(openCards.map(c => `${openBadge()}_${c.id}`).filter(id => state.ssChecked.has(id)));
   const pb = document.getElementById('btn-set-print-sel');
-  if (pb) pb.textContent = `Print ticked cards (${pr ? pr.slots : prog.cards})`;
-  const shown = shownTiles();
-  const allTicked = shown.length > 0 && shown.every(t => t.classList.contains('done'));
+  if (pb) pb.textContent = `Print ticked cards (${state.printView === 'off' ? prog.cards : slotCount(mine, state.ssPrints)})`;
+  const shown = shownTiles(),
+    about = tools.about();
+  const allTicked = shown.length > 0 && shown.every(t => isWhole(t, book, about));
   countParts();
   syncTickAll('set', { allTicked, anyTicked: prog.cards > 0, view: tickView.view });
   tools.sync();
@@ -648,7 +642,7 @@ const openBadge = () => openLanguage().badge;
 export function selectAllSet() {
   const shown = shownTiles();
   if (!shown.length) return;
-  bulkTicks(book, openSetName(), saveTicksHere(), () => tickTiles(shown, true, book));
+  bulkTicks(book, openSetName(), saveTicksHere(), () => tickTiles(shown, true, book, tools.about()));
   shown.forEach(t => syncTile(t, book));
   tickView.touched();
   renderSetStats();

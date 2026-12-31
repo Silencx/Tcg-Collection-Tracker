@@ -14,8 +14,12 @@
 // @prop {string} name
 // @prop {{id:string, keys:string[]}[]} cards  every card once, with its print keys
 // @prop {boolean} [ownSet]  see priceRefs
-// @prop {() => {have:number, total:number, versions?:[number, number], partly?:number}} count
+// @prop {() => {have:number, total:number, unit:'card'|'version', unnamed:number}} count  `unnamed`:
+//   the cards you have without a version, where versions are counted
+// @prop {() => {have:number, total:number, partly:number}} [ofCards]  the same in cards, for the
+//   window; `partly`: those you have, but not in every version
 // @prop {() => {id:string, keys:string[]}[]} missing
+// @prop {boolean} [byPlace]  `missing` and the totals are in what `count` counts, not in cards (a binder)
 // @prop {(prices:Map) => object} totals  setTotals or placeTotals
 // @prop {(id:string) => object|null} meta  a card's display data, as the preview takes it
 // =============================================================================
@@ -24,7 +28,7 @@ import { state } from '../state.js';
 import { metaSources } from '../api/img-cache.js';
 import { MARKETS, formatPrice, formatTotal, priceName } from '../api/prices-model.js';
 import { KEEP_MS, getSetPriceDetails } from '../api/prices.js';
-import { el } from './dom.js';
+import { button, el } from './dom.js';
 import { showModal } from './pickers.js';
 import { languageNote } from './prices.js';
 import { cheapestOf, dearest, dearestOf, lookups, pricesByPrint } from './set-total-model.js';
@@ -66,15 +70,15 @@ function textRow(label, text) {
   return r;
 }
 
-/** `versions`: said here only while there are no prices, and so no window. */
-function countNodes({ have, total }, versions) {
+/** "84 of 207 cards", and its bar. */
+function countNodes({ have, total, unit }) {
   const big = el('div', 'panel-big', String(have));
-  big.append(el('small', null, ` of ${total}`));
+  big.append(el('small', null, ` of ${count(total, unit)}`));
   const track = el('div', 'dash-exp-track'),
     fill = el('div', 'dash-exp-fill');
   fill.style.width = `${(have / total) * 100}%`;
   track.append(fill);
-  return { track, words: [big, ...(versions ? [el('div', 'panel-line', `${versions[0]} of ${versions[1]} versions`)] : [])] };
+  return { track, big };
 }
 
 /** Reads a list's prices and keeps them. `onRead` hears of every start and end, `onStep` of every card. */
@@ -167,26 +171,27 @@ function priceSays(list, reader, open) {
   if (!t.one.priced) return { text: 'No price', line: `None on ${MARKETS[state.priceCur].name}`, act: loaded.failed ? reader.read : null };
   const { amount, unpriced } = t.have;
   // A total that leaves cards out says so.
-  return { text: `Worth ${total(amount)}`, line: unpriced && noPrice(unpriced, 'card'), act: open };
+  return { text: `Worth ${total(amount)}`, line: unpriced && noPrice(unpriced, list.count().unit), act: open };
 }
 
 function windowNodes(list, reader) {
   if (!reader.loaded?.details) return [el('p', 'set-total-note', 'Reading prices…')];
   const t = list.totals(reader.prices()),
     dear = dearest(list.missing(), reader.prices());
-  const { versions, partly } = list.count(),
+  const { unit, total: all } = list.count(),
+    mine = unit === 'version' && list.ofCards?.(),
     gone = list.missing().length,
+    each = list.byPlace ? unit : 'card',
     several = list.cards.some(c => c.keys.length > 1);
   const out = [
-    totalRow('Your cards', t.have, state.printView === 'off' ? 'card' : 'version'),
-    totalRow(`All cards${several ? ', cheapest version' : ''}`, t.one, 'card'),
-    totalRow(`${count(gone, 'missing card')}${several ? ', cheapest version' : ''}`, t.missing, 'card'),
+    totalRow('Your cards', t.have, unit),
+    totalRow(`All ${each}s${several ? ', cheapest version' : ''}`, t.one, each),
+    totalRow(`${count(gone, `missing ${each}`)}${several ? ', cheapest version' : ''}`, t.missing, each),
   ];
-  if (versions && versions[1] > list.cards.length) {
-    out.push(totalRow(`Every version (${versions[1]})`, t.every, 'version'));
-    out.push(textRow('Versions you ticked', `${versions[0]} of ${versions[1]}`));
-  }
-  if (partly) out.push(textRow('Cards you have, but not in every version', String(partly)));
+  if (t.every && all > list.cards.length) out.push(totalRow(`Every version (${all})`, t.every, 'version'));
+  // The page counts versions then, so the cards are said here.
+  if (mine) out.push(textRow('Cards you have', `${mine.have} of ${mine.total}`));
+  if (mine?.partly) out.push(textRow('Cards you have, but not in every version', String(mine.partly)));
   if (dear.length) out.push(el('h3', 'dear-head', 'Most expensive missing cards'), dearCards(list, dear));
   const notes = [priceName(state.priceCur, state.priceKind), languageNote(list.cards[0].id)];
   out.push(el('p', 'set-total-note', notes.filter(Boolean).join(' · ')));
@@ -204,8 +209,9 @@ function windowNodes(list, reader) {
 /**
  * One page's panel: put `el` above the cards, `show` the list, and `sync` when ticks change.
  * @param {() => void} [onPrices] the prices came in, or are in another currency now
+ * @param {{on:() => boolean, toggle:() => void}} unnamed only the cards without a version
  */
-export function createPricePanel(onPrices) {
+export function createPricePanel(onPrices, unnamed) {
   let list = null,
     modal = null,
     act = null;
@@ -216,8 +222,11 @@ export function createPricePanel(onPrices) {
     words = el('span', 'panel-words');
   box.setAttribute('aria-label', 'Your cards and their price');
   box.hidden = true;
+  // The one place that says it: a sign on each of those cards would be in the way.
+  const line = button('panel-unnamed', '', unnamed.toggle);
   priced.type = 'button';
   priced.append(words);
+  counted.append(line);
   box.append(counted, bar, priced);
   const reader = createReader(() => {
     paint();
@@ -252,8 +261,14 @@ export function createPricePanel(onPrices) {
     const c = list?.count();
     box.hidden = !c?.total;
     if (box.hidden) return;
-    const { track, words: said } = countNodes(c, reader.canPrice() ? null : c.versions);
-    counted.replaceChildren(...said);
+    const { track, big } = countNodes(c);
+    counted.querySelector('.panel-big')?.remove();
+    counted.prepend(big);
+    const only = unnamed.on();
+    line.hidden = !c.unnamed && !only;
+    line.textContent = `${count(c.unnamed, 'card')} without a version`;
+    line.title = only ? 'Show every card again' : 'Show only these cards';
+    line.setAttribute('aria-pressed', String(only));
     bar.replaceChildren(track);
     paintPrice();
     modal?.repaint();

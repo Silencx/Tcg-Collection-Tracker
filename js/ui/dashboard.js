@@ -42,6 +42,7 @@ import { countBinder } from './tms.js';
 import { demoTiles } from './demo-cards.js';
 import { langColor } from './tile.js';
 import { el, tapWord } from './dom.js';
+import { openWord } from './hold.js';
 
 // data/sets.json and the cards our overrides add to each set. Read once: they are build
 // artefacts, so within one document they cannot change. meta is null when the file is not
@@ -144,7 +145,7 @@ function missingOfMset(set, cards) {
 const msetLabel = place => (place.only ? 'Master sets' : `“${place.name}”`);
 
 function binderPlace(id) {
-  const { owned, total } = countBinder(id);
+  const { owned, total } = countBinder(id, true);
   const pct = percentComplete(owned, total);
   const open = view => document.dispatchEvent(new CustomEvent('tcg:open-binder', { detail: { id, view } }));
   return { mode: 'tms', id, name: binderName(id), owned, total, pct, open, missing: () => nextInBinder(NEXT, id) };
@@ -436,7 +437,7 @@ function demoCards() {
   const wrap = el('div', 'dash-demo-wrap'),
     box = el('div', 'dash-demo');
   const cards = DEMO.map(([num, name]) => ({ name, num, setName: 'Mega Evolution', at: `me/me01/${num}` }));
-  demoTiles(box, cards, [cards[1].at]);
+  demoTiles(box, cards, 'off', [cards[1].at]);
   wrap.append(el('p', 'dash-kicker', 'Example: try it here'), box);
   return wrap;
 }
@@ -444,7 +445,7 @@ function demoCards() {
 function renderFirstRun(root) {
   const intro = panel(null, 'dash-first');
   const text = el('div');
-  const how = `${tapWord()} a card you have. It turns to colour. ${tapWord() === 'Click' ? 'Hold or double-click it' : 'Hold it'} to see it large. Each list keeps its own ticks.`;
+  const how = `${tapWord()} a card you have. It turns to colour. ${openWord()} it to see it large. Each list keeps its own ticks.`;
   text.append(el('h2', 'dash-continue-name', 'Which cards do you own?'), el('p', '', how));
   intro.append(text, demoCards());
 
@@ -500,7 +501,7 @@ function renderDashBar(sum, masters, binders) {
     [sum.setCards, 'in Sets'],
     [masters.length > 1 ? 0 : sum.cards, 'in Master sets'],
   ].filter(([n]) => n > 0);
-  const { owned, total } = binders.length === 1 ? countBinder(binders[0]) : {};
+  const { owned, total } = binders.length === 1 ? countBinder(binders[0], true) : {};
   if (total) bits.push([`${owned} of ${total}`, `in ${binderName(binders[0])}`]);
   // Each is a collection of its own, so there is no total of them.
   if (masters.length > 1) bits.push([masters.length, 'master sets', true]);

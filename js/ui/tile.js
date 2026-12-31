@@ -3,12 +3,12 @@
 //
 // Master set, Single set and the True master set popup lay their tiles out differently,
 // but a tile itself is one thing: the art over a placeholder, the footer, the ticks it
-// shows, and what a click, a double click and the keyboard do to it. What a tick COUNTS
+// shows, and what a click, a right click and the keyboard do to it. What a tick COUNTS
 // for (totals, saving) is each mode's own.
 //
 // A tile is one of two things:
-//   · a CARD tile   data-id = card id. With several versions, data-versions is 'stack' (an icon
-//                   for each) or 'rows' (a line for each, in the list).
+//   · a CARD tile   data-id = card id. data-versions is 'stack' when a click opens the card, to
+//                   tick it there (Stacked), or 'rows' when its versions are lines (the list).
 //   · a PRINT tile  data-id = `${cardId}#${key}`, data-card = card id, data-print = key.
 //                   Split only; there is one for each print of the card.
 //
@@ -16,26 +16,15 @@
 //   { cards: Set, prints: Set, keysOf(cardId) → print keys, on: class of a ticked tile }
 // =============================================================================
 
-import { onHold } from './hold.js';
+import { onHold, showTip } from './hold.js';
 import { LANGUAGES } from '../config.js';
-import { state, restorePlaces } from '../state.js';
+import { state } from '../state.js';
 import { artLabel } from '../api/card-image-model.js';
 import { viableSources, markBad, markGood } from '../api/img-cache.js';
-import { variantBadges, printsSummary } from '../api/variants.js';
 import { escapeHtml, escapeUrl } from './html.js';
 import { el } from './dom.js';
-import {
-  applyPrint,
-  clearPrintsOf,
-  printId,
-  printsOf,
-  printUnset,
-  readTicks,
-  soleVersion,
-  splitPrintId,
-  versionKind,
-} from './prints-model.js';
-import { iconNodes, markUnset, mkPrintIcons, mkPrintRows, mkPrintTag, setPrintsOn, syncChips } from './prints-ui.js';
+import { applyPrint, clearPrintsOf, printId, printsOf, printUnset, soleVersion, splitPrintId, versionKind } from './prints-model.js';
+import { markUnset, mkPrintIcons, mkPrintRows, mkPrintTag, setPrintsOn, syncChips } from './prints-ui.js';
 
 export const JP_LANG = { badge: 'JP', color: '#4527a0' };
 
@@ -170,20 +159,6 @@ function markArt(wrap, src, badge) {
 
 // ── TILE ──────────────────────────────────────────────────────────────────────
 
-/** Badges for the prints a card has (api/variants.js). A normal print gets none. */
-function variantBadgesHtml(v) {
-  const b = variantBadges(v);
-  if (!b.length) return '';
-  const all = printsSummary(v);
-  return (
-    `<span class="vbadges"${all ? ` title="${escapeHtml(all)}"` : ''}>` +
-    b
-      .map(x => `<span class="vbadge${x.inferred ? ' vbadge-inferred' : ''}" title="${escapeHtml(x.title)}">${escapeHtml(x.text)}</span>`)
-      .join('') +
-    '</span>'
-  );
-}
-
 /** Why a card that is not the Pokémon's own is in the set: "Seedot and Mew are in the picture". */
 export const cameoLine = names => `${names.join(' and ')} ${names.length > 1 ? 'are' : 'is'} in the picture`;
 
@@ -194,7 +169,7 @@ function mkHead({ localId, badge, color, opens }) {
     headTemplate = el('div', 'card-head');
     headTemplate.innerHTML =
       '<span class="card-num"></span><span class="lang"></span>' +
-      '<button type="button" class="preview-btn" aria-label="Open the large card">🔍</button>';
+      '<button type="button" class="preview-btn" aria-label="Open the large card">Open</button>';
   }
   const f = headTemplate.cloneNode(true);
   if (opens) f.querySelector('.preview-btn').remove(); // a click on the card does it
@@ -206,9 +181,8 @@ function mkHead({ localId, badge, color, opens }) {
 }
 
 /** What else there is to say about a card, under its picture. Nothing for most. */
-function mkTags({ variants, note, cameo }) {
+function mkTags({ note, cameo }) {
   const f = el('div', 'card-tags');
-  if (variants) f.innerHTML = variantBadgesHtml(variants);
   if (note) {
     const n = el('span', 'card-via', 'copy');
     n.title = note;
@@ -223,19 +197,22 @@ function mkTags({ variants, note, cameo }) {
 }
 
 /**
- * The version line of a tile, on its picture. While versions are ticked every card has one:
- * the version it stands for, an icon for each, or soleVersion. Null: versions are off, or
- * none is known.
+ * The version line of a tile, on its picture: an icon for each when they are stacked, and the
+ * version it stands for when they are split. Null: none is known, or it is just the card.
  */
-function versionLine({ chips, print, variants }) {
+function versionLine({ view, opens, chips, print, variants }) {
   if (chips) return mkPrintIcons(chips);
   if (print) return mkPrintTag(print);
-  const sole = state.printView === 'tiles' ? soleVersion(variants) : null; // stacked there is nothing to choose
-  return sole && mkPrintTag(sole);
+  const sole = view === 'off' ? null : soleVersion(variants);
+  if (opens) return sole?.key ? mkPrintIcons([sole]) : null;
+  return sole && view === 'tiles' ? mkPrintTag(sole) : null;
 }
 
 /** Is every version a card of its own now? A list has them under their card instead. */
 export const versionsSplit = () => state.printView === 'tiles' && !state.listView;
+
+/** Are they icons on their card? Then a click opens every card, whatever versions it has. */
+export const versionsStacked = () => state.printView === 'chips' && !state.listView;
 
 /** Fill a line of the list: the picture, the names beside it, and the versions under them. */
 function fillRow(tile, { art, name, label, under, labelTitle, head, tags, chips, variants }) {
@@ -251,9 +228,9 @@ function fillRow(tile, { art, name, label, under, labelTitle, head, tags, chips,
 }
 
 /** What a tile is to a screen reader and the keyboard, and what a click on it is about. */
-function setRole(tile, { chips, list }) {
+function setRole(tile, { opens, list }) {
   if (list) tile.dataset.versions = 'rows';
-  else if (chips?.length > 1) tile.dataset.versions = 'stack';
+  else if (opens) tile.dataset.versions = 'stack';
   if (list) {
     tile.setAttribute('role', 'group'); // its lines are the checkboxes
     return;
@@ -276,9 +253,12 @@ export function setChecked(tile, value) {
  * @param {string} t.cardId
  * @param {string} t.name @param {string} t.localId @param {string} t.badge @param {string} t.color
  * @param {Element} t.art from mkArt
- * @param {object} [t.variants] the prints to show as badges, or in the version line
+ * @param {object} [t.variants] the prints the card has
+ * @param {object[]} [t.versions] the ones that count here, when those are not all of them (a binder)
  * @param {object} [t.print] the one print this tile stands for (Split)
- * @param {object[]} [t.chips] the prints to give an icon each (Stack), or a line (the list)
+ * @param {object[]} [t.chips] the prints to give an icon each (Stacked), or a line (the list)
+ * @param {boolean} [t.opens] a click opens it; else that is so for a card with several `chips`
+ * @param {string} [t.view] another print view than the chosen one, for an example
  * @param {string} [t.under] a second line under it
  * @param {boolean} [t.list] a line of the list, not a tile of the grid
  * @param {string} [t.note] why the card is marked "copy"
@@ -288,17 +268,19 @@ export function setChecked(tile, value) {
  */
 export function mkTile(t) {
   const { cardId, name, localId, badge, color, art, variants, print, chips, note, cameo, label, labelTitle, under, list, cls = 'card' } = t;
+  const { view = state.printView, opens = !list && chips?.length > 1 } = t;
   const tile = el('div', cls + (print ? ' card-print' : ''));
+  tile.dataset.view = view;
   tile.dataset.id = print ? printId(cardId, print.key) : cardId;
   tile.dataset.lang = badge;
   if (print) {
     tile.dataset.card = cardId;
     tile.dataset.print = print.key;
   }
-  const prints = print ? [print] : chips || printsOf(variants);
+  const prints = print ? [print] : t.versions || chips || printsOf(variants);
   setPrintsOn(tile, prints);
   tile.dataset.kinds = [...new Set(prints.map(p => versionKind(p.key)))].join(' ');
-  setRole(tile, { chips, list });
+  setRole(tile, { opens, list });
   tile.setAttribute('aria-label', `${name} #${localId} ${badge}${print ? `, ${print.label}` : ''}${cameo ? `, ${cameoLine(cameo)}` : ''}`);
   if (list) {
     fillRow(tile, {
@@ -314,12 +296,14 @@ export function mkTile(t) {
     });
     return tile;
   }
-  tile.append(mkHead({ localId, badge, color, opens: chips?.length > 1 }));
-  const version = versionLine({ chips, print, variants });
-  if (version) {
+  tile.append(mkHead({ localId, badge, color, opens }));
+  const version = versionLine({ view, opens, chips, print, variants }),
+    picks = view === 'off' && prints.length > 0; // then syncPicks may put icons there
+  if (picks) tile.dataset.picks = '';
+  if (version || picks) {
     // Beside the art, not in it: a missing card's art is dimmed, and a retry empties it.
     const pic = el('div', 'card-pic');
-    pic.append(art, version);
+    pic.append(art, ...(version ? [version] : []));
     tile.append(pic);
   } else tile.append(art);
   if (label) {
@@ -328,14 +312,13 @@ export function mkTile(t) {
     tile.append(line);
   }
   if (under) tile.append(el('div', 'card-set', under));
-  // Icons and names say what the badges do while versions are off.
-  tile.append(...mkTags({ note, cameo, variants: state.printView === 'off' ? variants : null }));
+  tile.append(...mkTags({ note, cameo }));
   return tile;
 }
 
-/** You have the card in every version. Only said while there are versions, and on the card itself. */
+/** You have the card in every version. Only said where versions are counted, and on the card itself. */
 export function markComplete(tile, owned) {
-  const says = state.printView !== 'off' && !tile.dataset.print;
+  const says = tile.dataset.view !== 'off' && !tile.dataset.print;
   tile.classList.toggle('complete', says && owned && !tile.classList.contains('prints-part') && !tile.classList.contains('prints-unset'));
 }
 
@@ -360,17 +343,49 @@ export function tilesOfCard(tile) {
   return [...tile.parentNode.querySelectorAll(`[data-card="${CSS.escape(tile.dataset.card)}"]`)];
 }
 
-/** Tick or untick many tiles. Unticked cards lose their prints in one pass at the end. */
-export function tickTiles(tiles, on, { cards, prints, keysOf }) {
+// ── TICK ALL ──────────────────────────────────────────────────────────────────
+
+/**
+ * The versions a card's tile stands for in Tick all; none in Just the card, where only the card
+ * counts.
+ * @param {((tile:Element) => string[])|null} about while Filters shows some versions only: which
+ */
+function versionsMeant(tile, keysOf, about) {
+  const all = state.printView === 'off' ? [] : keysOf(tile.dataset.id),
+    only = about?.(tile);
+  return { all, keys: only ? all.filter(k => only.includes(k)) : all };
+}
+
+/** Is there nothing left on this tile for Tick all? */
+export function isWhole(tile, { cards, prints, keysOf }, about = null) {
+  const { id, print } = tile.dataset;
+  if (print) return prints.has(id);
+  return cards.has(id) && versionsMeant(tile, keysOf, about).keys.every(k => prints.has(printId(id, k)));
+}
+
+/** The tiles isWhole says no to, for the stylesheet's own search: fast enough after every tick. */
+export const NOT_WHOLE = ':is(:not(.done),.prints-part,.prints-unset)';
+
+/**
+ * Tick or untick many tiles, a card with all its versions where those are counted. Unticked
+ * cards lose their prints in one pass at the end.
+ */
+export function tickTiles(tiles, on, { cards, prints, keysOf }, about = null) {
   const dropped = new Set();
-  for (const {
-    dataset: { id, print },
-  } of tiles) {
+  for (const tile of tiles) {
+    const { id, print } = tile.dataset;
     if (print) {
       const { cardId, key } = splitPrintId(id);
       if (prints.has(id) !== on) applyPrint(cards, prints, cardId, key, on, keysOf(cardId));
-    } else if (on) cards.add(id);
-    else {
+      continue;
+    }
+    const { all, keys } = versionsMeant(tile, keysOf, about);
+    if (on) {
+      cards.add(id);
+      for (const k of keys) prints.add(printId(id, k));
+    } else if (keys.length < all.length) {
+      for (const k of keys) if (prints.has(printId(id, k))) applyPrint(cards, prints, id, k, false, all);
+    } else {
       cards.delete(id);
       dropped.add(id);
     }
@@ -378,86 +393,77 @@ export function tickTiles(tiles, on, { cards, prints, keysOf }) {
   if (dropped.size) clearPrintsOf(prints, dropped);
 }
 
+// ── CLICKS ────────────────────────────────────────────────────────────────────
+
 /**
  * What the mouse and the keyboard do to the tiles in `container`, now and later:
- *   click, Space, Enter   tick the tile's card or print; on a card with several versions open
- *                         them, in the preview (versions.js)
- *   a line of the list    tick that version; elsewhere on the row the preview opens
- *   holding it (hold.js), a double click or a version badge  open the preview; for the keyboard and a
- *                         screen reader there is a button, which is only seen when it has the focus
- * A double click is not told apart by delaying the first one, since ticking hundreds of
- * tiles is the core of the app. So the first click ticks, and the double click puts the
- * card back as it was.
+ *   click, Space, Enter   tick the tile's card or print; a stacked card opens instead
+ *   a line of the list    tick that version; elsewhere on the row the card opens
+ *   right click, holding it, the menu key (hold.js)  open the card, in every view. For the
+ *                         keyboard and a screen reader there is a button too, which is only
+ *                         seen when it has the focus
+ * Every click counts, so two quick ones are a tick and an untick.
  * @param {Element} container
  * @param {string} selector which elements are tiles
  * @param {object} on
  * @param {object} on.book
  * @param {(tile, cardId:string, key:string|null, off?:boolean)=>void} on.toggle a print, or the card (key
  *   null); `off`: only ever untick it
- * @param {(tile, cardId:string, ticks:object)=>void} on.restore
- * @param {(cardId:string, key:string|undefined)=>void} [on.preview] without it a tile cannot be opened
- * @param {string} [on.ask] what the preview asks above a card's versions
+ * @param {(cardId:string, print:string|undefined, ticks:import('./versions.js').Ticks|null)=>void} on.preview
+ * @param {(cardId:string) => {prints:object[], sole?:object|null}|null} on.versionsOf what can be
+ *   ticked in the open card; null: it can only be looked at
+ * @param {string} [on.ask] what the open card asks above its versions
  * @param {boolean} [on.any] a card can be chosen without naming a version
  */
-export function onTiles(container, selector, { book, toggle, restore, preview = null, ask, any }) {
-  let before = null;
+export function onTiles(container, selector, { book, toggle, preview, versionsOf, ask, any }) {
   const tileAt = e => {
     const tile = e.target.closest?.(selector);
     return tile && container.contains(tile) ? tile : null;
   };
-  const look = tile => preview?.(cardIdOf(tile), tile.dataset.print, ticksOf(tile));
-  if (preview) onHold(container, tileAt, look);
-  const toggleTile = tile => toggle(tile, cardIdOf(tile), tile.dataset.print || null);
 
-  /** A card with several versions: what the preview needs to tick them. */
+  /** What the open card needs, to tick its versions or itself. */
   function ticksOf(tile) {
-    if (!tile.dataset.versions || iconNodes(tile).length < 2) return null;
+    const cardId = cardIdOf(tile),
+      versions = versionsOf(cardId);
+    if (!versions) return null;
     // The page can be drawn again under the window: Japanese sets come in later.
-    const now = () =>
-      tile.isConnected ? tile : container.querySelector(`[data-id="${CSS.escape(tile.dataset.id)}"][data-versions]`) || tile;
-    return { tile: now, ask, any, toggle: (key, off) => toggle(now(), cardIdOf(tile), key, off) };
+    const now = () => (tile.isConnected ? tile : container.querySelector(`[data-id="${CSS.escape(tile.dataset.id)}"]`) || tile);
+    return {
+      ...versions,
+      ask,
+      any,
+      isOn: key => book.prints.has(printId(cardId, key)),
+      owned: () => book.cards.has(cardId),
+      toggle: (key, off) => toggle(now(), cardId, key, off),
+    };
   }
 
-  /** @returns {boolean} false: the card has one version, so a click ticks it */
-  function opened(tile) {
+  const look = tile => preview(cardIdOf(tile), tile.dataset.print, ticksOf(tile));
+  onHold(container, tileAt, look);
+
+  /** @returns {boolean} whether it ticked; else the card opened */
+  function press(tile) {
     if (tile.dataset.versions) look(tile);
-    return !!tile.dataset.versions;
+    else toggle(tile, cardIdOf(tile), tile.dataset.print || null);
+    return !tile.dataset.versions;
   }
 
   container.addEventListener('click', e => {
     const tile = tileAt(e);
     if (!tile) return;
-    const cardId = cardIdOf(tile);
-    if (e.target.closest('.preview-btn, .vbadges')) {
+    if (e.target.closest('.preview-btn')) {
       look(tile);
       return;
     }
-    if (e.detail > 1) return; // the second click of a double click
     const line = e.target.closest('.prow');
-    if (line) {
-      toggle(tile, cardId, line.dataset.key || null);
-      return;
-    }
-    if (opened(tile)) return;
-    before = { cardId, ticks: readTicks(book.cards, book.prints, cardId), places: state.lastPlaces };
-    toggleTile(tile);
-  });
-
-  container.addEventListener('dblclick', e => {
-    const tile = tileAt(e);
-    if (!tile || tile.dataset.versions || e.target.closest('.preview-btn, .vbadges, .img-retry-btn')) return;
-    const cardId = cardIdOf(tile);
-    if (before?.cardId === cardId) {
-      restore(tile, cardId, before.ticks);
-      restorePlaces(before.places); // a look at a card is not a tick
-    }
-    look(tile);
+    if (line) toggle(tile, cardIdOf(tile), line.dataset.key || null);
+    if (line || press(tile)) showTip();
   });
 
   container.addEventListener('keydown', e => {
-    // The tile itself only: a line or the 🔍 on it is a button, with its own click.
+    // The tile itself only: a line or the button on it has its own click.
     if ((e.key !== ' ' && e.key !== 'Enter') || !e.target.matches?.(selector)) return;
     e.preventDefault(); // or Space scrolls the page
-    if (!opened(e.target)) toggleTile(e.target);
+    press(e.target);
   });
 }

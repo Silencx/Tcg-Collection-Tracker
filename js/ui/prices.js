@@ -256,7 +256,6 @@ export function initPrices() {
     },
     { passive: true },
   );
-  document.addEventListener('dblclick', hideTip);
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') hideTip();
   });

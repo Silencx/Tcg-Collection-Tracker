@@ -15,7 +15,7 @@ import { buildPlaceholderHTML, cameoLine } from './tile.js';
 import { initTilt } from './tilt.js';
 import { mkVersions } from './versions.js';
 
-/** What the badges on a tile stand for, in words. One version is named beside its price. */
+/** The versions of a card that can only be looked at. One version is named beside its price. */
 function versionsLine(variants) {
   const names = printsOf(variants).map(p => (p.inferred ? `${p.label} (very likely)` : p.label));
   return names.length > 1 ? `<div class="preview-names">Versions: ${escapeHtml(names.join(', '))}</div>` : '';
@@ -52,7 +52,7 @@ document.addEventListener('tcg:ticks-synced', () => setTimeout(() => versions?.p
  * @param {{cardId, ownSet, print, here}|null} price which card to price (ui/prices.js); `here`: the
  *   collection it is shown in, to name the others that have it (ui/also-in.js)
  * @param {{label:string, run:()=>void}|null} action a button under the card; it closes the preview
- * @param {import('./versions.js').Ticks|null} ticks a card with several versions: they are ticked here
+ * @param {import('./versions.js').Ticks|null} ticks it is ticked here, or its versions are; null: it can only be looked at
  */
 export async function openPreview(m, price = null, action = null, ticks = null) {
   if (!m) return;
@@ -94,7 +94,7 @@ export async function openPreview(m, price = null, action = null, ticks = null) 
 
   versions = ticks && mkVersions(ticks);
   document.getElementById('preview-versions').replaceChildren(...(versions?.nodes || []));
-  document.getElementById('preview-foot').replaceChildren(...(versions ? [versions.foot] : []));
+  document.getElementById('preview-foot').replaceChildren(...(versions?.foot ? [versions.foot] : []));
   document.getElementById('preview-in').scrollTop = 0;
   showGlow(null);
 

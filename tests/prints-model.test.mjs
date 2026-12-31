@@ -19,6 +19,7 @@ import {
   ticked,
   applyPrint,
   applyCard,
+  clearsPrints,
   clearPrintsOf,
   printTotals,
   printUnset,
@@ -26,8 +27,6 @@ import {
   expandMeta,
   checklistRows,
   inTickView,
-  readTicks,
-  writeTicks,
   migratePrintId,
   prunePrints,
 } from '../js/ui/prints-model.js';
@@ -306,38 +305,29 @@ test('every print store is exported (tcg* prefix)', () => {
   }
 });
 
-test('a double-click puts a card back with its prints: readTicks, change, writeTicks', () => {
-  const other = 'EN_sv05-011#holo';
-  for (const [cards, prints] of [
-    [['EN_sv05-010'], ['EN_sv05-010#reverse', 'EN_sv05-010#normal', other]],
-    [['EN_sv05-010'], [other]],
-    [[], [other]],
-  ]) {
-    const c = new Set(cards),
-      p = new Set(prints);
-    const ticks = readTicks(c, p, 'EN_sv05-010');
-    applyCard(c, p, 'EN_sv05-010', !c.has('EN_sv05-010'));
-    writeTicks(c, p, 'EN_sv05-010', ticks);
-    assert.deepEqual([...c], cards);
-    assert.deepEqual([...p].sort(), [...prints].sort());
-  }
+test('unticking a card says whether versions go with it', () => {
+  const cards = new Set(['a', 'b']),
+    prints = new Set(['a#normal', 'gone#normal']);
+  assert.equal(clearsPrints(cards, prints, 'a'), true);
+  assert.equal(clearsPrints(cards, prints, 'b'), false);
+  assert.equal(clearsPrints(cards, prints, 'gone'), false, 'not ticked: a click ticks it');
 });
 
 // ── the All / Missing / Owned view ────────────────────────────────────────────
-test('a card with only some of its prints is missing and owned; one with none named is owned', () => {
+test('a card with only some of its prints is missing and owned; so is one with none named', () => {
   const cards = new Set(['some', 'full', 'unset', 'plain']);
   const prints = new Set(['some#normal', 'full#normal', 'full#reverse']);
   const both = ['normal', 'reverse'];
-  const views = (id, key, k = both) => ['all', 'missing', 'owned'].filter(v => inTickView(v, cards, prints, id, key, k));
+  const views = (id, key, k = both) => ['all', 'missing', 'owned', 'unnamed'].filter(v => inTickView(v, cards, prints, id, key, k));
   // chips: one tile per card
   assert.deepEqual(views('none'), ['all', 'missing']);
   assert.deepEqual(views('some'), ['all', 'missing', 'owned']);
   assert.deepEqual(views('full'), ['all', 'owned']);
-  assert.deepEqual(views('unset'), ['all', 'owned']);
+  assert.deepEqual(views('unset'), ['all', 'missing', 'owned', 'unnamed']);
   // tiles: one tile per print
   assert.deepEqual(views('some', 'normal'), ['all', 'owned']);
   assert.deepEqual(views('some', 'reverse'), ['all', 'missing']);
-  assert.deepEqual(views('unset', 'reverse'), ['all', 'owned']);
+  assert.deepEqual(views('unset', 'reverse'), ['all', 'missing', 'unnamed']);
   assert.deepEqual(views('none', 'reverse'), ['all', 'missing']);
   // prints off, or a card with one print
   assert.deepEqual(views('some', undefined, []), ['all', 'owned']);

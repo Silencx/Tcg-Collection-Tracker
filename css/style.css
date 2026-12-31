@@ -952,6 +952,8 @@ body.on-shelf .header{border-radius:12px;}
 .undo-close{min-width:28px;border:0;background:none;color:var(--c-text-muted);font-size:var(--fs-lg);line-height:1;}
 .undo-close:hover{color:var(--c-text,#1a1a1a);}
 .undo-btn:focus-visible,.undo-close:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:1px;}
+/* Both sit in the same place: the way back goes first. */
+body:has(#undo-bar:not([hidden])) .open-tip{display:none;}
 @media print{.undo-bar{display:none!important;}}
 
 /* ── PRICE PANEL (js/ui/price-panel.js) ──
@@ -959,7 +961,7 @@ body.on-shelf .header{border-radius:12px;}
    phone the two halves share one box, and the pictures are in the window only. */
 .price-panel{display:flex;align-items:center;gap:22px;min-height:52px;margin:4px 0 14px;padding:8px 16px;border-radius:12px;background:var(--c-surface);color:var(--c-text);}
 .price-panel[hidden],.panel-price[hidden]{display:none;}
-.panel-count{flex-shrink:0;}
+.panel-count{display:flex;flex-wrap:wrap;flex-shrink:0;align-items:baseline;gap:0 14px;}
 .panel-bar{flex:1;min-width:24px;}
 .panel-bar .dash-exp-track{height:7px;margin:0;}
 .panel-price{flex-shrink:0;min-height:44px;margin:-4px -8px -4px 0;padding:0 8px;border:0;border-radius:8px;background:none;font:inherit;color:inherit;text-align:right;cursor:pointer;}
@@ -971,6 +973,13 @@ body.on-shelf .header{border-radius:12px;}
 .panel-count .panel-big{font-size:var(--fs-xl);}
 .panel-price:not(.no-act) .panel-big::after{content:' ›';}
 .panel-big small{font-size:var(--fs-base);font-weight:normal;color:var(--c-text-dim);}
+.panel-unnamed{min-height:28px;margin:0 -6px;padding:2px 6px;border:0;border-radius:6px;background:none;font:inherit;font-size:var(--fs-sm);line-height:1.35;text-align:left;color:var(--c-text-dim);cursor:pointer;font-variant-numeric:tabular-nums;}
+.panel-unnamed[hidden]{display:none;}
+.panel-unnamed::after{content:' ›';}
+.panel-unnamed[aria-pressed=true]{background:var(--c-surface-3);color:var(--c-text);}
+.panel-unnamed[aria-pressed=true]::after{content:' ×';}
+@media (hover:hover){.panel-unnamed:hover{background:var(--c-surface-3);}}
+.panel-unnamed:focus-visible{outline:2px solid var(--c-accent-ink);outline-offset:-2px;}
 .panel-line{font-size:var(--fs-sm);line-height:1.35;color:var(--c-text-dim);font-variant-numeric:tabular-nums;}
 .dear-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
 .dear-card{display:flex;flex-direction:column;min-width:0;text-align:center;container-type:inline-size;}
@@ -1221,11 +1230,6 @@ body.on-shelf .header{border-radius:12px;}
 .card-tags{width:100%;display:flex;flex-wrap:wrap;gap:clamp(2px,2cqw,5px);}
 .card-num{font-size:clamp(12px,6.6cqw,14px);color:var(--c-text-dim,#555);margin-right:auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .lang{font-size:clamp(12px,6cqw,13px);font-weight:bold;padding:1px clamp(3px,2.4cqw,6px);border-radius:3px;color:white;}
-.vbadges{display:inline-flex;gap:2px;align-items:center;cursor:pointer;} /* opens the card, which says it in words */
-.vbadge{font-size:clamp(12px,6cqw,13px);font-weight:bold;line-height:1.4;padding:1px clamp(2px,1.8cqw,5px);border-radius:3px;background:#3a2f00;color:#ffd54f;border:1px solid rgba(255,213,79,.45);letter-spacing:.3px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-/* Inferred from the era rule, not listed by TCGdex (api/variants.js REVERSE_GAP): same
-   pill, dashed outline, so "very likely" reads differently from "listed". */
-.vbadge-inferred{border-style:dashed;}
 /* The scan is another language's print of the card (js/ui/masterset.js, markArt).
    Bottom corner: the top holds the card's name and HP. */
 .art-tag{position:absolute;bottom:3%;left:4%;z-index:2;font-size:clamp(12px,6cqw,13px);font-weight:bold;line-height:1.4;padding:1px clamp(3px,2cqw,6px);border-radius:3px;background:rgba(255,255,255,.92);color:#333;border:1px dashed #777;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
@@ -1237,7 +1241,7 @@ body.on-shelf .header{border-radius:12px;}
 /* ── THE VERSIONS OF A CARD (js/ui/prints-ui.js) ──
    On the bottom of the picture: a round icon for each when they are stacked (.picon), the
    name when they are split (.ptag). Fixed colours, not the theme's: they lie on the card's
-   art. Gold when you have it, as .vbadge. */
+   art. Gold when you have it. */
 .card-pic{position:relative;width:100%;}
 .pchips{position:absolute;inset:auto 0 0;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:0 3px 4px;pointer-events:none;}
 /* Always one row: six fit on the narrowest tile, and past that the last says how many more. */
@@ -1516,6 +1520,9 @@ body.palette-dusk{--pv-accent:#c79bf0;}
 /* With versions it is the last line of their list. */
 .preview-versions:not(:empty){margin-bottom:calc(-1*var(--side-gap));}
 .preview-versions:not(:empty) .prows{border-radius:12px 12px 0 0;}
+/* Unless there is nothing under it: one version, and prices off. */
+.preview-versions:has(+.preview-end:not(:has(#preview-price:not([hidden]),#preview-action:not([hidden]),.preview-foot))){margin-bottom:0;}
+.preview-versions:has(+.preview-end:not(:has(#preview-price:not([hidden]),#preview-action:not([hidden]),.preview-foot))) .prows{border-radius:12px;}
 .preview-box .preview-versions:not(:empty)+.preview-end{flex-flow:row wrap;align-items:center;border-top:1px solid var(--c-border-soft);border-radius:0 0 12px 12px;padding:8px 12px;}
 .preview-versions:not(:empty)+.preview-end .preview-price{order:0;flex:1 1 0;width:auto;min-width:0;text-align:left;}
 .preview-versions:not(:empty)+.preview-end #preview-foot{margin-left:auto;}
@@ -1585,11 +1592,11 @@ body.palette-dusk{--pv-accent:#c79bf0;}
   display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
 }
 .preview-btn:hover{background:var(--c-surface-3);border-color:var(--c-accent-ink);}
-/* Hold the card instead (js/ui/hold.js). The button stays for the keyboard and for screen
+/* Right-click or hold the card instead (js/ui/hold.js). The button stays for the keyboard and for screen
    readers, whose double tap and hold do not reach the page; it shows when it has the focus. */
 .preview-btn{position:absolute;z-index:3;top:3px;right:3px;}
 .preview-btn:not(:focus-visible){width:1px;height:1px;min-width:0;min-height:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);}
-.card,.tms-popup-card{position:relative;}
+.card,.tms-popup-card{position:relative;touch-action:manipulation;} /* two quick taps are two taps, not a zoom */
 @media (hover:none) and (pointer:coarse){
   .card,.tms-popup-card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
 }
@@ -1609,7 +1616,6 @@ body.palette-dusk{--pv-accent:#c79bf0;}
   .card.done{background:#e8f5e9!important;border-color:#43a047!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .card-img{max-width:70px!important;}
   .card-num{font-size:7px;}
-  .vbadge{font-size:5.5px;padding:0 2px;}
   .lang{font-size:6.5px!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .custom-placeholder{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .set-symbol{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
@@ -1937,16 +1943,15 @@ body.palette-dusk{--pv-accent:#c79bf0;}
     top:0;gap:7px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;
   }
   .tool-btn{height:44px;padding:0 12px;}
-  /* The word does not fit beside the rest. */
-  .filter-word,.list-bar .view-opt small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  /* The words do not fit beside the rest. */
+  .filter-word,.list-bar .view-word,.list-bar .view-opt small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
   .filter-btn{position:relative;width:44px;padding:0;}
   .filter-n:not(:empty){position:absolute;top:2px;right:1px;min-width:18px;height:18px;padding:0 4px;line-height:18px;}
-  /* Search comes in once its wide button is gone. Its room is that of the word Stack. */
+  /* Search comes in once its wide button is gone. Its room comes from the switch beside it. */
   body.top-gone .list-bar{gap:5px;}
   body.top-gone .list-bar .caret{display:none;}
   body.top-gone .list-bar :is(.tool-btn,.search-mini){width:40px;padding:0;}
   body.top-gone .list-bar .search-mini{display:flex;order:0;justify-content:center;border:0;border-radius:10px;background:var(--c-surface);color:var(--c-text);}
-  body.top-gone .list-bar .view-word{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
   @media (max-width:345px){body.top-gone .list-bar .search-mini{display:none;}}
   .view-switch,.list-bar .view-switch{display:flex;width:100%;height:44px;border:0;}
   /* In More, one line of it. */
@@ -2001,6 +2006,7 @@ body.palette-dusk{--pv-accent:#c79bf0;}
   .filter-pill{min-width:44px;min-height:40px;}
 
   .price-panel{gap:14px;margin:0 4px 12px;padding:6px 14px;}
+  .panel-count{flex-direction:column;align-items:flex-start;}
 
   .set-head{min-height:48px;padding:2px 8px;}
   .set-chevron{min-width:40px;min-height:40px;}

@@ -34,9 +34,10 @@ test('a card you have without a named print is under Missing, with one chosen pr
     assert.equal(binderCount(l, true).owned, 0);
   }
   assert.deepEqual(
-    ['all', 'missing', 'owned'].map(v => inBinderView(v, 'unnamed')),
-    [true, true, false],
+    ['all', 'missing', 'owned', 'unnamed'].map(v => inBinderView(v, 'unnamed')),
+    [true, true, false, true],
   );
+  assert.equal(inBinderView('owned', 'unnamed', true), true, 'the card itself is owned');
 });
 
 test('an owned mark on a card that is not chosen is ignored', () => {

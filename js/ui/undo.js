@@ -2,7 +2,8 @@
 // ui/undo.js — the bar that takes a bulk tick or untick back.
 //
 // Every button that changes many ticks at once goes through bulkTicks: Tick all, a set's
-// "☑ Set", True master set's include/exclude all, and the Clear buttons. It keeps what the
+// "☑ Set", True master set's include/exclude all, and the Clear buttons. So does unticking one
+// card when that clears the versions picked for it. It keeps what the
 // change did (ticks-model.js), newest last, so Tick all followed by Untick all can be
 // undone twice, back to the few cards ticked before.
 //
@@ -25,16 +26,15 @@ const bar = () => document.getElementById('undo-bar');
  * @param {string} where the checklist or set, for the bar's text
  * @param {() => void} save writes both of the book's lists
  * @param {() => void} mutate
- * @returns {object|null} for takeBack; null when nothing changed
  */
 export function bulkTicks(book, where, save, mutate) {
   const before = copyTicks(book);
   mutate();
   const change = ticksChanged(before, book);
-  if (!change) return null;
+  if (!change) return;
   save();
   const text = book.words ? `${where}: ${changeLabel(change, book.words)}` : `${changeLabel(change)} in ${where}`;
-  return keep({
+  keep({
     book,
     text,
     back() {
@@ -50,7 +50,6 @@ export const offerUndo = (text, back) => keep({ text, back });
 function keep(entry) {
   changes = [...changes, entry].slice(-KEEP);
   show();
-  return entry;
 }
 
 /** Another page or list opened, or the bar was dismissed: nothing is left to undo. */
@@ -62,13 +61,6 @@ export function forgetUndo() {
 /** The list `isGone` says yes to was deleted: what was done in it cannot be undone any more. */
 export function forgetChanges(isGone) {
   changes = changes.filter(c => !c.book || !isGone(c.book));
-  show();
-}
-
-/** Take one change back without the bar: a double click was not meant as a click. */
-export function takeBack(entry) {
-  changes = changes.filter(c => c !== entry);
-  entry.back();
   show();
 }
 
