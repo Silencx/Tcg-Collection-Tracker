@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cleanName, genNumber, speciesRow, speciesFile } from '../tools/lib/species.mjs';
-import { readSpeciesFile, mergeNativeNames, foldName, searchSpecies, catalogGens } from '../js/api/species-model.js';
+import { cardNames, cleanName, genNumber, speciesRow, speciesFile } from '../tools/lib/species.mjs';
+import { NAME_LANGS, readSpeciesFile, mergeNativeNames, nameIn, foldName, searchSpecies, catalogGens } from '../js/api/species-model.js';
 import { trackedOfCatalog } from '../js/ui/dashboard-model.js';
 import { POKEMON_CATALOG, NATIVE_NAMES } from '../js/config.js';
 
@@ -150,24 +150,51 @@ test('picker search: one or two Latin letters only find the start of a word', ()
   assert.ok(names(find('龍')).length > 0, 'and one Chinese character');
 });
 
-test('picker search: English names that start with it, then other English ones, then other languages', () => {
+test('picker search: names that start with it, then those that have it further on', () => {
   const list = [
-    { name: 'Beedrill', dex: 15, gen: 1 },
     { name: 'Mr. Mime', dex: 122, gen: 1 },
     { name: 'Miltank', dex: 241, gen: 2 },
     { name: 'Minun', dex: 312, gen: 3 },
   ];
-  const native = { FR: { Beedrill: 'Mirador', Miltank: 'Écrémeuh' } };
-  assert.deepEqual(names(searchSpecies(list, 'mi', { native })), ['Miltank', 'Minun', 'Mr. Mime', 'Beedrill']);
-  assert.deepEqual(names(searchSpecies(list, '', { native })), names(list), 'no text: Pokédex order');
-  const dex = find('a').map(p => p.dex);
-  const from = dex.findIndex((d, i) => d < dex[i - 1]);
-  assert.ok(from > 0, 'the other groups start again at the front of the Pokédex');
+  assert.deepEqual(names(searchSpecies(list, 'mi')), ['Miltank', 'Minun', 'Mr. Mime']);
+  assert.deepEqual(names(searchSpecies(list, '')), names(list), 'no text: Pokédex order');
+});
+
+test('picker search: English only, unless another language is chosen', () => {
+  const inFrench = q => searchSpecies(FULL.catalog, q, { native: FULL.native, lang: 'FR' });
+  assert.ok(!names(find('mi')).includes('Venonat'), 'Mimitoss is French');
+  assert.equal(names(inFrench('mi'))[0], 'Venonat', 'your own language first, in Pokédex order');
+  assert.ok(names(inFrench('mi')).indexOf('Mr. Mime') < names(inFrench('mi')).indexOf('Miltank'), 'M. Mime is French, Miltank is Écrémeuh');
+  assert.deepEqual(names(inFrench('venonat')), ['Venonat'], 'the English name works too');
+  assert.deepEqual(names(inFrench('Mimitoss')), ['Venonat']);
   assert.ok(
-    find('a')
-      .slice(0, from)
-      .every(p => foldName(p.name).startsWith('a')),
+    [...find('a'), ...inFrench('mi')].every(p => !p.via),
+    'nothing to explain',
   );
+});
+
+test('picker search: other languages only when no Pokémon has such a name', () => {
+  const inFrench = searchSpecies(FULL.catalog, 'glurak', { native: FULL.native, lang: 'FR' });
+  assert.deepEqual(
+    inFrench.map(p => [p.name, p.via]),
+    [['Charizard', 'Glurak']],
+  );
+  assert.deepEqual(searchSpecies(FULL.catalog, 'pikachu', { native: FULL.native, gen: 3 }), [], 'it is there, in another generation');
+});
+
+test('every language to choose has names, and what is missing is the English name', () => {
+  for (const lang of NAME_LANGS) if (lang !== 'EN') assert.ok(Object.keys(FULL.native[lang]).length, lang);
+  assert.equal(nameIn(FULL.native, 'FR', 'Venonat'), 'Mimitoss');
+  assert.equal(nameIn(FULL.native, 'PT', 'Great Tusk'), 'Presa Grande');
+  assert.equal(nameIn(FULL.native, 'PT', 'Pikachu'), 'Pikachu');
+  assert.equal(nameIn(FULL.native, 'EN', 'Venonat'), 'Venonat');
+});
+
+test('names from the cards: what most of them say, without the kind of card', () => {
+  const en = ['Great Tusk ex', 'Great Tusk', 'Great Tusk', 'Pikachu', 'Potion'].map((name, i) => ({ id: `a-${i}`, name }));
+  const pt = ['Presa Grande ex', 'Presa Grande', 'Great Tusk', 'Pikachu', 'Poção'].map((name, i) => ({ id: `a-${i}`, name }));
+  const found = cardNames(en, [...pt, { id: 'b-1', name: 'Outro' }], ['Great Tusk', 'Pikachu', 'Mew']);
+  assert.deepEqual([...found], [['Great Tusk', 'Presa Grande']]);
 });
 
 test('picker search: a match in another language only says which name it was', () => {

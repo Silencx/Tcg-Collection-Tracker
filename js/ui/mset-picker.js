@@ -7,14 +7,14 @@
 // half of what this is for.
 // =============================================================================
 
-import { state } from '../state.js';
-import { foldName, searchSpecies } from '../api/species-model.js';
+import { foldName } from '../api/species-model.js';
 import { allParts, inParts, searchParts } from '../api/themes-model.js';
 import { englishCards, loadCameos, loadThemes, themesNow } from '../api/themes.js';
 import { el } from './dom.js';
 import { langChoice } from './lang-choice.js';
 import { NAME_MAX, msetName, partLabel, samePart, tidyName } from './mset-model.js';
 import { hint, sectionLabel, showModal, tileGrid } from './pickers.js';
+import { OTHER_LANGUAGE, findPokes, tileNames } from './poke-names.js';
 
 const MOST_POKES = 36;
 const MOST_ARTISTS = 12;
@@ -23,14 +23,14 @@ const ENGLISH_ONLY = 'Illustrators and themes have no Japanese or other Asian ca
 
 let english = null; // every English card, for counting the names with a word
 
-function tile({ key, label, note, via, on, press, tall = false }) {
+function tile({ key, label, note, also, on, press, tall = false }) {
   const b = el('button', ['picker-tile', on && 'selected', tall && 'picker-tall'].filter(Boolean).join(' '));
   b.type = 'button';
   b.dataset.key = key;
   b.setAttribute('aria-pressed', String(on));
   b.title = on ? `Take ${label} out` : `Add ${label}`;
   b.append(el('span', 'picker-tile-name', label), el('span', 'picker-tile-meta', on && !tall ? '✓' : note)); // text: names come from links too
-  if (via) b.append(el('span', 'picker-tile-via', `(${via})`));
+  if (also) b.append(el('span', 'picker-tile-also', also));
   b.addEventListener('click', press);
   return b;
 }
@@ -117,7 +117,8 @@ function pickTyped(modal) {
   const typed = foldName(modal.query());
   if (!typed) return;
   const found = [...modal.list.querySelectorAll('[data-found] > *')];
-  const hit = found.length === 1 ? found[0] : found.find(t => foldName(t.querySelector('.picker-tile-name').textContent) === typed);
+  const names = t => [...t.querySelectorAll('.picker-tile-name, .picker-tile-also')].map(n => foldName(n.textContent));
+  const hit = found.length === 1 ? found[0] : found.find(t => names(t).includes(typed));
   if (hit?.getAttribute('aria-pressed') === 'false') hit.click();
 }
 
@@ -147,7 +148,7 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
   const pokeTile = (name, note = '', via = '') => {
     const on = pokes.includes(name);
     const next = on ? pokes.filter(p => p !== name) : [...pokes, name];
-    return tile({ key: `poke:${name}`, label: name, note, via, on, press: () => changed({ pokes: next }) });
+    return tile({ key: `poke:${name}`, ...tileNames({ name, via }), note, on, press: () => changed({ pokes: next }) });
   };
   const partTile = (part, note = '') => {
     const on = parts.some(p => samePart(p, part));
@@ -156,14 +157,14 @@ export function openMsetPicker({ title, set, onChange, onCreate }) {
   };
 
   function paintFound(q, list) {
-    const species = searchSpecies(state.speciesCatalog, q, { native: state.nativeNames });
+    const species = findPokes(q);
     const { artists, themes } = searchParts(q, themesNow(), english || []);
     // "pikachu" as a word is the Pokémon again, with fewer cards.
     const whole = species.some(p => foldName(p.name) === foldName(q));
     const shown = whole ? themes.filter(t => t.part[0] !== 'word') : themes;
     const group = (name, tiles) => tiles.length && list.append(sectionLabel(name), foundGrid(tiles));
     group(
-      'Pokémon',
+      species[0]?.via ? `Pokémon: ${OTHER_LANGUAGE.toLowerCase()}` : 'Pokémon',
       species.slice(0, MOST_POKES).map(p => pokeTile(p.name, `#${String(p.dex).padStart(3, '0')}`, p.via)),
     );
     group(

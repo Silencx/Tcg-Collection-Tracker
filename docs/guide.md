@@ -44,7 +44,7 @@ together. Your ticks don't change.
 **+ New master set** opens one search for Pokémon, illustrators and themes. Pick as many as you
 like. A card that fits two of them is in the set once.
 
-- Pokémon can be found by name in several languages, or by Pokédex number.
+- Pokémon can be found by name, in English and in the language you choose, or by Pokédex number.
 - "clay" finds Yuka Morii and "crochet" finds Asako Ito.
 - Illustrators and themes cover the English cards and their European printings. Japanese and other
   Asian cards come with a Pokémon only.
@@ -91,6 +91,10 @@ A version without a price is left out of the total, and the window says how many
 
 A card without a picture borrows the same card's picture from another language, marked **EN art**
 or **JP art**. You can turn that off under **Settings** → **Cards without a picture**.
+
+The Pokémon search, for master sets and binders, uses English names. Under **Settings** →
+**Pokémon names** you can choose another language. English names keep working too. When nothing
+is found, the search looks in the other languages. This does not change which cards you collect.
 
 Some sets have a card list copied from the English or Japanese set, because nobody has published
 the real one yet. The set says so at the top. Your ticks stay when the real list arrives.

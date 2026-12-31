@@ -64,43 +64,67 @@ function placeIn(name, q) {
   return found ? 1 : -1;
 }
 
+/** The languages with Pokémon names, as badges: Indonesian cards have the English ones, Thai has no list yet. */
+export const NAME_LANGS = ['EN', 'DE', 'FR', 'ES', 'IT', 'PT', 'JP', 'KR', 'TW', 'SC'];
+
+/** A Pokémon's name in a language, by its English one; the English one when it has no other. */
+export const nameIn = (native, lang, name) => native?.[lang]?.[name] || name;
+
+/** The Pokémon whose name in `lang` or in English has the query in it, the likeliest first. */
+function byName(catalog, q, native, lang) {
+  const groups = [[], [], [], [], []]; // the name itself; own name: start, further on; English: start, further on
+  for (const p of catalog) {
+    const own = nameIn(native, lang, p.name),
+      at = placeIn(own, q),
+      english = placeIn(p.name, q);
+    if (at < 0 && english < 0) continue;
+    const same = [own, p.name].some(n => foldName(n) === q);
+    groups[same ? 0 : at >= 0 ? 1 + at : 3 + english].push(p);
+  }
+  return groups.flat();
+}
+
+/** The same in every language, each with the name that matched as `via`. */
+function byAnyName(catalog, q, native) {
+  const maps = Object.values(native);
+  return catalog.flatMap(p => {
+    const names = maps.map(m => m?.[p.name]).filter(n => n && placeIn(n, q) >= 0);
+    // The one that starts with it says best why it is here.
+    return names.length ? [{ ...p, via: names.find(n => placeIn(n, q) === 0) || names[0] }] : [];
+  });
+}
+
 /**
  * Catalogue entries matching a search.
- *   · the English name or any native name contains the query ("pika", "ピカ", "Glurak"). With
+ *   · the name in the chosen language or the English one contains the query ("pika"). With
  *     one or two Latin letters a word of the name has to start with it: "mi" is Mr. Mime too;
  *   · "25" or "#25" finds dex number 25.
- * The English name that is the query comes first ("mew" before Mewtwo), then those that start
- * with it, then the other English ones, then those found in another language, which say so in
- * `via`. In each group, and in a search without text, the catalogue (dex) order stays.
+ * The name that is the query comes first ("mew" before Mewtwo), then those that start with it,
+ * then the others, and after them the same for the English names. In each group, and in a
+ * search without text, the catalogue (dex) order stays.
+ * Only when no Pokémon has such a name, the other languages are searched: "Glurak" is
+ * Charizard. Those entries say in `via` which name it was.
  * An empty query matches everything that passes `gen` and `exclude`.
  * @param {Array<{name,dex,gen}>} catalog
  * @param {string} query
  * @param {object} [opts]
  * @param {object} [opts.native]  state.nativeNames
+ * @param {string} [opts.lang]  one of NAME_LANGS
  * @param {number} [opts.gen]  0 = every generation
  * @param {string[]} [opts.exclude]  English names to leave out (already tracked)
- * @returns {Array<{name,dex,gen,via?:string}>} via: the name that matched, when the English one did not
+ * @returns {Array<{name,dex,gen,via?:string}>}
  */
-export function searchSpecies(catalog, query, { native = {}, gen = 0, exclude = [] } = {}) {
+export function searchSpecies(catalog, query, { native = {}, lang = 'EN', gen = 0, exclude = [] } = {}) {
   const q = foldName(query).trim();
   const dex = /^#?\d+$/.test(q) ? Number(q.replace('#', '')) : null;
   const skip = new Set(exclude);
-  const maps = Object.values(native || {});
-  const among = (catalog || []).filter(p => !(gen && p.gen !== gen) && !skip.has(p.name));
-  if (!q) return among;
-  if (dex != null) return among.filter(p => p.dex === dex);
-  const groups = [[], [], [], []]; // the name itself, starts with it, has it in it, another language
-  for (const p of among) {
-    const place = placeIn(p.name, q);
-    if (place >= 0) {
-      groups[foldName(p.name) === q ? 0 : place + 1].push(p);
-      continue;
-    }
-    const names = maps.map(m => m?.[p.name]).filter(n => n && placeIn(n, q) >= 0);
-    // The one that starts with it says best why it is here.
-    if (names.length) groups[3].push({ ...p, via: names.find(n => placeIn(n, q) === 0) || names[0] });
-  }
-  return groups.flat();
+  const among = list => list.filter(p => !(gen && p.gen !== gen) && !skip.has(p.name));
+  const all = catalog || [];
+  if (!q) return among(all);
+  if (dex != null) return among(all).filter(p => p.dex === dex);
+  // Asked of all of them: a name that only another generation has is no reason to look further.
+  const found = byName(all, q, native, lang);
+  return among(found.length ? found : byAnyName(all, q, native));
 }
 
 /** The generations a catalogue covers, ascending: the True master set filter buttons. */

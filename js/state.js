@@ -30,6 +30,7 @@ import {
   SETCHKPRINTSTORE,
   PRINTVIEWSTORE,
   STANDINSTORE,
+  POKENAMESTORE,
   CARDGLOWSTORE,
   PRICECURSTORE,
   PRICEKINDSTORE,
@@ -46,6 +47,7 @@ import {
   POKEMON_CATALOG,
   NATIVE_NAMES,
 } from './config.js';
+import { NAME_LANGS } from './api/species-model.js';
 import { readAlsoIn } from './ui/also-in-model.js';
 import { prunePrints } from './ui/prints-model.js';
 import { lastResort, readPlaces, tickedIn } from './ui/home-model.js';
@@ -161,6 +163,7 @@ export const state = {
   tmsOwnedPrints: new Set(), // Set<printId>, binder, owned (beside `tmsOwned`)
   // 'off' | 'chips' | 'tiles'. A shareable setting, like the language filters.
   standInArt: storage.get(STANDINSTORE) !== 'off', // show another language's scan when there is none
+  pokeNames: (v => (NAME_LANGS.includes(v) ? v : 'EN'))(storage.get(POKENAMESTORE)), // the language of the Pokémon search
   cardGlow: storage.get(CARDGLOWSTORE) === 'card', // the large card's own colours behind it (ui/preview.js)
   priceCur: (v => (isValidPriceCur(v) ? v : DEFAULT_PRICE_CUR))(storage.get(PRICECURSTORE)), // 'eur' | 'usd' | 'off'
   priceKind: (v => (PRICE_KINDS.includes(v) ? v : PRICE_KINDS[0]))(storage.get(PRICEKINDSTORE)),
@@ -655,6 +658,9 @@ export function saveTmsFilter() {
 }
 export function saveStandInArt() {
   storage.set(STANDINSTORE, state.standInArt ? 'on' : 'off');
+}
+export function savePokeNames() {
+  storage.set(POKENAMESTORE, state.pokeNames);
 }
 export function saveCardGlow() {
   storage.set(CARDGLOWSTORE, state.cardGlow ? 'card' : 'theme');

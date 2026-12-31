@@ -41,7 +41,8 @@ import { enterDialog, leaveDialog } from './dialog.js';
 import { tapWord } from './dom.js';
 import { bulkTicks, takeBack } from './undo.js';
 import { binderCount, changeChosen } from './binder-model.js';
-import { searchSpecies, catalogGens } from '../api/species-model.js';
+import { catalogGens } from '../api/species-model.js';
+import { OTHER_LANGUAGE, findPokes, tileNames } from './poke-names.js';
 import { printsOf, tracksPrints, printId, applyPrint, applyCard, clearPrintsOf, writeTicks } from './prints-model.js';
 
 // Which languages' tiles on an English card get art, and which a placeholder.
@@ -224,12 +225,18 @@ function renderTmsGrid() {
   if (!grid) return;
   grid.innerHTML = '';
 
-  const filtered = searchSpecies(state.speciesCatalog, state.tmsSearchQ, { native: state.nativeNames, gen: state.tmsGenFilter });
+  const filtered = findPokes(state.tmsSearchQ, state.tmsGenFilter);
   if (!filtered.length) {
     const empty = document.createElement('div');
     empty.className = 'tms-no-results';
     empty.textContent = 'No Pokémon match the current filter.';
     grid.appendChild(empty);
+  }
+  if (filtered[0]?.via) {
+    const other = document.createElement('div');
+    other.className = 'tms-other';
+    other.textContent = OTHER_LANGUAGE;
+    grid.appendChild(other);
   }
   const counts = tmsCountsByPoke(); // one pass, shared by every tile below
   filtered.forEach(p => {
@@ -243,14 +250,15 @@ function renderTmsGrid() {
     dexEl.textContent = '#' + String(p.dex).padStart(3, '0');
     const nameEl = document.createElement('div');
     nameEl.className = 'tms-poke-name';
-    nameEl.textContent = p.name;
+    const { label, also } = tileNames(p);
+    nameEl.textContent = label;
     tile.appendChild(dexEl);
     tile.appendChild(nameEl);
-    if (p.via) {
-      const viaEl = document.createElement('div');
-      viaEl.className = 'tms-poke-via';
-      viaEl.textContent = `(${p.via})`; // the name that was found, in another language
-      tile.appendChild(viaEl);
+    if (also) {
+      const alsoEl = document.createElement('div');
+      alsoEl.className = 'tms-poke-also';
+      alsoEl.textContent = also;
+      tile.appendChild(alsoEl);
     }
     if (cnt > 0) {
       const cntEl = document.createElement('div');
@@ -262,6 +270,8 @@ function renderTmsGrid() {
     grid.appendChild(tile);
   });
 }
+
+document.addEventListener('tcg:poke-names', renderTmsGrid); // Settings opens over this page
 
 /** Until you choose, the popup shows the languages you collect in elsewhere. */
 function startLanguages() {

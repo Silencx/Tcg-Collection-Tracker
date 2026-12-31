@@ -346,6 +346,21 @@ colourBars();
         <button class="theme-opt sia-opt" data-sia="on" aria-pressed="true" onclick="setStandInArt(true)" title="Show the same card in English or Japanese, marked &quot;EN art&quot; or &quot;JP art&quot;">Other language</button>
         <button class="theme-opt sia-opt" data-sia="off" aria-pressed="false" onclick="setStandInArt(false)" title="Show an empty card with its name">Empty card</button>
       </div>
+      <!-- js/ui/poke-names.js. Of the Pokémon search only; which cards you collect is not in it. -->
+      <span class="settings-label">Pokémon names</span>
+      <div class="theme-grid pv-grid sia-grid" role="group" aria-label="Language of the Pokémon names">
+        <button class="theme-opt names-opt" data-names="EN" aria-pressed="true" onclick="setPokeNames('EN')">English</button>
+        <button class="theme-opt names-opt" data-names="DE" aria-pressed="false" onclick="setPokeNames('DE')">German</button>
+        <button class="theme-opt names-opt" data-names="FR" aria-pressed="false" onclick="setPokeNames('FR')">French</button>
+        <button class="theme-opt names-opt" data-names="ES" aria-pressed="false" onclick="setPokeNames('ES')">Spanish</button>
+        <button class="theme-opt names-opt" data-names="IT" aria-pressed="false" onclick="setPokeNames('IT')">Italian</button>
+        <button class="theme-opt names-opt" data-names="PT" aria-pressed="false" onclick="setPokeNames('PT')">Portuguese</button>
+        <button class="theme-opt names-opt" data-names="JP" aria-pressed="false" onclick="setPokeNames('JP')">Japanese</button>
+        <button class="theme-opt names-opt" data-names="KR" aria-pressed="false" onclick="setPokeNames('KR')">Korean</button>
+        <button class="theme-opt names-opt" data-names="TW" aria-pressed="false" onclick="setPokeNames('TW')">Chinese (traditional)</button>
+        <button class="theme-opt names-opt" data-names="SC" aria-pressed="false" onclick="setPokeNames('SC')">Chinese (simplified)</button>
+      </div>
+      <p class="settings-note" id="names-note" aria-live="polite"></p>
       <!-- js/ui/prices.js. Two markets, not a conversion; Off shows none. -->
       <span class="settings-label">Prices</span>
       <div class="theme-grid pv-grid" role="group" aria-label="Which prices to show">
