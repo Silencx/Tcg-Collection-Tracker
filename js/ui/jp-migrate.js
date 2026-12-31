@@ -56,7 +56,7 @@ export async function migrateJpIdsOnBoot() {
         .map(p => p.pokemonName),
     ),
   ];
-  const jp = names.length ? await getJpCards(names, { live: false }).catch(() => null) : null;
+  const jp = names.length ? await getJpCards(names, { live: false, variants: false }).catch(() => null) : null;
   const byPair = new Map();
   const add = (p, s, n) => {
     const k = `${p}\u0000${s}`;

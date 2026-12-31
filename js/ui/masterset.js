@@ -28,6 +28,7 @@ import { ASIAN_LANGS, asianArt, getAsianCards } from '../api/asian-source.js';
 import { router } from '../api/router.js';
 import { loadImageIndex, localImage } from '../api/local-images.js';
 import { getJpCards } from '../api/jp-source.js';
+import { loadJpVersions } from '../api/jp-versions.js';
 import { jpImageKeyFor } from '../api/jp-model.js';
 import { printsOf, tracksPrints, printId, applyPrint, applyCard, writeTicks, printTotals, slotCount } from './prints-model.js';
 import { mkTile, mkArt, syncTile, tickTiles, tilesOfCard, onTiles, cardIdOf, versionsSplit, JP_LANG } from './tile.js';
@@ -911,7 +912,7 @@ const CHECK_NEW = 'Check for new cards';
 //   (card-image-model.js, rule 4); JP from the Limitless
 //   CDN → hosted copy (img/) → placeholder.
 
-function addJpTile(grid, { enName, cardName, jpnum, numKey, id, setKey }, si) {
+function addJpTile(grid, { enName, cardName, jpnum, numKey, id, setKey, variants }, si) {
   // Limitless first; then our own copy, which exists only where Limitless has no scan
   // (api/local-images.js). Limitless has one size, so both lists start with it.
   const limitless = jpnum ? limitlessJpUrl(si.code, jpnum) : null;
@@ -931,6 +932,7 @@ function addJpTile(grid, { enName, cardName, jpnum, numKey, id, setKey }, si) {
       symSrc: si.sym,
     },
     { lo: [limitless, localImage(imgKey, 'low')], hi: [limitless, localImage(imgKey, 'high')] },
+    { variants, list: printsOf(variants) },
   );
 }
 
@@ -954,9 +956,8 @@ function jpSetsInOrder(jp) {
     if (!meta) continue;
     if (!bySet.has(r.setKey))
       bySet.set(r.setKey, { bulbaName: meta.name, code: meta.limitless, era: meta.era, date: meta.date, sym: meta.sym, cards: [] });
-    bySet
-      .get(r.setKey)
-      .cards.push({ enName: r.pokemonName, cardName: r.cardName, jpnum: r.number || '', numKey: r.numKey, id: r.id, setKey: r.setKey });
+    const { id, setKey, numKey, variants } = r;
+    bySet.get(setKey).cards.push({ enName: r.pokemonName, cardName: r.cardName, jpnum: r.number || '', numKey, id, setKey, variants });
   }
   // A set with no known date (many of the oldest) goes last either way, by name.
   const when = d => (d ? new Date(d).getTime() : NaN);
@@ -968,12 +969,16 @@ function jpSetsInOrder(jp) {
   });
 }
 
+let jpGap = false; // the Japanese cards on the page lack their versions: the file did not load
+
 async function fetchAndInjectJPCards(container, isCurrent) {
   // The PokéWallet catalogue, else Bulbapedia; the ids are api/jp-model.js's stable ones.
   // The list of hosted scans must be in hand before a tile picks its image. It never
   // rejects: a missing file is an empty list.
   const [jp] = await Promise.all([getJpCards(state.pokemonList, { keep: state.checked }), loadImageIndex()]);
   if (!isCurrent()) return;
+  jpGap = !!jp.noVersions;
+  noteVersions(`master ${state.msId} jp`, jpGap ? ['the Japanese cards'] : []);
 
   const sets = jpSetsInOrder(jp);
   if (!sets.length) return;
@@ -1180,6 +1185,7 @@ const listNow = () => `${state.msId} ${listKey({ pokes: state.pokemonList, parts
  *  again when they come. */
 async function retryVersions() {
   if (outdated) rerenderMaster();
+  else if (jpGap) retryJpVersions();
   const shown = painted,
     run = loadRun,
     of = listNow();
@@ -1199,6 +1205,11 @@ async function retryVersions() {
   if (!more) return;
   if (state.appMode === 'master' && state.msOpen) keepPlace(SHOWN_TILES, rerenderMaster);
   else outdated = true;
+}
+
+async function retryJpVersions() {
+  const shown = painted;
+  if (shown && (await loadJpVersions()) && painted === shown && jpGap) keepPlace(SHOWN_TILES, rerenderMaster);
 }
 
 /** Cards in `newCards` whose id was not in `oldCards` — the Refresh notice's "N new". */

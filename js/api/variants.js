@@ -169,12 +169,20 @@ function exLogoReverse(p) {
   return { ...rest, type: 'reverse' };
 }
 
+// ── JAPANESE 1ST EDITIONS ─────────────────────────────────────────────────────────
+// TCGdex writes the stamp of the Japanese PCG sets as '1st edition', and everywhere else as
+// '1st-edition' (2026-12-31). One word for it, so their prices and ticks name the same print.
+const JP_EDITION_SET = /^PCG\d/;
+const jpFirstEdition = p =>
+  p.stamp?.includes('1st edition') ? { ...p, stamp: p.stamp.map(s => (s === '1st edition' ? '1st-edition' : s)) } : p;
+
 /**
  * One `variants_detailed` entry of a card in `setId` → the print the checklist knows it
  * as, or null. The prices (prices-model.js) read the same entries by the same name.
  */
 export function readPrint(v, setId) {
   const p = compactPrint(v);
+  if (p && JP_EDITION_SET.test(setId)) return jpFirstEdition(p);
   return p && EX_LOGO_REVERSE.has(setId) ? exLogoReverse(p) : p;
 }
 

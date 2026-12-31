@@ -28,6 +28,7 @@ import { MAIN, msetExists, msetIds } from '../msets.js';
 import { LANGUAGES } from '../config.js';
 import { cardIsSpecies, dexByNameFrom } from '../api/match-model.js';
 import { hasOwnSets } from '../api/printed-model.js';
+import { jpVariants } from '../api/jp-source.js';
 import { inEnglishList, inPokemonList, inSetList, variantsInSet } from '../api/still-listed.js';
 import { allParts, inParts } from '../api/themes-model.js';
 import { themesNow } from '../api/themes.js';
@@ -75,9 +76,9 @@ const tick = (on, run, listed, versions) => ({ label: on ? '✓ Ticked' : 'Tick'
  * @returns {Promise<{prints:object[], sync:(tile:Element)=>void, toggle:(key:string|null, off?:boolean)=>void}|null>}
  */
 async function versionsOf({ id, badge, card }, { cards, prints }, bulk) {
-  if (state.printView === 'off' || badge === 'JP') return null; // the Japanese lists name none
-  const lang = LANGUAGES.find(l => l.badge === badge).code,
-    list = printsOf(await variantsInSet(card.id, card.set.id, lang)),
+  if (state.printView === 'off') return null;
+  const lang = LANGUAGES.find(l => l.badge === badge)?.code, // Japanese has none here
+    list = printsOf(await (lang ? variantsInSet(card.id, card.set.id, lang) : jpVariants(id))),
     keys = list.map(p => p.key);
   if (!tracksPrints(list)) return null;
   return {

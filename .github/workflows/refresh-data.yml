@@ -131,6 +131,14 @@ jobs:
           POKEWALLET_IO_PROD_KEY: ${{ secrets.POKEWALLET_IO_PROD_KEY }}
         run: node tools/build-jp-catalog.mjs --rotate 40
 
+      # Which versions a Japanese card has (data/jp-versions.json), from the list above and
+      # TCGdex, where the two agree. One request per card that may have versions and is not
+      # in the file yet: about 630, four at a time. What is published is never taken away.
+      - name: Build the versions of Japanese cards
+        if: ${{ github.event.schedule != '0 6 * * 0,2-6' }}
+        continue-on-error: true
+        run: node tools/build-jp-versions.mjs
+
       - name: Save the PokéWallet cache
         if: ${{ always() && hashFiles('tools/.cache/pokewallet/jp-sets/*.json') != '' }}
         uses: actions/cache/save@v6

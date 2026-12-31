@@ -421,6 +421,8 @@ function jpCards(jp, pokeName) {
       hiSrc: null,
       symSrc: m.sym || null,
       imgKey: jpImageKeyFor(r.setKey, r.numKey),
+      ...(r.variants && { variants: r.variants }),
+      rules: LIST_RULES,
     };
   });
 }
@@ -440,12 +442,13 @@ export async function fetchTmsCardsForPoke(pokeName) {
   //   • the real CDN series (no `serie` on its other cards) — its image URLs were built
   //     from the id-slicing guess, which 404s for a large minority of sets;
   //   • the zh-tw image folder (a TW URL under /zh-Hant/, which is always a 404);
-  //   • LIST_RULES.
+  //   • LIST_RULES; a Japanese card without it is from before the Japanese versions.
   // And when TCGdex did not answer for the versions the last time.
   const cached = state.tmsPokeCache.get(pokeName);
   if (cached && !state.tmsNoVersions.has(pokeName) && Date.now() - (state.tmsCacheTimes.get(pokeName) || 0) < TMS_CACHE_TTL) {
     const stale = c =>
-      c && (c.lang === 'JP' ? !c.imgKey : c.rules !== LIST_RULES || !c.serie || DIGITAL_SERIES.has(c.serie) || isMisfiledCdnUrl(c.imgSrc));
+      c &&
+      (c.rules !== LIST_RULES || (c.lang === 'JP' ? !c.imgKey : !c.serie || DIGITAL_SERIES.has(c.serie) || isMisfiledCdnUrl(c.imgSrc)));
     if (!cached.some(stale)) return cached;
   }
 
@@ -469,7 +472,8 @@ export async function fetchTmsCardsForPoke(pokeName) {
   for (const c of cards) if (!c.variants && had.get(c.id)) c.variants = had.get(c.id);
   // Still a gap: a card without them that an earlier, whole list did not have.
   const whole = !state.tmsNoVersions.has(pokeName);
-  noteGap(pokeName, !!cardRes.noVersions && cards.some(c => c.variants === null && !(whole && had.has(c.id))));
+  const open = !!cardRes.noVersions && cards.some(c => c.variants === null && !(whole && had.has(c.id)));
+  noteGap(pokeName, open || (!!jp.noVersions && jp.rows.length > 0));
 
   // A list never gets shorter under your ticks: a card you included stays.
   const listed = new Set(cards.map(c => c.id));

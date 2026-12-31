@@ -99,7 +99,8 @@ is found, the search looks in the other languages. This does not change which ca
 Some sets have a card list copied from the English or Japanese set, because nobody has published
 the real one yet. The set says so at the top. Your ticks stay when the real list arrives.
 
-Japanese cards are in master sets and binders. **Sets** doesn't have them.
+Japanese cards are in master sets and binders. **Sets** doesn't have them. Only some Japanese sets
+have versions to tick, such as Pokemon Card 151 and Terastal Festival.
 
 ## Printing
 

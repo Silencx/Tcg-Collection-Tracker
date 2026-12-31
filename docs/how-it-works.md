@@ -42,6 +42,7 @@ Each kind of data has a first choice and a fallback:
 | Set names, dates, symbols | `data/sets.json` | TCGdex live |
 | Pokémon names and numbers | `data/species.json` | 357 species in `js/config.js` |
 | Japanese cards | `data/jp-cat/` | `data/jp/`, then Bulbapedia live |
+| Their versions | `data/jp-versions.json` | none |
 | Prices | TCGdex live, when a card is looked at | none |
 
 Cards and versions we add ourselves (`data/overrides.json`, `data/print-overrides.json`) are merged
@@ -52,6 +53,9 @@ the list is marked: `noVersions` in the router's answer and in the saved list na
 visit shows such a list at once and asks again behind it. It keeps the versions an older list had, and
 never replaces the whole list of another master set. A card TCGdex has no versions for is not marked.
 The rules are in `js/api/versions-model.js`.
+
+A Japanese card that isn't in `data/jp-versions.json` has no known versions and stays one box. If the
+file can't be loaded, the same message says so.
 
 Sets asks TCGdex first because that is one request and includes the versions, while the
 files would mean loading a whole language.
