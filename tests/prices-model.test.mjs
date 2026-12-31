@@ -183,6 +183,60 @@ test('trend and average stand in for each other, never for the lowest offer', ()
   assert.equal(one({ trend: 6, avg30: 7 }, 'low'), null);
 });
 
+// TCGdex's figures of 2026-12-31 for Expedition's Charizard, a holo and its reverse.
+const charizard = {
+  ...cm(274881, 0.02, 244.36),
+  ...{ avg: 208.56, low: 27, avg1: 120, avg7: 205.53, avg30: 398.72 },
+  ...{ 'avg-holo': 90.5, 'low-holo': 27, 'avg1-holo': 120, 'avg7-holo': 108.36, 'avg30-holo': 228.06 },
+};
+const both = figures => card('ecard1', { holo: true, reverse: true }, { cardmarket: figures });
+const shown = (figures, kind) => cardPrices(both(figures), 'eur', kind).rows.map(r => [r.price, r.standIn]);
+
+test('a trend far below every average is wrong: the 7 days stand in, and say so', () => {
+  assert.deepEqual(shown(charizard, 'trend'), [
+    [205.53, '7 days'],
+    [244.36, undefined],
+  ]);
+  assert.deepEqual(shown(charizard, 'low'), [
+    [27, undefined],
+    [27, undefined],
+  ]);
+  assert.deepEqual(shown(charizard, 'avg'), [
+    [398.72, undefined],
+    [228.06, undefined],
+  ]);
+  // It does not come in as the stand-in of a missing average either.
+  assert.deepEqual(shown({ ...charizard, avg30: 0 }, 'avg')[0], [null, undefined]);
+  const { rows } = cardPrices(both(charizard), 'eur');
+  assert.equal(priceName('eur', 'trend', rows), 'Cardmarket 7 days and trend');
+  assert.equal(priceName('eur', 'trend', rowsForPrint(rows, 'holo')), 'Cardmarket 7 days');
+  assert.equal(priceName('eur', 'trend', rowsForPrint(rows, 'reverse')), 'Cardmarket trend');
+});
+
+test('the holo figures are judged by their own averages', () => {
+  const swapped = { ...charizard, trend: 199, 'trend-holo': 0.02 };
+  assert.deepEqual(shown(swapped, 'trend'), [
+    [199, undefined],
+    [108.36, '7 days'],
+  ]);
+});
+
+test('a right trend stays: cents on a cheap card, a falling price, one dear offer', () => {
+  const plain = more => shown({ ...cm(1, 0, 0), ...more }, 'trend')[0];
+  // Base Set Onix, 151 Slowpoke and Hakuryu, and Tentacool from Legend Maker: real cheap cards.
+  assert.deepEqual(plain({ trend: 0.02, avg1: 0.02, avg7: 0.1, avg30: 0.1 }), [0.02, undefined]);
+  assert.deepEqual(plain({ trend: 0.02, avg1: 0.04, avg7: 0.1, avg30: 0.6, low: 0.02 }), [0.02, undefined]);
+  assert.deepEqual(plain({ trend: 0.02, avg1: 0.12, avg7: 0.16, avg30: 0.3, low: 0.02 }), [0.02, undefined]);
+  assert.deepEqual(plain({ trend: 31.84, avg1: 160, avg7: 105.7, avg30: 255.99, low: 7 }), [31.84, undefined]);
+  assert.deepEqual(plain({ trend: 49.66, avg1: 16, avg7: 46.07, avg30: 46.04, low: 2400 }), [49.66, undefined]);
+});
+
+test("nothing to trust is no price, and not the other half's", () => {
+  const p = { cardmarket: { ...cm(1, 0.02, 123), avg1: 50, avg7: 0, avg30: null, low: 27 } };
+  const d = card('base1', { holo: true }, p, [{ type: 'holo', pricing: p }]);
+  assert.deepEqual(table(d, 'eur'), { holo: null });
+});
+
 test('a price is named by its market and kind', () => {
   assert.equal(priceName('eur', 'trend'), 'Cardmarket trend');
   assert.equal(priceName('eur', 'avg'), 'Cardmarket 30 days');

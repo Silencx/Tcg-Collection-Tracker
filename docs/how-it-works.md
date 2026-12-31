@@ -142,8 +142,11 @@ so switching currency costs nothing. It stays in memory for an hour and is store
 `js/api/prices-model.js` decides which figure belongs to which version:
 
 - People choose the lowest offer, the trend or the 30-day average (`KINDS`). The trend is the
-  standard. When a card has only one of the last two, it stands in for the other. TCGplayer has the
-  lowest offer and its market price.
+  standard. An average stands in for a missing trend, and the trend for a missing 30-day average.
+  TCGplayer has the lowest offer and its market price.
+- Some Cardmarket trends are wrong: €0.02 for a card that sells for €200. A trend at least 10 times
+  below each of the averages over 1, 7 and 30 days counts as no price, and the 7-day average is shown
+  instead. The note under the price then says "7 days". On 2026-12-31 that was 26 of 3,048 trends.
 - Cardmarket sells a normal card and its reverse holo as one product. The plain figures are the
   card's, the `-holo` ones the reverse's. A patterned reverse is a product of its own.
 - A version without a product has no price. It never gets the card's.

@@ -8,10 +8,10 @@
 
 import { cardPrices, kindFor, rowsForPrint } from './prices-model.js';
 
-// 'trend', 'avg' and 'low' are the ones to choose in Settings; the others are only read here.
+// What the market says, never a stand-in: a missing or wrong trend is null here.
 const FIGURES = {
   eur: [
-    ['trend', 'Trend'],
+    ['now', 'Trend'],
     ['week', '7 days'],
     ['month', '30 days'],
     ['low', 'Cheapest offer'],
@@ -23,18 +23,21 @@ const FIGURES = {
   ],
 };
 
+// Which of them is on the line already, for each choice.
+const ON_LINE = { eur: { trend: 'now', avg: 'month' } };
+
 /**
- * The other prices of one version: not the one that is already on its line.
+ * The other prices of one version: not the one that is already on its line. When another
+ * figure stands in there, the chosen one is listed without a price.
  * @param {string} kind the price chosen in Settings
  * @param {string} id print key
  * @returns {Array<{label:string, price:number|null}>} empty when there is no price at all
  */
 export function priceFigures(detail, currency, kind, id) {
   const shown = kindFor(currency, kind),
-    skip = shown === 'avg' ? 'month' : shown;
-  const out = (FIGURES[currency] || [])
-    .filter(([k]) => k !== skip)
-    .map(([k, label]) => ({ label, price: rowsForPrint(cardPrices(detail, currency, k).rows, id)[0]?.price ?? null }));
+    priceOf = k => rowsForPrint(cardPrices(detail, currency, k).rows, id)[0],
+    skip = priceOf(shown)?.standIn ? null : ON_LINE[currency]?.[shown] || shown;
+  const out = (FIGURES[currency] || []).filter(([k]) => k !== skip).map(([k, label]) => ({ label, price: priceOf(k)?.price ?? null }));
   return out.some(f => f.price !== null) ? out : [];
 }
 

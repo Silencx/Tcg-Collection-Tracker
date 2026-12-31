@@ -32,6 +32,16 @@ test('a reverse holo has its own figures, and the trend is not passed off as an 
   assert.deepEqual(figures('eur', 'trend', 'reverse'), { '7 days': 60, '30 days': null, 'Cheapest offer': 10 });
 });
 
+test('a wrong trend is not shown as one, whatever is chosen', () => {
+  // Water Energy from Base Set, as TCGdex had it on 2026-12-31.
+  const wrong = { idProduct: 1, trend: 0.02, low: 0.02, avg1: 0.31, avg7: 0.25, avg30: 0.41, 'trend-holo': 1.66 };
+  const d = { set: { id: 'base1' }, variants: { normal: true }, pricing: { cardmarket: wrong } };
+  const of = kind => Object.fromEntries(priceFigures(d, 'eur', kind, 'normal').map(f => [f.label, f.price]));
+  assert.deepEqual(of('trend'), { Trend: null, '7 days': 0.25, '30 days': 0.41, 'Cheapest offer': 0.02 });
+  assert.deepEqual(of('avg'), { Trend: null, '7 days': 0.25, 'Cheapest offer': 0.02 });
+  assert.deepEqual(of('low'), { Trend: null, '7 days': 0.25, '30 days': 0.41 });
+});
+
 test('without any price there is nothing to open', () => {
   assert.deepEqual(priceFigures(detail, 'eur', 'trend', 'normal.jumbo'), []);
   assert.deepEqual(priceFigures(null, 'eur', 'trend', 'normal'), []);
