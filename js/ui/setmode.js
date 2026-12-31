@@ -57,6 +57,8 @@ import {
   expandMeta,
   checklistRows,
 } from './prints-model.js';
+import { countVersions } from '../api/versions-model.js';
+import { keepPlace, noteVersions } from './versions-notice.js';
 import { createListTools } from './list-tools.js';
 import { dexFinder } from '../api/match-model.js';
 import { sortCards } from './mset-model.js';
@@ -757,7 +759,7 @@ async function partFrom({ id, label }, res, lang) {
   if (cards.length) seenLists.set(listKey(lang, id), localIds(cards));
   // Only a set with a card TCGdex has no scan for needs the list of hosted ones.
   if (cards.some(c => !assetBaseFor(c))) await loadImageIndex();
-  return { id, label: label || res.set?.name || id, set: res.set, cards };
+  return { id, label: label || res.set?.name || id, set: res.set, cards, noVersions: res.noVersions };
 }
 
 function showSetError(root, err) {
@@ -791,6 +793,7 @@ export async function renderSetMode() {
     if (askedView) tickView.set(askedView);
     askedView = null;
     paintSet(root);
+    if (openGaps.length) retryVersions(root, isCurrent);
     return;
   }
 
@@ -827,6 +830,29 @@ export async function renderSetMode() {
   // not a settings change.
   document.dispatchEvent(new CustomEvent('tcg:set-loaded'));
   paintSet(root);
+  noteGaps(res);
+}
+
+let openGaps = []; // whose versions TCGdex did not answer for, in the open set
+
+function noteGaps({ noVersions = [], gallery }) {
+  openGaps = [...noVersions, ...(gallery?.noVersions || [])];
+  noteVersions(`set ${openSet.lang} ${openSet.id}`, openGaps);
+}
+
+/** The set is on the page without its versions: ask again, and draw it again when they come. */
+async function retryVersions(root, isCurrent) {
+  const shown = openCards;
+  const res = await fetchOpenSet(isCurrent).catch(() => null);
+  if (!res || !isCurrent()) return;
+  const main = await partFrom({ id: state.ssTarget }, res, setLanguage(state.ssTarget));
+  // Another set, or its gallery joined or left meanwhile: that drew the page anew.
+  if (!isCurrent() || openCards !== shown) return;
+  const parts = [main, ...(res.gallery ? [res.gallery] : [])];
+  noteGaps(res);
+  if (countVersions(parts.flatMap(p => p.cards)) <= countVersions(shown)) return;
+  setParts(parts);
+  keepPlace('#set-app .card[data-id]', () => paintSet(root));
 }
 
 /** What stands beside the open set's name (list-head.js). */

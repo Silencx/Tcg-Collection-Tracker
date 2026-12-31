@@ -38,7 +38,10 @@ export const variantsInSet = (id, set, lang) =>
 function cardsOfSet(set, lang) {
   const at = `${lang} ${set}`;
   if (!setLists.has(at)) {
-    const cards = router.getSetCards(set, { lang }).then(res => new Map(res.cards.map(c => [c.id, c])));
+    const cards = router.getSetCards(set, { lang }).then(res => {
+      if (res.noVersions) setLists.delete(at); // good for this answer; asked again next time
+      return new Map(res.cards.map(c => [c.id, c]));
+    });
     cards.catch(() => setLists.delete(at)); // asked again next time
     setLists.set(at, cards);
   }

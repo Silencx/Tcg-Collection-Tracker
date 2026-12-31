@@ -18,6 +18,7 @@ import * as storage from './storage.js';
 import { PALETTE_KEY, DEFAULT_MODE, isValidMode } from './config.js';
 import {
   buildAll,
+  retryVersions,
   syncSetParts,
   clearCache,
   doRefresh,
@@ -316,6 +317,7 @@ function enterMaster() {
   syncSetParts();
   if (isDrawn()) {
     syncMasterTicks(); // another tab may have ticked while this mode was away
+    retryVersions();
     return;
   }
   drawn = { id: state.msId, key: listKey(msetOf(state.msId)) };
